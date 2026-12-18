@@ -42,9 +42,69 @@ CONFIG_VOICE_SCRIPTS = {
         VOICE_ROXY,
         "Almost! Check the rule carefully and try again!",
     ),
+    "rg_think_1.mp3": (
+        VOICE_ROXY,
+        "Hmm, not quite! Think again, you've got this!",
+    ),
+    "rg_think_2.mp3": (
+        VOICE_ROXY,
+        "Almost there! Take another close look and try again!",
+    ),
+    "rg_think_3.mp3": (
+        VOICE_ROXY,
+        "Oops! Don't worry, check carefully and give it another try!",
+    ),
+    "rg_think_4.mp3": (
+        VOICE_ROXY,
+        "Wait a second! Let's think again together. You can do it!",
+    ),
+    "rg_idle_cheer.mp3": (
+        VOICE_ROXY,
+        "Take your time! Think carefully, I'm right here with you!",
+    ),
     "rg_victory.mp3": (
         VOICE_ROXY,
         "This is me! Everyone is special! Mission accomplished, Metro City is safe!",
+    ),
+    "brief_stage1.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Weatherman summoned a storm over Metro Square! "
+        "Crack 100-range subtraction and smart word problems, unlock Chinese Unit 1 codes and storytelling, "
+        "and tidy up your morning and room in English!",
+    ),
+    "brief_stage2.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Pirate Bonnie Bones is scrambling prices on Shopping Street! "
+        "Master Yuan, Jiao, and Fen challenges, solve Chinese dictionary puzzles and picture stories, "
+        "and pass the English transport and sports check!",
+    ),
+    "brief_stage3.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Mad scientist Doctor Odd hacked the Multiplication Power Plant! "
+        "Crack the multiplication matrix and brain-teaser puzzles, recite classic poems, tell a picture story, "
+        "and scan the Sky and Sea radar!",
+    ),
+    "brief_stage4.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Thunderhawk is swooping across Metro City skies! "
+        "Track North, South, East, and West flight routes, unlock Chinese fable wisdom and storytelling, "
+        "and match the four seasons and fruit orders!",
+    ),
+    "brief_stage5.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Bubbles trapped the Logistics Hub in giant rainbow bubbles! "
+        "Complete all four Classification and Zheng Tally missions, rebuild the Mist sentences and tell a story, "
+        "and finish Grandma's fruit order!",
+    ),
+    "brief_stage6.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Professor Ditto locked the Math Plaza Vault with Magic Squares and Number Patterns! "
+        "Solve the three-by-three puzzles, write six Hanzi seals, tell the snow story, and activate your Five Senses!",
+    ),
+    "brief_stage7.mp3": (
+        VOICE_MAYOR,
+        "Rocket Girl, this is Mayor Bloom! Final showdown at the Frozen Tower! "
+        "Defeat Freddie Freeze with your all-unit Math combo, final Hanzi seals, heroic story, and your Unit 10 Superhero Finale!",
     ),
 }
 
@@ -109,11 +169,23 @@ def collect_voice_tasks() -> list[tuple[str, str, str]]:
             if audio and tts_text and audio not in CONFIG_VOICE_SCRIPTS:
                 tasks[audio] = (VOICE_ROXY, tts_text.strip())
 
+    # 4. 读取 data/en_vocab_expand.json 中的课外英语拓展听力配音
+    ev_path = DATA_DIR / "en_vocab_expand.json"
+    if ev_path.exists():
+        ev = json.loads(ev_path.read_text(encoding="utf-8"))
+        for q in ev.get("quests", []):
+            audio = q.get("audio")
+            tts_text = q.get("ttsText")
+            if audio and tts_text:
+                tasks[audio] = (VOICE_ROXY, tts_text.strip())
+
     return [(fname, voice, text) for fname, (voice, text) in sorted(tasks.items())]
 
 
 async def synthesize_one(fname: str, voice: str, text: str, sem: asyncio.Semaphore) -> tuple[str, float]:
     out_path = OUT_DIR / fname
+    if out_path.exists() and out_path.stat().st_size > 500:
+        return fname, out_path.stat().st_size / 1024
     async with sem:
         last_err = None
         for attempt in range(3):

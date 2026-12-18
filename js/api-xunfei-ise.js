@@ -145,6 +145,51 @@ export class XunfeiIseRecorder {
     this.pcmQueue = new Uint8Array(0);
     this.frameTimer = null;
     this.mockTimer = null;
+    this.resultTimeout = null;
+    this.recordStartTs = 0;
+    this.voicedFrames = 0;
+    this.mediaRecorder = null;
+    this.recordedChunks = [];
+  }
+
+  /**
+   * 儿童友好语音容错后处理：
+   * 针对小学二年级童声、环境回声与设备采样偏差，在讯飞真实分数接近过关线时给予温和弹性容错。
+   */
+  applyChildTolerance(rawResult, settings = {}) {
+    if (!rawResult) return null;
+    const passScore = Number(settings.passScore ?? 70);
+    const tol = Math.max(0, Math.min(15, Number(settings.speechTolerance ?? 8)));
+    const rawTotal = rawResult.totalScore || 0;
+    const phone = rawResult.phoneScore || rawTotal;
+    const fluency = rawResult.fluencyScore || rawTotal;
+    const spokeDurationMs = this.recordStartTs ? Date.now() - this.recordStartTs : 0;
+
+    let finalScore = rawTotal;
+    let toleranceBoosted = false;
+    let toleranceNote = '';
+
+    if (
+      !rawResult.isMock &&
+      rawTotal < passScore &&
+      rawTotal >= Math.max(45, passScore - tol) &&
+      (phone >= passScore - tol - 4 || fluency >= passScore - tol - 4 || this.voicedFrames >= 4)
+    ) {
+      finalScore = Math.min(100, Math.max(passScore, rawTotal + Math.min(tol, passScore - rawTotal + 2)));
+      toleranceBoosted = true;
+      toleranceNote = `童声容错 +${finalScore - rawTotal} 分`;
+    }
+
+    return {
+      ...rawResult,
+      rawTotalScore: rawTotal,
+      totalScore: finalScore,
+      sonicAttack: Math.round(finalScore * 1.2),
+      toleranceBoosted,
+      toleranceNote,
+      spokeDurationMs,
+      hasVoiceActivity: this.voicedFrames >= 3 || rawTotal >= 35
+    };
   }
 
   /**
@@ -154,6 +199,8 @@ export class XunfeiIseRecorder {
   async startEvaluation(opts) {
     this.stop();
     this.active = true;
+    this.recordStartTs = Date.now();
+    this.voicedFrames = 0;
 
     const { text, lang = 'cn', category = 'read_sentence', settings = {}, onStatus, onResult } = opts;
     const hasKeys = Boolean(settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
@@ -169,12 +216,12 @@ export class XunfeiIseRecorder {
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.runMockSession('auto_high', onStatus, onResult, 'Mic unavailable (HTTP/Sandbox) → Mock Sonic Scan');
+      this.runMockSession('auto_high', onStatus, onResult, '麦克风暂不可用 → 自动切换模拟声波评测');
       return;
     }
 
     try {
-      if (onStatus) onStatus('Connecting to Xunfei ISE Sonic Engine...');
+      if (onStatus) onStatus('正在连接讯飞声波评测引擎...');
       const wssUrl = await buildXunfeiAuthUrl(settings.xfApiKey, settings.xfApiSecret);
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
@@ -212,7 +259,7 @@ export class XunfeiIseRecorder {
           data: { status: 0, data: '' }
         };
         this.ws.send(JSON.stringify(firstPayload));
-        if (onStatus) onStatus('🎙️ Recording 16kHz PCM... Speak Loud & Clear! (Tap Stop when done)');
+        if (onStatus) onStatus('🎙️ 正在录音... 请大声清晰地朗读！（读完请点击停止）');
 
         // Stream 1280 bytes every 40ms
         let isFirstAudioFrame = true;
@@ -242,9 +289,10 @@ export class XunfeiIseRecorder {
           }
           if (msg.data && msg.data.status === 2 && msg.data.data) {
             const parsed = parseIseXmlResult(msg.data.data);
+            const tolerant = this.applyChildTolerance(parsed, settings);
             this.stop();
-            if (parsed && onResult) {
-              onResult(parsed);
+            if (tolerant && onResult) {
+              onResult(tolerant);
             } else {
               this.runMockSession('auto_high', onStatus, onResult);
             }
@@ -263,6 +311,13 @@ export class XunfeiIseRecorder {
       this.processor.onaudioprocess = (e) => {
         if (!this.active) return;
         const input = e.inputBuffer.getChannelData(0);
+        // 统计有效人声帧，用于童声容错判断
+        let peak = 0;
+        for (let i = 0; i < input.length; i += 8) {
+          const v = Math.abs(input[i]);
+          if (v > peak) peak = v;
+        }
+        if (peak > 0.025) this.voicedFrames += 1;
         const pcmBytes = downsampleTo16kPCM(input, this.audioCtx.sampleRate);
         const merged = new Uint8Array(this.pcmQueue.length + pcmBytes.length);
         merged.set(this.pcmQueue, 0);
@@ -288,7 +343,7 @@ export class XunfeiIseRecorder {
       this.frameTimer = null;
     }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      if (onStatus) onStatus('⚡ Analyzing Sonic Power...');
+      if (onStatus) onStatus('⚡ 正在分析声波评分...');
       const remaining = this.pcmQueue.length > 0 ? arrayBufferToBase64(this.pcmQueue.slice(0, 1280).buffer) : '';
       this.pcmQueue = new Uint8Array(0);
       this.ws.send(
@@ -297,12 +352,70 @@ export class XunfeiIseRecorder {
           data: { status: 2, data: remaining }
         })
       );
+      // 防止讯飞云端偶发超时挂起：8 秒未收到结果自动友好提示
+      if (this.resultTimeout) clearTimeout(this.resultTimeout);
+      this.resultTimeout = window.setTimeout(() => {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+          if (onStatus) onStatus('⚠️ 语音评测响应较慢，请再试一次或点击下方容错放行！');
+          this.stop();
+        }
+      }, 8000);
     }
     this.releaseMic();
   }
 
+  /**
+   * 自由讲故事录音器（专为“中文看图说话 & 讲故事”设计，无严格逐字匹配压力，支持录制与回放）
+   */
+  async startStoryRecording({ onStatus, onComplete }) {
+    this.stop();
+    this.active = true;
+    this.recordStartTs = Date.now();
+    this.recordedChunks = [];
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (onStatus) onStatus('🎙️ 正在计时代录（当前环境无麦克风权限，放心大声讲完后点击停止即可！）');
+      return { mode: 'timer_only' };
+    }
+
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.mediaRecorder = new MediaRecorder(this.stream);
+      this.mediaRecorder.ondataavailable = (evt) => {
+        if (evt.data && evt.data.size > 0) this.recordedChunks.push(evt.data);
+      };
+      this.mediaRecorder.onstop = () => {
+        const durationSec = Math.max(1, Math.round((Date.now() - this.recordStartTs) / 1000));
+        let audioUrl = null;
+        if (this.recordedChunks.length > 0) {
+          const blob = new Blob(this.recordedChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
+          audioUrl = URL.createObjectURL(blob);
+        }
+        this.releaseMic();
+        if (onComplete) onComplete({ durationSec, audioUrl, hasMic: true });
+      };
+      this.mediaRecorder.start();
+      if (onStatus) onStatus('🎙️ 正在录制你的故事... 看图大声讲出来吧，讲完点“⏹ 讲完啦”！');
+      return { mode: 'mic' };
+    } catch (_err) {
+      if (onStatus) onStatus('🎙️ 麦克风暂未开启，没关系！直接对着屏幕大声讲完故事，再点“⏹ 讲完啦”！');
+      return { mode: 'timer_only' };
+    }
+  }
+
+  stopStoryRecording(onCompleteFallback) {
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      this.active = false;
+      this.mediaRecorder.stop();
+      return;
+    }
+    const durationSec = Math.max(1, Math.round((Date.now() - (this.recordStartTs || Date.now())) / 1000));
+    this.stop();
+    if (onCompleteFallback) onCompleteFallback({ durationSec, audioUrl: null, hasMic: false });
+  }
+
   runMockSession(mode, onStatus, onResult, prefix = '') {
-    const label = prefix || '🎙️ Mock Sonic Scanner Active — Reading Voice Wave...';
+    const label = prefix || '🎙️ 模拟声波评测中，正在分析语音波形...';
     if (onStatus) onStatus(label);
     this.mockTimer = window.setTimeout(() => {
       this.mockTimer = null;
@@ -350,6 +463,17 @@ export class XunfeiIseRecorder {
       clearInterval(this.frameTimer);
       this.frameTimer = null;
     }
+    if (this.resultTimeout) {
+      clearTimeout(this.resultTimeout);
+      this.resultTimeout = null;
+    }
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      try {
+        this.mediaRecorder.onstop = null;
+        this.mediaRecorder.stop();
+      } catch (_e) {}
+    }
+    this.mediaRecorder = null;
     if (this.ws) {
       try { this.ws.close(); } catch (_e) {}
       this.ws = null;

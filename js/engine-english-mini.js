@@ -8,10 +8,10 @@
 //     4) Unit 7 Seasons Pairing & Unit 8 Fruit Plate Listening Orders
 // ============================================================================
 
-import { renderItemSvg, playVoice, playSfx } from './asset-manager.js';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v11';
 
 export class EnglishMiniEngine {
-  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt }) {
+  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
     this.stageEl = stageEl;
     this.subNavEl = subNavEl;
     this.fx = fx;
@@ -19,6 +19,7 @@ export class EnglishMiniEngine {
     this.getSettings = getSettings;
     this.onAutoPass = onAutoPass;
     this.onWrongAttempt = onWrongAttempt;
+    this.onAutoMistake = onAutoMistake;
 
     this.zoneData = null;
     this.activeModuleIdx = 0;
@@ -33,12 +34,51 @@ export class EnglishMiniEngine {
     this.plateCounts = {}; // fruitType -> count
     this.iseResult = null;
     this.isRecording = false;
+    this.voiceAttempts = 0;
+    this.autoCheckTimer = null;
+    this.solvedTriggered = false;
+    this.selectedDragId = null;
   }
 
   destroy() {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    this.solvedTriggered = false;
+    this.selectedDragId = null;
+    document.querySelectorAll('.drag-ghost-floating').forEach((g) => g.remove());
     if (this.iseRecorder) this.iseRecorder.stop();
     this.isRecording = false;
     if (this.subNavEl) this.subNavEl.innerHTML = '';
+  }
+
+  scheduleAutoCheck(readyToCheck = false, mistakeDelay = 450) {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    if (!this.quest || this.solvedTriggered) return;
+    const res = this.validate();
+    if (res.ok) {
+      this.solvedTriggered = true;
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.onAutoPass) {
+          const accepted = this.onAutoPass(res);
+          if (accepted === false) this.solvedTriggered = false;
+        }
+      }, 280);
+      return;
+    }
+    if (readyToCheck) {
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.solvedTriggered) return;
+        const latest = this.validate();
+        if (!latest.ok && this.onAutoMistake) this.onAutoMistake(latest);
+      }, mistakeDelay);
+    }
   }
 
   setZoneData(zoneData, onSelectModule) {
@@ -49,7 +89,7 @@ export class EnglishMiniEngine {
   renderModulePills(activeModIdx) {
     this.activeModuleIdx = activeModIdx;
     if (!this.subNavEl || !this.zoneData || !this.zoneData.modules) return;
-    const shortLabels = ['M1: U9 Senses', 'M2: U1+U4', 'M3: Room·Sky·Sea', 'M4: Seasons·Fruit'];
+    const shortLabels = ['M1 五感(U9)', 'M2 晨间与运动', 'M3 房间·天空海洋', 'M4 季节与水果'];
     this.subNavEl.innerHTML = this.zoneData.modules
       .map(
         (m, idx) =>
@@ -66,8 +106,7 @@ export class EnglishMiniEngine {
   }
 
   loadQuest(quest) {
-    if (this.iseRecorder) this.iseRecorder.stop();
-    this.isRecording = false;
+    this.destroy();
     this.quest = quest;
     this.selectedLeft = null;
     this.matchedPairs = {};
@@ -76,6 +115,8 @@ export class EnglishMiniEngine {
     this.choiceValue = null;
     this.plateCounts = {};
     this.iseResult = null;
+    this.voiceAttempts = 0;
+    this.solvedTriggered = false;
 
     this.render();
     this.playQuestAudio();
@@ -129,7 +170,7 @@ export class EnglishMiniEngine {
           <div class="quest-headline">${q.title}</div>
           <div class="quest-prompt-en" style="margin:0;color:#fff;">${q.promptEn}</div>
         </div>
-        <button type="button" id="btn-en-listen" class="tool-btn">🔊 LISTEN AGAIN</button>
+        <button type="button" id="btn-en-listen" class="tool-btn">🔊 再听一遍</button>
       </div>
     `;
   }
@@ -148,7 +189,7 @@ export class EnglishMiniEngine {
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <span class="zone-pill">1. TAP LEFT CARD</span>
+          <span class="zone-pill">1. 点击左侧卡片</span>
           ${q.pairs
             .map((p) => {
               const linked = this.matchedPairs[p.id];
@@ -157,7 +198,7 @@ export class EnglishMiniEngine {
                 <button type="button" class="choice-option-btn ${active ? 'selected' : ''}" data-left-id="${p.id}"
                   style="border-color:${linked ? '#00e676' : active ? '#ffea00' : 'rgba(128,216,255,0.4)'};">
                   <strong>${p.left}</strong>
-                  ${linked ? '<span class="zone-pill gold" style="margin-left:auto;">LINKED ⚡</span>' : ''}
+                  ${linked ? '<span class="zone-pill gold" style="margin-left:auto;">已连线 ⚡</span>' : ''}
                 </button>
               `;
             })
@@ -165,7 +206,7 @@ export class EnglishMiniEngine {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <span class="zone-pill gold">2. TAP MATCHING RIGHT CARD</span>
+          <span class="zone-pill gold">2. 点击右侧配对项</span>
           ${rightShuffled
             .map((p) => {
               const ownerLeft = Object.keys(this.matchedPairs).find((k) => this.matchedPairs[k] === p.id);
@@ -205,6 +246,7 @@ export class EnglishMiniEngine {
         this.selectedLeft = null;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(Object.keys(this.matchedPairs).length === q.pairs.length, 460);
       });
     });
   }
@@ -213,37 +255,56 @@ export class EnglishMiniEngine {
   // 2. English Speech Assessment (Unit 9 Raindrops / Breeze / Orders)
   // --------------------------------------------------------------------------
   renderIseEnglish(q) {
-    const passScore = this.getSettings().passScore || 75;
+    const passScore = this.getSettings().passScore || 70;
     const res = this.iseResult;
     const passed = res && res.totalScore >= passScore;
+    const showTolerancePass = !passed && this.voiceAttempts >= 2 && res && (res.hasVoiceActivity || res.totalScore >= 40);
 
     this.stageEl.innerHTML = `
       ${this.audioHeaderHtml(q)}
-      <div class="quest-card-panel" style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px;">
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;">
+        <div>${getSpeechModeBadgeHtml(this.getSettings())}</div>
         <div style="padding:16px 28px;border-radius:16px;background:rgba(24,255,255,0.12);border:2px solid #18ffff;font-size:1.75rem;font-weight:900;color:#ffffff;text-align:center;">
           “${q.displaySentence}”
         </div>
 
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          ${q.sfx ? `<button type="button" id="btn-en-sfx" class="tool-btn">🌧️ PLAY SOUND FX</button>` : ''}
+          ${q.sfx ? `<button type="button" id="btn-en-sfx" class="tool-btn">🌧️ 播放环境音效</button>` : ''}
           <button type="button" id="btn-en-rec" class="tool-btn primary-fire-btn" style="min-width:210px;">
-            ${this.isRecording ? '⏹ STOP & SCORE' : '🎙️ SPEAK INTO MIC'}
+            ${this.isRecording ? '⏹ 停止并评分' : '🎙️ 点击开口读英语'}
           </button>
         </div>
 
         <div id="en-ise-status" style="padding:12px 18px;border-radius:12px;background:#0b1936;border:1.5px solid #29b6f6;font-weight:800;color:#80d8ff;text-align:center;">
           ${
             res
-              ? `🎯 Score: <strong style="font-size:1.3rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100 (Pass: ${passScore}) · Pronunciation: ${res.phoneScore} · Fluency: ${res.fluencyScore} ${res.isMock ? '(Mock)' : ''}`
-              : 'Tap "🎙️ SPEAK INTO MIC" and read the sentence aloud!'
+              ? `🎯 得分：<strong style="font-size:1.3rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100（过关线 ${passScore}）${
+                  res.toleranceBoosted ? ` <span style="color:#ffd54f;">✨ ${res.toleranceNote}</span>` : ''
+                }· 发音：${res.phoneScore} · 流利度：${res.fluencyScore} ${res.isMock ? '（模拟评分）' : ''}`
+              : '点击“🎙️ 点击开口读英语”，大声读出上面的英文句子（已开启童声友好容错）！'
           }
         </div>
+
+        ${
+          showTolerancePass
+            ? `<div class="tolerance-pass-banner" style="width:100%;">
+                <span>🛡️ 你已经认真开口读了 ${this.voiceAttempts} 遍啦！如果受麦克风杂音影响，可以直接容错通关：</span>
+                <button type="button" id="btn-en-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已大声读对啦 · 容错放行</button>
+              </div>`
+            : ''
+        }
       </div>
     `;
 
     this.bindListenBtn();
     document.getElementById('btn-en-sfx')?.addEventListener('click', () => {
       playSfx(q.sfx, true);
+    });
+
+    document.getElementById('btn-en-tolerance-pass')?.addEventListener('click', () => {
+      this.iseResult = { totalScore: passScore, phoneScore: passScore, fluencyScore: passScore, isMock: false, toleranceBoosted: true };
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      if (this.onAutoPass) this.onAutoPass({ ok: true, message: '🌟 坚持大声跟读容错通关！Great effort!' });
     });
 
     document.getElementById('btn-en-rec')?.addEventListener('click', () => {
@@ -255,6 +316,8 @@ export class EnglishMiniEngine {
         });
         return;
       }
+      // 开始录音前先静音范读与提醒语音，防止平板外放串音进麦克风
+      stopVoice();
       this.isRecording = true;
       this.render();
       this.iseRecorder.startEvaluation({
@@ -268,11 +331,19 @@ export class EnglishMiniEngine {
         },
         onResult: (result) => {
           this.isRecording = false;
+          this.voiceAttempts += 1;
           this.iseResult = result;
           this.render();
           if (result.totalScore >= passScore) {
             playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-            if (this.onAutoPass) this.onAutoPass(result);
+            if (this.onAutoPass) {
+              this.onAutoPass({
+                ...result,
+                message: result.toleranceBoosted
+                  ? `⚡ 英语口语太棒了！触发${result.toleranceNote}，顺利过关！`
+                  : `⚡ 英语口语太棒了！得分 ${result.totalScore}/100！`
+              });
+            }
           } else {
             playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
             if (this.onWrongAttempt) this.onWrongAttempt(`English speech score ${result.totalScore}`);
@@ -291,7 +362,7 @@ export class EnglishMiniEngine {
     this.stageEl.innerHTML = `
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel">
-        <div class="drop-bin-header"><span>📦 CARDS TO SORT (${unplaced.length} left)</span></div>
+        <div class="drop-bin-header"><span>📦 待分类卡片（还剩 ${unplaced.length} 张）</span></div>
         <div class="drop-bin-items">
           ${unplaced
             .map(
@@ -340,6 +411,7 @@ export class EnglishMiniEngine {
         this.placements[itemId] = binId;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(false);
       } else {
         playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
         if (this.onWrongAttempt) this.onWrongAttempt(`${itemId} -> ${binId}`);
@@ -357,7 +429,7 @@ export class EnglishMiniEngine {
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel" style="display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:stretch;">
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <span class="zone-pill">DRAG ITEMS TO ROOM</span>
+          <span class="zone-pill">拖拽物品到房间对应位置</span>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${unplaced
               .map(
@@ -368,7 +440,7 @@ export class EnglishMiniEngine {
                 </div>`
               )
               .join('')}
-            ${unplaced.length === 0 ? '<div style="color:#00e676;font-weight:900;padding:8px;">All items tidied! Tap FIRE LASER to check!</div>' : ''}
+            ${unplaced.length === 0 ? '<div style="color:#00e676;font-weight:900;padding:8px;">全部整理好啦！正在自动发射激光...</div>' : ''}
           </div>
         </div>
 
@@ -404,7 +476,7 @@ export class EnglishMiniEngine {
                   ${
                     placedItem
                       ? `<div style="width:36px;height:36px;">${renderItemSvg(placedItem.svg)}</div><small style="font-weight:800;color:#b9f6ca;">${placedItem.label}</small>`
-                      : '<small style="color:#90a4ae;font-size:0.7rem;">Drop here</small>'
+                      : '<small style="color:#90a4ae;font-size:0.7rem;">拖到这里</small>'
                   }
                 </div>
               `;
@@ -421,6 +493,7 @@ export class EnglishMiniEngine {
         this.placements[itemId] = zoneId;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(false);
       } else {
         playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
         if (this.onWrongAttempt) this.onWrongAttempt(`${itemId} -> ${zoneId}`);
@@ -438,7 +511,7 @@ export class EnglishMiniEngine {
     this.stageEl.innerHTML = `
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel">
-        <div class="drop-bin-header"><span>☀️ MY MORNING CHECKLIST (Tap placed item to undo)</span></div>
+        <div class="drop-bin-header"><span>☀️ 晨间顺序清单（点击已放卡片可撤回）</span></div>
         <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:10px;">
           ${q.cards
             .map((_, idx) => {
@@ -446,13 +519,13 @@ export class EnglishMiniEngine {
               const card = cid ? cardMap.get(cid) : null;
               return `
                 <div class="drop-bin" style="min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-style:${card ? 'solid' : 'dashed'};">
-                  <span class="zone-pill gold">STEP ${idx + 1}</span>
+                  <span class="zone-pill gold">第 ${idx + 1} 步</span>
                   ${
                     card
                       ? `<div style="width:36px;height:36px;">${renderItemSvg(card.svg)}</div>
                          <strong style="font-size:0.82rem;text-align:center;">${card.label.replace(/^\d+\.\s*/, '')}</strong>
                          <button type="button" class="mini-tool-btn" data-rm-en-ord="${card.id}">✕</button>`
-                      : '<small style="color:#78909c;">Tap card below</small>'
+                      : '<small style="color:#78909c;">点下方卡片放入</small>'
                   }
                 </div>
               `;
@@ -482,6 +555,7 @@ export class EnglishMiniEngine {
         this.orderedIds.push(btn.getAttribute('data-add-en-ord'));
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(this.orderedIds.length === q.cards.length, 460);
       });
     });
     this.stageEl.querySelectorAll('[data-rm-en-ord]').forEach((btn) => {
@@ -517,6 +591,7 @@ export class EnglishMiniEngine {
         this.choiceValue = btn.getAttribute('data-en-opt');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(true, 340);
       });
     });
   }
@@ -531,7 +606,7 @@ export class EnglishMiniEngine {
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel" style="display:grid;grid-template-columns:1fr 1.1fr;gap:18px;align-items:center;">
         <div>
-          <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;margin-bottom:10px;">TAP OR DRAG FRUIT TO ADD TO PLATE:</div>
+          <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;margin-bottom:10px;">点击水果加入右侧果盘：</div>
           <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
             ${q.availableFruits
               .map(
@@ -548,11 +623,11 @@ export class EnglishMiniEngine {
 
         <!-- Big Porcelain Fruit Plate -->
         <div class="drop-bin" id="fruit-plate-target" style="border-radius:50%;min-height:240px;max-width:320px;margin:0 auto;width:100%;background:radial-gradient(circle,#fffef8 55%,#dce7f5 100%);border:6px solid #ffd54f;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;">
-          <div style="font-size:0.78rem;font-weight:900;color:#10254a;margin-bottom:8px;">🍽️ GRANDMA'S FRUIT PLATE (Tap fruit to remove)</div>
+          <div style="font-size:0.78rem;font-weight:900;color:#10254a;margin-bottom:8px;">🍽️ 奶奶的水果拼盘（点水果可拿走）</div>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
             ${
               plateItems.length === 0
-                ? '<span style="color:#607d8b;font-weight:700;font-size:0.86rem;">Plate is empty</span>'
+                ? '<span style="color:#607d8b;font-weight:700;font-size:0.86rem;">果盘还是空的</span>'
                 : plateItems
                     .map(
                       (f) =>
@@ -572,6 +647,9 @@ export class EnglishMiniEngine {
         this.plateCounts[f] = (this.plateCounts[f] || 0) + 1;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        const targetTotal = Object.values(q.order || {}).reduce((a, b) => a + b, 0);
+        const curTotal = Object.values(this.plateCounts).reduce((a, b) => a + b, 0);
+        this.scheduleAutoCheck(curTotal >= targetTotal, 850);
       });
     });
 
@@ -581,38 +659,83 @@ export class EnglishMiniEngine {
         if (this.plateCounts[f] > 0) this.plateCounts[f] -= 1;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(false);
       });
     });
   }
 
+  /**
+   * 11寸平板双模式拖拽（悬浮跟手浮影 + 点选卡片再点目标舱放置）
+   */
   bindPointerDrop(rootEl, cardSel, binSel, onDrop) {
-    const cards = rootEl.querySelectorAll(cardSel);
+    const cards = Array.from(rootEl.querySelectorAll(cardSel));
     const bins = Array.from(rootEl.querySelectorAll(binSel));
     const binAttr = binSel.replace(/^\[|\]$/g, '');
     const cardAttr = cardSel.replace(/^\[|\]$/g, '');
+    let selectedId = null;
+
+    const syncSelected = () => {
+      cards.forEach((c) => c.classList.toggle('selected-card', c.getAttribute(cardAttr) === selectedId));
+      bins.forEach((b) => b.classList.toggle('tap-ready', Boolean(selectedId)));
+    };
+
+    bins.forEach((bin) => {
+      bin.addEventListener('click', (e) => {
+        if (!selectedId) return;
+        if (e.target.closest(cardSel)) return;
+        const itemId = selectedId;
+        selectedId = null;
+        syncSelected();
+        onDrop(itemId, bin.getAttribute(binAttr));
+      });
+    });
 
     cards.forEach((card) => {
+      let pointerActive = false;
       let dragging = false;
       let sx = 0;
       let sy = 0;
       let ox = 0;
       let oy = 0;
+      let ghost = null;
+
+      const clearGhost = () => {
+        if (ghost) {
+          ghost.remove();
+          ghost = null;
+        }
+      };
 
       card.addEventListener('pointerdown', (e) => {
+        if (isLikelyPalmTouch(e)) return;
         e.preventDefault();
-        dragging = true;
+        pointerActive = true;
+        dragging = false;
         card.setPointerCapture(e.pointerId);
         const r = card.getBoundingClientRect();
         sx = e.clientX;
         sy = e.clientY;
         ox = r.left + r.width / 2;
         oy = r.top + r.height / 2;
-        card.classList.add('dragging');
       });
 
       card.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        card.style.transform = `translate(${e.clientX - sx}px, ${e.clientY - sy}px) scale(1.06)`;
+        if (!pointerActive) return;
+        if (!dragging && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) {
+          dragging = true;
+          selectedId = null;
+          syncSelected();
+          card.classList.add('dragging');
+          ghost = card.cloneNode(true);
+          ghost.classList.remove('dragging', 'selected-card');
+          ghost.classList.add('drag-ghost-floating');
+          ghost.style.width = `${card.offsetWidth}px`;
+          ghost.style.height = `${card.offsetHeight}px`;
+          document.body.appendChild(ghost);
+        }
+        if (!dragging || !ghost) return;
+        ghost.style.left = `${e.clientX}px`;
+        ghost.style.top = `${e.clientY}px`;
         this.fx.emitStylusPoint(e.clientX, e.clientY, ox, oy);
         bins.forEach((b) => {
           const r = b.getBoundingClientRect();
@@ -621,12 +744,23 @@ export class EnglishMiniEngine {
       });
 
       const finish = (e) => {
-        if (!dragging) return;
+        if (!pointerActive) return;
+        pointerActive = false;
+        const wasDragging = dragging;
         dragging = false;
         card.classList.remove('dragging');
-        card.style.transform = '';
+        clearGhost();
         this.fx.clearTractorBeam();
         bins.forEach((b) => b.classList.remove('hover-target'));
+
+        if (!wasDragging) {
+          const cid = card.getAttribute(cardAttr);
+          selectedId = selectedId === cid ? null : cid;
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          syncSelected();
+          return;
+        }
+
         const hit = bins.find((b) => {
           const r = b.getBoundingClientRect();
           return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -643,37 +777,37 @@ export class EnglishMiniEngine {
 
   validate() {
     const q = this.quest;
-    if (!q) return { ok: false, message: 'No quest loaded.' };
+    if (!q) return { ok: false, message: '暂无题目。' };
 
     if (q.type === 'pair_match') {
       const allMatched = q.pairs.every((p) => this.matchedPairs[p.id] === p.id);
-      if (allMatched) return { ok: true, message: '⚡ Signal Links Connected!' };
+      if (allMatched) return { ok: true, message: '⚡ 英文配对连线全对！' };
       return {
         ok: false,
         wrongAnswer: 'Mismatched pairs',
-        message: 'Some links are missing or mismatched — listen again and check each pair!'
+        message: '还有配对没连上或连错啦，再听一遍语音检查每组搭配！'
       };
     }
 
     if (q.type === 'ise_en') {
-      const pass = this.getSettings().passScore || 75;
+      const pass = this.getSettings().passScore || 70;
       if (this.iseResult && this.iseResult.totalScore >= pass) {
-        return { ok: true, message: `⚡ Great English Voice! Score ${this.iseResult.totalScore}/100!` };
+        return { ok: true, message: `⚡ 英语口语太棒了！得分 ${this.iseResult.totalScore}/100！` };
       }
       return {
         ok: false,
         wrongAnswer: 'Speech below pass score',
-        message: `Tap "🎙️ SPEAK INTO MIC" and score ${pass}+ pts!`
+        message: `请点击“🎙️ 点击开口读英语”朗读并达到 ${pass} 分以上！`
       };
     }
 
     if (q.type === 'bin_sort' || q.type === 'room_place') {
       const allPlaced = q.items.every((it) => this.placements[it.id] === it.target);
-      if (allPlaced) return { ok: true, message: '⚡ Every Item Placed Perfectly!' };
+      if (allPlaced) return { ok: true, message: '⚡ 所有英文卡片放置完全正确！' };
       return {
         ok: false,
         wrongAnswer: `Placed ${Object.keys(this.placements).length}/${q.items.length}`,
-        message: 'Drag all remaining cards into their right spots first!'
+        message: '请先把剩余的卡片都拖进正确的位置！'
       };
     }
 
@@ -681,27 +815,27 @@ export class EnglishMiniEngine {
       const ok =
         this.orderedIds.length === q.correctOrder.length &&
         q.correctOrder.every((id, i) => this.orderedIds[i] === id);
-      if (ok) return { ok: true, message: '⚡ Morning Checklist Complete!' };
-      return { ok: false, wrongAnswer: this.orderedIds.join(','), message: 'Listen again to the order with "and then"!' };
+      if (ok) return { ok: true, message: '⚡ 晨间英语顺序全部排对！' };
+      return { ok: false, wrongAnswer: this.orderedIds.join(','), message: '再听一遍语音，注意 "and then" 的先后顺序哦！' };
     }
 
     if (q.type === 'choice_en') {
-      if (this.choiceValue === q.answer) return { ok: true, message: '⚡ Signal Clear & Correct!' };
-      return { ok: false, wrongAnswer: this.choiceValue || 'none', message: 'Listen to the sentence clue and try again!' };
+      if (this.choiceValue === q.answer) return { ok: true, message: '⚡ 英语问答完全正确！' };
+      return { ok: false, wrongAnswer: this.choiceValue || 'none', message: '再听一遍英文提示，检查句子里的关键词！' };
     }
 
     if (q.type === 'fruit_plate') {
       const allFruits = q.availableFruits;
       const exact = allFruits.every((f) => (this.plateCounts[f] || 0) === (q.order[f] || 0));
-      if (exact) return { ok: true, message: '⚡ Yummy Fruit Plate Ready for Grandma!' };
+      if (exact) return { ok: true, message: '⚡ 美味的水果拼盘订单完成！' };
       return {
         ok: false,
         wrongAnswer: JSON.stringify(this.plateCounts),
-        message: 'Check the exact quantity of each fruit in the order!'
+        message: '请核对一下每种水果的数量是否和英文订单一致哦！'
       };
     }
 
-    return { ok: false, message: 'Try again!' };
+    return { ok: false, message: '再试一次吧！' };
   }
 
   // ==========================================================================
@@ -736,9 +870,9 @@ export class EnglishMiniEngine {
         const unplaced = item.listenDrag.items.filter((x) => !dragPlaced[x.id]);
         body.innerHTML = `
           <div class="quest-card-panel">
-            <span class="zone-pill">CHECK 1 OF 2 · LISTENING DRAG</span>
-            <div class="quest-headline" style="margin-top:6px;">${item.listenDrag.prompt}</div>
-            <p style="color:#80d8ff;font-size:0.9rem;">“${item.listenDrag.ttsText}”</p>
+            <span class="zone-pill">第 1 关 / 共 2 关 · 听英语拖卡片</span>
+            <div class="quest-headline" style="margin-top:6px;">听英文语音，把卡片拖进对应位置：</div>
+            <p style="color:#80d8ff;font-size:0.94rem;">“${item.listenDrag.ttsText}”</p>
           </div>
           <div style="display:flex;gap:12px;margin:12px 0;flex-wrap:wrap;">
             ${unplaced
@@ -790,15 +924,15 @@ export class EnglishMiniEngine {
         const passScore = this.getSettings().passScore || 75;
         body.innerHTML = `
           <div class="quest-card-panel" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;">
-            <span class="zone-pill gold">CHECK 2 OF 2 · VOICE LAUNCH CODE</span>
-            <div class="quest-headline">${item.speech.prompt}</div>
+            <span class="zone-pill gold">第 2 关 / 共 2 关 · 英语语音起飞口令</span>
+            <div class="quest-headline">大声读出下方英文句子解锁火箭起飞：</div>
             <div style="font-size:1.7rem;font-weight:900;color:#18ffff;padding:12px 24px;border-radius:14px;background:rgba(24,255,255,0.12);border:2px solid #18ffff;">
               “${item.speech.iseText}”
             </div>
             <button type="button" id="btn-tk-speak" class="tool-btn primary-fire-btn" style="min-width:220px;">
-              🎙️ SPEAK TO LAUNCH!
+              🎙️ 点击开口读英语！
             </button>
-            <div id="tk-ise-msg" style="font-weight:800;color:#ffd54f;">Pass Score: ${passScore} / 100</div>
+            <div id="tk-ise-msg" style="font-weight:800;color:#ffd54f;">过关分数线：${passScore} / 100 分</div>
           </div>
         `;
 
@@ -813,8 +947,9 @@ export class EnglishMiniEngine {
             });
             return;
           }
+          stopVoice();
           recRunning = true;
-          speakBtn.textContent = '⏹ STOP & LAUNCH';
+          speakBtn.textContent = '⏹ 停止并评分';
           this.iseRecorder.startEvaluation({
             text: item.speech.iseText,
             lang: 'en',
@@ -825,16 +960,16 @@ export class EnglishMiniEngine {
             },
             onResult: (res) => {
               recRunning = false;
-              speakBtn.textContent = '🎙️ SPEAK TO LAUNCH!';
+              speakBtn.textContent = '🎙️ 点击开口读英语！';
               if (res.totalScore >= passScore) {
-                if (msgEl) msgEl.textContent = `🚀 Score ${res.totalScore}! Launching Rocket Girl!`;
+                if (msgEl) msgEl.textContent = `🚀 得分 ${res.totalScore} 分！火箭女孩准备起飞！`;
                 playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
                 window.setTimeout(() => {
                   modal.classList.add('hidden');
                   onUnlocked();
                 }, 420);
               } else {
-                if (msgEl) msgEl.textContent = `Score ${res.totalScore} (< ${passScore}). ${item.speech.local_hint}`;
+                if (msgEl) msgEl.textContent = `得分 ${res.totalScore} 分（需达 ${passScore} 分）。${item.speech.local_hint}`;
                 playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
               }
             }

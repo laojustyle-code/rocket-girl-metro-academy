@@ -1,0 +1,439 @@
+// ============================================================================
+// analytics-manager.js — 家长端全维度学情记录、标准答案提取与掌握度分析中心
+// - 实时记录每题作答次数、错题历史、单题专注耗时、是否触发提示/揭晓答案
+// - 覆盖全站 100% 题型的标准答案与解题讲解提取（用于连错5次讲解 & 家长端查阅）
+// - 多维度分析：三科掌握率、7关热力进度、薄弱项/耗时项诊断、每日学习时长
+// ============================================================================
+
+export const ANALYTICS_STORAGE_KEY = 'rg_metro_academy_analytics_v1';
+
+export function loadAnalytics() {
+  try {
+    const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
+    if (!raw) return { quests: {}, dailyTime: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      quests: parsed.quests && typeof parsed.quests === 'object' ? parsed.quests : {},
+      dailyTime: parsed.dailyTime && typeof parsed.dailyTime === 'object' ? parsed.dailyTime : {}
+    };
+  } catch (_err) {
+    return { quests: {}, dailyTime: {} };
+  }
+}
+
+export function saveAnalytics(data) {
+  try {
+    window.localStorage.setItem(ANALYTICS_STORAGE_KEY, JSON.stringify(data));
+  } catch (_err) {
+    // 忽略存储限额异常
+  }
+  return data;
+}
+
+export function resetAnalytics() {
+  const empty = { quests: {}, dailyTime: {} };
+  saveAnalytics(empty);
+  return empty;
+}
+
+export function getTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function formatDuration(totalSec) {
+  const s = Math.max(0, Math.round(totalSec || 0));
+  if (s < 60) return `${s}秒`;
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  if (mins < 60) return rem > 0 ? `${mins}分${rem}秒` : `${mins}分钟`;
+  const hrs = Math.floor(mins / 60);
+  const remMin = mins % 60;
+  return `${hrs}小时${remMin}分`;
+}
+
+/**
+ * 记录一次做题交互（答错、答对、触发提示、揭晓答案均记录）
+ */
+export function recordQuestEvent(analytics, payload) {
+  const {
+    stage,
+    quest,
+    eventType, // 'wrong' | 'solve' | 'hint' | 'reveal'
+    wrongAnswer = '',
+    durationSec = 0
+  } = payload;
+
+  if (!quest || !quest.id) return analytics;
+  const qid = quest.id;
+  const nowIso = new Date().toISOString();
+  const today = getTodayKey();
+  const safeSec = Math.max(0, Math.min(600, Math.round(durationSec || 0)));
+
+  if (!analytics.quests[qid]) {
+    analytics.quests[qid] = {
+      questId: qid,
+      stageId: stage ? stage.id : '',
+      stageTag: stage ? stage.shortTag : '',
+      stageTitle: stage ? stage.title : '',
+      subject: quest._subject || 'math',
+      engine: quest._engine || '',
+      questType: quest.type || quest._engine || '',
+      title: quest.title || quest.char || qid,
+      attempts: 0,
+      wrongCount: 0,
+      solved: false,
+      firstTrySolved: false,
+      usedHint: false,
+      revealedAnswer: false,
+      totalTimeSec: 0,
+      lastDurationSec: 0,
+      wrongHistory: [],
+      lastAttemptAt: nowIso,
+      solvedAt: null
+    };
+  }
+
+  const rec = analytics.quests[qid];
+  rec.lastAttemptAt = nowIso;
+  if (stage) {
+    rec.stageId = stage.id;
+    rec.stageTag = stage.shortTag;
+    rec.stageTitle = stage.title;
+  }
+
+  if (safeSec > 0) {
+    rec.totalTimeSec = (rec.totalTimeSec || 0) + safeSec;
+    rec.lastDurationSec = safeSec;
+    analytics.dailyTime[today] = (analytics.dailyTime[today] || 0) + safeSec;
+  }
+
+  if (eventType === 'wrong') {
+    rec.attempts += 1;
+    rec.wrongCount += 1;
+    if (wrongAnswer) {
+      rec.wrongHistory = (rec.wrongHistory || []).slice(-7);
+      rec.wrongHistory.push({ answer: String(wrongAnswer).slice(0, 80), ts: nowIso });
+    }
+  } else if (eventType === 'hint') {
+    rec.usedHint = true;
+  } else if (eventType === 'reveal') {
+    rec.revealedAnswer = true;
+  } else if (eventType === 'solve') {
+    rec.attempts += 1;
+    if (!rec.solved && rec.wrongCount === 0 && !rec.usedHint && !rec.revealedAnswer) {
+      rec.firstTrySolved = true;
+    }
+    rec.solved = true;
+    rec.solvedAt = nowIso;
+  }
+
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+/**
+ * 为全站所有 19 种题型生成清晰可读的标准答案与解析（供家长查阅 + 连错 5 次教学讲解）
+ */
+export function formatStandardAnswer(quest) {
+  if (!quest) return { shortAnswer: '暂无标准答案', explanation: '' };
+  const q = quest;
+  const hint = q.local_hint ? q.local_hint.replace(/^[A-Za-z0-9\s!.,'?-]+(?=\s*[\u4e00-\u9fff])/, '').trim() : '';
+
+  if (q._engine === 'drag_tree' || q.stage4) {
+    const s4List = (q.stage4?.rows || []).map((r) => `${r.labelCn || r.labelEn}=${r.expected}`).join('；');
+    return {
+      shortAnswer: s4List ? `正字统计结果：${s4List}` : '按各步统一标准分类完成',
+      explanation: `先按【${q.stage1?.criterionName || '第一标准'}】与【${q.stage2?.criterionName || '第二标准'}】分别整理，再完成两层分类树与正字统计。`
+    };
+  }
+
+  switch (q.type) {
+    case 'matrix_fill': {
+      const cells = (q.blanks || [])
+        .map((b) => `${q.rows[b.r]}×${q.cols[b.c]}=${b.answer}`)
+        .join('，');
+      return { shortAnswer: cells, explanation: hint || '横行数字与竖列数字相乘即为对应格子答案。' };
+    }
+    case 'magic_square': {
+      const cells = (q.blanks || [])
+        .map((b) => `第${b.r + 1}行第${b.c + 1}列填 ${b.answer}`)
+        .join('，');
+      return { shortAnswer: cells, explanation: `每行、每列、对角线 3 数之和都等于 ${q.magicSum}。` };
+    }
+    case 'chant_equations':
+      return {
+        shortAnswer: `${q.factorA}×${q.factorB}=${q.product} 与 ${q.factorB}×${q.factorA}=${q.product}`,
+        explanation: `根据口诀“${q.chant}”，交换两个因数的位置写出两道不同的乘法算式。`
+      };
+    case 'dot_array': {
+      const opt = (q.options || []).find((o) => o.id === q.answerChoice);
+      return {
+        shortAnswer: `算式选【${opt ? opt.label : q.answerChoice}】，总数 = ${q.answerNumber}`,
+        explanation: hint || '先数清每行几个、有几整行，再看有没有多出或缺少的点。'
+      };
+    }
+    case 'calc_pad':
+      return {
+        shortAnswer: `${q.answer}`,
+        explanation: hint || q.note || ''
+      };
+    case 'segment_diagram':
+      return {
+        shortAnswer: `第 1 步 = ${q.step1Answer}，最终答案 = ${q.answer}`,
+        explanation: hint || '先对照线段图算出中间量，再算最终问题。'
+      };
+    case 'convert_compare':
+      return {
+        shortAnswer: `第 1 步换算 = ${q.subAnswer}，第 2 步比较选【${q.operatorAnswer}】`,
+        explanation: `${q.leftText} ${q.operatorAnswer} ${q.rightText}（先统一成相同单位再比大小）。`
+      };
+    case 'dual_pay':
+      return {
+        shortAnswer: `付法 A 与付法 B 都正好凑出 ${q.priceDisplay}，且钱币组合不同`,
+        explanation: `可将 1 张大面额纸币拆成几张小面额纸币/硬币，例如 1元 = 2个5角 = 10个1角。`
+      };
+    case 'enough_change':
+      return {
+        shortAnswer: `总价 ${q.totalAnswer}，${q.enoughAnswer === 'yes' ? '钱够' : '钱不够'}，找零/差额 = ${q.diffAnswer}`,
+        explanation: hint || '先求商品总价，再和钱包里的钱比较并求差。'
+      };
+    case 'route_trace': {
+      const cells = (q._sourceData?.mapGrid || []).flat();
+      const mapName = new Map(cells.map((c) => [c.id, c.nameCn]));
+      const pathText = (q.expectedPath || []).map((id) => mapName.get(id) || id).join(' → ');
+      return {
+        shortAnswer: `路线：${pathText}`,
+        explanation: '平面图方向规则：上北下南、左西右东，按顺序点击沿途每一格。'
+      };
+    }
+    case 'facing_compass': {
+      const opt = (q.options || []).find((o) => o.id === q.answer);
+      return {
+        shortAnswer: opt ? opt.label : q.answer,
+        explanation: hint || '面向北方时左西右东，转身时顺时针右转、逆时针左转。'
+      };
+    }
+    case 'hanzi_write':
+      return {
+        shortAnswer: `汉字“${q.char}”（${q.pinyin} · ${q.word}，部首：${q.radical}）`,
+        explanation: q.tip || '注意按正确笔顺在田字格内居中书写。'
+      };
+    case 'ise_poem':
+      return {
+        shortAnswer: `完整背诵《${q.title}》：${(q.lines || []).join(' ')}`,
+        explanation: (q.highlights || []).map((h) => `${h.char}(${h.pinyin})：${h.note}`).join('；')
+      };
+    case 'story_picture': {
+      const elem = (q.elementOptions || []).find((o) => o.id === q.elementAnswer);
+      return {
+        shortAnswer: `核心四要素：${elem ? elem.text : q.elementAnswer}`,
+        explanation: `示范故事：${q.sampleStory || ''}`
+      };
+    }
+    case 'order_cards': {
+      const cardMap = new Map((q.cards || []).map((c) => [c.id, c.text]));
+      const seq = (q.correctOrder || []).map((id, i) => `${i + 1}. ${cardMap.get(id) || id}`).join(' → ');
+      return { shortAnswer: seq, explanation: hint || '按事情发展或查字典先后顺序排列。' };
+    }
+    case 'splice_sentence': {
+      const blockMap = new Map((q.blocks || []).map((b) => [b.id, b.text]));
+      const first = (q.correctOrders && q.correctOrders[0]) || [];
+      return {
+        shortAnswer: first.map((id) => blockMap.get(id) || id).join(''),
+        explanation: hint || '按关联词搭配拼成通顺完整的句子。'
+      };
+    }
+    case 'choice_card': {
+      const opt = (q.options || []).find((o) => o.id === q.answer);
+      return {
+        shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : ''}`,
+        explanation: hint || ''
+      };
+    }
+    case 'choice_en': {
+      const opt = (q.options || []).find((o) => o.id === q.answer);
+      return {
+        shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : ''}`,
+        explanation: hint || q.ttsText || ''
+      };
+    }
+    case 'pair_match': {
+      const pairs = (q.pairs || []).map((p) => `${p.left} ↔ ${p.right}`).join('；');
+      return { shortAnswer: pairs, explanation: hint || '' };
+    }
+    case 'ise_en':
+      return {
+        shortAnswer: `标准英文朗读：“${q.displaySentence || q.iseText}”`,
+        explanation: '听清连读与重音，自信大声朗读即可。'
+      };
+    case 'bin_sort':
+    case 'room_place': {
+      const binName = new Map(((q.bins || q.zones) || []).map((b) => [b.id, b.label]));
+      const pairs = (q.items || []).map((it) => `${it.label} → ${binName.get(it.target) || it.target}`).join('；');
+      return { shortAnswer: pairs, explanation: hint || '' };
+    }
+    case 'order_en': {
+      const cardMap = new Map((q.cards || []).map((c) => [c.id, c.label]));
+      const seq = (q.correctOrder || []).map((id, i) => `${i + 1}. ${cardMap.get(id) || id}`).join(' → ');
+      return { shortAnswer: seq, explanation: hint || '' };
+    }
+    case 'fruit_plate': {
+      const orderText = Object.entries(q.order || {})
+        .filter(([, cnt]) => cnt > 0)
+        .map(([f, cnt]) => `${f} ×${cnt}`)
+        .join('，');
+      return { shortAnswer: `果盘清单：${orderText}`, explanation: q.ttsText || '' };
+    }
+    default:
+      return { shortAnswer: String(q.answer ?? '见题干说明'), explanation: hint };
+  }
+}
+
+/**
+ * 综合计算多维度学情分析报告（三科掌握度、耗时、薄弱项、家长行动建议）
+ */
+export function computeLearningReport(analytics, progress, stages, allQuestCatalog) {
+  const completedSet = new Set();
+  Object.values((progress && progress.completedQuests) || {}).forEach((arr) => {
+    (arr || []).forEach((id) => completedSet.add(id));
+  });
+
+  const qRecords = (analytics && analytics.quests) || {};
+  const todayKey = getTodayKey();
+  const todayTimeSec = (analytics?.dailyTime && analytics.dailyTime[todayKey]) || 0;
+  const totalTimeSec = Object.values(analytics?.dailyTime || {}).reduce((a, b) => a + b, 0);
+
+  const subjStats = {
+    math: { label: '数学', total: 0, solved: 0, attempted: 0, firstTry: 0, wrongSum: 0, timeSec: 0, hintCnt: 0, revealCnt: 0 },
+    cn: { label: '语文', total: 0, solved: 0, attempted: 0, firstTry: 0, wrongSum: 0, timeSec: 0, hintCnt: 0, revealCnt: 0 },
+    en: { label: '英语', total: 0, solved: 0, attempted: 0, firstTry: 0, wrongSum: 0, timeSec: 0, hintCnt: 0, revealCnt: 0 }
+  };
+
+  const weakQuests = [];
+  const strongQuests = [];
+  let totalSolved = 0;
+  let totalAttempted = 0;
+  let totalFirstTry = 0;
+  let totalWrong = 0;
+  let totalHints = 0;
+  let totalReveals = 0;
+
+  for (const item of allQuestCatalog) {
+    const subj = subjStats[item.subject] || subjStats.math;
+    subj.total += 1;
+
+    const rec = qRecords[item.quest.id];
+    const isSolved = completedSet.has(item.quest.id) || Boolean(rec && rec.solved);
+    if (isSolved) {
+      subj.solved += 1;
+      totalSolved += 1;
+    }
+
+    if (rec && (rec.attempts > 0 || rec.totalTimeSec > 0 || isSolved)) {
+      subj.attempted += 1;
+      totalAttempted += 1;
+      subj.wrongSum += rec.wrongCount || 0;
+      totalWrong += rec.wrongCount || 0;
+      subj.timeSec += rec.totalTimeSec || 0;
+      if (rec.usedHint) {
+        subj.hintCnt += 1;
+        totalHints += 1;
+      }
+      if (rec.revealedAnswer) {
+        subj.revealCnt += 1;
+        totalReveals += 1;
+      }
+      if (rec.firstTrySolved) {
+        subj.firstTry += 1;
+        totalFirstTry += 1;
+      }
+
+      if (rec.wrongCount >= 2 || rec.usedHint || rec.revealedAnswer || (rec.totalTimeSec || 0) >= 90) {
+        weakQuests.push({
+          ...item,
+          rec,
+          severity: (rec.revealedAnswer ? 10 : 0) + (rec.usedHint ? 4 : 0) + (rec.wrongCount || 0) * 2 + ((rec.totalTimeSec || 0) >= 90 ? 2 : 0)
+        });
+      } else if (rec.firstTrySolved && (rec.totalTimeSec || 0) <= 45) {
+        strongQuests.push({ ...item, rec });
+      }
+    }
+  }
+
+  weakQuests.sort((a, b) => b.severity - a.severity);
+
+  const firstTryRate = totalAttempted > 0 ? Math.round((totalFirstTry / totalAttempted) * 100) : 0;
+  const avgSecPerQuest = totalAttempted > 0 ? Math.round(totalTimeSec / totalAttempted) : 0;
+
+  // 各关掌握进度
+  const stageSummaries = stages.map((st) => {
+    const doneArr = (progress?.completedQuests && progress.completedQuests[st.id]) || [];
+    const total = st.items.length;
+    const pct = Math.min(100, Math.round((doneArr.length / Math.max(1, total)) * 100));
+    let stageTime = 0;
+    let stageWrongs = 0;
+    st.items.forEach((it) => {
+      const r = qRecords[it.id];
+      if (r) {
+        stageTime += r.totalTimeSec || 0;
+        stageWrongs += r.wrongCount || 0;
+      }
+    });
+    return {
+      id: st.id,
+      shortTag: st.shortTag,
+      title: st.title,
+      done: doneArr.length,
+      total,
+      pct,
+      timeSec: stageTime,
+      wrongs: stageWrongs
+    };
+  });
+
+  // 自动生成本地学情诊断建议
+  const adviceLines = [];
+  if (totalAttempted === 0) {
+    adviceLines.push('孩子还没有开始作答记录，建议先开放第 1 关（或按学校当前进度开放对应单元），陪孩子体验 5–10 分钟后再查看掌握报告！');
+  } else {
+    if (firstTryRate >= 85) {
+      adviceLines.push(`整体掌握非常扎实（一次答对率 ${firstTryRate}%），可以适当重点挑战带有「🔥 思维进阶」标签的数学压轴题和英语课外拓展词。`);
+    } else if (firstTryRate >= 65) {
+      adviceLines.push(`整体稳步推进（一次答对率 ${firstTryRate}%），建议结合下方薄弱题列表，陪孩子复盘触发过提示或连错的题目。`);
+    } else {
+      adviceLines.push(`近期遇到的挑战题较多（一次答对率 ${firstTryRate}%），建议放慢节奏、一次只开放 1 个单元，让孩子先练透基础再冲刺进阶。`);
+    }
+    if (subjStats.cn.attempted > 0 && subjStats.cn.solved < subjStats.cn.total * 0.4) {
+      adviceLines.push('语文板块建议多鼓励孩子点开每关开头的【看图讲故事】和【口头表达】，用“时间+地点+人物+好词”大声说满 3 句话。');
+    }
+    if (totalReveals > 0) {
+      adviceLines.push(`共有 ${totalReveals} 道题触发了“连错 5 次直接揭晓答案”，建议周末在「逐题明细」中筛选错题让孩子重新口述一遍思路。`);
+    }
+    if (avgSecPerQuest > 75) {
+      adviceLines.push(`单题平均耗时约 ${formatDuration(avgSecPerQuest)}，部分计算或看图题思考时间偏长，可引导孩子打开“✏️ 竖式草稿纸”画图辅助。`);
+    }
+  }
+
+  return {
+    totalCatalog: allQuestCatalog.length,
+    totalSolved,
+    totalAttempted,
+    totalFirstTry,
+    firstTryRate,
+    totalWrong,
+    totalHints,
+    totalReveals,
+    totalTimeSec,
+    todayTimeSec,
+    avgSecPerQuest,
+    subjStats,
+    stageSummaries,
+    weakQuests: weakQuests.slice(0, 12),
+    strongQuests: strongQuests.slice(0, 8),
+    adviceLines
+  };
+}

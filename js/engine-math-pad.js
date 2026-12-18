@@ -7,13 +7,15 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx } from './asset-manager.js';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v11';
 
 export class MathPadEngine {
-  constructor({ stageEl, fx, getSettings }) {
+  constructor({ stageEl, fx, getSettings, onAutoSolve, onAutoMistake }) {
     this.stageEl = stageEl;
     this.fx = fx;
     this.getSettings = getSettings;
+    this.onAutoSolve = onAutoSolve;
+    this.onAutoMistake = onAutoMistake;
 
     this.quest = null;
     this.zoneData = null;
@@ -25,8 +27,19 @@ export class MathPadEngine {
     this.trayA = [];
     this.trayB = [];
     this.routeSteps = [];
+    this.autoCheckTimer = null;
+    this.solvedTriggered = false;
+    this.overwriteFocusedOnNextDigit = false;
 
     this.initScratchpad();
+  }
+
+  destroy() {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    this.solvedTriggered = false;
   }
 
   initScratchpad() {
@@ -50,6 +63,7 @@ export class MathPadEngine {
     window.addEventListener('resize', syncSize);
 
     this.scratchCanvas.addEventListener('pointerdown', (e) => {
+      if (isLikelyPalmTouch(e)) return;
       e.preventDefault();
       syncSize();
       this.scratchCanvas.setPointerCapture(e.pointerId);
@@ -60,15 +74,16 @@ export class MathPadEngine {
     });
 
     this.scratchCanvas.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
+      if (!drawing || isLikelyPalmTouch(e)) return;
       const r = this.scratchCanvas.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
       if (this.scratchMode === 'eraser') {
-        ctx.clearRect(x - 16, y - 16, 32, 32);
+        ctx.clearRect(x - 18, y - 18, 36, 36);
       } else {
         ctx.strokeStyle = '#ffea00';
-        ctx.lineWidth = 3.4;
+        const pressure = e.pointerType === 'pen' && e.pressure > 0 ? Math.max(0.55, Math.min(1.6, e.pressure * 1.4)) : 1;
+        ctx.lineWidth = 3.2 * pressure;
         ctx.lineCap = 'round';
         ctx.lineTo(x, y);
         ctx.stroke();
@@ -127,6 +142,7 @@ export class MathPadEngine {
   }
 
   loadQuest(quest, zoneData = null) {
+    this.destroy();
     this.quest = quest;
     this.zoneData = zoneData;
     this.slots = {};
@@ -137,9 +153,11 @@ export class MathPadEngine {
     this.trayA = [];
     this.trayB = [];
     this.routeSteps = [];
+    this.solvedTriggered = false;
+    this.overwriteFocusedOnNextDigit = false;
 
     // Initialize default focus slot per quest type
-    if (quest.type === 'matrix_fill' && quest.blanks.length > 0) {
+    if ((quest.type === 'matrix_fill' || quest.type === 'magic_square') && quest.blanks.length > 0) {
       this.focusedSlot = `cell_${quest.blanks[0].r}_${quest.blanks[0].c}`;
     } else if (quest.type === 'chant_equations') {
       this.focusedSlot = 'eq1_a';
@@ -190,6 +208,9 @@ export class MathPadEngine {
       case 'facing_compass':
         this.renderFacingCompass(q);
         break;
+      case 'magic_square':
+        this.renderMagicSquare(q);
+        break;
       default:
         this.stageEl.innerHTML = `<div class="quest-card-panel">Unsupported math quest: ${q.type}</div>`;
     }
@@ -202,7 +223,7 @@ export class MathPadEngine {
           .map((n) => `<button type="button" class="num-key-btn" data-num="${n}">${n}</button>`)
           .join('')}
         <button type="button" class="num-key-btn" data-num="DEL" style="min-width:70px;background:#5c1d31;">⌫</button>
-        ${slotOrder.length > 1 ? '<button type="button" class="num-key-btn" data-num="NEXT" style="min-width:96px;background:#0277bd;font-size:0.9rem;">NEXT ▶</button>' : ''}
+        ${slotOrder.length > 1 ? '<button type="button" class="num-key-btn" data-num="NEXT" style="min-width:96px;background:#0277bd;font-size:0.9rem;">下一格 ▶</button>' : ''}
       </div>
     `;
   }
@@ -210,7 +231,9 @@ export class MathPadEngine {
   bindSlotsAndKeypad(slotOrder = []) {
     this.stageEl.querySelectorAll('[data-slot]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.focusedSlot = btn.getAttribute('data-slot');
+        const nextSlot = btn.getAttribute('data-slot');
+        this.focusedSlot = nextSlot;
+        this.overwriteFocusedOnNextDigit = Boolean(this.slots[nextSlot]);
         this.render();
       });
     });
@@ -221,20 +244,146 @@ export class MathPadEngine {
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         if (key === 'NEXT' && slotOrder.length > 1) {
           const idx = slotOrder.indexOf(this.focusedSlot);
-          this.focusedSlot = slotOrder[(idx + 1) % slotOrder.length];
+          const nextSlot = slotOrder[(idx + 1) % slotOrder.length];
+          this.focusedSlot = nextSlot;
+          this.overwriteFocusedOnNextDigit = Boolean(this.slots[nextSlot]);
           this.render();
           return;
         }
         if (!this.focusedSlot) return;
         const cur = this.slots[this.focusedSlot] || '';
         if (key === 'DEL') {
+          this.overwriteFocusedOnNextDigit = false;
           this.slots[this.focusedSlot] = cur.slice(0, -1);
-        } else if (cur.length < 3) {
-          this.slots[this.focusedSlot] = cur === '0' ? key : cur + key;
+          if (this.autoCheckTimer) {
+            clearTimeout(this.autoCheckTimer);
+            this.autoCheckTimer = null;
+          }
+        } else {
+          // 点选已有数字的格子后再按数字，直接覆写新答案，避免误拼成 3 位数
+          const base = this.overwriteFocusedOnNextDigit ? '' : cur;
+          this.overwriteFocusedOnNextDigit = false;
+          if (base.length < 3) {
+            const nextVal = base === '0' ? key : base + key;
+            this.slots[this.focusedSlot] = nextVal;
+            // 如果该空格位数已达到预期答案位数，自动跳到下一个尚未填满的空格
+            if (slotOrder.length > 1) {
+              const expLen = this.getExpectedSlotLength(this.focusedSlot);
+              if (expLen > 0 && nextVal.length >= expLen) {
+                const nextEmpty = slotOrder.find(
+                  (sid) => sid !== this.focusedSlot && !(this.slots[sid] && this.slots[sid].length >= this.getExpectedSlotLength(sid))
+                );
+                if (nextEmpty) {
+                  this.focusedSlot = nextEmpty;
+                  this.overwriteFocusedOnNextDigit = Boolean(this.slots[nextEmpty]);
+                }
+              }
+            }
+          }
         }
         this.render();
+        // 即使按 DEL 删改，只要删完后全对也要立刻触发自动发射激光；仅跳过删改中的错题提醒
+        this.scheduleAutoEvaluate(false, key === 'DEL');
       });
     });
+  }
+
+  getExpectedSlotLength(slotId) {
+    const q = this.quest;
+    if (!q) return 1;
+    if (q.type === 'matrix_fill' || q.type === 'magic_square') {
+      const b = q.blanks.find((x) => `cell_${x.r}_${x.c}` === slotId);
+      return b ? String(b.answer).length : 1;
+    }
+    if (q.type === 'chant_equations') {
+      if (slotId.endsWith('_p')) return String(q.product).length;
+      return 1;
+    }
+    if (q.type === 'dot_array') return String(q.answerNumber).length;
+    if (q.type === 'calc_pad') return String(q.answer).length;
+    if (q.type === 'segment_diagram') {
+      return slotId === 'step1' ? String(q.step1Answer).length : String(q.answer).length;
+    }
+    if (q.type === 'convert_compare') return String(q.subAnswer).length;
+    if (q.type === 'enough_change') {
+      return slotId === 'total' ? String(q.totalAnswer).length : String(q.diffAnswer).length;
+    }
+    return 1;
+  }
+
+  isReadyForMistakeCheck() {
+    const q = this.quest;
+    if (!q) return false;
+    const slotDone = (sid) => (this.slots[sid] || '').length >= this.getExpectedSlotLength(sid);
+
+    if (q.type === 'matrix_fill' || q.type === 'magic_square') {
+      return q.blanks.every((b) => slotDone(`cell_${b.r}_${b.c}`));
+    }
+    if (q.type === 'chant_equations') {
+      return ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'].every(slotDone);
+    }
+    if (q.type === 'dot_array') {
+      return Boolean(this.choiceValue) && slotDone('ans');
+    }
+    if (q.type === 'calc_pad') {
+      return slotDone('ans');
+    }
+    if (q.type === 'segment_diagram') {
+      return slotDone('step1') && slotDone('ans');
+    }
+    if (q.type === 'convert_compare') {
+      return slotDone('sub') && Boolean(this.operatorValue);
+    }
+    if (q.type === 'dual_pay') {
+      const sumA = this.trayA.reduce((a, b) => a + b, 0);
+      const sumB = this.trayB.reduce((a, b) => a + b, 0);
+      return sumA >= q.targetJiao && sumB >= q.targetJiao;
+    }
+    if (q.type === 'enough_change') {
+      return slotDone('total') && Boolean(this.choiceValue) && slotDone('diff');
+    }
+    if (q.type === 'route_trace') {
+      return this.routeSteps.length >= q.expectedPath.length;
+    }
+    if (q.type === 'facing_compass') {
+      return Boolean(this.choiceValue);
+    }
+    return false;
+  }
+
+  scheduleAutoEvaluate(isInstantChoice = false, skipMistake = false) {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    if (!this.quest || this.solvedTriggered) return;
+
+    const res = this.validate();
+    if (res.ok) {
+      this.solvedTriggered = true;
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.onAutoSolve) {
+          const accepted = this.onAutoSolve(res);
+          if (accepted === false) {
+            this.solvedTriggered = false;
+          }
+        }
+      }, 260);
+      return;
+    }
+
+    if (!skipMistake && this.isReadyForMistakeCheck()) {
+      const delay = isInstantChoice ? 360 : 850;
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.solvedTriggered) return;
+        const latest = this.validate();
+        if (!latest.ok && this.isReadyForMistakeCheck() && this.onAutoMistake) {
+          this.onAutoMistake(latest);
+        }
+      }, delay);
+    }
   }
 
   slotHtml(id) {
@@ -252,8 +401,8 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">乘法矩阵填数</div>
+        <div class="quest-prompt-cn" style="font-size:0.94rem;color:#c2d6f8;">算出横行与竖列数字相乘的积，填进蓝色空格里！</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;">
@@ -287,7 +436,7 @@ export class MathPadEngine {
         </table>
 
         <div>
-          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">TAP BLANK CELL & ENTER PRODUCT:</div>
+          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">点选空格，用数字键盘输入乘积：</div>
           ${this.renderKeypadHtml(slotOrder)}
         </div>
       </div>
@@ -299,8 +448,8 @@ export class MathPadEngine {
     const order = ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">一句乘法口诀，写出两道乘法算式</div>
+        <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">根据下面的口诀，交换两个因数的位置，填入两条不同的乘法算式！</div>
         <div style="margin-top:8px;display:inline-block;padding:10px 22px;border-radius:14px;background:rgba(255,213,79,0.2);border:2px solid #ffd54f;font-size:1.45rem;font-weight:900;color:#ffd54f;">
           口诀：${q.chant}
         </div>
@@ -340,8 +489,7 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">点阵图看图列式</div>
         <div class="quest-prompt-cn">${q.questionText}</div>
       </div>
 
@@ -351,7 +499,7 @@ export class MathPadEngine {
         </svg>
 
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;">1. Pick the Matching Expression:</div>
+          <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;">1. 选择对应的算式：</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${q.options
               .map(
@@ -361,7 +509,7 @@ export class MathPadEngine {
               .join('')}
           </div>
           <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
-            <span style="font-weight:800;">2. Total Energy Cores =</span>
+            <span style="font-weight:800;">2. 能量球总数 =</span>
             ${this.slotHtml('ans')}
           </div>
           ${this.renderKeypadHtml(['ans'])}
@@ -374,6 +522,7 @@ export class MathPadEngine {
         this.choiceValue = btn.getAttribute('data-opt');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(false);
       });
     });
     this.bindSlotsAndKeypad(['ans']);
@@ -382,16 +531,24 @@ export class MathPadEngine {
   renderCalcPad(q) {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <span class="zone-pill gold">${q.category}</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="zone-pill gold">${q.category}</span>
+          ${q.challenge ? '<span class="challenge-pill">🔥 思维进阶挑战</span>' : ''}
+        </div>
         <div class="quest-headline" style="margin-top:6px;">${q.title}</div>
-        <div class="quest-prompt-en">${q.note}</div>
+        ${
+          q.storyPrompt
+            ? `<div class="quest-prompt-cn" style="margin-top:6px;padding:10px 14px;border-radius:12px;background:rgba(255,213,79,0.12);border:1.5px solid rgba(255,213,79,0.45);font-size:1.08rem;line-height:1.5;color:#fffde7;">${q.storyPrompt}</div>`
+            : ''
+        }
+        <div class="quest-prompt-en" style="margin-top:6px;">${q.note}</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:18px;">
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-          <span style="font-size:2.1rem;font-weight:900;letter-spacing:0.04em;color:#ffffff;">${q.expression}</span>
+          <span style="font-size:${q.storyPrompt ? '1.65rem' : '2.1rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
           ${this.slotHtml('ans')}
-          <button type="button" id="btn-inline-scratch" class="tool-btn scratch-btn">✏️ OPEN VERTICAL SCRATCHPAD</button>
+          <button type="button" id="btn-inline-scratch" class="tool-btn scratch-btn">✏️ 打开竖式草稿纸</button>
         </div>
         ${this.renderKeypadHtml(['ans'])}
       </div>
@@ -459,8 +616,7 @@ export class MathPadEngine {
     const order = ['step1', 'ans'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">线段图两步应用题</div>
         <div class="quest-prompt-cn">${q.storyCn}</div>
       </div>
 
@@ -486,19 +642,19 @@ export class MathPadEngine {
   renderConvertCompare(q) {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn} · ${q.contextEn}</div>
+        <div class="quest-headline">${q.title.replace(/^Price Scanner \d+:\s*/, '价格扫描：')}</div>
+        <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">先统一单位（1元 = 10角，1角 = 10分），再选择 &gt;、&lt; 或 = 比大小！</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:16px;">
         <div style="display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:800;">
-          <span class="zone-pill">STEP 1 换算统一单位</span>
+          <span class="zone-pill">第 1 步 · 统一单位</span>
           <span>${q.subQuestion.replace('( ? )', '')}</span>
           ${this.slotHtml('sub')}
         </div>
 
         <div style="display:flex;align-items:center;gap:16px;font-size:1.65rem;font-weight:900;">
-          <span class="zone-pill gold">STEP 2 比较大小</span>
+          <span class="zone-pill gold">第 2 步 · 比较大小</span>
           <span>${q.leftText}</span>
           <span style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:56px;border-radius:12px;border:2.5px solid #ffd54f;background:#081329;color:#ffea00;">
             ${this.operatorValue || '○'}
@@ -524,6 +680,7 @@ export class MathPadEngine {
         this.operatorValue = btn.getAttribute('data-op');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(false);
       });
     });
     this.bindSlotsAndKeypad(['sub']);
@@ -545,14 +702,14 @@ export class MathPadEngine {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
         <div>
-          <div class="quest-headline">${q.title}</div>
-          <div class="quest-prompt-en">${q.promptEn}</div>
+          <div class="quest-headline">两种不同付钱方案</div>
+          <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">请用两种<strong>不同</strong>的纸币/硬币组合，正好凑出商品价格！</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:14px;background:rgba(255,213,79,0.18);border:2px solid #ffd54f;">
           <div style="width:44px;height:44px;">${renderItemSvg(q.itemSvg)}</div>
           <div>
             <div style="font-size:0.8rem;color:#fff;font-weight:800;">${q.itemName}</div>
-            <strong style="font-size:1.3rem;color:#ffea00;">Price: ${q.priceDisplay}</strong>
+            <strong style="font-size:1.3rem;color:#ffea00;">售价：${q.priceDisplay}</strong>
           </div>
         </div>
       </div>
@@ -560,7 +717,7 @@ export class MathPadEngine {
       <!-- RMB Currency Dispenser -->
       <div class="quest-card-panel">
         <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;margin-bottom:8px;">
-          TAP BILL / COIN TO ADD TO ACTIVE TRAY (${this.activeTray === 'A' ? 'PLAN A' : 'PLAN B'}):
+          点击下方纸币/硬币，放入当前选中的付款盘（当前：${this.activeTray === 'A' ? '付法 A' : '付法 B'}）：
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           ${q.availableDenoms
@@ -584,17 +741,17 @@ export class MathPadEngine {
             return `
               <div class="drop-bin" data-select-tray="${trayKey}" style="border-style:solid;border-color:${active ? '#ffd54f' : 'rgba(128,216,255,0.38)'};cursor:pointer;">
                 <div class="drop-bin-header">
-                  <span>💳 PAYMENT PLAN ${trayKey} (付法 ${trayKey})</span>
-                  <span class="zone-pill ${sum === q.targetJiao ? 'gold' : ''}">Current: ${this.formatJiao(sum)}</span>
+                  <span>💳 付法 ${trayKey}</span>
+                  <span class="zone-pill ${sum === q.targetJiao ? 'gold' : ''}">当前：${this.formatJiao(sum)}</span>
                 </div>
                 <div class="drop-bin-items" style="min-height:84px;">
                   ${
                     list.length === 0
-                      ? '<span style="font-size:0.82rem;color:#90a4ae;">Tap here to select tray, then tap bills/coins above (tap placed currency to remove).</span>'
+                      ? '<span style="font-size:0.82rem;color:#90a4ae;">点击这里选中付款盘，再点上方纸币/硬币加入（点已放的钱币可拿走）。</span>'
                       : list
                           .map(
                             (d, idx) =>
-                              `<button type="button" data-remove-tray="${trayKey}" data-remove-idx="${idx}" style="background:none;border:none;cursor:pointer;padding:2px;" title="Tap to remove">${renderCurrencySvg(d)}</button>`
+                              `<button type="button" data-remove-tray="${trayKey}" data-remove-idx="${idx}" style="background:none;border:none;cursor:pointer;padding:2px;" title="点击拿走">${renderCurrencySvg(d)}</button>`
                           )
                           .join('')
                   }
@@ -617,10 +774,19 @@ export class MathPadEngine {
     this.stageEl.querySelectorAll('[data-add-denom]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const d = parseInt(btn.getAttribute('data-add-denom'), 10);
-        if (this.activeTray === 'A') this.trayA.push(d);
-        else this.trayB.push(d);
+        if (this.activeTray === 'A') {
+          this.trayA.push(d);
+          // 付法 A 正好凑满目标价且付法 B 仍为空时，自动切换焦点至付法 B
+          const sumA = this.trayA.reduce((a, b) => a + b, 0);
+          if (sumA === q.targetJiao && this.trayB.length === 0) {
+            this.activeTray = 'B';
+          }
+        } else {
+          this.trayB.push(d);
+        }
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(false);
       });
     });
 
@@ -633,6 +799,7 @@ export class MathPadEngine {
         else this.trayB.splice(idx, 1);
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(false, true);
       });
     });
   }
@@ -641,8 +808,8 @@ export class MathPadEngine {
     const order = ['total', 'diff'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">购物结账与找零</div>
+        <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">算出商品总价，判断带的钱够不够，再算出找零或还差多少！</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;">
           ${q.items
             .map(
@@ -667,8 +834,8 @@ export class MathPadEngine {
 
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:800;">
           <span>2. 带的钱够不够？</span>
-          <button type="button" class="tool-btn ${this.choiceValue === 'yes' ? 'primary-fire-btn' : ''}" data-enough="yes">✅ ENOUGH (够)</button>
-          <button type="button" class="tool-btn ${this.choiceValue === 'no' ? 'primary-fire-btn' : ''}" data-enough="no">❌ NOT ENOUGH (不够)</button>
+          <button type="button" class="tool-btn ${this.choiceValue === 'yes' ? 'primary-fire-btn' : ''}" data-enough="yes">✅ 够</button>
+          <button type="button" class="tool-btn ${this.choiceValue === 'no' ? 'primary-fire-btn' : ''}" data-enough="no">❌ 不够</button>
         </div>
 
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:800;">
@@ -685,6 +852,7 @@ export class MathPadEngine {
         this.choiceValue = btn.getAttribute('data-enough');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(false);
       });
     });
     this.bindSlotsAndKeypad(order);
@@ -698,8 +866,7 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">东南西北飞行路线追踪</div>
         <div class="quest-prompt-cn">${q.promptCn}</div>
       </div>
 
@@ -718,8 +885,8 @@ export class MathPadEngine {
               return `
                 <button type="button" class="compass-cell-btn" data-cell-id="${cell.id}"
                   style="min-height:94px;padding:8px;border-radius:14px;background:rgba(12,26,54,0.9);border:${activeBorder};color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;">
-                  ${isStart ? '<span class="zone-pill" style="background:#ff2e55;color:#fff;border:none;">🚀 START</span>' : ''}
-                  ${stepIdx >= 0 ? `<span class="zone-pill gold">STEP ${stepIdx + 1}</span>` : ''}
+                  ${isStart ? '<span class="zone-pill" style="background:#ff2e55;color:#fff;border:none;">🚀 起点</span>' : ''}
+                  ${stepIdx >= 0 ? `<span class="zone-pill gold">第 ${stepIdx + 1} 步</span>` : ''}
                   <div style="width:34px;height:34px;">${renderItemSvg(cell.icon, cell.color)}</div>
                   <strong style="font-size:0.84rem;">${cell.nameCn}</strong>
                   <span style="font-size:0.72rem;color:#b7ccf2;">${cell.nameEn}</span>
@@ -741,9 +908,9 @@ export class MathPadEngine {
             <text x="128" y="74" text-anchor="middle" fill="#b7ccf2" font-size="12" font-weight="800">东E</text>
           </svg>
           <div style="font-size:0.8rem;color:#80d8ff;text-align:center;">
-            Steps Chosen: <strong>${this.routeSteps.length} / ${q.expectedPath.length}</strong>
+            已选步数：<strong>${this.routeSteps.length} / ${q.expectedPath.length}</strong>
           </div>
-          <button type="button" id="btn-undo-step" class="tool-btn" style="width:100%;">↩ UNDO STEP</button>
+          <button type="button" id="btn-undo-step" class="tool-btn" style="width:100%;">↩ 撤销一步</button>
         </div>
       </div>
     `;
@@ -755,6 +922,7 @@ export class MathPadEngine {
         this.routeSteps.push(cid);
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(true);
       });
     });
 
@@ -763,6 +931,7 @@ export class MathPadEngine {
       undoBtn.addEventListener('click', () => {
         this.routeSteps.pop();
         this.render();
+        this.scheduleAutoEvaluate(false, true);
       });
     }
   }
@@ -773,8 +942,7 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">面向方向左右判断</div>
         <div class="quest-prompt-cn">${q.scenarioCn}</div>
       </div>
 
@@ -791,7 +959,7 @@ export class MathPadEngine {
               <circle cx="0" cy="6" r="10" fill="#18ffff"/>
             </g>
           </svg>
-          <span style="font-size:0.78rem;color:#80d8ff;font-weight:800;">Red Arrow = Facing Direction</span>
+          <span style="font-size:0.78rem;color:#80d8ff;font-weight:800;">红色箭头 = 当前面向方向</span>
         </div>
 
         <div class="choice-list">
@@ -813,8 +981,51 @@ export class MathPadEngine {
         this.choiceValue = btn.getAttribute('data-facing-opt');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoEvaluate(true);
       });
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // UNIT 6 数学广场：三阶幻方九宫格互动填数
+  // --------------------------------------------------------------------------
+  renderMagicSquare(q) {
+    const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
+    const slotOrder = q.blanks.map((b) => `cell_${b.r}_${b.c}`);
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div class="quest-headline">${q.title}</div>
+          <span class="zone-pill gold">每行 · 每列 · 对角线之和 = ${q.magicSum}</span>
+        </div>
+        <div class="quest-prompt-cn" style="font-size:0.95rem;margin-top:4px;">${q.promptCn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center;">
+        <div style="display:grid;grid-template-columns:repeat(3, 82px);gap:10px;padding:12px;border-radius:16px;background:rgba(8,17,36,0.85);border:2px solid #ffd54f;">
+          ${q.grid
+            .map((row, rIdx) =>
+              row
+                .map((val, cIdx) => {
+                  const key = `${rIdx}_${cIdx}`;
+                  if (blankMap.has(key)) {
+                    return `<div style="width:82px;height:74px;display:flex;align-items:center;justify-content:center;">${this.slotHtml(`cell_${rIdx}_${cIdx}`)}</div>`;
+                  }
+                  return `<div style="width:82px;height:74px;border-radius:12px;background:linear-gradient(160deg,#1d3d73,#12274d);border:1.5px solid rgba(128,216,255,0.45);display:flex;align-items:center;justify-content:center;font-size:1.55rem;font-weight:900;color:#b9f6ca;">${val}</div>`;
+                })
+                .join('')
+            )
+            .join('')}
+        </div>
+
+        <div>
+          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">点选九宫格空格，用数字键盘填入答案：</div>
+          ${this.renderKeypadHtml(slotOrder)}
+        </div>
+      </div>
+    `;
+    this.bindSlotsAndKeypad(slotOrder);
   }
 
   // --------------------------------------------------------------------------
@@ -822,7 +1033,7 @@ export class MathPadEngine {
   // --------------------------------------------------------------------------
   validate() {
     const q = this.quest;
-    if (!q) return { ok: false, message: 'No quest loaded.' };
+    if (!q) return { ok: false, message: '暂无题目。' };
 
     if (q.type === 'matrix_fill') {
       for (const b of q.blanks) {
@@ -831,11 +1042,11 @@ export class MathPadEngine {
           return {
             ok: false,
             wrongAnswer: `${q.rows[b.r]}×${q.cols[b.c]}=${this.slots[`cell_${b.r}_${b.c}`] || '?'}`,
-            message: `Check cell (${q.rows[b.r]} × ${q.cols[b.c]}) again!`
+            message: `请再检查一下（${q.rows[b.r]} × ${q.cols[b.c]}）的乘积！`
           };
         }
       }
-      return { ok: true, message: '⚡ Reactor Matrix Restored! Every product is exact!' };
+      return { ok: true, message: '⚡ 乘法能量矩阵修复成功！每一个积都完全正确！' };
     }
 
     if (q.type === 'chant_equations') {
@@ -851,36 +1062,36 @@ export class MathPadEngine {
       const distinct = a1 !== a2;
 
       if (valid1 && valid2 && distinct) {
-        return { ok: true, message: `⚡ Twin Turbines Online! ${q.chant} → ${a1}×${b1}=${p1} & ${a2}×${b2}=${p2}!` };
+        return { ok: true, message: `⚡ 双引擎启动！${q.chant} → ${a1}×${b1}=${p1} 与 ${a2}×${b2}=${p2}！` };
       }
       return {
         ok: false,
         wrongAnswer: `${a1 || '?'}×${b1 || '?'}=${p1 || '?'} and ${a2 || '?'}×${b2 || '?'}=${p2 || '?'}`,
-        message: 'Make sure BOTH equations match the chant AND swap the two factors!'
+        message: '两条算式都要符合这句口诀，而且两个因数要交换位置哦！'
       };
     }
 
     if (q.type === 'dot_array') {
       const num = parseInt(this.slots.ans, 10);
       if (this.choiceValue === q.answerChoice && num === q.answerNumber) {
-        return { ok: true, message: '⚡ Energy Array Decoded!' };
+        return { ok: true, message: '⚡ 能量阵列破解成功！' };
       }
       return {
         ok: false,
         wrongAnswer: `choice=${this.choiceValue || '?'}, total=${this.slots.ans || '?'}`,
-        message: 'Check both your chosen expression and the total number of cores!'
+        message: '请同时检查选中的算式和计算出的总数！'
       };
     }
 
     if (q.type === 'calc_pad') {
       const num = parseInt(this.slots.ans, 10);
       if (num === q.answer) {
-        return { ok: true, message: `⚡ Direct Hit! ${q.expression} ${q.answer}` };
+        return { ok: true, message: `⚡ 精准命中！${q.expression} ${q.answer}` };
       }
       return {
         ok: false,
         wrongAnswer: `${q.expression} ${this.slots.ans || '?'}`,
-        message: 'Not quite! Open the Laser Scratchpad to check your vertical steps!'
+        message: '还差一点点！可以打开“激光草稿纸”列竖式算一算哦！'
       };
     }
 
@@ -888,24 +1099,24 @@ export class MathPadEngine {
       const s1 = parseInt(this.slots.step1, 10);
       const ans = parseInt(this.slots.ans, 10);
       if (s1 === q.step1Answer && ans === q.answer) {
-        return { ok: true, message: '⚡ Two-Step Line-Segment Problem Solved!' };
+        return { ok: true, message: '⚡ 两步线段图应用题完美解决！' };
       }
       return {
         ok: false,
         wrongAnswer: `step1=${this.slots.step1 || '?'}, final=${this.slots.ans || '?'}`,
-        message: 'Check Step 1 and Step 2 carefully against the SVG segment bars!'
+        message: '对照线段图再仔细检查一下第 1 步和第 2 步的得数！'
       };
     }
 
     if (q.type === 'convert_compare') {
       const sub = parseInt(this.slots.sub, 10);
       if (sub === q.subAnswer && this.operatorValue === q.operatorAnswer) {
-        return { ok: true, message: `⚡ Unit Conversion & Comparison Exact! (${q.leftText} ${q.operatorAnswer} ${q.rightText})` };
+        return { ok: true, message: `⚡ 单位换算与大小比较全对！（${q.leftText} ${q.operatorAnswer} ${q.rightText}）` };
       }
       return {
         ok: false,
         wrongAnswer: `converted=${this.slots.sub || '?'}, op=${this.operatorValue || '?'}`,
-        message: 'Convert to the same unit in Step 1 first, then compare > , < , or = !'
+        message: '先在第 1 步把单位换算统一，再在第 2 步选择 >、< 或 = 哦！'
       };
     }
 
@@ -918,30 +1129,30 @@ export class MathPadEngine {
       if (sumA !== q.targetJiao || sumB !== q.targetJiao) {
         return {
           ok: false,
-          wrongAnswer: `PlanA=${this.formatJiao(sumA)}, PlanB=${this.formatJiao(sumB)}`,
-          message: `Both Plan A (${this.formatJiao(sumA)}) and Plan B (${this.formatJiao(sumB)}) must equal ${q.priceDisplay}!`
+          wrongAnswer: `付法A=${this.formatJiao(sumA)}, 付法B=${this.formatJiao(sumB)}`,
+          message: `付法 A（当前 ${this.formatJiao(sumA)}）和付法 B（当前 ${this.formatJiao(sumB)}）都要正好等于 ${q.priceDisplay} 哦！`
         };
       }
       if (sigA === sigB) {
         return {
           ok: false,
-          wrongAnswer: 'Plan A and Plan B used identical bills/coins',
-          message: 'Plan A and Plan B have the exact same combination — use a DIFFERENT bill/coin mix for Plan B!'
+          wrongAnswer: '付法 A 和付法 B 组合相同',
+          message: '付法 A 和付法 B 用了完全一样的钱币组合，请换一种不同的付法给方案 B！'
         };
       }
-      return { ok: true, message: `⚡ Awesome Enumeration! Two different exact ways to pay ${q.priceDisplay}!` };
+      return { ok: true, message: `⚡ 太厉害了！成功找出两种不同的 ${q.priceDisplay} 付钱方式！` };
     }
 
     if (q.type === 'enough_change') {
       const tot = parseInt(this.slots.total, 10);
       const diff = parseInt(this.slots.diff, 10);
       if (tot === q.totalAnswer && this.choiceValue === q.enoughAnswer && diff === q.diffAnswer) {
-        return { ok: true, message: '⚡ Smart Shopper! Total, Enough Check & Change All Correct!' };
+        return { ok: true, message: '⚡ 购物小达人！总价、够不够和找零全对！' };
       }
       return {
         ok: false,
         wrongAnswer: `total=${this.slots.total || '?'}, enough=${this.choiceValue || '?'}, diff=${this.slots.diff || '?'}`,
-        message: 'Check all 3 steps: 1) Total price, 2) Enough or Not, and 3) Change / Shortfall!'
+        message: '请逐项检查：1) 一共多少钱，2) 够不够，3) 找零或还差多少钱！'
       };
     }
 
@@ -950,26 +1161,40 @@ export class MathPadEngine {
         this.routeSteps.length === q.expectedPath.length &&
         q.expectedPath.every((id, idx) => this.routeSteps[idx] === id);
       if (same) {
-        return { ok: true, message: '⚡ Villain Intercepted! Exact N/S/E/W Flight Route!' };
+        return { ok: true, message: '⚡ 成功拦截反派！东南西北飞行路线完全正确！' };
       }
       return {
         ok: false,
         wrongAnswer: `path=${this.routeSteps.join('->') || 'empty'}`,
-        message: 'Check the compass (North UP, South DOWN, West LEFT, East RIGHT) and tap every cell along the path!'
+        message: '记住平面图口诀：上北下南、左西右东，按顺序点击沿途每一格！'
       };
     }
 
     if (q.type === 'facing_compass') {
       if (this.choiceValue === q.answer) {
-        return { ok: true, message: '⚡ Compass Orientation Locked!' };
+        return { ok: true, message: '⚡ 方向罗盘锁定成功！' };
       }
       return {
         ok: false,
         wrongAnswer: `picked=${this.choiceValue || 'none'}`,
-        message: 'Imagine turning your body to face the red arrow, then check your left & right hands!'
+        message: '想象自己面向红色箭头方向站立，再伸出左手和右手确认一下吧！'
       };
     }
 
-    return { ok: false, message: 'Check your answer!' };
+    if (q.type === 'magic_square') {
+      for (const b of q.blanks) {
+        const val = parseInt(this.slots[`cell_${b.r}_${b.c}`], 10);
+        if (val !== b.answer) {
+          return {
+            ok: false,
+            wrongAnswer: `第${b.r + 1}行第${b.c + 1}列=${this.slots[`cell_${b.r}_${b.c}`] || '?'}`,
+            message: `再检查一下第 ${b.r + 1} 行、第 ${b.c + 1} 列的空格，确保每行每列斜线相加都等于 ${q.magicSum}！`
+          };
+        }
+      }
+      return { ok: true, message: `⚡ 幻方封印破解成功！每行每列对角线之和都是 ${q.magicSum}！` };
+    }
+
+    return { ok: false, message: '请检查答案再试一次！' };
   }
 }

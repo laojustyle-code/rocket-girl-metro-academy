@@ -1,0 +1,184 @@
+{
+  "zoneId": "math_u6_u7",
+  "title": "数学广场与期末总复习",
+  "subtitle": "上海二年级上册数学 · 第六单元《数学广场》与第七单元《复习》",
+  "quests": [
+    {
+      "id": "u6_ms_01",
+      "type": "magic_square",
+      "title": "数学广场 · 三阶幻方（入门）",
+      "promptCn": "中国古代“洛书”三阶幻方：每一横行、每一竖列、两条对角线上的 3 个数之和都等于 15，请填出空缺的数字！",
+      "magicSum": 15,
+      "grid": [
+        [4, 9, 2],
+        [3, 5, 7],
+        [8, 1, 6]
+      ],
+      "blanks": [
+        { "r": 0, "c": 1, "answer": 9 },
+        { "r": 2, "c": 2, "answer": 6 }
+      ],
+      "local_hint": "Keep trying! 每行加起来都是 15：第一行 4+()+2=15，第三行 8+1+()=15！"
+    },
+    {
+      "id": "u6_ms_02",
+      "type": "magic_square",
+      "title": "数学广场 · 三阶幻方（进阶）",
+      "promptCn": "能量幻方解密：每一横行、竖列与两条对角线上的 3 个数之和都等于 18，填出 3 个神秘数字！",
+      "magicSum": 18,
+      "grid": [
+        [5, 10, 3],
+        [4, 6, 8],
+        [9, 2, 7]
+      ],
+      "blanks": [
+        { "r": 0, "c": 0, "answer": 5 },
+        { "r": 1, "c": 1, "answer": 6 },
+        { "r": 2, "c": 1, "answer": 2 }
+      ],
+      "local_hint": "Think smart! 第一行 ()+10+3=18；第二行 4+()+8=18；第三行 9+()+7=18！"
+    },
+    {
+      "id": "u6_pat_01",
+      "type": "calc_pad",
+      "category": "数学广场 · 找规律",
+      "title": "等差数列找规律",
+      "note": "观察相邻两个数每次增加了多少，写出括号里的下一个数！",
+      "expression": "3, 7, 11, 15, ( ? ) =",
+      "answer": 19,
+      "local_hint": "Check the gap! 3到7加4，7到11加4，11到15加4，15再加4是多少？"
+    },
+    {
+      "id": "u6_pat_02",
+      "type": "calc_pad",
+      "category": "数学广场 · 找规律",
+      "title": "递增差数列找规律",
+      "note": "先算出相邻两数的差（+2, +3, +4, +5...），再推理下一个数！",
+      "expression": "2, 4, 7, 11, 16, ( ? ) =",
+      "answer": 22,
+      "local_hint": "Look closely! 每次加的数依次变大：+2、+3、+4、+5，下一步应该给 16 加 6！"
+    },
+    {
+      "id": "u6_dot_01",
+      "type": "dot_array",
+      "title": "数学广场 · 点图与数（正方形数 1）",
+      "questionText": "观察这个 4 行、每行 4 个点的正方形点图（平方数），选择正确算式并算出总点数：",
+      "groups": 4,
+      "perGroup": 4,
+      "extra": 0,
+      "options": [
+        { "id": "a", "label": "4 × 4" },
+        { "id": "b", "label": "4 + 4" },
+        { "id": "c", "label": "4 × 3" }
+      ],
+      "answerChoice": "a",
+      "answerNumber": 16,
+      "local_hint": "Square number! 4个4相加写作 4×4，用口诀“四四十六”算出点数！"
+    },
+    {
+      "id": "u6_dot_02",
+      "type": "dot_array",
+      "title": "数学广场 · 点图与数（正方形数 2）",
+      "questionText": "正方形点图的点数规律是 1, 4, 9, 16... 请看 5×5 点图，选出算式并填出下一个正方形数：",
+      "groups": 5,
+      "perGroup": 5,
+      "extra": 0,
+      "options": [
+        { "id": "a", "label": "5 × 5" },
+        { "id": "b", "label": "5 + 5" },
+        { "id": "c", "label": "5 × 4" }
+      ],
+      "answerChoice": "a",
+      "answerNumber": 25,
+      "local_hint": "Five by five! 5行每行5个点是 5×5，口诀“五五二十五”！"
+    },
+    {
+      "id": "u7_rev_01",
+      "type": "calc_pad",
+      "category": "期末总复习 · 加减法",
+      "title": "期末冲刺：连续退位连减",
+      "note": "可以点开“竖式草稿纸”一步步算，也可以先把两个减数凑在一起算哦！",
+      "expression": "100 - 36 - 28 =",
+      "answer": 36,
+      "local_hint": "Step by step! 先算 100-36=64，再算 64-28（注意个位4减8不够要退位）！"
+    },
+    {
+      "id": "u7_rev_02",
+      "type": "calc_pad",
+      "category": "期末总复习 · 表内乘法",
+      "title": "期末冲刺：乘减混合运算",
+      "note": "牢记运算顺序：有乘法和减法时，一定要先算乘法，再算减法！",
+      "expression": "8 × 7 - 19 =",
+      "answer": 37,
+      "local_hint": "Multiply first! 先算七八五十六（56），再算 56-19！"
+    },
+    {
+      "id": "u7_rev_03",
+      "type": "matrix_fill",
+      "title": "期末冲刺：6·7·9 高频乘法综合矩阵",
+      "promptEn": "Complete the final multiplication matrix!",
+      "rows": [6, 7, 9],
+      "cols": [4, 7, 8],
+      "blanks": [
+        { "r": 0, "c": 2, "answer": 48 },
+        { "r": 1, "c": 1, "answer": 49 },
+        { "r": 2, "c": 0, "answer": 36 },
+        { "r": 2, "c": 2, "answer": 72 }
+      ],
+      "local_hint": "Final chant check! 六八、七七、四九、八九这四句口诀记牢了吗？"
+    },
+    {
+      "id": "u7_rev_04",
+      "type": "enough_change",
+      "title": "期末冲刺：人民币购物与找零",
+      "promptEn": "Final shopping check!",
+      "items": [
+        { "name": "火箭文具盒", "priceText": "18元", "svg": "box" },
+        { "name": "超英故事书", "priceText": "15元", "svg": "book" }
+      ],
+      "walletText": "钱包里有 50元",
+      "totalLabel": "两件商品一共要多少元？",
+      "totalAnswer": 33,
+      "enoughAnswer": "yes",
+      "diffLabel": "付 50 元，应找回多少元？",
+      "diffAnswer": 17,
+      "local_hint": "Add then subtract! 先算 18+15=33 元，50 元比 33 元多，再算 50-33 找零！"
+    },
+    {
+      "id": "u7_rev_05",
+      "type": "segment_diagram",
+      "title": "期末冲刺：比多求和两步线段图",
+      "promptEn": "Final two-step segment problem!",
+      "storyCn": "火箭女孩收集了 34 颗红星，收集的蓝星比红星多 18 颗。她一共收集了多少颗星星？",
+      "diagram": {
+        "mode": "compare_sum",
+        "barA": { "label": "红星", "valText": "34颗", "widthPct": 52, "color": "#ff5252" },
+        "barB": { "label": "蓝星", "valText": "? 颗", "widthPct": 80, "color": "#29b6f6", "diffText": "比红星多 18 颗" },
+        "totalLabel": "一共 ? 颗"
+      },
+      "step1Label": "第 1 步：蓝星有几颗？",
+      "step1Answer": 52,
+      "step2Label": "第 2 步：红星和蓝星一共几颗？",
+      "answer": 86,
+      "local_hint": "Two steps! 先求蓝星 34+18=52 颗，千万别停，还要把 34+52 加起来求总数！"
+    },
+    {
+      "id": "u7_rev_06",
+      "type": "magic_square",
+      "title": "期末冲刺：终极三阶幻方封印",
+      "promptCn": "最后一道数学封印！每一横行、竖列、对角线上的 3 个数之和都等于 15，解开所有空格！",
+      "magicSum": 15,
+      "grid": [
+        [2, 7, 6],
+        [9, 5, 1],
+        [4, 3, 8]
+      ],
+      "blanks": [
+        { "r": 0, "c": 2, "answer": 6 },
+        { "r": 1, "c": 0, "answer": 9 },
+        { "r": 2, "c": 1, "answer": 3 }
+      ],
+      "local_hint": "Every line = 15! 2+7+()=15，()+5+1=15，4+()+8=15，算完记得横竖斜都验算！"
+    }
+  ]
+}

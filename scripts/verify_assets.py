@@ -45,9 +45,6 @@ def check_references() -> None:
     # 检查 config.js 引用的所有 .webp / .mp4 / .mp3
     cfg_text = (ROOT / "js" / "config.js").read_text(encoding="utf-8")
     for fname in set(re.findall(r"'([a-z0-9_]+\.(?:webp|mp4|mp3))'", cfg_text)):
-        if fname == "mayor_call.webp":
-            # mayor_call 使用 fallbackSvgOnly: true，不发网络请求
-            continue
         if fname.endswith(".webp"):
             p = ASSETS / "img" / fname
         elif fname.endswith(".mp4"):
@@ -59,12 +56,28 @@ def check_references() -> None:
         if not p.exists():
             missing.append(f"config.js -> {p.relative_to(ROOT)}")
 
+    # 检查 curriculum-stages.js 引用的所有简报语音与反派键
+    cs_path = ROOT / "js" / "curriculum-stages.js"
+    if cs_path.exists():
+        cs_text_raw = cs_path.read_text(encoding="utf-8")
+        for ba in set(re.findall(r"briefAudio:\s*'([^']+)'", cs_text_raw)):
+            if not (ASSETS / "audio" / "voice" / ba).exists():
+                missing.append(f"curriculum-stages.js -> assets/audio/voice/{ba}")
+        for va in set(re.findall(r"villainAsset:\s*'([^']+)'", cs_text_raw)):
+            if f"{va}:" not in cfg_text:
+                missing.append(f"curriculum-stages.js -> config.js missing {va}")
+
     # 检查全部 data/*.json 中引用的音频文件
-    for jf in sorted((ROOT / "data").glob("zone*.json")):
+    for jf in sorted((ROOT / "data").glob("*.json")):
         data = json.loads(jf.read_text(encoding="utf-8"))
         ba = data.get("briefAudio")
         if ba and not (ASSETS / "audio" / "voice" / ba).exists():
             missing.append(f"{jf.name} -> assets/audio/voice/{ba}")
+        for q in data.get("quests", []):
+            if q.get("audio") and not (ASSETS / "audio" / "voice" / q["audio"]).exists():
+                missing.append(f"{jf.name} -> assets/audio/voice/{q['audio']}")
+            if q.get("sfx") and not (ASSETS / "audio" / "sfx" / q["sfx"]).exists():
+                missing.append(f"{jf.name} -> assets/audio/sfx/{q['sfx']}")
         for item in data.get("takeoffPool", []):
             for k in ("listenDrag", "speech"):
                 blk = item.get(k) or {}
@@ -85,6 +98,66 @@ def check_references() -> None:
             print(f"  [MISSING] {m}")
         raise SystemExit(1)
     print("  [PASS] 全部配置与题库引用的图片、视频、语音、音效文件 100% 齐全，零缺失！")
+
+    # 校验课堂进度三科编排（curriculum-stages.js）100% 覆盖 122 题，零错配、零遗漏
+    cs_path = ROOT / "js" / "curriculum-stages.js"
+    if cs_path.exists():
+        cs_text = cs_path.read_text(encoding="utf-8")
+        pairs = re.findall(r"src:\s*'([^']+)',\s*id:\s*'([^']+)'", cs_text)
+        all_ids: dict[str, set[str]] = {}
+        for jf in sorted((ROOT / "data").glob("*.json")):
+            data = json.loads(jf.read_text(encoding="utf-8"))
+            src_key = data.get("zoneId") or jf.stem.split("_")[0]
+            items = data.get("missions") or data.get("quests") or [q for m in data.get("modules", []) for q in m.get("quests", [])]
+            all_ids[src_key] = {x["id"] for x in items}
+        mapped = set(pairs)
+        total_orig = sum(len(v) for v in all_ids.values())
+        bad_refs = [(s, i) for s, i in pairs if i not in all_ids.get(s, set())]
+        unmapped = [(s, i) for s, ids in all_ids.items() for i in sorted(ids) if (s, i) not in mapped]
+        print(f"\n=== 课堂三科编排校验 ===")
+        print(f"  全题库总题数: {total_orig} | 已编排数: {len(pairs)} | 去重数: {len(mapped)}")
+        if bad_refs or unmapped or len(pairs) != len(mapped):
+            print(f"  [FAIL] 错误引用: {bad_refs} | 漏排: {unmapped}")
+            raise SystemExit(1)
+        print(f"  [PASS] 全部 {total_orig} 道题 100% 精准映射至数学 1–7 单元主线（每关数+语+英三科），零重复、零漏题！")
+
+    # 校验全部 JS 模块语法与静态导入路径存在性
+    print("\n=== ES Module 语法与导入路径校验 ===")
+    import shutil
+    node_bin = shutil.which("node")
+    js_files = sorted((ROOT / "js").glob("*.js"))
+    for jf in js_files:
+        text = jf.read_text(encoding="utf-8")
+        for imp in re.findall(r"from\s+['\"](\./[^'\"]+)['\"]", text):
+            clean = imp.split("?")[0]
+            target = (jf.parent / clean).resolve()
+            if not target.exists():
+                print(f"  [FAIL] {jf.name} 导入了不存在的模块: {imp}")
+                raise SystemExit(1)
+        if node_bin:
+            chk = subprocess.run(
+                [node_bin, "--input-type=module", "-e", "import fs from 'fs';"],
+                capture_output=True,
+                text=True,
+            )
+            _ = chk
+            # 对 ESM 做 syntax check（使用 node --check）
+            res = subprocess.run([node_bin, "--check", str(jf)], capture_output=True, text=True)
+            if res.returncode != 0:
+                print(f"  [FAIL] JS 语法错误 {jf.name}:\n{res.stderr}")
+                raise SystemExit(1)
+    print(f"  [PASS] 全部 {len(js_files)} 个 JS 模块语法与 import 路径校验通过（node={bool(node_bin)}）！")
+
+    # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
+    ver_tags = set()
+    html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]
+    for p in [*html_pages, *js_files]:
+        for v in re.findall(r"\?v=(v\d+)", p.read_text(encoding="utf-8")):
+            ver_tags.add(v)
+    if len(ver_tags) != 1:
+        print(f"  [FAIL] 发现不统一的防缓存版本号: {sorted(ver_tags)}")
+        raise SystemExit(1)
+    print(f"  [PASS] 全站静态资源与 ES Module 防缓存版本号 100% 统一为 {next(iter(ver_tags))}！")
 
 
 def main() -> None:

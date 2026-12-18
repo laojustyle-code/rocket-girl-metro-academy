@@ -3,8 +3,8 @@
 // Shockwave Sparks & H.264 MP4 Cutscene Director Player
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js';
-import { playSfx } from './asset-manager.js';
+import { ASSET_PATHS } from './config.js?v=v11';
+import { playSfx } from './asset-manager.js?v=v11';
 
 const missingVideoCache = new Set();
 
@@ -97,41 +97,49 @@ export class LaserFxEngine {
    */
   fireDualEyeLaser(heroEl, villainEl, durationMs = 780) {
     return new Promise((resolve) => {
-      const w = window.innerWidth || 1280;
-      const h = window.innerHeight || 800;
+  computeEyeAnchors(heroEl, villainEl) {
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 800;
+    const heroImg = heroEl ? heroEl.querySelector('img') || heroEl : null;
+    const villainImg = villainEl ? villainEl.querySelector('img') || villainEl : null;
 
-      // Locate exact rendered image bounding box for Rocket Girl (2048x2048 square sprite)
-      const heroImg = heroEl ? heroEl.querySelector('img') || heroEl : null;
-      const villainImg = villainEl ? villainEl.querySelector('img') || villainEl : null;
-
-      let leftEye = { x: w * 0.14, y: h * 0.34 };
-      let rightEye = { x: w * 0.17, y: h * 0.335 };
-      if (heroImg) {
-        const r = heroImg.getBoundingClientRect();
-        if (r.width > 20 && r.height > 20) {
-          // object-fit: contain inside square box -> compute actual image draw rect
-          const side = Math.min(r.width, r.height);
-          const ox = r.left + (r.width - side) * 0.5;
-          const oy = r.top + (r.height - side) * 0.5;
-          // Calibrated to rg_idle.webp exact left/right pupil centers
-          leftEye = { x: ox + side * 0.472, y: oy + side * 0.236 };
-          rightEye = { x: ox + side * 0.575, y: oy + side * 0.231 };
-        }
+    let leftEye = { x: w * 0.14, y: h * 0.34 };
+    let rightEye = { x: w * 0.17, y: h * 0.335 };
+    if (heroImg) {
+      const r = heroImg.getBoundingClientRect();
+      if (r.width > 20 && r.height > 20) {
+        const side = Math.min(r.width, r.height);
+        const ox = r.left + (r.width - side) * 0.5;
+        const oy = r.top + (r.height - side) * 0.5;
+        leftEye = { x: ox + side * 0.472, y: oy + side * 0.236 };
+        rightEye = { x: ox + side * 0.575, y: oy + side * 0.231 };
       }
+    }
 
-      let target = { x: w * 0.84, y: h * 0.34 };
-      if (villainImg) {
-        const vr = villainImg.getBoundingClientRect();
-        if (vr.width > 20 && vr.height > 20) {
-          target = {
-            x: vr.left + vr.width * 0.52,
-            y: vr.top + vr.height * 0.42
-          };
-        }
+    let target = { x: w * 0.84, y: h * 0.34 };
+    if (villainImg) {
+      const vr = villainImg.getBoundingClientRect();
+      if (vr.width > 20 && vr.height > 20) {
+        target = {
+          x: vr.left + vr.width * 0.52,
+          y: vr.top + vr.height * 0.42
+        };
       }
+    }
+    return { leftEye, rightEye, target };
+  }
+
+  /**
+   * 翻倍时长电影级双眼热射线激光动画（实时追踪 Roxy 飞行双眼坐标 + 4 波持续冲击波）
+   */
+  fireDualEyeLaser(heroEl, villainEl, durationMs = 1600) {
+    return new Promise((resolve) => {
+      const { leftEye, rightEye, target } = this.computeEyeAnchors(heroEl, villainEl);
 
       const startTs = performance.now();
       this.eyeLaserBeam = {
+        heroEl,
+        villainEl,
         leftEye,
         rightEye,
         target,
@@ -139,16 +147,17 @@ export class LaserFxEngine {
         duration: durationMs
       };
 
-      // Impact shockwaves + molten explosion sparks at impact point
-      this.shockwaves.push({ x: target.x, y: target.y, radius: 12, maxRadius: 135, life: 1.0, color: '#ff2e55' });
-      window.setTimeout(() => {
-        this.shockwaves.push({ x: target.x, y: target.y, radius: 10, maxRadius: 175, life: 1.0, color: '#ffd54f' });
-        this.burstSparks(target.x, target.y, 44);
-      }, 150);
+      const fireImpactWave = (maxR, color, sparkCount) => {
+        const cur = this.computeEyeAnchors(heroEl, villainEl).target;
+        this.shockwaves.push({ x: cur.x, y: cur.y, radius: 12, maxRadius: maxR, life: 1.0, color });
+        if (sparkCount > 0) this.burstSparks(cur.x, cur.y, sparkCount);
+      };
 
-      window.setTimeout(() => {
-        this.burstSparks(target.x, target.y, 34);
-      }, 380);
+      // 4 波渐强冲击波环 + 持续灼热火花雨，完美撑满翻倍激光时长
+      fireImpactWave(145, '#ff2e55', 30);
+      window.setTimeout(() => fireImpactWave(185, '#ffd54f', 42), Math.round(durationMs * 0.16));
+      window.setTimeout(() => fireImpactWave(165, '#ff5252', 36), Math.round(durationMs * 0.45));
+      window.setTimeout(() => fireImpactWave(210, '#18ffff', 48), Math.round(durationMs * 0.74));
 
       window.setTimeout(() => {
         this.eyeLaserBeam = null;
@@ -162,10 +171,18 @@ export class LaserFxEngine {
     const t = Math.min(1, elapsed / beam.duration);
     if (t >= 1) return;
 
-    // Extend rapidly (0 -> 0.14), hold blazing intensity (0.14 -> 0.78), fade cleanly (0.78 -> 1)
-    const reach = Math.min(1, t / 0.14);
-    const alpha = t < 0.78 ? 1 : Math.max(0, 1 - (t - 0.78) / 0.22);
-    const pulse = 1 + Math.sin(now * 0.05) * 0.18;
+    // 每帧动态追踪 Roxy 俯冲/悬浮中的双眼坐标，确保激光严丝合缝
+    if (beam.heroEl || beam.villainEl) {
+      const live = this.computeEyeAnchors(beam.heroEl, beam.villainEl);
+      beam.leftEye = live.leftEye;
+      beam.rightEye = live.rightEye;
+      beam.target = live.target;
+    }
+
+    // 蓄力迅速伸长 (0 -> 0.10)，超长持续炽热轰击 (0.10 -> 0.84)，干净收束 (0.84 -> 1)
+    const reach = Math.min(1, t / 0.1);
+    const alpha = t < 0.84 ? 1 : Math.max(0, 1 - (t - 0.84) / 0.16);
+    const pulse = 1 + Math.sin(now * 0.045) * 0.22;
 
     const eyes = [beam.leftEye, beam.rightEye];
     eyes.forEach((eye, idx) => {

@@ -6,27 +6,81 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, playSfx } from './asset-manager.js';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v11';
+import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v11';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v11';
 
 export class ChineseQuestEngine {
-  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt }) {
+  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
     this.stageEl = stageEl;
     this.fx = fx;
     this.iseRecorder = iseRecorder;
     this.getSettings = getSettings;
     this.onAutoPass = onAutoPass;
     this.onWrongAttempt = onWrongAttempt;
+    this.onAutoMistake = onAutoMistake;
 
     this.quest = null;
     this.selectedChoice = null;
     this.orderedIds = [];
     this.iseScoreResult = null;
     this.isRecording = false;
+    this.voiceAttempts = 0;
+    // 看图说话 & 讲故事状态
+    this.storyElementChoice = null;
+    this.storyPickedWords = [];
+    this.storyRecording = false;
+    this.storyDone = false;
+    this.storyAudioUrl = null;
+    this.storyPraise = '';
+    this.storyStatusText = '';
+    this.autoCheckTimer = null;
+    this.solvedTriggered = false;
   }
 
   destroy() {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    this.solvedTriggered = false;
+    if (this.storyAudioUrl) {
+      try {
+        URL.revokeObjectURL(this.storyAudioUrl);
+      } catch (_e) {}
+      this.storyAudioUrl = null;
+    }
     if (this.iseRecorder) this.iseRecorder.stop();
     this.isRecording = false;
+    this.storyRecording = false;
+  }
+
+  scheduleAutoCheck(readyToCheck = false, mistakeDelay = 420) {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    if (!this.quest || this.solvedTriggered) return;
+    const res = this.validate();
+    if (res.ok) {
+      this.solvedTriggered = true;
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.onAutoPass) {
+          const accepted = this.onAutoPass(res);
+          if (accepted === false) this.solvedTriggered = false;
+        }
+      }, 260);
+      return;
+    }
+    if (readyToCheck) {
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.solvedTriggered) return;
+        const latest = this.validate();
+        if (!latest.ok && this.onAutoMistake) this.onAutoMistake(latest);
+      }, mistakeDelay);
+    }
   }
 
   loadQuest(quest) {
@@ -35,6 +89,13 @@ export class ChineseQuestEngine {
     this.selectedChoice = null;
     this.orderedIds = [];
     this.iseScoreResult = null;
+    this.voiceAttempts = 0;
+    this.storyElementChoice = null;
+    this.storyPickedWords = [];
+    this.storyRecording = false;
+    this.storyDone = false;
+    this.storyPraise = '';
+    this.storyStatusText = '';
     this.render();
   }
 
@@ -43,6 +104,9 @@ export class ChineseQuestEngine {
     switch (this.quest.type) {
       case 'ise_poem':
         this.renderIsePoem(this.quest);
+        break;
+      case 'story_picture':
+        this.renderStoryPicture(this.quest);
         break;
       case 'order_cards':
         this.renderOrderCards(this.quest);
@@ -62,7 +126,7 @@ export class ChineseQuestEngine {
   // 1. Sonic Icebreaker / Poem Recitation (iFlytek Chinese ISE)
   // --------------------------------------------------------------------------
   renderIsePoem(q) {
-    const passScore = this.getSettings().passScore || 75;
+    const passScore = this.getSettings().passScore || 70;
     const highlightMap = new Map((q.highlights || []).map((h) => [h.char, h]));
 
     const formatLine = (line) =>
@@ -81,11 +145,13 @@ export class ChineseQuestEngine {
 
     const res = this.iseScoreResult;
     const passed = res && res.totalScore >= passScore;
+    const showTolerancePass = !passed && this.voiceAttempts >= 2 && res && (res.hasVoiceActivity || res.totalScore >= 40);
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div>
-          <span class="zone-pill gold">ANCIENT EASTERN CODE · 讯飞声波破冰评测</span>
+          <span class="zone-pill gold">东方古诗密码 · 讯飞声波破冰评测（含童声容错）</span>
+          <div style="margin-top:4px;">${getSpeechModeBadgeHtml(this.getSettings())}</div>
           <div class="quest-headline" style="margin-top:4px;">${q.title} <small style="color:#80d8ff;">(${q.author})</small></div>
         </div>
         <div style="display:flex;gap:10px;">
@@ -114,17 +180,39 @@ export class ChineseQuestEngine {
           <div id="poem-ise-status" style="padding:12px 14px;border-radius:12px;background:rgba(18,37,72,0.9);border:1.5px solid #29b6f6;font-weight:800;font-size:0.9rem;color:#80d8ff;">
             ${
               res
-                ? `🎯 评测总分：<strong style="font-size:1.25rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100 (过关线 ${passScore})<br/>
-                   字音准确度：${res.phoneScore} · 流畅度：${res.fluencyScore} · 声波攻击力：⚡${res.sonicAttack} ${res.isMock ? '(Mock)' : ''}`
-                : 'Tap "🎙️ 开始声波背诵" above to unleash your Sonic Beam!'
+                ? `🎯 评测总分：<strong style="font-size:1.25rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100（过关线 ${passScore}）${
+                    res.toleranceBoosted ? ` <span style="color:#ffd54f;">✨ ${res.toleranceNote}</span>` : ''
+                  }<br/>字音准确度：${res.phoneScore} · 流畅度：${res.fluencyScore} · 声波攻击力：⚡${res.sonicAttack} ${res.isMock ? '（模拟评分）' : ''}`
+                : '点击上方“🎙️ 开始声波背诵”大声朗读古诗，击碎冰封（已开启童声容错补偿）！'
             }
           </div>
+
+          ${
+            showTolerancePass
+              ? `<div class="tolerance-pass-banner">
+                  <span>🛡️ 已经认真背诵了 ${this.voiceAttempts} 遍啦！如果麦克风杂音影响打分，可一键放行：</span>
+                  <button type="button" id="btn-poem-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已背诵完整 · 容错破冰</button>
+                </div>`
+              : ''
+          }
         </div>
       </div>
     `;
 
     document.getElementById('btn-poem-model')?.addEventListener('click', () => {
       playVoice(null, q.iseText, 'zh-CN', this.getSettings().sfxEnabled);
+    });
+
+    document.getElementById('btn-poem-tolerance-pass')?.addEventListener('click', () => {
+      this.iseScoreResult = { totalScore: passScore, phoneScore: passScore, fluencyScore: passScore, sonicAttack: Math.round(passScore * 1.2), isMock: false, toleranceBoosted: true };
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      if (this.onAutoPass) {
+        this.onAutoPass({
+          ok: true,
+          isPoemIce: true,
+          message: '🌟 坚持大声背诵容错破冰成功！古诗记忆力越来越棒啦！'
+        });
+      }
     });
 
     document.getElementById('btn-poem-rec')?.addEventListener('click', () => {
@@ -137,6 +225,8 @@ export class ChineseQuestEngine {
         return;
       }
 
+      // 开始录音前自动静音所有范读与提醒语音，避免平板外放串进麦克风
+      stopVoice();
       this.isRecording = true;
       this.render();
       this.iseRecorder.startEvaluation({
@@ -150,16 +240,220 @@ export class ChineseQuestEngine {
         },
         onResult: (result) => {
           this.isRecording = false;
+          this.voiceAttempts += 1;
           this.iseScoreResult = result;
           this.render();
-          const passLine = this.getSettings().passScore || 75;
+          const passLine = this.getSettings().passScore || 70;
           if (result.totalScore >= passLine) {
             playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-            if (this.onAutoPass) this.onAutoPass(result);
+            if (this.onAutoPass) {
+              this.onAutoPass({
+                ...result,
+                isPoemIce: true,
+                message: result.toleranceBoosted
+                  ? `⚡ 声波破冰成功！触发${result.toleranceNote}，得分 ${result.totalScore}/100！`
+                  : `⚡ 声波破冰成功！古诗朗读得分 ${result.totalScore}/100！`
+              });
+            }
           } else {
             playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
             if (this.onWrongAttempt) this.onWrongAttempt(`Speech score ${result.totalScore} < ${passLine}`);
           }
+        }
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 1.5 看图说话 & 讲故事超级小主播（四要素观察 -> 挑好词 -> 开口讲故事）
+  // --------------------------------------------------------------------------
+  renderStoryPicture(q) {
+    const elemOk = this.storyElementChoice === q.elementAnswer;
+    const minWords = q.minWords || 2;
+    const wordsReady = this.storyPickedWords.length >= minWords;
+    const readyToTell = elemOk && wordsReady;
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="zone-pill gold">📖 中文看图说话 · 故事小主播训练</span>
+          <div class="quest-headline" style="margin-top:4px;">${q.title}</div>
+          <div class="quest-prompt-cn" style="font-size:0.9rem;color:#c2d6f8;">${q.promptCn}</div>
+        </div>
+        <button type="button" id="btn-story-sample" class="tool-btn">🔊 听老师示范讲故事</button>
+      </div>
+
+      <div class="quest-card-panel story-pic-layout">
+        <!-- 左侧：高清绘本彩色场景插画 + 故事提示提纲 -->
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="story-illustration-frame">
+            ${renderStoryIllustrationSvg(q.sceneKey)}
+          </div>
+          <div class="story-preview-box">
+            <div style="font-size:0.78rem;color:#ffd54f;font-weight:900;margin-bottom:4px;">✨ 讲故事小提纲（按顺序大声讲出来最棒）：</div>
+            ${(q.storyStarters || []).map((line) => `<div>• ${line}</div>`).join('')}
+            ${
+              this.storyPickedWords.length > 0
+                ? `<div style="margin-top:6px;color:#80d8ff;">🎯 你挑中的好词：<strong>${this.storyPickedWords.join('、')}</strong></div>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <!-- 右侧：三步渐进式看图讲故事脚手架 -->
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <!-- 第 1 步：抓四要素 -->
+          <div class="story-step-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:0.9rem;color:#80d8ff;">${q.elementQuestion}</strong>
+              ${elemOk ? '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">✓ 已找准</span>' : ''}
+            </div>
+            <div class="choice-list" style="gap:7px;">
+              ${q.elementOptions
+                .map(
+                  (opt) => `
+                  <button type="button" class="choice-option-btn ${this.storyElementChoice === opt.id ? 'selected' : ''}" data-story-elem="${opt.id}" style="min-height:50px;padding:8px 12px;font-size:0.88rem;">
+                    <span class="zone-pill ${this.storyElementChoice === opt.id ? 'gold' : ''}">${opt.id.toUpperCase()}</span>
+                    <span>${opt.text}</span>
+                  </button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <!-- 第 2 步：好词加油站 -->
+          <div class="story-step-card" style="opacity:${elemOk ? 1 : 0.65};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:0.9rem;color:#ffd54f;">第 2 步 · 好词加油站（至少点选 ${minWords} 个词放进故事里）：</strong>
+              <span class="zone-pill ${wordsReady ? 'gold' : ''}">${this.storyPickedWords.length} / ${minWords}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${q.wordBank
+                .map((w) => {
+                  const picked = this.storyPickedWords.includes(w);
+                  return `<button type="button" class="story-word-chip ${picked ? 'picked' : ''}" data-story-word="${w}">${picked ? '⭐ ' : '+ '}${w}</button>`;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <!-- 第 3 步：开口讲故事（高容错自由录音 + 回放 + DeepSeek 点评） -->
+          <div class="story-step-card" style="border-color:${readyToTell ? '#ffd54f' : 'rgba(128,216,255,0.28)'};">
+            <strong style="font-size:0.92rem;color:#b9f6ca;">第 3 步 · 🎙️ 看着图画大声讲故事（自由发挥，不怕说错字！）</strong>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn" ${!readyToTell ? 'disabled' : ''}>
+                ${this.storyRecording ? '⏹ 讲完啦 · 提交评星' : '🎙️ 开始大声讲故事'}
+              </button>
+              ${
+                this.storyAudioUrl
+                  ? `<button type="button" id="btn-story-play-mine" class="tool-btn">▶️ 回放我的故事</button>`
+                  : ''
+              }
+              ${
+                readyToTell && !this.storyRecording && !this.storyDone
+                  ? `<button type="button" id="btn-story-quick-done" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已经讲完啦</button>`
+                  : ''
+              }
+            </div>
+            <div id="story-live-status" style="font-size:0.86rem;font-weight:700;color:${this.storyPraise ? '#b9f6ca' : '#80d8ff'};line-height:1.45;">
+              ${
+                this.storyPraise
+                  ? `🏆 ${this.storyPraise}`
+                  : this.storyStatusText ||
+                    (readyToTell
+                      ? '准备就绪！看着左边的绘本和提纲，大胆把故事讲给 Roxy 听吧！'
+                      : '先完成上面第 1 步找线索和第 2 步挑好词，就可以解锁小主播麦克风啦！')
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-story-sample')?.addEventListener('click', () => {
+      playVoice(null, q.sampleStory, 'zh-CN', this.getSettings().sfxEnabled);
+    });
+
+    this.stageEl.querySelectorAll('[data-story-elem]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-story-elem');
+        this.storyElementChoice = val;
+        if (val === q.elementAnswer) {
+          playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        } else {
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          if (this.onWrongAttempt) this.onWrongAttempt(`看图要素选了 ${val}`);
+        }
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-story-word]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-story-word');
+        if (this.storyPickedWords.includes(w)) {
+          this.storyPickedWords = this.storyPickedWords.filter((x) => x !== w);
+        } else {
+          this.storyPickedWords.push(w);
+        }
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+
+    document.getElementById('btn-story-play-mine')?.addEventListener('click', () => {
+      if (this.storyAudioUrl) {
+        const a = new Audio(this.storyAudioUrl);
+        a.play().catch(() => {});
+      }
+    });
+
+    const finalizeStoryPass = async (durationSec = 5, audioUrl = null) => {
+      this.storyRecording = false;
+      this.storyDone = true;
+      if (audioUrl) this.storyAudioUrl = audioUrl;
+      this.storyStatusText = '✨ 正在请语文老师听你的故事并生成表扬...';
+      this.render();
+
+      const chosenElem = q.elementOptions.find((x) => x.id === q.elementAnswer)?.text || '';
+      const praise = await praiseStoryWithDeepSeek({
+        title: q.title,
+        summarySentence: chosenElem,
+        pickedWords: this.storyPickedWords,
+        durationSec,
+        settings: this.getSettings()
+      });
+      this.storyPraise = praise.text;
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      this.render();
+      this.scheduleAutoCheck(false);
+    };
+
+    document.getElementById('btn-story-quick-done')?.addEventListener('click', () => {
+      if (!readyToTell || this.storyDone) return;
+      finalizeStoryPass(6, null);
+    });
+
+    document.getElementById('btn-story-rec')?.addEventListener('click', async () => {
+      if (!readyToTell) return;
+      if (this.storyRecording) {
+        this.iseRecorder.stopStoryRecording((info) => {
+          finalizeStoryPass(info.durationSec, info.audioUrl);
+        });
+        return;
+      }
+      stopVoice();
+      this.storyRecording = true;
+      this.storyStatusText = '🎙️ 正在启动故事麦克风...';
+      this.render();
+      await this.iseRecorder.startStoryRecording({
+        onStatus: (msg) => {
+          this.storyStatusText = msg;
+          const el = document.getElementById('story-live-status');
+          if (el) el.textContent = msg;
+        },
+        onComplete: (info) => {
+          finalizeStoryPass(info.durationSec, info.audioUrl);
         }
       });
     });
@@ -183,15 +477,14 @@ export class ChineseQuestEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn">${q.promptCn}</div>
       </div>
 
       <!-- Target Sequence Slots -->
       <div class="quest-card-panel">
         <div class="drop-bin-header">
-          <span>⚡ TARGET SEQUENCE SLOTS (Tap or Drag cards in order 1 → ${q.cards.length})</span>
+          <span>⚡ 排列顺序槽（按 1 → ${q.cards.length} 依次点击下方卡片）</span>
           <span class="zone-pill">${this.orderedIds.length} / ${q.cards.length}</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
@@ -202,9 +495,9 @@ export class ChineseQuestEngine {
               return `
                 <div class="drop-bin order-slot" data-slot-idx="${idx}" style="min-height:56px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;border-style:${placedCard ? 'solid' : 'dashed'};">
                   <div style="display:flex;align-items:center;gap:12px;">
-                    <span class="zone-pill gold">STEP ${idx + 1}</span>
+                    <span class="zone-pill gold">第 ${idx + 1} 步</span>
                     <strong style="font-size:1rem;color:${placedCard ? '#fff' : '#78909c'};">
-                      ${placedCard ? placedCard.text : 'Tap or drag the next card here...'}
+                      ${placedCard ? placedCard.text : '请点击下方对应卡片放入这里...'}
                     </strong>
                   </div>
                   ${
@@ -221,7 +514,7 @@ export class ChineseQuestEngine {
 
       <!-- Unplaced Cards Pool -->
       <div class="quest-card-panel">
-        <div class="drop-bin-header"><span>🃏 SCRAMBLED CARDS (Tap or Drag)</span></div>
+        <div class="drop-bin-header"><span>🃏 待排序卡片（按正确顺序点击）</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           ${pool
             .map(
@@ -242,6 +535,7 @@ export class ChineseQuestEngine {
           this.orderedIds.push(cid);
           playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
           this.render();
+          this.scheduleAutoCheck(this.orderedIds.length === q.cards.length, 460);
         }
       });
     });
@@ -265,19 +559,18 @@ export class ChineseQuestEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn">${q.promptCn}</div>
       </div>
 
       <div class="quest-card-panel">
         <div class="drop-bin-header">
-          <span>📜 ASSEMBLED SENTENCE BEAM (Tap placed block to remove)</span>
+          <span>📜 拼装完成的句子（点击已放入的词块可撤回）</span>
         </div>
         <div class="drop-bin" style="min-height:84px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-style:solid;border-color:#ffd54f;">
           ${
             this.orderedIds.length === 0
-              ? '<span style="color:#90a4ae;font-size:0.95rem;">Tap the word blocks below in order to build the sentence...</span>'
+              ? '<span style="color:#90a4ae;font-size:0.95rem;">请按顺序点击下方词语积木，拼出通顺的句子...</span>'
               : this.orderedIds
                   .map(
                     (id) =>
@@ -289,7 +582,7 @@ export class ChineseQuestEngine {
       </div>
 
       <div class="quest-card-panel">
-        <div class="drop-bin-header"><span>🧩 WORD BLOCKS</span></div>
+        <div class="drop-bin-header"><span>🧩 词语积木</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           ${pool
             .map(
@@ -308,6 +601,7 @@ export class ChineseQuestEngine {
         this.orderedIds.push(btn.getAttribute('data-pick-block'));
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(this.orderedIds.length === q.blocks.length, 460);
       });
     });
 
@@ -327,8 +621,7 @@ export class ChineseQuestEngine {
   renderChoiceCard(q) {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn" style="font-size:1.18rem;margin-top:6px;">${q.promptCn}</div>
       </div>
 
@@ -352,6 +645,7 @@ export class ChineseQuestEngine {
         this.selectedChoice = btn.getAttribute('data-cn-choice');
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleAutoCheck(true, 340);
       });
     });
   }
@@ -361,22 +655,40 @@ export class ChineseQuestEngine {
   // --------------------------------------------------------------------------
   validate() {
     const q = this.quest;
-    if (!q) return { ok: false, message: 'No quest loaded.' };
+    if (!q) return { ok: false, message: '暂无题目。' };
 
     if (q.type === 'ise_poem') {
-      const passScore = this.getSettings().passScore || 75;
+      const passScore = this.getSettings().passScore || 70;
       if (this.iseScoreResult && this.iseScoreResult.totalScore >= passScore) {
         return {
           ok: true,
           isPoemIce: true,
-          message: `⚡ Sonic Ice Shattered! Score ${this.iseScoreResult.totalScore}/100!`
+          message: `⚡ 声波破冰成功！古诗朗读得分 ${this.iseScoreResult.totalScore}/100！`
         };
       }
       return {
         ok: false,
-        wrongAnswer: this.iseScoreResult ? `ISE score ${this.iseScoreResult.totalScore}` : 'Not recited yet',
-        message: `Tap "🎙️ 开始声波背诵" and score at least ${passScore} pts to break the ice seal!`
+        wrongAnswer: this.iseScoreResult ? `朗读得分 ${this.iseScoreResult.totalScore}` : '尚未朗读',
+        message: `请先点击“🎙️ 开始声波背诵”，得分达到 ${passScore} 分即可击碎冰封！`
       };
+    }
+
+    if (q.type === 'story_picture') {
+      const elemOk = this.storyElementChoice === q.elementAnswer;
+      const wordsOk = this.storyPickedWords.length >= (q.minWords || 2);
+      if (elemOk && wordsOk && this.storyDone) {
+        return {
+          ok: true,
+          message: this.storyPraise || `⚡ 看图讲故事太精彩啦！故事小主播能量 +25！`
+        };
+      }
+      if (!elemOk) {
+        return { ok: false, wrongAnswer: '未选对四要素', message: '先完成第 1 步：看图选出正确的时间、地点和人物动作哦！' };
+      }
+      if (!wordsOk) {
+        return { ok: false, wrongAnswer: '好词数量不足', message: `再多挑几个好词（至少 ${q.minWords || 2} 个），让故事更生动吧！` };
+      }
+      return { ok: false, wrongAnswer: '尚未讲故事', message: '点击“🎙️ 开始大声讲故事”（或“🌟 我已经讲完啦”）完成表达吧！' };
     }
 
     if (q.type === 'order_cards') {
@@ -384,12 +696,12 @@ export class ChineseQuestEngine {
         this.orderedIds.length === q.correctOrder.length &&
         q.correctOrder.every((id, idx) => this.orderedIds[idx] === id);
       if (exact) {
-        return { ok: true, message: '⚡ Sequence Restored in Exact Textbook Order!' };
+        return { ok: true, message: '⚡ 故事/步骤顺序完全正确！' };
       }
       return {
         ok: false,
         wrongAnswer: `order=${this.orderedIds.join(',')}`,
-        message: 'The order is not quite right yet — check each step from start to finish!'
+        message: '顺序还差一点点，按先后顺序从头再检查一遍哦！'
       };
     }
 
@@ -400,26 +712,26 @@ export class ChineseQuestEngine {
           validArr.every((id, idx) => this.orderedIds[idx] === id)
       );
       if (match) {
-        return { ok: true, message: '⚡ Perfect Sentence Pattern Assembled!' };
+        return { ok: true, message: '⚡ 关联句拼装完美通顺！' };
       }
       return {
         ok: false,
         wrongAnswer: `spliced=${this.orderedIds.join(',')}`,
-        message: 'Read your assembled sentence aloud to check if the connectors flow smoothly!'
+        message: '大声把拼好的句子读一遍，检查关联词搭配是否顺畅哦！'
       };
     }
 
     if (q.type === 'choice_card') {
       if (this.selectedChoice === q.answer) {
-        return { ok: true, message: '⚡ Eastern Code Cracked!' };
+        return { ok: true, message: '⚡ 东方密码破解成功！' };
       }
       return {
         ok: false,
         wrongAnswer: `picked=${this.selectedChoice || 'none'}`,
-        message: 'Check the highlighted character / context clue and try again!'
+        message: '再仔细看看题干中的关键字和语境提示，重新选一次吧！'
       };
     }
 
-    return { ok: false, message: 'Try again!' };
+    return { ok: false, message: '请再检查一次！' };
   }
 }

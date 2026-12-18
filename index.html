@@ -1,43 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Rocket Girl: Metro Academy — Interactive Anime Stage</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#071022" />
+  <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css" />
-  <link rel="stylesheet" href="css/tablet-11.css" />
+  <link rel="stylesheet" href="css/theme.css?v=v11" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v11" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
-  <!-- Full-Screen Stylus Laser Trail & Dual-Eye Heat Vision FX Canvas -->
+  <!-- 全屏触控笔激光拖尾与双眼热射线特效画布 -->
   <canvas id="laser-trail-canvas" aria-hidden="true"></canvas>
 
-  <!-- Full-Screen Red Alert Edge Flash (Intro Alarm Cutscene) -->
+  <!-- 全屏红灯警报边缘闪烁层（保留动画英文警报元素） -->
   <div id="alarm-vignette-overlay" class="alarm-vignette-overlay hidden" aria-hidden="true">
     <div class="alarm-banner-strip">🚨 METRO CITY ALERT · EMERGENCY SIGNAL INCOMING 🚨</div>
   </div>
 
-  <!-- Top HUD Toast Notification -->
+  <!-- 顶部提示横幅 -->
   <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
   <!-- =====================================================================
-       VIEW 1: FULL-SCREEN 3D METRO CITY INTERACTIVE COMMAND MAP
+       视图 1：全屏 3D 大都会互动指挥地图
        ===================================================================== -->
   <section id="map-view" class="view-screen active">
     <div id="map-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="scene-atmosphere-vignette map-vignette" aria-hidden="true"></div>
 
-    <!-- Top Map Command Bar (All Global Controls Docked Top) -->
+    <!-- 顶部指挥栏 -->
     <header class="map-header">
       <div class="brand-lockup">
-        <button id="btn-parent-hold-map" class="rg-crest-btn" type="button" title="Hold 2 seconds for Parent Settings">
+        <button id="btn-parent-hold-map" class="rg-crest-btn" type="button" title="长按 2 秒打开家长设置">
           <span class="hold-ring" id="hold-ring-map"></span>
           <span class="crest-icon">🚀</span>
         </button>
         <div class="brand-titles">
-          <h1>ROCKET GIRL: METRO ACADEMY</h1>
-          <p>METRO CITY 3D DEFENSE · GRADE 2 SEMESTER 1 <span class="hold-tip">(Hold 🚀 2s for Parent Console)</span></p>
+          <h1>火箭女孩：大都会学院</h1>
+          <p>按数学 1–7 单元主线排关 · 每关同步融合同期语/英课程 <span class="hold-tip">（长按 🚀 2秒进家长设置）</span></p>
         </div>
       </div>
 
@@ -45,73 +49,71 @@
         <div class="stat-chip energy-chip">
           <span class="stat-icon">⚡</span>
           <div>
-            <small>SOLAR ENERGY</small>
+            <small>太阳能</small>
             <strong id="hud-total-energy">0</strong>
           </div>
         </div>
         <div class="stat-chip badge-chip">
           <span class="stat-icon">🛡️</span>
           <div>
-            <small>ZONES CLEARED</small>
+            <small>已通关阶段</small>
             <strong id="hud-zones-cleared">0 / 7</strong>
           </div>
         </div>
         <button id="btn-map-intro-voice" class="hud-btn" type="button">
-          🔊 MAYOR BLOOM
+          🔊 市长播报
         </button>
         <button id="btn-sound-toggle" class="hud-btn" type="button">
-          🔔 SFX: ON
+          🔔 音效：开
         </button>
       </div>
     </header>
 
-    <!-- Full-Screen Interactive 3D Map Beacons Stage -->
+    <!-- 全屏 3D 地图互动地标舞台 -->
     <main class="map-board-wrap map-stage-canvas">
-      <!-- Floating Mayor Bloom Compact Comms Pill -->
+      <!-- 布鲁姆市长连线浮卡（界面标签中文，对话台词保留英文原声） -->
       <div class="mayor-map-card">
         <div id="mayor-map-avatar" class="mayor-avatar-frame"></div>
         <div class="mayor-map-speech">
-          <div class="speech-tag">📡 MAYOR BLOOM · METRO HQ LIVE</div>
+          <div class="speech-tag">📡 布鲁姆市长连线 · 大都会总部</div>
           <p id="mayor-map-text">Welcome back, Rocket Girl! Villains are jamming 7 districts across Metro City. Tap any glowing Zone Beacon on the map to launch!</p>
         </div>
       </div>
 
-      <!-- 7 Interactive Map Beacons Anchored Directly on 3D Landmarks -->
+      <!-- 7 个直接锚定在 3D 建筑上的城区互动地标 -->
       <div id="zone-cards-grid" class="zone-beacons-layer">
-        <!-- Populated dynamically by app.js -->
+        <!-- 由 app.js 动态渲染 -->
       </div>
     </main>
 
-    <!-- Bottom-Right 180x120 Palm Rejection Safe Zone -->
+    <!-- 右下角 180×120 手写笔防误触禁区 -->
     <div class="palm-dead-zone" aria-hidden="true">
-      <span>PALM GUARD · 180×120</span>
+      <span>防误触禁区 · 180×120</span>
     </div>
   </section>
 
   <!-- =====================================================================
-       VIEW 2: 100% FULL-SCREEN INTERACTIVE ANIME BATTLE STAGE
+       视图 2：100% 全屏互动动画战斗舞台
        ===================================================================== -->
   <section id="combat-view" class="view-screen hidden">
-    <!-- Full-Bleed HD Zone Background with Per-Zone Atmosphere Filter -->
     <div id="combat-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="scene-atmosphere-vignette combat-vignette" aria-hidden="true"></div>
     <div class="stage-ambient-particles" aria-hidden="true"></div>
 
-    <!-- TOP SUPERHERO BATTLE HUD BAR (All Action Buttons Docked Safely at Top) -->
+    <!-- 顶部超英对决指挥栏（所有功能按钮置顶，远离右下角防误触区） -->
     <header class="stage-top-hud">
-      <!-- Left Cluster: Parent Hold + Nav + Rocket Girl Energy Bar -->
+      <!-- 左侧：家长设置徽章 + 返回/重播/提示 + 火箭女孩能量条 -->
       <div class="hud-top-left">
-        <button id="btn-parent-hold-combat" class="rg-crest-btn small" type="button" title="Hold 2 seconds for Parent Settings">
+        <button id="btn-parent-hold-combat" class="rg-crest-btn small" type="button" title="长按 2 秒打开家长设置">
           <span class="hold-ring" id="hold-ring-combat"></span>
           <span class="crest-icon">🚀</span>
         </button>
-        <button id="btn-back-map" class="hud-mini-btn" type="button" title="Back to Metro City Map">🗺️ MAP</button>
-        <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="Replay Audio">🔊 AUDIO</button>
-        <button id="btn-hint-pulse" class="hud-mini-btn hint-btn" type="button" title="Rocket Hint Pulse">💡 HINT</button>
+        <button id="btn-back-map" class="hud-mini-btn" type="button" title="返回大都会地图">🗺️ 地图</button>
+        <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="重播语音">🔊 重播</button>
 
         <div class="hero-hp-pod">
           <div class="fighter-meter-head">
-            <span class="fighter-name hero-name">⚡ ROCKET GIRL</span>
+            <span class="fighter-name hero-name">⚡ 火箭女孩</span>
             <strong id="combat-energy-text" class="meter-val hero-val">15%</strong>
           </div>
           <div class="fighter-bar-track hero-bar-track">
@@ -120,25 +122,25 @@
         </div>
       </div>
 
-      <!-- Center Cluster: Quest Counter + Primary Actions (Top-Docked, Zero Bottom-Right Conflict) -->
+      <!-- 中央：切题 + 草稿纸 + 重置 + 发射激光提交按钮 -->
       <div class="hud-top-center">
         <div class="quest-nav-cluster">
-          <button id="btn-prev-quest" class="tool-btn icon-only" type="button" aria-label="Previous Quest">◀</button>
+          <button id="btn-prev-quest" class="tool-btn icon-only" type="button" aria-label="上一题">◀</button>
           <div class="quest-counter-pill">
-            <span id="combat-zone-tag" class="zone-code-inline">Z1</span>
+            <span id="combat-zone-tag" class="zone-code-inline">1区</span>
             <span id="quest-progress-label">1 / 4</span>
           </div>
-          <button id="btn-next-quest" class="tool-btn icon-only" type="button" aria-label="Next Quest">▶</button>
+          <button id="btn-next-quest" class="tool-btn icon-only" type="button" aria-label="下一题">▶</button>
         </div>
 
-        <button id="btn-toggle-scratchpad" class="tool-btn scratch-btn" type="button">✏️ PAD</button>
-        <button id="btn-reset-quest" class="tool-btn clear-btn" type="button">↺</button>
-        <button id="btn-submit-quest" class="tool-btn primary-fire-btn fire-cta-btn" type="button">
-          🔴 FIRE LASER
+        <button id="btn-toggle-scratchpad" class="tool-btn scratch-btn" type="button">✏️ 草稿纸</button>
+        <button id="btn-reset-quest" class="tool-btn clear-btn" type="button" title="清空重做本题">↺ 重置</button>
+        <button id="btn-submit-quest" class="tool-btn primary-fire-btn fire-cta-btn" type="button" title="检查当前答案（答对时也会自动发射）">
+          ⚡ 检查答案
         </button>
       </div>
 
-      <!-- Right Cluster: Villain Boss Health Bar -->
+      <!-- 右侧：反派 Boss 血条（保留原版反派英文名） -->
       <div class="hud-top-right">
         <div class="villain-hp-pod">
           <div class="fighter-meter-head">
@@ -153,10 +155,14 @@
       </div>
     </header>
 
-    <!-- FULL-SCREEN ANIME ACTORS LAYER (Rocket Girl Front-Left vs Villain Upper-Right) -->
+    <!-- 全屏动画角色演出层（保留英文动画名牌与美漫拟声词） -->
     <div id="anime-stage-actors" class="anime-stage-actors" aria-hidden="true">
-      <!-- Hero Actor: Rocket Girl (Roxy) Hovering Left Foreground -->
       <div id="rg-stage-actor" class="stage-actor hero-actor">
+        <!-- Roxy 英文语音鼓励气泡（答错或卡住时弹出，不遮挡做题区） -->
+        <div id="roxy-speech-bubble" class="roxy-speech-bubble hidden" role="status" aria-live="polite">
+          <div class="roxy-bubble-tag">🚀 ROXY SAYS</div>
+          <p id="roxy-bubble-text">Hmm, not quite! Think again, you've got this!</p>
+        </div>
         <div class="actor-shadow hero-shadow"></div>
         <div id="rg-state-art" class="actor-sprite-slot"></div>
         <div class="actor-nameplate hero-nameplate">
@@ -165,7 +171,6 @@
         </div>
       </div>
 
-      <!-- Villain Actor: Freddie Freeze / District Boss Hovering Right Upper-Mid -->
       <div id="villain-stage-actor" class="stage-actor villain-actor">
         <div class="actor-shadow villain-shadow"></div>
         <div id="villain-state-art" class="actor-sprite-slot"></div>
@@ -174,78 +179,99 @@
         </div>
       </div>
 
-      <!-- Comic-Book Impact Onomatopoeia Layer (ZAP! / BOOM! / SUPER!) -->
       <div id="comic-sfx-layer" class="comic-sfx-layer"></div>
     </div>
 
-    <!-- CENTER-LOWER FLOATING GLASSMORPHISM TACTICAL HUD (Core Interactive Quest Area) -->
+    <!-- 居中偏下半透明毛玻璃战术答题面板 -->
     <main id="floating-hud-panel" class="floating-hud-panel">
-      <!-- Compact Sub-Header: Zone Title, Sub-Navigation Pills, Mayor Hint Strip -->
       <div class="hud-panel-subbar">
         <div class="hud-zone-meta">
-          <strong id="combat-zone-title">Foggy Logistics Hub</strong>
+          <strong id="combat-zone-title">开学启航站</strong>
           <span class="meta-sep">·</span>
-          <span id="quest-type-label" class="quest-type-chip">CLASSIFICATION LAB</span>
+          <span id="quest-type-label" class="quest-type-chip">同步任务</span>
         </div>
-        <div id="sub-navigation-pills" class="sub-nav-pills"></div>
-        <button id="btn-toggle-brief" class="mini-brief-toggle" type="button" title="Show/Hide Mayor Bloom Briefing">
-          📡 BRIEF
+        <div id="stage-subject-tabs" class="stage-subject-tabs"></div>
+        <button id="btn-toggle-brief" class="mini-brief-toggle" type="button" title="展开/收起市长英文任务简报">
+          📡 简报
         </button>
       </div>
 
-      <!-- Collapsible Mayor Bloom Mission Briefing & DeepSeek Heuristic Hint -->
+      <!-- 子步骤导航条（如数学 U5 分类四步进度） -->
+      <div id="sub-navigation-bar" class="sub-navigation-bar hidden">
+        <div id="sub-navigation-pills" class="sub-nav-pills"></div>
+      </div>
+
+      <!-- 可展开的布鲁姆市长英文简报栏 -->
       <div id="hud-brief-drawer" class="hud-brief-drawer hidden">
         <div id="mayor-combat-avatar" class="mayor-mini-avatar"></div>
         <div class="brief-drawer-copy">
-          <span class="speech-tag">MAYOR BLOOM BRIEFING</span>
+          <span class="speech-tag">布鲁姆市长任务简报（英文原声）</span>
           <p id="mayor-brief-text" class="mayor-brief-text"></p>
         </div>
       </div>
 
+      <div id="roxy-focus-toast" class="roxy-focus-toast hidden" role="status" aria-live="polite">
+        <span class="roxy-focus-badge">🚀 ROXY SAYS</span>
+        <span id="roxy-focus-toast-text">Hmm, not quite! Think again, you've got this!</span>
+      </div>
+
       <div id="ai-hint-box" class="ai-hint-box hidden">
-        <span class="hint-tag">💡 ROCKET HINT PULSE</span>
+        <span class="hint-tag">💡 火箭思维提示（连错3次自动开启）</span>
         <p id="ai-hint-text"></p>
       </div>
 
-      <!-- Dynamic Interactive Quest Stage -->
+      <!-- 连错 5 次自动揭晓标准答案与解析 -->
+      <div id="reveal-answer-box" class="reveal-answer-box hidden">
+        <span class="reveal-tag">✅ Roxy 悄悄告诉你标准答案（连错5次暖心讲解）</span>
+        <div id="reveal-answer-main" class="reveal-main"></div>
+        <div id="reveal-answer-exp" class="reveal-exp"></div>
+      </div>
+
+      <!-- 动态做题舞台 -->
       <div id="quest-stage-container" class="quest-stage-container">
         <div id="quest-feedback-strip" class="quest-feedback-strip hidden"></div>
         <div id="quest-stage" class="quest-stage"></div>
 
-        <!-- Semi-Transparent Stylus Laser Scratchpad Overlay -->
+        <!-- 半透明手写笔激光草稿纸浮层 -->
         <div id="laser-scratchpad-layer" class="laser-scratchpad-layer hidden">
           <div class="scratchpad-topbar">
-            <span class="scratch-title">⚡ LASER SCRATCHPAD (Vertical Math Columns)</span>
+            <span class="scratch-title">⚡ 激光草稿纸（可用触控笔列竖式）</span>
             <div class="scratch-controls">
-              <button id="btn-scratch-pen" class="mini-tool-btn active" type="button">🖊️ PEN</button>
-              <button id="btn-scratch-eraser" class="mini-tool-btn" type="button">🧽 ERASE</button>
-              <button id="btn-scratch-clear" class="mini-tool-btn" type="button">🗑️ WIPE</button>
-              <button id="btn-scratch-close" class="mini-tool-btn close" type="button">✕ HIDE</button>
+              <button id="btn-scratch-pen" class="mini-tool-btn active" type="button">🖊️ 激光笔</button>
+              <button id="btn-scratch-eraser" class="mini-tool-btn" type="button">🧽 橡皮</button>
+              <button id="btn-scratch-clear" class="mini-tool-btn" type="button">🗑️ 清空</button>
+              <button id="btn-scratch-close" class="mini-tool-btn close" type="button">✕ 收起</button>
             </div>
           </div>
           <canvas id="scratchpad-canvas"></canvas>
         </div>
       </div>
+
+      <!-- 面板底部平板自动过关状态栏（无回车键依赖，远离右下角禁区） -->
+      <footer class="hud-submit-footer">
+        <span class="auto-fire-badge">⚡ 自动感应已开启</span>
+        <span id="submit-footer-tip" class="submit-footer-tip">答对自动发射超长激光；连错3次自动弹提示，连错5次展示标准答案讲解！</span>
+      </footer>
     </main>
 
-    <!-- HARD REQUIREMENT: Bottom-Right 180px × 120px Anti-Mistouch Dead Zone -->
+    <!-- 右下角 180×120 手写笔防误触禁区 -->
     <div id="palm-dead-zone" class="palm-dead-zone" aria-hidden="true">
-      <span>PALM GUARD · 180×120 NO-BUTTON ZONE</span>
+      <span>防误触禁区 · 180×120</span>
     </div>
   </section>
 
   <!-- =====================================================================
-       OVERLAY 0: MAYOR BLOOM EMERGENCY CALL INTRO (Cutscene Director)
+       浮层 0：布鲁姆市长紧急来电（界面中文，市长对话正文保留原版英文）
        ===================================================================== -->
   <div id="mayor-call-overlay" class="modal-backdrop mayor-call-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mayor-call-zone-title">
     <div class="mayor-call-card">
       <div class="mayor-call-topbar">
         <div class="call-status-pill">
           <span class="live-red-dot"></span>
-          <span>EMERGENCY CALL · MAYOR BLOOM · METRO HQ</span>
+          <span>紧急来电 · 布鲁姆市长（MAYOR BLOOM）</span>
         </div>
         <button id="btn-skip-intro" class="tool-btn clear-btn skip-intro-btn" type="button">
-          ⏭ SKIP
+          ⏭ 跳过动画
         </button>
       </div>
 
@@ -260,14 +286,14 @@
 
         <div class="mayor-call-content">
           <div class="call-target-badges">
-            <span id="mayor-call-zone-code" class="zone-pill gold">ZONE 1 · PRIORITY</span>
-            <span id="mayor-call-villain-badge" class="zone-pill danger-pill">TARGET: FREDDIE FREEZE</span>
+            <span id="mayor-call-zone-code" class="zone-pill gold">1区 · 重点</span>
+            <span id="mayor-call-villain-badge" class="zone-pill danger-pill">反派：FREDDIE FREEZE</span>
           </div>
-          <h2 id="mayor-call-zone-title">Foggy Logistics Hub</h2>
+          <h2 id="mayor-call-zone-title">迷雾物流中心</h2>
           <p id="mayor-call-brief-text" class="mayor-call-brief-text"></p>
           <div class="mayor-call-actions">
             <button id="btn-launch-mission-now" class="tool-btn primary-fire-btn" type="button">
-              🚀 LAUNCH ROCKET GIRL!
+              🚀 火箭女孩，立刻出发！
             </button>
           </div>
         </div>
@@ -276,7 +302,7 @@
   </div>
 
   <!-- =====================================================================
-       OVERLAY 1: ZONE VICTORY CELEBRATION STAGE (After fx_laser_cut.mp4 Finisher)
+       浮层 1：城区通关胜利结算舞台
        ===================================================================== -->
   <div id="victory-modal" class="modal-backdrop victory-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-zone-title">
     <div class="victory-card">
@@ -286,23 +312,23 @@
           <div id="victory-hero-art" class="victory-hero-art"></div>
         </div>
         <div class="victory-info-col">
-          <span class="zone-pill gold">🏆 MISSION ACCOMPLISHED</span>
-          <h2 id="victory-zone-title">ZONE CLEARED!</h2>
-          <p id="victory-subtitle" class="victory-subtitle">Freddie Freeze has been stopped! Metro City is safe thanks to your superhero brainpower!</p>
-          <div class="victory-stars" aria-label="3 Stars">⭐ ⭐ ⭐</div>
+          <span class="zone-pill gold">🏆 城区守护成功</span>
+          <h2 id="victory-zone-title">城区清空！</h2>
+          <p id="victory-subtitle" class="victory-subtitle">"Mission accomplished! Metro City is safe!" 成功击败 Freddie Freeze，大都会恢复和平！</p>
+          <div class="victory-stars" aria-label="三星通关">⭐ ⭐ ⭐</div>
           <div class="victory-stats-row">
             <div class="v-stat-box">
-              <small>SOLAR ENERGY</small>
+              <small>累计太阳能</small>
               <strong id="victory-total-energy">0</strong>
             </div>
             <div class="v-stat-box">
-              <small>ZONES SAVED</small>
+              <small>已守护城区</small>
               <strong id="victory-zones-count">1 / 7</strong>
             </div>
           </div>
           <div class="victory-actions">
-            <button id="btn-victory-replay-clip" class="tool-btn" type="button">🎬 WATCH VICTORY CLIP</button>
-            <button id="btn-victory-back-map" class="tool-btn primary-fire-btn" type="button">🗺️ BACK TO METRO MAP</button>
+            <button id="btn-victory-replay-clip" class="tool-btn" type="button">🎬 回看胜利动画</button>
+            <button id="btn-victory-back-map" class="tool-btn primary-fire-btn" type="button">🗺️ 返回大都会地图</button>
           </div>
         </div>
       </div>
@@ -310,18 +336,18 @@
   </div>
 
   <!-- =====================================================================
-       MODAL 1: TAKEOFF ENGLISH UNLOCK CHECK (Before Zone 1–6)
+       弹窗 1：起飞前英语小关卡（界面中文，英语题干与听力保留英文）
        ===================================================================== -->
   <div id="takeoff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="takeoff-title">
     <div class="modal-card takeoff-card">
       <header class="modal-header">
         <div>
-          <span class="zone-pill gold">PRE-FLIGHT SIGNAL CHECK</span>
-          <h2 id="takeoff-title">🚀 ROCKET TAKEOFF UNLOCK (2 MINI CHECKS)</h2>
+          <span class="zone-pill gold">起飞前英语信号检测</span>
+          <h2 id="takeoff-title">🚀 火箭起飞解锁（2道英语热身题）</h2>
         </div>
         <div class="modal-top-actions">
-          <button id="btn-takeoff-audio" class="tool-btn" type="button">🔊 LISTEN</button>
-          <button id="btn-takeoff-close" class="tool-btn clear-btn" type="button">✕ BACK</button>
+          <button id="btn-takeoff-audio" class="tool-btn" type="button">🔊 再听一遍</button>
+          <button id="btn-takeoff-close" class="tool-btn clear-btn" type="button">✕ 返回地图</button>
         </div>
       </header>
       <div id="takeoff-body" class="takeoff-body"></div>
@@ -329,91 +355,174 @@
   </div>
 
   <!-- =====================================================================
-       MODAL 2: PARENT SETTINGS CONSOLE (Hold Rocket Emblem 2 Seconds)
+       弹窗 2：家长端学情分析、逐题答案库与关卡开放管理后台（长按 🚀 2秒打开）
        ===================================================================== -->
   <div id="parent-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
     <div class="modal-card parent-card">
       <header class="modal-header">
         <div>
-          <span class="zone-pill">PARENT & TEACHER CONSOLE · LOCALSTORAGE ONLY</span>
-          <h2 id="parent-modal-title">⚙️ Rocket Girl Academy Configuration</h2>
+          <span class="zone-pill">家长专属管理后台 · 本地隐私存储</span>
+          <h2 id="parent-modal-title">📊 火箭女孩学院 · 家长学情与管控中心</h2>
         </div>
         <div class="modal-top-actions">
-          <button id="btn-save-settings" class="tool-btn primary-fire-btn" type="button">💾 SAVE & CLOSE</button>
-          <button id="btn-close-settings" class="tool-btn clear-btn" type="button">✕ CANCEL</button>
+          <button id="btn-save-settings" class="tool-btn primary-fire-btn" type="button">💾 保存设置</button>
+          <button id="btn-close-settings" class="tool-btn clear-btn" type="button">✕ 关闭</button>
         </div>
       </header>
 
-      <div class="parent-grid">
+      <nav class="parent-tabs-bar" aria-label="家长后台功能标签">
+        <button type="button" class="parent-tab-btn active" data-parent-tab="overview">📊 学情总览与掌握分析</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题明细与标准答案</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="stages">🔓 关卡开放控制</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="settings">⚙️ 接口与评测参数</button>
+      </nav>
+
+      <section id="parent-pane-overview"></section>
+      <section id="parent-pane-details" class="hidden"></section>
+      <section id="parent-pane-stages" class="hidden"></section>
+
+      <section id="parent-pane-settings" class="hidden">
+        <div class="parent-grid">
+          <div class="settings-panel">
+            <h3>🔐 家长密码与 CloudBase 云端 AI+</h3>
+            <p class="settings-note" id="cfg-cb-status-note">部署至 WorkBuddy 后自动走 CloudBase 资源点调用多模型（混元/DeepSeek/GLM），免填 API Key。</p>
+            <label class="field-row">
+              <span>家长端登录密码（默认 9805，建议 4–8 位数字）</span>
+              <input id="cfg-parent-pin" type="password" placeholder="9805" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>CloudBase 环境 ID（可选，部署到 WorkBuddy 时填入）</span>
+              <input id="cfg-cb-envid" type="text" placeholder="例如：cloud1-xxxx" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>CloudBase AI+ 首选模型（直扣资源点）</span>
+              <select id="cfg-cb-model">
+                <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
+                <option value="hy4">腾讯混元 hy4（深度分析）</option>
+                <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
+                <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
+              </select>
+            </label>
+            <label class="field-row">
+              <span>CloudBase 云函数 AI 代理路径（可选，如 /api/ai）</span>
+              <input id="cfg-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
+            </label>
+            <div style="margin-top:4px;">
+              <a href="parent.html" target="_blank" class="tool-btn" style="text-decoration:none;width:100%;">📱 打开独立家长端页面（/parent.html）</a>
+            </div>
+          </div>
+
         <div class="settings-panel">
-          <h3>🎙️ iFlytek Speech Assessment (讯飞语音评测 ISE)</h3>
-          <p class="settings-note">Keys stay strictly in this tablet's localStorage (zero hardcoding). Leave blank to auto-use Mock Mode.</p>
+          <h3>🎙️ 讯飞语音评测（ISE 口语/古诗打分）</h3>
+          <p class="settings-note">密钥仅保存在本机 localStorage，不会上传。留空时自动使用模拟打分模式。</p>
           <label class="field-row">
             <span>AppID</span>
-            <input id="cfg-xf-appid" type="text" placeholder="e.g. 5f8aXXXX" autocomplete="off" />
+            <input id="cfg-xf-appid" type="text" placeholder="例如：5f8aXXXX" autocomplete="off" />
           </label>
           <label class="field-row">
             <span>APIKey</span>
-            <input id="cfg-xf-apikey" type="password" placeholder="iFlytek ISE APIKey" autocomplete="off" />
+            <input id="cfg-xf-apikey" type="password" placeholder="讯飞 ISE APIKey" autocomplete="off" />
           </label>
           <label class="field-row">
             <span>APISecret</span>
-            <input id="cfg-xf-apisecret" type="password" placeholder="iFlytek ISE APISecret" autocomplete="off" />
+            <input id="cfg-xf-apisecret" type="password" placeholder="讯飞 ISE APISecret" autocomplete="off" />
           </label>
           <label class="field-row">
-            <span>Pass Score (<strong id="cfg-pass-score-val">75</strong> / 100)</span>
-            <input id="cfg-xf-passscore" type="range" min="50" max="95" step="1" value="75" />
+            <span>朗读过关分数线（当前：<strong id="cfg-pass-score-val">70</strong> / 100 分）</span>
+            <input id="cfg-xf-passscore" type="range" min="50" max="95" step="1" value="70" />
+          </label>
+          <label class="field-row">
+            <span>儿童语音容错补偿（当前：<strong id="cfg-speech-tol-val">8</strong> 分，接近过关线自动宽容）</span>
+            <input id="cfg-xf-tolerance" type="range" min="0" max="15" step="1" value="8" />
           </label>
         </div>
 
         <div class="settings-panel">
-          <h3>🧠 DeepSeek Heuristic Tutor & Study Switches</h3>
-          <p class="settings-note">Triggered after 2 consecutive wrong tries on the same question (≤40 chars guiding hint).</p>
+          <h3>🧠 DeepSeek 启发提示 & 手写体 OCR 识别</h3>
+          <p class="settings-note">错题启发 + 看图讲故事点评 + 田字格自由手写 OCR（支持 Top-3 候选宽容匹配）。</p>
           <label class="field-row">
             <span>DeepSeek APIKey</span>
             <input id="cfg-ds-apikey" type="password" placeholder="sk-..." autocomplete="off" />
           </label>
           <label class="field-row">
-            <span>Base URL</span>
+            <span>接口地址（Base URL）</span>
             <input id="cfg-ds-baseurl" type="text" value="https://api.deepseek.com" />
           </label>
           <label class="field-row">
-            <span>Model</span>
+            <span>文本模型名称（Model）</span>
             <input id="cfg-ds-model" type="text" value="deepseek-chat" />
           </label>
           <label class="field-row">
-            <span>Mock Speech Mode (No-Key Test)</span>
+            <span>手写 OCR 视觉模型名（可选，如 DeepSeek-OCR / DeepSeek-VL2）</span>
+            <input id="cfg-ds-ocr-model" type="text" placeholder="留空自动复用上方模型" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>手写 OCR 独立接口地址（可选，留空复用上方 Base URL）</span>
+            <input id="cfg-ds-ocr-baseurl" type="text" placeholder="例如：https://api.siliconflow.cn/v1" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>模拟语音评分模式（无密钥体验）</span>
             <select id="cfg-mock-speech">
-              <option value="auto_high">Mock High Score (86–96 pts · Instant Demo)</option>
-              <option value="auto_low">Mock Low Score (55–64 pts · Retry Test)</option>
-              <option value="live_only">Live Xunfei WSS Only (Fallback if empty)</option>
+              <option value="auto_high">模拟高分（86–96分 · 顺畅体验）</option>
+              <option value="auto_low">模拟低分（55–64分 · 重试测试）</option>
+              <option value="live_only">仅使用真实讯飞录音（无密钥自动回退）</option>
             </select>
           </label>
           <label class="field-row checkbox-row">
-            <input id="cfg-takeoff-enabled" type="checkbox" checked />
-            <span>Enable Takeoff English Check before Zones 1–6</span>
+            <input id="cfg-takeoff-enabled" type="checkbox" />
+            <span>进关前额外弹出 2 道英语起飞热身（默认关闭，因每关内已同步含英语）</span>
           </label>
           <div class="danger-zone-row">
-            <button id="btn-reset-progress" class="tool-btn danger-btn" type="button">🗑️ RESET ALL PROGRESS</button>
+            <button id="btn-reset-progress" class="tool-btn danger-btn" type="button">🗑️ 重置全部学习进度与学情</button>
             <span id="reset-confirm-msg" class="reset-msg"></span>
           </div>
         </div>
       </div>
+      </section>
     </div>
   </div>
 
   <!-- =====================================================================
-       OVERLAY 3: 3D CUTSCENE VIDEO / CANVAS DUAL-LASER FALLBACK PLAYER
+       浮层 3：全屏 H.264 过场视频 / 3D 双束激光兜底播放器
        ===================================================================== -->
   <div id="cutscene-overlay" class="cutscene-overlay hidden">
     <video id="cutscene-video" class="cutscene-video hidden" playsinline preload="metadata"></video>
     <canvas id="cutscene-canvas" class="cutscene-canvas"></canvas>
     <div class="cutscene-hud">
       <div id="cutscene-caption" class="cutscene-caption">LASER BEAM ACTIVATED!</div>
-      <button id="btn-skip-cutscene" class="tool-btn clear-btn" type="button">⏭ SKIP</button>
+      <button id="btn-skip-cutscene" class="tool-btn clear-btn" type="button">⏭ 跳过</button>
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <!-- =====================================================================
+       浮层 4：家长密码验证锁（保护学生端长按入口不让孩子偷看标准答案）
+       ===================================================================== -->
+  <div id="parent-pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pin-gate-title">
+    <div class="pin-gate-card">
+      <span class="zone-pill gold">🔐 家长身份验证</span>
+      <h3 id="pin-gate-title" style="font-size:1.18rem;color:#fff;">请输入家长端密码</h3>
+      <p id="pin-gate-msg" style="font-size:0.82rem;color:#90caf9;">学生端无需密码；进入家长学情与答案库需输入密码</p>
+      <div id="pin-dots-row" class="pin-dots-row">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div class="pin-pad-grid">
+        <button type="button" class="pin-key" data-pin-num="1">1</button>
+        <button type="button" class="pin-key" data-pin-num="2">2</button>
+        <button type="button" class="pin-key" data-pin-num="3">3</button>
+        <button type="button" class="pin-key" data-pin-num="4">4</button>
+        <button type="button" class="pin-key" data-pin-num="5">5</button>
+        <button type="button" class="pin-key" data-pin-num="6">6</button>
+        <button type="button" class="pin-key" data-pin-num="7">7</button>
+        <button type="button" class="pin-key" data-pin-num="8">8</button>
+        <button type="button" class="pin-key" data-pin-num="9">9</button>
+        <button type="button" class="pin-key" data-pin-num="CLR" style="font-size:0.92rem;background:#37474f;">清空</button>
+        <button type="button" class="pin-key" data-pin-num="0">0</button>
+        <button type="button" class="pin-key" data-pin-num="DEL" style="background:#5c1d31;">⌫</button>
+      </div>
+      <button type="button" id="btn-pin-cancel" class="tool-btn clear-btn" style="width:100%;min-height:42px;">✕ 返回做题</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=v11"></script>
 </body>
 </html>

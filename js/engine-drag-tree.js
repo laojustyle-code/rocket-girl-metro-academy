@@ -7,10 +7,10 @@
 //   Stage 4: Statistical Table with Stylus "正" Tally Pad + Numeric Verification
 // ============================================================================
 
-import { renderItemSvg, playSfx } from './asset-manager.js';
+import { renderItemSvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v11';
 
 export class DragTreeEngine {
-  constructor({ stageEl, subNavEl, fx, getSettings, onStageAdvance, onMissionComplete, onWrongAttempt }) {
+  constructor({ stageEl, subNavEl, fx, getSettings, onStageAdvance, onMissionComplete, onWrongAttempt, onAutoSolve, onAutoMistake }) {
     this.stageEl = stageEl;
     this.subNavEl = subNavEl;
     this.fx = fx;
@@ -18,6 +18,8 @@ export class DragTreeEngine {
     this.onStageAdvance = onStageAdvance;
     this.onMissionComplete = onMissionComplete;
     this.onWrongAttempt = onWrongAttempt;
+    this.onAutoSolve = onAutoSolve;
+    this.onAutoMistake = onAutoMistake;
 
     this.mission = null;
     this.currentStage = 1; // 1..4
@@ -26,10 +28,21 @@ export class DragTreeEngine {
     this.tallyCounts = {}; // rowId -> stroke count
     this.numberInputs = {}; // rowId -> string
     this.focusedRowId = null;
+    this.selectedDragItemId = null;
     this.cleanupFns = [];
+    this.autoCheckTimer = null;
+    this.solvedTriggered = false;
+    this.overwriteFocusedOnNextDigit = false;
   }
 
   destroy() {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    this.solvedTriggered = false;
+    this.selectedDragItemId = null;
+    document.querySelectorAll('.drag-ghost-floating').forEach((g) => g.remove());
     this.cleanupFns.forEach((fn) => fn());
     this.cleanupFns = [];
     if (this.subNavEl) this.subNavEl.innerHTML = '';
@@ -60,10 +73,10 @@ export class DragTreeEngine {
   renderSubNav() {
     if (!this.subNavEl) return;
     const labels = [
-      { s: 1, text: 'S1: Single Rule' },
-      { s: 2, text: 'S2: Re-Sort' },
-      { s: 3, text: 'S3: 2-Level Tree' },
-      { s: 4, text: 'S4: 正 Tally' }
+      { s: 1, text: '1. 单一标准' },
+      { s: 2, text: '2. 换标准重分' },
+      { s: 3, text: '3. 两层分类树' },
+      { s: 4, text: '4. 正字统计' }
     ];
     this.subNavEl.innerHTML = labels
       .map(
@@ -111,17 +124,16 @@ export class DragTreeEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${this.mission.title} · Stage ${this.currentStage}/4 — ${stageCfg.criterionName}</div>
-        <div class="quest-prompt-en">${stageCfg.ruleReminder}</div>
-        <div id="u5-live-tip" class="quest-prompt-cn" style="color:#80d8ff;font-size:0.94rem;">
-          Drag each item card (${unplaced.length} left) into the matching pod below!
+        <div class="quest-headline">第 ${this.currentStage}/4 步 — ${stageCfg.criterionName}</div>
+        <div id="u5-live-tip" class="quest-prompt-cn" style="color:#80d8ff;font-size:0.92rem;">
+          把下方物品卡片（还剩 ${unplaced.length} 个）<strong>拖进</strong>或<strong>点选后轻点</strong>对应的分类舱！
         </div>
       </div>
 
       <div class="quest-card-panel" id="u5-supply-pool">
         <div class="drop-bin-header">
-          <span>📦 SUPPLY DEPOT POOL (${unplaced.length} remaining)</span>
-          ${this.currentStage === 2 ? '<span class="zone-pill gold">🔀 SAME ITEMS · NEW STANDARD!</span>' : '<span class="zone-pill">UNIFIED STANDARD</span>'}
+          <span>📦 待分类物品池（还剩 ${unplaced.length} 个）</span>
+          ${this.currentStage === 2 ? '<span class="zone-pill gold">🔀 同一批物品 · 换新标准！</span>' : '<span class="zone-pill">按统一标准分类</span>'}
         </div>
         <div class="drop-bin-items" id="u5-pool-items">
           ${unplaced.map((it) => this.renderItemCardHtml(it)).join('')}
@@ -135,7 +147,7 @@ export class DragTreeEngine {
             return `
               <div class="drop-bin" data-bin-id="${bin.id}">
                 <div class="drop-bin-header">
-                  <span>${bin.labelEn} · ${bin.labelCn}</span>
+                  <span>${bin.labelCn}</span>
                   <span class="zone-pill">${placedHere.length}</span>
                 </div>
                 <div class="drop-bin-items">
@@ -168,7 +180,7 @@ export class DragTreeEngine {
         const tipEl = document.getElementById('u5-live-tip');
         if (tipEl) {
           tipEl.style.color = '#ff8a80';
-          tipEl.textContent = `⚠️ Bounce Back! 标准必须统一：当前按【${stageCfg.criterionName}】分，请检查 "${item.nameCn}" 的属性！`;
+          tipEl.textContent = `⚠️ 弹回啦！分类标准必须统一：当前按【${stageCfg.criterionName}】分，请再检查“${item.nameCn}”的属性！`;
         }
         if (this.onWrongAttempt) {
           this.onWrongAttempt(`${item.nameCn} -> wrong pod ${binId}`, stageCfg);
@@ -182,17 +194,17 @@ export class DragTreeEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="padding:10px 16px;">
-        <div class="quest-headline">Stage 3/4 — ${treeCfg.criterionName}</div>
-        <div id="u5-live-tip" class="quest-prompt-en" style="margin:0;color:#b9f6ca;">
-          ${treeCfg.ruleReminder} (Drag from Total Pool → Level 1 Branch → Level 2 Leaf Pod!)
+        <div class="quest-headline">第 3/4 步 — ${treeCfg.criterionName}</div>
+        <div id="u5-live-tip" class="quest-prompt-cn" style="margin:0;color:#b9f6ca;font-size:0.9rem;">
+          先从总库拖到【第 1 层大类】，再继续分到【第 2 层细分舱】！
         </div>
       </div>
 
       <!-- LEVEL 0: ROOT POOL -->
       <div class="quest-card-panel" style="padding:10px 14px;">
         <div class="drop-bin-header" style="margin-bottom:6px;">
-          <span>🌳 ROOT POOL 总库 (${unplaced.length} left)</span>
-          <span class="zone-pill">TIER 0 → TIER 1 → TIER 2</span>
+          <span>🌳 总物品库（还剩 ${unplaced.length} 个）</span>
+          <span class="zone-pill">总库 → 第1层 → 第2层</span>
         </div>
         <div class="drop-bin-items" style="min-height:88px;">
           ${unplaced.map((it) => this.renderItemCardHtml(it)).join('')}
@@ -210,15 +222,15 @@ export class DragTreeEngine {
               <div style="display:flex;flex-direction:column;gap:8px;background:rgba(10,22,46,0.65);padding:10px;border-radius:14px;border:1.5px solid rgba(41,182,246,0.35);">
                 <div class="drop-bin" data-bin-id="L1:${branch.id}" style="min-height:108px;border-color:#29b6f6;">
                   <div class="drop-bin-header">
-                    <span>🌿 ${branch.labelEn} (${branch.labelCn})</span>
-                    <span class="zone-pill">${inL1.length} waiting</span>
+                    <span>🌿 ${branch.labelCn}</span>
+                    <span class="zone-pill">待细分 ${inL1.length}</span>
                   </div>
                   <div class="drop-bin-items" style="min-height:72px;">
                     ${inL1.map((it) => this.renderItemCardHtml(it)).join('')}
                   </div>
                 </div>
 
-                <div style="text-align:center;color:#ffd54f;font-size:0.8rem;font-weight:900;">↙ LEVEL 2 SUB-BRANCHES ↘</div>
+                <div style="text-align:center;color:#ffd54f;font-size:0.8rem;font-weight:900;">↙ 第 2 层细分舱 ↘</div>
 
                 <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px;">
                   ${branch.children
@@ -259,7 +271,7 @@ export class DragTreeEngine {
           this.render();
         } else {
           playSfx('sfx_bounce.mp3', sfxOn);
-          this.showTreeError(`⚠️ Level 1 Mismatch! "${item.nameCn}" 不属于该第一层大类，标准要统一哦！`, treeCfg);
+          this.showTreeError(`⚠️ 第 1 层分类不对哦！“${item.nameCn}”不属于这个大类，请检查标准！`, treeCfg);
         }
       } else if (rawTarget.startsWith('L2:')) {
         const [, branchId, leafId] = rawTarget.split(':');
@@ -274,7 +286,7 @@ export class DragTreeEngine {
           }
         } else {
           playSfx('sfx_bounce.mp3', sfxOn);
-          this.showTreeError(`⚠️ Level 2 Mismatch! 先确认第一层大类，再核对 "${item.nameCn}" 的第二层属性！`, treeCfg);
+          this.showTreeError(`⚠️ 第 2 层分类不对哦！先确认第一层大类，再核对“${item.nameCn}”的细分属性！`, treeCfg);
         }
       }
     });
@@ -292,8 +304,8 @@ export class DragTreeEngine {
   renderTallyStage(s4) {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">Stage 4/4 — ${s4.title}</div>
-        <div class="quest-prompt-en">${s4.instruction}</div>
+        <div class="quest-headline">第 4/4 步 — “正”字统计与计数</div>
+        <div class="quest-prompt-cn" style="font-size:0.9rem;color:#c2d6f8;">在下方格子中用触控笔画“正”字（或点 +1 笔），再填上对应的数量！</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
           ${this.mission.items
             .map(
@@ -316,22 +328,22 @@ export class DragTreeEngine {
             return `
               <div style="display:grid;grid-template-columns:170px 1fr 140px;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(8,17,36,0.68);border:1.5px solid rgba(128,216,255,0.3);">
                 <div>
-                  <strong style="font-size:0.96rem;color:#fff;">${row.labelEn}</strong>
-                  <div style="font-size:0.76rem;color:#ffd54f;">Strokes: ${strokes} 笔</div>
+                  <strong style="font-size:0.96rem;color:#fff;">${row.labelCn || row.labelEn}</strong>
+                  <div class="tally-stroke-count" data-count-row="${row.id}" style="font-size:0.76rem;color:#ffd54f;">已画：${strokes} 笔</div>
                 </div>
 
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                   <canvas class="tally-canvas" data-row-id="${row.id}" width="170" height="64"
                     style="background:#0c1a36;border:2px solid #29b6f6;border-radius:10px;cursor:crosshair;"></canvas>
                   <div style="display:flex;align-items:center;gap:6px;">
-                    ${this.renderZhengSvg(strokes)}
+                    <div class="zheng-svg-holder" data-zheng-row="${row.id}">${this.renderZhengSvg(strokes)}</div>
                     <button type="button" class="mini-tool-btn btn-tally-plus" data-row-id="${row.id}" style="min-height:52px;min-width:64px;">+1笔</button>
                     <button type="button" class="mini-tool-btn btn-tally-clear" data-row-id="${row.id}" style="min-height:52px;">清空</button>
                   </div>
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
-                  <span style="font-size:0.82rem;color:#b7ccf2;">Count:</span>
+                  <span style="font-size:0.82rem;color:#b7ccf2;">数量：</span>
                   <button type="button" class="math-input-slot ${isFocused ? 'focused' : ''}" data-slot-row="${row.id}">
                     ${numVal === '' ? '?' : numVal}
                   </button>
@@ -361,6 +373,7 @@ export class DragTreeEngine {
       let moved = false;
 
       cvs.addEventListener('pointerdown', (e) => {
+        if (isLikelyPalmTouch(e)) return;
         e.preventDefault();
         cvs.setPointerCapture(e.pointerId);
         drawing = true;
@@ -387,6 +400,7 @@ export class DragTreeEngine {
           this.focusedRowId = rowId;
           playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
           this.updateTallyBadgesOnly(rowId);
+          this.scheduleStage4Check();
         }
       });
     });
@@ -399,6 +413,7 @@ export class DragTreeEngine {
         this.focusedRowId = rowId;
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleStage4Check();
       });
     });
 
@@ -413,7 +428,9 @@ export class DragTreeEngine {
 
     this.stageEl.querySelectorAll('[data-slot-row]').forEach((slot) => {
       slot.addEventListener('click', () => {
-        this.focusedRowId = slot.getAttribute('data-slot-row');
+        const nextRow = slot.getAttribute('data-slot-row');
+        this.focusedRowId = nextRow;
+        this.overwriteFocusedOnNextDigit = Boolean(this.numberInputs[nextRow]);
         this.render();
       });
     });
@@ -424,19 +441,71 @@ export class DragTreeEngine {
         const k = keyBtn.getAttribute('data-key');
         const cur = this.numberInputs[this.focusedRowId] || '';
         if (k === 'DEL') {
+          this.overwriteFocusedOnNextDigit = false;
           this.numberInputs[this.focusedRowId] = cur.slice(0, -1);
-        } else if (cur.length < 2) {
-          this.numberInputs[this.focusedRowId] = cur === '0' ? k : cur + k;
+        } else {
+          const base = this.overwriteFocusedOnNextDigit ? '' : cur;
+          this.overwriteFocusedOnNextDigit = false;
+          if (base.length < 2) {
+            this.numberInputs[this.focusedRowId] = base === '0' ? k : base + k;
+          }
         }
         playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
         this.render();
+        this.scheduleStage4Check(k === 'DEL');
       });
     });
   }
 
+  scheduleStage4Check(skipMistake = false) {
+    if (this.autoCheckTimer) {
+      clearTimeout(this.autoCheckTimer);
+      this.autoCheckTimer = null;
+    }
+    if (this.currentStage !== 4 || !this.mission || this.solvedTriggered) return;
+
+    const rows = this.mission.stage4.rows;
+    const allCorrect = rows.every((r) => {
+      const entered = parseInt(this.numberInputs[r.id], 10);
+      const strokes = this.tallyCounts[r.id] || 0;
+      return entered === r.expected && (strokes === 0 || strokes === r.expected);
+    });
+
+    if (allCorrect) {
+      this.solvedTriggered = true;
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        const res = this.validateCurrentStage();
+        if (res.ok && !res.stageOnly && this.onAutoSolve) {
+          const accepted = this.onAutoSolve(res);
+          if (accepted === false) this.solvedTriggered = false;
+        }
+      }, 280);
+      return;
+    }
+
+    if (skipMistake) return;
+    const allFilled = rows.every((r) => (this.numberInputs[r.id] || '').length >= String(r.expected).length);
+    if (allFilled) {
+      this.autoCheckTimer = window.setTimeout(() => {
+        this.autoCheckTimer = null;
+        if (this.solvedTriggered || this.currentStage !== 4) return;
+        const res = this.validateCurrentStage();
+        if (!res.ok && this.onAutoMistake) {
+          this.onAutoMistake(res);
+        }
+      }, 950);
+    }
+  }
+
   updateTallyBadgesOnly(rowId) {
+    const strokes = this.tallyCounts[rowId] || 0;
     const slot = this.stageEl.querySelector(`[data-slot-row="${rowId}"]`);
     if (slot) slot.textContent = this.numberInputs[rowId];
+    const cntEl = this.stageEl.querySelector(`[data-count-row="${rowId}"]`);
+    if (cntEl) cntEl.textContent = `已画：${strokes} 笔`;
+    const zhengHolder = this.stageEl.querySelector(`[data-zheng-row="${rowId}"]`);
+    if (zhengHolder) zhengHolder.innerHTML = this.renderZhengSvg(strokes);
   }
 
   /**
@@ -465,40 +534,86 @@ export class DragTreeEngine {
     return `
       <div class="drag-item-card ${locked ? 'placed-card' : ''}" data-item-id="${item.id}" ${locked ? 'data-locked="1"' : ''}>
         ${renderItemSvg(item.svgType, item.colorHex)}
-        <span class="item-en">${item.nameEn}</span>
-        <span class="item-cn">${item.nameCn}</span>
+        <span class="item-cn" style="font-size:0.82rem;font-weight:800;color:#ffffff;">${item.nameCn}</span>
       </div>
     `;
   }
 
+  /**
+   * 11寸平板双模式拖拽：
+   * 1) 按住滑动 >8px：生成脱离滚动容器的悬浮跟手浮影（绝不被裁剪）
+   * 2) 轻点卡片选中 + 轻点目标分类舱放置（单手/配笔同样零阻力）
+   */
   bindPointerDrag(onDropToBin) {
-    const cards = this.stageEl.querySelectorAll('.drag-item-card:not([data-locked="1"])');
+    const cards = Array.from(this.stageEl.querySelectorAll('.drag-item-card:not([data-locked="1"])'));
     const bins = Array.from(this.stageEl.querySelectorAll('.drop-bin'));
 
+    const syncSelectedVisual = () => {
+      cards.forEach((c) => c.classList.toggle('selected-card', c.getAttribute('data-item-id') === this.selectedDragItemId));
+      bins.forEach((b) => b.classList.toggle('tap-ready', Boolean(this.selectedDragItemId)));
+    };
+    syncSelectedVisual();
+
+    bins.forEach((bin) => {
+      bin.addEventListener('click', (e) => {
+        if (!this.selectedDragItemId) return;
+        if (e.target.closest('.drag-item-card:not([data-locked="1"])')) return;
+        const itemId = this.selectedDragItemId;
+        const binId = bin.getAttribute('data-bin-id');
+        this.selectedDragItemId = null;
+        syncSelectedVisual();
+        onDropToBin(itemId, binId, bin.getBoundingClientRect());
+      });
+    });
+
     cards.forEach((card) => {
-      let dragging = false;
+      let pointerActive = false;
+      let isDragging = false;
       let startX = 0;
       let startY = 0;
       let originX = 0;
       let originY = 0;
+      let ghost = null;
+
+      const clearGhost = () => {
+        if (ghost) {
+          ghost.remove();
+          ghost = null;
+        }
+      };
 
       const onDown = (e) => {
+        if (isLikelyPalmTouch(e)) return;
         e.preventDefault();
-        dragging = true;
+        pointerActive = true;
+        isDragging = false;
         card.setPointerCapture(e.pointerId);
         const rect = card.getBoundingClientRect();
         startX = e.clientX;
         startY = e.clientY;
         originX = rect.left + rect.width / 2;
         originY = rect.top + rect.height / 2;
-        card.classList.add('dragging');
       };
 
       const onMove = (e) => {
-        if (!dragging) return;
+        if (!pointerActive) return;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        card.style.transform = `translate(${dx}px, ${dy}px) scale(1.07)`;
+        if (!isDragging && Math.hypot(dx, dy) > 8) {
+          isDragging = true;
+          this.selectedDragItemId = null;
+          syncSelectedVisual();
+          card.classList.add('dragging');
+          ghost = card.cloneNode(true);
+          ghost.classList.remove('dragging', 'selected-card');
+          ghost.classList.add('drag-ghost-floating');
+          ghost.style.width = `${card.offsetWidth}px`;
+          ghost.style.height = `${card.offsetHeight}px`;
+          document.body.appendChild(ghost);
+        }
+        if (!isDragging || !ghost) return;
+        ghost.style.left = `${e.clientX}px`;
+        ghost.style.top = `${e.clientY}px`;
         this.fx.emitStylusPoint(e.clientX, e.clientY, originX, originY);
 
         bins.forEach((bin) => {
@@ -509,11 +624,23 @@ export class DragTreeEngine {
       };
 
       const onUp = (e) => {
-        if (!dragging) return;
-        dragging = false;
+        if (!pointerActive) return;
+        pointerActive = false;
+        const wasDragging = isDragging;
+        isDragging = false;
         card.classList.remove('dragging');
+        clearGhost();
         this.fx.clearTractorBeam();
         bins.forEach((b) => b.classList.remove('hover-target'));
+
+        if (!wasDragging) {
+          // 轻点模式：选中/取消选中卡片
+          const cid = card.getAttribute('data-item-id');
+          this.selectedDragItemId = this.selectedDragItemId === cid ? null : cid;
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          syncSelectedVisual();
+          return;
+        }
 
         let hitBin = null;
         for (const bin of bins) {
@@ -524,10 +651,8 @@ export class DragTreeEngine {
           }
         }
 
-        const cardRect = card.getBoundingClientRect();
-        card.style.transform = '';
         if (hitBin) {
-          onDropToBin(card.getAttribute('data-item-id'), hitBin.getAttribute('data-bin-id'), cardRect);
+          onDropToBin(card.getAttribute('data-item-id'), hitBin.getAttribute('data-bin-id'), hitBin.getBoundingClientRect());
         }
       };
 
@@ -535,6 +660,7 @@ export class DragTreeEngine {
       card.addEventListener('pointermove', onMove);
       card.addEventListener('pointerup', onUp);
       card.addEventListener('pointercancel', onUp);
+      this.cleanupFns.push(clearGhost);
     });
   }
 
@@ -563,11 +689,11 @@ export class DragTreeEngine {
           partial: true,
           wrongAnswer: `Placed ${doneCount}/${total} items`,
           questObj: this.currentStage === 1 ? this.mission.stage1 : this.currentStage === 2 ? this.mission.stage2 : this.mission.stage3,
-          message: `Drag all ${total} items into their pods first! (${total - doneCount} remaining)`
+          message: `请先把全部 ${total} 个物品拖进对应分类舱！（还剩 ${total - doneCount} 个）`
         };
       }
       this.advanceNextStageAuto();
-      return { ok: true, stageOnly: true, message: `Stage ${this.currentStage - 1} Cleared! Moving to Stage ${this.currentStage}!` };
+      return { ok: true, stageOnly: true, message: `第 ${this.currentStage - 1} 步完成！正在进入第 ${this.currentStage} 步！` };
     }
 
     // Validate Stage 4 Tally & Counts
@@ -575,20 +701,21 @@ export class DragTreeEngine {
     for (const row of rows) {
       const entered = parseInt(this.numberInputs[row.id], 10);
       const strokes = this.tallyCounts[row.id] || 0;
+      const rowLabel = row.labelCn || row.labelEn;
       if (entered !== row.expected) {
         return {
           ok: false,
-          wrongAnswer: `${row.labelEn} entered ${this.numberInputs[row.id] || 'blank'}`,
+          wrongAnswer: `${rowLabel} 填了 ${this.numberInputs[row.id] || '空'}`,
           questObj: this.mission.stage4,
-          message: `Check count for ${row.labelEn}! Count carefully and match your 正 strokes.`
+          message: `请重新数一数【${rowLabel}】的数量，并与“正”字笔画核对！`
         };
       }
       if (strokes > 0 && strokes !== row.expected) {
         return {
           ok: false,
-          wrongAnswer: `${row.labelEn} strokes=${strokes} vs count=${entered}`,
+          wrongAnswer: `${rowLabel} 笔画=${strokes} 数量=${entered}`,
           questObj: this.mission.stage4,
-          message: `${row.labelEn}: Your 正 tally strokes (${strokes}) don't match the count (${row.expected})!`
+          message: `【${rowLabel}】的“正”字笔画（${strokes} 笔）和填入的数量（${row.expected}）不一致哦！`
         };
       }
     }
@@ -597,7 +724,7 @@ export class DragTreeEngine {
     return {
       ok: true,
       stageOnly: false,
-      message: `🎉 All 4 Stages of ${this.mission.title} Complete! Classification & 正 Tally Verified!`
+      message: `🎉 四阶段分类与“正”字统计全部通关！`
     };
   }
 }

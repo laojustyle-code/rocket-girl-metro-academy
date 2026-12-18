@@ -15,6 +15,23 @@ SPRITE_NAMES = {
     "villain_fog",
     "villain_robot",
     "villain_master",
+    "villain_weatherman",
+    "villain_bonnie",
+    "villain_drodd",
+    "villain_thunderhawk",
+    "villain_bubbles",
+    "villain_ditto",
+}
+
+# 含白色/浅色衣物或高光描边的角色，使用更严格纯白阈值防止衣服边缘被误抠
+STRICT_WHITE_SPRITES = {
+    "villain_drodd",
+    "villain_bonnie",
+    "villain_ditto",
+    "villain_bubbles",
+}
+
+AVATAR_NAMES = {
     "mayor_call",
 }
 
@@ -62,8 +79,13 @@ def is_border_white(rgba: Image.Image, threshold: int = 238) -> bool:
     return (white_cnt / max(len(samples), 1)) >= 0.65
 
 
-def flood_remove_white_bg(rgba: Image.Image, white_thresh: int = 236, feather_thresh: int = 215) -> Image.Image:
-    """使用边缘 BFS 洪泛算法去除纯白背景，并进行柔化边缘抗锯齿。"""
+def flood_remove_white_bg(
+    rgba: Image.Image,
+    white_thresh: int = 240,
+    max_diff: int = 18,
+    feather_thresh: int = 222,
+) -> Image.Image:
+    """使用边缘 BFS 洪泛算法去除纯白背景，并进行去白晕柔化边缘抗锯齿。"""
     img = rgba.copy()
     w, h = img.size
     px = img.load()
@@ -71,7 +93,7 @@ def flood_remove_white_bg(rgba: Image.Image, white_thresh: int = 236, feather_th
     q = deque()
 
     def is_bg_pixel(r: int, g: int, b: int) -> bool:
-        return r >= white_thresh and g >= white_thresh and b >= white_thresh and (max(r, g, b) - min(r, g, b)) <= 22
+        return r >= white_thresh and g >= white_thresh and b >= white_thresh and (max(r, g, b) - min(r, g, b)) <= max_diff
 
     # 从四条边入队
     for x in range(w):
@@ -105,22 +127,29 @@ def flood_remove_white_bg(rgba: Image.Image, white_thresh: int = 236, feather_th
                         visited[idx] = 1
                         q.append((nx, ny))
 
-    # 对紧邻透明像素的浅白边缘做柔和过渡，减轻白边
-    for y in range(1, h - 1):
-        for x in range(1, w - 1):
-            r, g, b, a = px[x, y]
-            if a > 0 and r >= feather_thresh and g >= feather_thresh and b >= feather_thresh and (max(r, g, b) - min(r, g, b)) <= 28:
-                if (
-                    px[x - 1, y][3] == 0
-                    or px[x + 1, y][3] == 0
-                    or px[x, y - 1][3] == 0
-                    or px[x, y + 1][3] == 0
-                ):
-                    lum = (r + g + b) / 3.0
-                    new_a = int(max(0, min(255, (255 - lum) / max(1, 255 - feather_thresh) * 255)))
-                    px[x, y] = (r, g, b, new_a)
+    # 2 轮柔和去白边（仅作用于紧邻透明背景的 1~2px 浅白抗锯齿像素，不伤衣物内部）
+    for _pass in range(2):
+        edge_updates = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                r, g, b, a = px[x, y]
+                if a == 0:
+                    continue
+                if r >= feather_thresh and g >= feather_thresh and b >= feather_thresh and (max(r, g, b) - min(r, g, b)) <= 24:
+                    if (
+                        px[x - 1, y][3] == 0
+                        or px[x + 1, y][3] == 0
+                        or px[x, y - 1][3] == 0
+                        or px[x, y + 1][3] == 0
+                    ):
+                        lum = (r + g + b) / 3.0
+                        ratio = max(0.0, min(1.0, (255.0 - lum) / max(1.0, 255.0 - feather_thresh)))
+                        new_a = int(a * ratio * 0.72)
+                        edge_updates.append((x, y, (r, g, b, new_a)))
+        for x, y, val in edge_updates:
+            px[x, y] = val
 
-    print(f"    -> 边缘洪泛去白底完成，清除背景像素 {removed} 个")
+    print(f"    -> 边缘洪泛去白底完成，清除背景像素 {removed} 个 (white_thresh={white_thresh}, max_diff={max_diff})")
     return img
 
 
@@ -169,14 +198,23 @@ def process_all() -> None:
             im.load()
             print(f"[扫描] {src.name}: mode={im.mode}, size={im.width}x{im.height}, {orig_kb:.1f} KB")
 
-            if stem in SPRITE_NAMES or src.suffix.lower() == ".png":
+            if stem in AVATAR_NAMES:
+                rgb = im.convert("RGB")
+                rgb = resize_long_edge(rgb, 1024)
+                rgb.save(out_path, format="WEBP", quality=90, method=6)
+                out_kb = out_path.stat().st_size / 1024
+                print(f"[导出头像] {out_path.name}: {rgb.width}x{rgb.height}, {out_kb:.1f} KB (压缩 {(1 - out_kb / orig_kb) * 100:.1f}%)")
+            elif stem in SPRITE_NAMES or src.suffix.lower() == ".png":
                 real_alpha, alpha_ratio = has_real_transparency(im)
                 rgba = im.convert("RGBA")
                 if real_alpha:
                     print(f"    -> 已含真实透明通道 (透明像素占比 {alpha_ratio * 100:.1f}%)，严禁二次抠图，直接保留原 Alpha")
                 elif is_border_white(rgba):
                     print("    -> 检测到不透明纯白底，执行边缘洪泛去白底...")
-                    rgba = flood_remove_white_bg(rgba)
+                    if stem in STRICT_WHITE_SPRITES:
+                        rgba = flood_remove_white_bg(rgba, white_thresh=246, max_diff=12, feather_thresh=232)
+                    else:
+                        rgba = flood_remove_white_bg(rgba, white_thresh=240, max_diff=18, feather_thresh=222)
                 else:
                     print("    -> 非白底且无透明通道，保持原图 RGBA")
 

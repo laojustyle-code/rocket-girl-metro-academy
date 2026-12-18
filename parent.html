@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#071022" />
+  <title>家长端管理后台 · 火箭女孩大都会学院</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/theme.css?v=v11" />
+  <style>
+    html, body {
+      overflow-y: auto !important;
+      height: auto !important;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 10%, #142c5c 0%, #071022 72%);
+    }
+    .parent-standalone-wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 16px 42px 16px;
+    }
+    .parent-login-screen {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .parent-top-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(16, 36, 74, 0.94), rgba(9, 20, 44, 0.96));
+      border: 1.5px solid rgba(41, 182, 246, 0.48);
+      margin-bottom: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    }
+    .parent-top-banner h1 {
+      font-size: 1.3rem;
+      color: #ffffff;
+    }
+    .parent-top-banner p {
+      font-size: 0.82rem;
+      color: #9ec5f8;
+      margin-top: 3px;
+    }
+    .parent-main-shell {
+      background: linear-gradient(165deg, rgba(16, 34, 68, 0.92), rgba(9, 19, 42, 0.96));
+      border: 1.5px solid rgba(128, 216, 255, 0.34);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    @media (max-width: 760px) {
+      .parent-subj-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .parent-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .parent-table-wrap {
+        max-height: 62vh;
+        overflow-x: auto;
+      }
+      .parent-detail-table {
+        min-width: 720px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- 视图 A：家长独立密码登录屏（默认密码 9805，学生端免密码） -->
+  <section id="parent-login-screen" class="parent-login-screen">
+    <div class="pin-gate-card" style="width:min(420px, 94vw);">
+      <span class="zone-pill gold">🔐 火箭女孩大都会学院 · 独立家长端</span>
+      <h1 style="font-size:1.35rem;color:#ffffff;">请输入家长管理密码</h1>
+      <p id="standalone-pin-msg" style="font-size:0.84rem;color:#90caf9;">
+        初始默认密码由家长保管，登录后可查看全部学情、177 题标准答案并管理关卡开放
+      </p>
+      <div id="standalone-pin-dots" class="pin-dots-row"></div>
+      <div class="pin-pad-grid">
+        <button type="button" class="pin-key" data-sp-num="1">1</button>
+        <button type="button" class="pin-key" data-sp-num="2">2</button>
+        <button type="button" class="pin-key" data-sp-num="3">3</button>
+        <button type="button" class="pin-key" data-sp-num="4">4</button>
+        <button type="button" class="pin-key" data-sp-num="5">5</button>
+        <button type="button" class="pin-key" data-sp-num="6">6</button>
+        <button type="button" class="pin-key" data-sp-num="7">7</button>
+        <button type="button" class="pin-key" data-sp-num="8">8</button>
+        <button type="button" class="pin-key" data-sp-num="9">9</button>
+        <button type="button" class="pin-key" data-sp-num="CLR" style="font-size:0.92rem;background:#37474f;">清空</button>
+        <button type="button" class="pin-key" data-sp-num="0">0</button>
+        <button type="button" class="pin-key" data-sp-num="DEL" style="background:#5c1d31;">⌫</button>
+      </div>
+      <div style="display:flex;gap:10px;width:100%;margin-top:4px;">
+        <a href="index.html" class="tool-btn" style="flex:1;text-decoration:none;min-height:44px;">🚀 返回学生答题端</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视图 B：家长管理主控台（登录后展示） -->
+  <main id="parent-dashboard-screen" class="parent-standalone-wrap hidden">
+    <header class="parent-top-banner">
+      <div>
+        <span class="zone-pill gold">📊 独立家长端 · 手机/电脑自适应</span>
+        <h1>火箭女孩大都会学院 · 学情分析与关卡管控中心</h1>
+        <p id="standalone-cb-banner">CloudBase AI+ 适配就绪 · 学情实时同步</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-standalone-refresh" class="tool-btn" type="button">🔄 刷新最新学情</button>
+        <a href="index.html" class="tool-btn" style="text-decoration:none;">🚀 前往学生端</a>
+        <button id="btn-standalone-lock" class="tool-btn clear-btn" type="button">🔒 退出锁定</button>
+      </div>
+    </header>
+
+    <section class="parent-main-shell">
+      <nav class="parent-tabs-bar" aria-label="家长后台功能标签">
+        <button type="button" class="parent-tab-btn active" data-parent-tab="overview">📊 学情总览与掌握分析</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题明细与标准答案</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="stages">🔓 关卡开放控制</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="settings">⚙️ 密码、CloudBase 与评测设置</button>
+      </nav>
+
+      <section id="parent-pane-overview"></section>
+      <section id="parent-pane-details" class="hidden"></section>
+      <section id="parent-pane-stages" class="hidden"></section>
+
+      <section id="parent-pane-settings" class="hidden">
+        <div class="parent-grid">
+          <div class="settings-panel">
+            <h3>🔐 家长登录密码与 CloudBase AI+</h3>
+            <p class="settings-note" id="sp-cb-status">部署到 WorkBuddy 后自动通过 CloudBase 资源点调用多模型（混元/DeepSeek/GLM），无需 API Key。</p>
+            <label class="field-row">
+              <span>家长端登录密码（初始 9805，建议 4–8 位数字）</span>
+              <input id="sp-parent-pin" type="password" placeholder="9805" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>CloudBase 环境 ID（部署到 WorkBuddy 时绑定）</span>
+              <input id="sp-cb-envid" type="text" placeholder="例如：cloud1-xxxx" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>CloudBase AI+ 首选模型（直扣资源点）</span>
+              <select id="sp-cb-model">
+                <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
+                <option value="hy4">腾讯混元 hy4（深度分析）</option>
+                <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
+                <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
+              </select>
+            </label>
+            <label class="field-row">
+              <span>CloudBase 云函数 AI 代理路径（可选，如 /api/ai）</span>
+              <input id="sp-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="settings-panel">
+            <h3>🎙️ 讯飞语音评测（ISE 口语/古诗打分）</h3>
+            <p class="settings-note">已开启童声友好容错，接近过关线或连读 2 次后自动防卡关。</p>
+            <label class="field-row">
+              <span>AppID</span>
+              <input id="sp-xf-appid" type="text" placeholder="例如：5f8aXXXX" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>APIKey</span>
+              <input id="sp-xf-apikey" type="password" placeholder="讯飞 ISE APIKey" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>APISecret</span>
+              <input id="sp-xf-apisecret" type="password" placeholder="讯飞 ISE APISecret" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>朗读过关分数线（当前：<strong id="sp-pass-val">70</strong> / 100 分）</span>
+              <input id="sp-xf-pass" type="range" min="50" max="95" step="1" value="70" />
+            </label>
+            <label class="field-row">
+              <span>儿童语音容错补偿（当前：<strong id="sp-tol-val">8</strong> 分）</span>
+              <input id="sp-xf-tol" type="range" min="0" max="15" step="1" value="8" />
+            </label>
+            <label class="field-row">
+              <span>模拟语音评分模式（无讯飞密钥时）</span>
+              <select id="sp-mock-speech">
+                <option value="auto_high">模拟高分（86–96分 · 顺畅体验）</option>
+                <option value="auto_low">模拟低分（55–64分 · 重试测试）</option>
+                <option value="live_only">仅使用真实讯飞录音（无密钥自动回退）</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="settings-panel">
+            <h3>📷 手写体 OCR 与可选自定义模型接口</h3>
+            <p class="settings-note">用于田字格自由手写体 OCR 识别（支持 Top-3 宽容匹配），或作为 CloudBase 之外的备用模型接口。</p>
+            <label class="field-row">
+              <span>APIKey（DeepSeek / 视觉 OCR 密钥）</span>
+              <input id="sp-ds-apikey" type="password" placeholder="sk-..." autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>接口地址（Base URL）</span>
+              <input id="sp-ds-baseurl" type="text" value="https://api.deepseek.com" />
+            </label>
+            <label class="field-row">
+              <span>文本模型名（Model）</span>
+              <input id="sp-ds-model" type="text" value="deepseek-chat" />
+            </label>
+            <label class="field-row">
+              <span>手写 OCR 视觉模型名（如 DeepSeek-OCR / DeepSeek-VL2）</span>
+              <input id="sp-ds-ocr-model" type="text" placeholder="留空自动复用上方模型" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>手写 OCR 独立接口地址（可选）</span>
+              <input id="sp-ds-ocr-baseurl" type="text" placeholder="留空复用上方 Base URL" autocomplete="off" />
+            </label>
+            <label class="field-row checkbox-row">
+              <input id="sp-takeoff-enabled" type="checkbox" />
+              <span>进关前额外弹出 2 道英语起飞热身</span>
+            </label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <button id="btn-sp-save" class="tool-btn primary-fire-btn" type="button">💾 保存全部设置</button>
+              <button id="btn-sp-reset" class="tool-btn danger-btn" type="button">🗑️ 重置全部学习进度与学情</button>
+            </div>
+            <span id="sp-reset-msg" class="reset-msg"></span>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="js/parent-entry.js?v=v11"></script>
+</body>
+</html>

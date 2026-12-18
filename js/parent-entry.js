@@ -1,0 +1,287 @@
+// ============================================================================
+// parent-entry.js — 独立家长端页面 (/parent.html) 密码鉴权、学情加载与配置主控
+// - 初始密码：9805（可在后台随时修改并同步）
+// - 支持数字小键盘与物理键盘输入，会话期内免重复输入
+// ============================================================================
+
+import {
+  loadSettings,
+  saveSettings,
+  loadProgress,
+  saveProgress,
+  resetAllProgress
+} from './config.js?v=v11';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v11';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v11';
+import { ParentDashboard } from './parent-dashboard.js?v=v11';
+import {
+  syncStateToCloudBase,
+  pullStateFromCloudBase,
+  getCloudBaseStatusText
+} from './cloudbase-bridge.js?v=v11';
+
+const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
+
+class StandaloneParentApp {
+  constructor() {
+    this.settings = loadSettings();
+    this.progress = loadProgress();
+    this.analytics = loadAnalytics();
+    this.sourceCache = {};
+    this.pinInput = '';
+    this.resetConfirmPending = false;
+
+    this.dashboard = new ParentDashboard({
+      getSettings: () => this.settings,
+      saveSettingsAndApply: (patch) => {
+        this.settings = saveSettings({ ...this.settings, ...patch });
+        syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      },
+      getProgress: () => this.progress,
+      getAnalytics: () => this.analytics,
+      fetchAllSources: () => this.fetchAllSources(),
+      getSourceCache: () => this.sourceCache,
+      onToast: (m) => this.showToast(m)
+    });
+  }
+
+  showToast(message, ms = 2600) {
+    const el = document.getElementById('toast-banner');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  async fetchSourceJson(srcKey) {
+    if (this.sourceCache[srcKey]) return this.sourceCache[srcKey];
+    const file = SOURCE_DATA_FILES[srcKey];
+    if (!file) return null;
+    try {
+      const resp = await fetch(file);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      this.sourceCache[srcKey] = data;
+      return data;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async fetchAllSources() {
+    await Promise.all(Object.keys(SOURCE_DATA_FILES).map((k) => this.fetchSourceJson(k)));
+  }
+
+  async init() {
+    // 若已配置 CloudBase，尝试拉取云端最新学情和进度
+    const cloudDoc = await pullStateFromCloudBase(this.settings);
+    if (cloudDoc) {
+      if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
+      if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
+      const patch = {};
+      if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
+        patch.unlockedStages = cloudDoc.unlockedStages;
+      }
+      if (cloudDoc.parentPin) patch.parentPin = cloudDoc.parentPin;
+      if (Object.keys(patch).length > 0) {
+        this.settings = saveSettings({ ...this.settings, ...patch });
+      }
+    }
+
+    this.bindPinLogin();
+    this.dashboard.bindTabs();
+    this.bindDashboardControls();
+    this.fillSettingsForm();
+
+    const alreadyAuthed = window.sessionStorage.getItem(SESSION_AUTH_KEY) === '1';
+    if (alreadyAuthed) {
+      await this.enterDashboard();
+    } else {
+      this.syncPinDots();
+    }
+  }
+
+  syncPinDots() {
+    const expectedLen = Math.max(4, String(this.settings.parentPin || '9805').length);
+    const row = document.getElementById('standalone-pin-dots');
+    if (!row) return;
+    row.innerHTML = Array.from({ length: expectedLen }, (_, i) =>
+      `<span class="pin-dot ${i < this.pinInput.length ? 'filled' : ''}"></span>`
+    ).join('');
+  }
+
+  handlePinKey(key) {
+    const expected = String(this.settings.parentPin || '9805');
+    if (key === 'CLR') {
+      this.pinInput = '';
+    } else if (key === 'DEL') {
+      this.pinInput = this.pinInput.slice(0, -1);
+    } else if (/^\d$/.test(key) && this.pinInput.length < expected.length) {
+      this.pinInput += key;
+    }
+    this.syncPinDots();
+
+    if (this.pinInput.length === expected.length) {
+      if (this.pinInput === expected) {
+        window.sessionStorage.setItem(SESSION_AUTH_KEY, '1');
+        this.pinInput = '';
+        this.enterDashboard();
+      } else {
+        const msg = document.getElementById('standalone-pin-msg');
+        if (msg) {
+          msg.style.color = '#ff8a80';
+          msg.textContent = '❌ 密码不正确，请重新输入！';
+        }
+        this.pinInput = '';
+        window.setTimeout(() => this.syncPinDots(), 260);
+      }
+    }
+  }
+
+  bindPinLogin() {
+    document.querySelectorAll('[data-sp-num]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.handlePinKey(btn.getAttribute('data-sp-num'));
+      });
+    });
+
+    // 支持电脑端直接用数字键盘敲密码登录
+    window.addEventListener('keydown', (e) => {
+      const loginVisible = !document.getElementById('parent-login-screen')?.classList.contains('hidden');
+      if (!loginVisible) return;
+      if (/^\d$/.test(e.key)) {
+        this.handlePinKey(e.key);
+      } else if (e.key === 'Backspace') {
+        this.handlePinKey('DEL');
+      } else if (e.key === 'Escape') {
+        this.handlePinKey('CLR');
+      }
+    });
+  }
+
+  async enterDashboard() {
+    document.getElementById('parent-login-screen')?.classList.add('hidden');
+    document.getElementById('parent-dashboard-screen')?.classList.remove('hidden');
+    const banner = document.getElementById('standalone-cb-banner');
+    if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
+    this.fillSettingsForm();
+    await this.dashboard.open('overview');
+  }
+
+  fillSettingsForm() {
+    const s = this.settings;
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    };
+    setVal('sp-parent-pin', s.parentPin || '9805');
+    setVal('sp-cb-envid', s.cloudbaseEnvId || '');
+    setVal('sp-cb-model', s.cloudbaseAiModel || 'hy4-flash');
+    setVal('sp-cb-endpoint', s.cloudbaseAiEndpoint || '');
+    setVal('sp-xf-appid', s.xfAppId || '');
+    setVal('sp-xf-apikey', s.xfApiKey || '');
+    setVal('sp-xf-apisecret', s.xfApiSecret || '');
+    setVal('sp-xf-pass', String(s.passScore ?? 70));
+    setVal('sp-xf-tol', String(s.speechTolerance ?? 8));
+    setVal('sp-mock-speech', s.mockSpeechMode || 'auto_high');
+    setVal('sp-ds-apikey', s.dsApiKey || '');
+    setVal('sp-ds-baseurl', s.dsBaseUrl || 'https://api.deepseek.com');
+    setVal('sp-ds-model', s.dsModel || 'deepseek-chat');
+    setVal('sp-ds-ocr-model', s.dsOcrModel || '');
+    setVal('sp-ds-ocr-baseurl', s.dsOcrBaseUrl || '');
+
+    const pv = document.getElementById('sp-pass-val');
+    if (pv) pv.textContent = String(s.passScore ?? 70);
+    const tv = document.getElementById('sp-tol-val');
+    if (tv) tv.textContent = String(s.speechTolerance ?? 8);
+    const cbStatus = document.getElementById('sp-cb-status');
+    if (cbStatus) cbStatus.textContent = getCloudBaseStatusText(s);
+    const tk = document.getElementById('sp-takeoff-enabled');
+    if (tk) tk.checked = Boolean(s.enableTakeoff);
+  }
+
+  bindDashboardControls() {
+    document.getElementById('sp-xf-pass')?.addEventListener('input', (e) => {
+      const pv = document.getElementById('sp-pass-val');
+      if (pv) pv.textContent = e.target.value;
+    });
+    document.getElementById('sp-xf-tol')?.addEventListener('input', (e) => {
+      const tv = document.getElementById('sp-tol-val');
+      if (tv) tv.textContent = e.target.value;
+    });
+
+    document.getElementById('btn-standalone-refresh')?.addEventListener('click', async () => {
+      this.settings = loadSettings();
+      this.progress = loadProgress();
+      this.analytics = loadAnalytics();
+      const cloudDoc = await pullStateFromCloudBase(this.settings);
+      if (cloudDoc) {
+        if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
+        if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
+      }
+      await this.dashboard.open(this.dashboard.activeTab);
+      this.showToast('✅ 已刷新最新做题学情数据！');
+    });
+
+    document.getElementById('btn-standalone-lock')?.addEventListener('click', () => {
+      window.sessionStorage.removeItem(SESSION_AUTH_KEY);
+      this.pinInput = '';
+      document.getElementById('parent-dashboard-screen')?.classList.add('hidden');
+      document.getElementById('parent-login-screen')?.classList.remove('hidden');
+      this.syncPinDots();
+    });
+
+    document.getElementById('btn-sp-save')?.addEventListener('click', () => {
+      const nextPin = (document.getElementById('sp-parent-pin')?.value || '').trim();
+      if (nextPin && !/^\d{4,8}$/.test(nextPin)) {
+        this.showToast('⚠️ 家长密码请设置为 4–8 位纯数字哦！');
+        return;
+      }
+      this.settings = saveSettings({
+        ...this.settings,
+        parentPin: nextPin || this.settings.parentPin || '9805',
+        cloudbaseEnvId: (document.getElementById('sp-cb-envid')?.value || '').trim(),
+        cloudbaseAiModel: document.getElementById('sp-cb-model')?.value || 'hy4-flash',
+        cloudbaseAiEndpoint: (document.getElementById('sp-cb-endpoint')?.value || '').trim(),
+        xfAppId: (document.getElementById('sp-xf-appid')?.value || '').trim(),
+        xfApiKey: (document.getElementById('sp-xf-apikey')?.value || '').trim(),
+        xfApiSecret: (document.getElementById('sp-xf-apisecret')?.value || '').trim(),
+        passScore: parseInt(document.getElementById('sp-xf-pass')?.value || '70', 10),
+        speechTolerance: parseInt(document.getElementById('sp-xf-tol')?.value || '8', 10),
+        mockSpeechMode: document.getElementById('sp-mock-speech')?.value || 'auto_high',
+        dsApiKey: (document.getElementById('sp-ds-apikey')?.value || '').trim(),
+        dsBaseUrl: (document.getElementById('sp-ds-baseurl')?.value || '').trim() || 'https://api.deepseek.com',
+        dsModel: (document.getElementById('sp-ds-model')?.value || '').trim() || 'deepseek-chat',
+        dsOcrModel: (document.getElementById('sp-ds-ocr-model')?.value || '').trim(),
+        dsOcrBaseUrl: (document.getElementById('sp-ds-ocr-baseurl')?.value || '').trim(),
+        enableTakeoff: Boolean(document.getElementById('sp-takeoff-enabled')?.checked)
+      });
+      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      this.fillSettingsForm();
+      const banner = document.getElementById('standalone-cb-banner');
+      if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
+      this.showToast('✅ 全部设置已保存（含新密码与 CloudBase 配置）！');
+    });
+
+    document.getElementById('btn-sp-reset')?.addEventListener('click', () => {
+      const msg = document.getElementById('sp-reset-msg');
+      if (!this.resetConfirmPending) {
+        this.resetConfirmPending = true;
+        if (msg) msg.textContent = '请再次点击“重置”按钮确认清空全部星星与学情记录。';
+        return;
+      }
+      this.progress = resetAllProgress();
+      this.analytics = resetAnalytics();
+      this.resetConfirmPending = false;
+      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      if (msg) msg.textContent = '✅ 全部进度与学情统计已清空！';
+      this.dashboard.open('overview');
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const app = new StandaloneParentApp();
+  app.init();
+});

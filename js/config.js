@@ -24,7 +24,13 @@ export const ASSET_PATHS = {
     mayor_call: 'mayor_call',
     villain_fog: 'villain_fog',
     villain_robot: 'villain_robot',
-    villain_master: 'villain_master'
+    villain_master: 'villain_master',
+    villain_weatherman: 'villain_weatherman',
+    villain_bonnie: 'villain_bonnie',
+    villain_drodd: 'villain_drodd',
+    villain_thunderhawk: 'villain_thunderhawk',
+    villain_bubbles: 'villain_bubbles',
+    villain_ditto: 'villain_ditto'
   },
   videos: {
     laserCut: 'fx_laser_cut.mp4',
@@ -39,6 +45,11 @@ export const ASSET_PATHS = {
     rgCorrect1: 'rg_correct_1.mp3',
     rgCorrect2: 'rg_correct_2.mp3',
     rgTryAgain: 'rg_try_again.mp3',
+    rgThink1: 'rg_think_1.mp3',
+    rgThink2: 'rg_think_2.mp3',
+    rgThink3: 'rg_think_3.mp3',
+    rgThink4: 'rg_think_4.mp3',
+    rgIdleCheer: 'rg_idle_cheer.mp3',
     rgVictory: 'rg_victory.mp3'
   },
   sfx: {
@@ -96,20 +107,50 @@ export const IMAGE_FALLBACK_RULES = {
     poseClass: 'villain-theme-freeze',
     isVillain: true
   },
+  villain_weatherman: {
+    file: 'villain_weatherman.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
+  villain_bonnie: {
+    file: 'villain_bonnie.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
+  villain_drodd: {
+    file: 'villain_drodd.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
+  villain_thunderhawk: {
+    file: 'villain_thunderhawk.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
+  villain_bubbles: {
+    file: 'villain_bubbles.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
+  villain_ditto: {
+    file: 'villain_ditto.webp',
+    poseClass: 'villain-theme-original',
+    isVillain: true
+  },
   villain_robot: {
-    file: 'villain_fog.webp',
-    poseClass: 'villain-theme-volt',
+    file: 'villain_drodd.webp',
+    poseClass: 'villain-theme-original',
     isVillain: true
   },
   villain_master: {
-    file: 'villain_fog.webp',
-    poseClass: 'villain-theme-master',
+    file: 'villain_ditto.webp',
+    poseClass: 'villain-theme-original',
     isVillain: true
   },
   mayor_call: {
     file: 'mayor_call.webp',
     poseClass: 'mayor-avatar-hd',
-    fallbackSvgOnly: true
+    fallbackSvgOnly: false
   }
 };
 
@@ -176,82 +217,89 @@ export const ZONE_STAGE_THEMES = {
   }
 };
 
-export const MAYOR_NAME = 'Mayor Bloom';
+export const MAYOR_NAME = '布鲁姆市长 (Mayor Bloom)';
 
 export const ZONES_META = [
   {
     id: 'zone1',
-    code: 'ZONE 1 · PRIORITY',
-    title: 'Foggy Logistics Hub',
-    subject: 'MATH U5',
+    shortTag: '1区',
+    code: '1区 · 重点',
+    title: '迷雾物流中心',
+    subject: '数学五单元',
     subjectClass: 'subj-math',
-    desc: '4-Stage Classification, Re-sorting, 2-Level Tree & 正 Tally Pad',
+    desc: '四阶段分类整理、换标准重分、两层分类树与“正”字统计',
     dataFile: 'data/zone1_math_u5.json',
     priority: true,
     requiresTakeoff: true
   },
   {
     id: 'zone2',
-    code: 'ZONE 2 · PRIORITY',
-    title: 'Frozen Tower',
-    subject: 'CHINESE U7',
+    shortTag: '2区',
+    code: '2区 · 重点',
+    title: '冰封高塔',
+    subject: '语文七单元',
     subjectClass: 'subj-cn',
-    desc: 'Ancient Eastern Code: 3 Sonic Poems, Mist/Snow Logic & 12 Hanzi Seals',
+    desc: '3首古诗声波破冰、雾与雪孩子排序连句及12个生字笔顺',
     dataFile: 'data/zone2_cn_u7.json',
     priority: true,
     requiresTakeoff: true
   },
   {
     id: 'zone3',
-    code: 'ZONE 3 · CORE',
-    title: 'Multiplication Power Plant',
-    subject: 'MATH U3 + U1',
+    shortTag: '3区',
+    code: '3区 · 核心',
+    title: '乘法发电厂',
+    subject: '数学一/三单元',
     subjectClass: 'subj-math',
-    desc: '9×9 Matrix, Multiply-Add/Sub, Tens Borrow & SVG Segment Diagrams',
+    desc: '9×9乘法矩阵、乘加乘减、连续退位减法与线段图应用题',
     dataFile: 'data/zone3_math_u1_u3.json',
     priority: true,
     requiresTakeoff: true
   },
   {
     id: 'zone4',
-    code: 'ZONE 4 · CORE',
-    title: 'Metro Market',
-    subject: 'MATH U2 + EN U8',
+    shortTag: '4区',
+    code: '4区 · 核心',
+    title: '大都会集市',
+    subject: '数学二单元·钱币',
     subjectClass: 'subj-math',
-    desc: 'RMB 元角分 Conversion, Dual-Way Exact Payment & Change Check',
+    desc: '人民币元角分换算比大小、两种付钱方案与购物找零',
     dataFile: 'data/zone4_math_u2.json',
     priority: false,
     requiresTakeoff: true
   },
   {
     id: 'zone5',
-    code: 'ZONE 5 · CORE',
-    title: 'Sky & Compass HQ',
-    subject: 'MATH U4 + EN U5/6',
+    shortTag: '5区',
+    code: '5区 · 核心',
+    title: '晴空指南针总部',
+    subject: '数学四单元·方向',
     subjectClass: 'subj-math',
-    desc: 'N/S/E/W Campus SVG Grid Flight Tracking & Facing Rotations',
+    desc: '东南西北校园平面图飞行路线与面向方向左右判断',
     dataFile: 'data/zone5_math_u4.json',
     priority: false,
     requiresTakeoff: true
   },
   {
     id: 'zone6',
-    code: 'ZONE 6 · VAULT',
-    title: 'Eastern Code Vault',
-    subject: 'CHINESE U1–U6',
+    shortTag: '6区',
+    code: '6区 · 秘库',
+    title: '东方密码宝库',
+    subject: '语文一至六单元',
     subjectClass: 'subj-cn',
-    desc: '5 Classic Poems, Polyphones, Radical Lookup, Measure Words & Fables',
+    desc: '5首经典古诗、多音字、部首查字典、量词与寓言智慧',
     dataFile: 'data/zone6_cn_u1_u6.json',
     priority: false,
     requiresTakeoff: true
   },
   {
     id: 'zone7',
-    code: 'ZONE 7 · SIGNAL',
-    title: 'Metro Signal Tower',
-    subject: 'ENGLISH U1–U10',
+    shortTag: '7区',
+    code: '7区 · 信号',
+    title: '大都会信号塔',
+    subject: '英语一至十单元',
     subjectClass: 'subj-en',
-    desc: 'Five Senses, Morning & Sports, Room Prepositions & Fruit Plate Orders',
+    desc: '五官五感、晨间顺序与运动、房间方位与水果拼盘听音点单',
     dataFile: 'data/zone7_english_u1_u9.json',
     priority: true,
     requiresTakeoff: false
@@ -259,16 +307,26 @@ export const ZONES_META = [
 ];
 
 export const DEFAULT_SETTINGS = {
+  parentPin: '9805',
+  cloudbaseEnvId: '',
+  cloudbaseAiModel: 'hy4-flash',
+  cloudbaseAiEndpoint: '',
+  cloudbaseFamilyId: 'default_family',
   xfAppId: '',
   xfApiKey: '',
   xfApiSecret: '',
-  passScore: 75,
+  passScore: 70,
+  speechTolerance: 8,
   dsApiKey: '',
   dsBaseUrl: 'https://api.deepseek.com',
   dsModel: 'deepseek-chat',
+  dsOcrApiKey: '',
+  dsOcrBaseUrl: '',
+  dsOcrModel: '',
   mockSpeechMode: 'auto_high',
-  enableTakeoff: true,
-  sfxEnabled: true
+  enableTakeoff: false,
+  sfxEnabled: true,
+  unlockedStages: ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']
 };
 
 export const DEFAULT_PROGRESS = {

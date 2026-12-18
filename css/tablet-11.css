@@ -17,17 +17,28 @@
   -webkit-user-select: none;
 }
 
-/* Stylus & Touch Protection */
-.quest-stage,
+/* 精准触控隔离：允许答题区单指顺滑上下滚动，仅对拖拽卡与手写画布禁滚动 */
+.quest-stage-container {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
 .drag-item-card,
-.drop-bin,
 .laser-scratchpad-layer,
 #scratchpad-canvas,
 .tally-canvas,
 .hanzi-target-box,
+#offline-hanzi-cvs {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.quest-stage,
+.drop-bin,
 .compass-map-svg,
 .rmb-coin-btn {
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -247,6 +258,18 @@
   border-color: var(--rg-green);
 }
 
+.map-beacon-card.locked-zone {
+  opacity: 0.62;
+  filter: grayscale(0.55);
+  border-color: rgba(144, 164, 174, 0.55);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.map-beacon-card.locked-zone:hover {
+  transform: translate(-50%, -50%) scale(1.01);
+  border-color: rgba(255, 213, 79, 0.55);
+}
+
 .map-beacon-card:hover {
   transform: translate(-50%, -56%) scale(1.06);
   border-color: var(--rg-gold-bright);
@@ -261,15 +284,37 @@
   gap: 4px;
 }
 
+.beacon-weeks-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--rg-cyan);
+  background: rgba(24, 255, 255, 0.14);
+  border: 1px solid rgba(24, 255, 255, 0.38);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
 .beacon-title {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 900;
   color: #ffffff;
   line-height: 1.2;
 }
 
+.beacon-subjects-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.beacon-subjects-row .zone-subject-tag {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+}
+
 .beacon-villain {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: #ff9eb0;
 }
@@ -491,22 +536,82 @@
   align-items: center;
 }
 
-/* Rocket Girl: Left-Foreground Hover Position */
+/* 全屏动静分离舞台：
+   - 做题时 (stage-focus-answering)：彻底隐藏左右小人，背景简洁深色固定，答题面板展开至全屏宽敞视野！
+   - 开场前 & 答对后 (stage-showtime)：答题面板退隐，100% 全屏点亮呈现 Roxy 与 3D 反派大片级演出！ */
 .hero-actor {
-  left: clamp(4px, 0.8vw, 18px);
-  top: clamp(18px, 4.5vh, 46px);
-  width: clamp(185px, 18.8vw, 275px);
-  height: clamp(210px, 34vh, 305px);
+  left: clamp(22px, 6vw, 96px);
+  top: clamp(38px, 13vh, 110px);
+  width: clamp(220px, 23vw, 320px);
+  height: clamp(250px, 44vh, 360px);
+  transition: opacity 0.28s ease;
+}
+
+.villain-actor {
+  right: clamp(22px, 6vw, 96px);
+  top: clamp(28px, 10vh, 88px);
+  width: clamp(220px, 23vw, 320px);
+  height: clamp(250px, 44vh, 360px);
+  transition: opacity 0.28s ease;
+}
+
+.anime-stage-actors {
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+/* 做题专注模式：彻底隐藏小人、背景极简固定暗蓝、零粒子干扰 */
+#combat-view.stage-focus-answering #anime-stage-actors {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#combat-view.stage-focus-answering #combat-bg-layer {
+  opacity: 0.22;
+  filter: brightness(0.45) saturate(0.5) blur(4px);
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+#combat-view.stage-focus-answering .stage-ambient-particles {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+#combat-view.stage-focus-answering .floating-hud-panel {
+  width: min(1160px, calc(100vw - 36px)) !important;
+  min-width: 0 !important;
+  flex: 1;
+  max-height: calc(100dvh - 82px) !important;
+  margin: 8px auto 12px auto !important;
+  background: linear-gradient(170deg, rgba(11, 23, 48, 0.95) 0%, rgba(7, 16, 35, 0.98) 100%);
+  border-color: rgba(41, 182, 246, 0.44);
+  box-shadow: 0 12px 34px rgba(2, 8, 22, 0.55);
+}
+
+/* 开场前 & 答对后大片演出态：隐藏答题面板，100% 全屏呈现炫酷角色动画与双束激光 */
+#combat-view.stage-showtime #anime-stage-actors {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+#combat-view.stage-showtime #combat-bg-layer {
+  opacity: 1;
+  filter: brightness(1) saturate(1.08);
+  transition: opacity 0.28s ease, filter 0.28s ease;
+}
+
+#combat-view.stage-showtime .hero-actor {
   animation: heroHoverFloat 3.4s ease-in-out infinite;
 }
 
-/* Villain (Freddie Freeze etc.): Upper-Right Hover Position */
-.villain-actor {
-  right: clamp(4px, 0.9vw, 22px);
-  top: clamp(10px, 3vh, 34px);
-  width: clamp(185px, 18.8vw, 275px);
-  height: clamp(210px, 34vh, 305px);
+#combat-view.stage-showtime .villain-actor {
   animation: villainHoverFloat 3.9s ease-in-out infinite;
+}
+
+#combat-view.stage-showtime .floating-hud-panel {
+  opacity: 0 !important;
+  transform: translateY(48px) scale(0.95) !important;
+  pointer-events: none !important;
 }
 
 @keyframes heroHoverFloat {
@@ -538,6 +643,61 @@
   0% { opacity: 0; transform: translate(260px, -110px) rotate(-14deg) scale(0.75); }
   72% { opacity: 1; transform: translate(-14px, 10px) rotate(-3deg) scale(1.03); }
   100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+/* Roxy 丰富动态演出动作：高空巡航飞舞、腾空俯冲热射线、空中360°螺旋庆祝 */
+.hero-actor.rg-action-patrol {
+  animation: roxySkyPatrol 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards !important;
+}
+
+.hero-actor.rg-action-swoop-laser {
+  animation: roxySwoopLaser 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.hero-actor.rg-action-loop-cheer {
+  animation: roxyLoopCheer 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.villain-actor.villain-hit-long {
+  animation: villainHitLong 1.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.villain-actor.villain-hit-long .smart-sprite-img {
+  filter: brightness(1.65) sepia(1) hue-rotate(-48deg) saturate(5) drop-shadow(0 0 34px #ff1744) !important;
+}
+
+@keyframes roxySkyPatrol {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  22% { transform: translate(95px, -32px) rotate(12deg) scale(1.04); }
+  48% { transform: translate(240px, -46px) rotate(8deg) scale(0.95); }
+  74% { transform: translate(85px, 14px) rotate(-10deg) scale(1.03); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes roxySwoopLaser {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  12% { transform: translate(-18px, 12px) rotate(-8deg) scale(0.96); }
+  26% { transform: translate(42px, -28px) rotate(6deg) scale(1.1); }
+  84% { transform: translate(38px, -22px) rotate(4deg) scale(1.08); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes roxyLoopCheer {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  25% { transform: translate(110px, -68px) rotate(120deg) scale(1.12); }
+  55% { transform: translate(210px, -40px) rotate(260deg) scale(1.06); }
+  82% { transform: translate(75px, -18px) rotate(360deg) scale(1.08); }
+  100% { transform: translate(0, 0) rotate(360deg) scale(1); }
+}
+
+@keyframes villainHitLong {
+  0% { transform: translate(0, 0) scale(1); }
+  10% { transform: translate(36px, -18px) rotate(13deg) scale(0.93); }
+  24% { transform: translate(14px, 8px) rotate(-6deg) scale(0.99); }
+  38% { transform: translate(40px, -14px) rotate(11deg) scale(0.92); }
+  52% { transform: translate(18px, 6px) rotate(-5deg) scale(0.98); }
+  68% { transform: translate(34px, -10px) rotate(9deg) scale(0.94); }
+  84% { transform: translate(8px, 4px) rotate(-3deg) scale(1); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
 }
 
 .actor-sprite-slot {
@@ -642,6 +802,52 @@
   }
 }
 
+/* 11寸平板高倍缩放档位（实际视口 1000px–1220px × 600px–760px，如 2000×1200@2x / 2560×1600@2.25x） */
+@media (max-width: 1220px) and (min-width: 961px) {
+  .stage-top-hud {
+    padding: 5px 10px;
+    gap: 5px;
+  }
+  .hud-mini-btn,
+  .tool-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
+  .hero-actor {
+    left: 2px;
+    top: 10px;
+    width: 172px;
+    height: 196px;
+  }
+  .villain-actor {
+    right: 2px;
+    top: 8px;
+    width: 172px;
+    height: 196px;
+  }
+  .floating-hud-panel {
+    width: calc(100vw - 364px);
+    min-width: 0;
+    max-height: calc(100dvh - 122px);
+    margin: auto auto 10px auto;
+  }
+  .map-beacon-card {
+    width: 186px;
+    padding: 7px 9px;
+  }
+}
+
+@media (max-height: 680px) {
+  .floating-hud-panel {
+    max-height: calc(100dvh - 96px);
+    margin-bottom: 8px;
+  }
+  .quest-stage-container {
+    padding: 10px 14px 36px 14px;
+  }
+}
+
 /* Semi-transparent ducking during Rocket Girl Heat Vision attack (1.2s) */
 .floating-hud-panel.combat-ducked {
   opacity: 0.12;
@@ -653,19 +859,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
-  background: rgba(6, 15, 34, 0.72);
+  gap: 6px;
+  padding: 7px 12px;
+  background: rgba(6, 15, 34, 0.76);
   border-bottom: 1px solid rgba(128, 216, 255, 0.25);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .hud-zone-meta {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 0.86rem;
+  gap: 5px;
+  font-size: 0.82rem;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .meta-sep {
@@ -673,9 +883,73 @@
 }
 
 .quest-type-chip {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--rg-gold);
+  white-space: nowrap;
+}
+
+.stage-subject-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.subj-tab-btn {
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(128, 216, 255, 0.36);
+  background: rgba(16, 34, 68, 0.85);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.subj-tab-btn:hover {
+  border-color: var(--rg-gold);
+  color: #ffffff;
+}
+
+.subj-tab-btn.active.subj-math {
+  background: linear-gradient(135deg, #0288d1, #29b6f6);
+  color: #041328;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(41, 182, 246, 0.6);
+}
+
+.subj-tab-btn.active.subj-cn {
+  background: linear-gradient(135deg, #fb8c00, #ffd54f);
+  color: #1c1000;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 167, 38, 0.6);
+}
+
+.subj-tab-btn.active.subj-en {
+  background: linear-gradient(135deg, #00c853, #69f0ae);
+  color: #042211;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(0, 230, 118, 0.6);
+}
+
+.subj-tab-btn.all-done {
+  border-color: rgba(0, 230, 118, 0.72);
+}
+
+.sub-navigation-bar {
+  padding: 6px 14px;
+  background: rgba(8, 18, 40, 0.72);
+  border-bottom: 1px solid rgba(128, 216, 255, 0.22);
+  display: flex;
+  align-items: center;
 }
 
 .sub-nav-pills {
@@ -705,8 +979,8 @@
 }
 
 .mini-brief-toggle {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 34px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid rgba(255, 213, 79, 0.55);
   background: rgba(255, 213, 79, 0.15);
@@ -714,6 +988,39 @@
   font-weight: 800;
   font-size: 0.72rem;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 答题面板底部平板自动感应提示栏（左对齐，与右下角 180×120 禁区完全隔离） */
+.hud-submit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, rgba(8, 18, 40, 0.78), rgba(6, 14, 32, 0.92));
+  border-top: 1px solid rgba(41, 182, 246, 0.28);
+  flex-shrink: 0;
+}
+
+.auto-fire-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 230, 118, 0.2);
+  border: 1px solid rgba(0, 230, 118, 0.65);
+  color: #b9f6ca;
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.submit-footer-tip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
 }
 
 .hud-brief-drawer {
@@ -766,7 +1073,7 @@
   position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: 12px 16px 18px 16px;
+  padding: 12px 16px 34px 16px;
 }
 
 .quest-stage {

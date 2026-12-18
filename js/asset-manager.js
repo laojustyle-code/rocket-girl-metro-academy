@@ -4,12 +4,52 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v11';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
 let sharedAudioCtx = null;
 let currentVoiceAudio = null;
+let lastStylusTs = 0;
+
+/**
+ * 11寸平板主动式手写笔防掌触过滤：
+ * - 检测到手写笔(pen)使用后 30 秒内，屏蔽手腕/手掌大面积 touch 误触
+ * - 平时也过滤宽高超过 34px 的明显手掌误压
+ */
+export function isLikelyPalmTouch(e) {
+  if (!e) return false;
+  if (e.pointerType === 'pen') {
+    lastStylusTs = Date.now();
+    return false;
+  }
+  if (e.pointerType === 'touch') {
+    const w = e.width || 0;
+    const h = e.height || 0;
+    const stylusActive = Date.now() - lastStylusTs < 30000;
+    if (stylusActive && (w > 22 || h > 22)) return true;
+    if (w > 34 || h > 34) return true;
+  }
+  return false;
+}
+
+/**
+ * 返回当前语音评测模式清晰状态徽章（让家长和孩子一目了然是真机录音还是模拟体验）
+ */
+export function getSpeechModeBadgeHtml(settings) {
+  const hasKeys = Boolean(settings && settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
+  const mode = (settings && settings.mockSpeechMode) || 'auto_high';
+  const canMic = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const isLive = hasKeys && mode === 'live_only';
+
+  if (isLive && canMic) {
+    return '<span class="zone-pill" style="background:rgba(0,230,118,0.2);color:#b9f6ca;border-color:#00e676;">🎙️ 真实讯飞麦克风评测</span>';
+  }
+  if (isLive && !canMic) {
+    return '<span class="zone-pill gold">⚠️ 非 HTTPS 浏览器禁麦，已自动切模拟打分</span>';
+  }
+  return '<span class="zone-pill">🧪 模拟语音体验（长按左上角 🚀 2秒可配真实讯飞）</span>';
+}
 
 function getAudioCtx() {
   if (!sharedAudioCtx) {
@@ -485,6 +525,28 @@ export function renderItemSvg(svgType, colorHex = '#29b6f6') {
       return `<svg viewBox="0 0 64 64"><circle cx="32" cy="35" r="19" fill="#ffa726"/><circle cx="32" cy="15" r="4" fill="#66bb6a"/></svg>`;
     case 'kiwi':
       return `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="19" fill="#8d6e63"/><circle cx="32" cy="34" r="14" fill="#9ccc65"/><circle cx="32" cy="34" r="5" fill="#f1f8e9"/></svg>`;
+    case 'strawberry':
+      return `<svg viewBox="0 0 64 64"><path d="M32 54 Q14 40 16 24 Q24 14 32 18 Q40 14 48 24 Q50 40 32 54 Z" fill="#ff2e55"/><polygon points="22,18 32,10 42,18 32,22" fill="#43a047"/><g fill="#fff59d"><circle cx="24" cy="28" r="1.8"/><circle cx="32" cy="30" r="1.8"/><circle cx="40" cy="28" r="1.8"/><circle cx="28" cy="39" r="1.8"/><circle cx="36" cy="39" r="1.8"/><circle cx="32" cy="46" r="1.8"/></g></svg>`;
+    case 'mango':
+      return `<svg viewBox="0 0 64 64"><path d="M22 16 Q44 12 48 32 Q50 50 28 52 Q14 48 16 32 Q17 20 22 16 Z" fill="#ffb300" stroke="#ff7043" stroke-width="2"/><path d="M28 14 Q36 8 42 12" stroke="#43a047" stroke-width="3.5" fill="none"/></svg>`;
+    case 'watermelon':
+      return `<svg viewBox="0 0 64 64"><path d="M10 26 A24 24 0 0 0 54 26 Z" fill="#2e7d32"/><path d="M14 26 A20 20 0 0 0 50 26 Z" fill="#ff5252"/><g fill="#212121"><circle cx="24" cy="34" r="2"/><circle cx="32" cy="39" r="2"/><circle cx="40" cy="34" r="2"/></g></svg>`;
+    case 'pineapple':
+      return `<svg viewBox="0 0 64 64"><polygon points="32,6 24,22 40,22" fill="#43a047"/><polygon points="22,10 24,24 32,20" fill="#2e7d32"/><polygon points="42,10 40,24 32,20" fill="#2e7d32"/><ellipse cx="32" cy="40" rx="15" ry="18" fill="#ffb300" stroke="#e65100" stroke-width="2"/><path d="M22 32 L42 48 M22 48 L42 32" stroke="#ef6c00" stroke-width="1.8"/></svg>`;
+    case 'cherry':
+      return `<svg viewBox="0 0 64 64"><path d="M24 36 Q28 16 38 14 Q36 22 42 36" fill="none" stroke="#43a047" stroke-width="3"/><circle cx="22" cy="42" r="11" fill="#d50032"/><circle cx="42" cy="44" r="11" fill="#e53935"/><circle cx="19" cy="38" r="3" fill="#ff8a9d"/><circle cx="39" cy="40" r="3" fill="#ff8a9d"/></svg>`;
+    case 'coconut':
+      return `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#6d4c41"/><circle cx="32" cy="34" r="14" fill="#ffffff"/><circle cx="32" cy="34" r="8" fill="#e1f5fe"/></svg>`;
+    case 'blueberry':
+      return `<svg viewBox="0 0 64 64"><circle cx="24" cy="38" r="12" fill="#3949ab" stroke="#9fa8da" stroke-width="2"/><circle cx="40" cy="36" r="12" fill="#283593" stroke="#9fa8da" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#5c6bc0" stroke="#c5cae9" stroke-width="2"/></svg>`;
+    case 'avocado':
+      return `<svg viewBox="0 0 64 64"><path d="M32 10 Q42 12 45 28 Q49 46 32 54 Q15 46 19 28 Q22 12 32 10 Z" fill="#2e7d32"/><path d="M32 15 Q39 17 41 30 Q44 43 32 49 Q20 43 23 30 Q25 17 32 15 Z" fill="#c5e1a5"/><circle cx="32" cy="38" r="8" fill="#795548"/></svg>`;
+    case 'rainbow':
+      return `<svg viewBox="0 0 64 64"><path d="M10 46 A22 22 0 0 1 54 46" fill="none" stroke="#ff5252" stroke-width="5"/><path d="M15 46 A17 17 0 0 1 49 46" fill="none" stroke="#ffca28" stroke-width="5"/><path d="M20 46 A12 12 0 0 1 44 46" fill="none" stroke="#42a5f5" stroke-width="5"/></svg>`;
+    case 'octopus':
+      return `<svg viewBox="0 0 64 64"><circle cx="32" cy="26" r="15" fill="#ec407a"/><circle cx="27" cy="25" r="3" fill="#fff"/><circle cx="37" cy="25" r="3" fill="#fff"/><circle cx="27" cy="25" r="1.5" fill="#111"/><circle cx="37" cy="25" r="1.5" fill="#111"/><path d="M18 36 Q12 48 18 54 M26 38 Q24 50 28 54 M38 38 Q40 50 36 54 M46 36 Q52 48 46 54" stroke="#ec407a" stroke-width="4.5" stroke-linecap="round" fill="none"/></svg>`;
+    case 'coral':
+      return `<svg viewBox="0 0 64 64"><path d="M32 54 V24 M32 38 L18 22 M32 34 L46 20 M24 30 L16 32 M40 28 L50 32" stroke="#ff7043" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`;
     case 'sun':
       return `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" fill="#ffd54f"/><g stroke="#ffca28" stroke-width="3"><line x1="32" y1="6" x2="32" y2="14"/><line x1="32" y1="50" x2="32" y2="58"/><line x1="6" y1="32" x2="14" y2="32"/><line x1="50" y1="32" x2="58" y2="32"/></g></svg>`;
     case 'moon':
