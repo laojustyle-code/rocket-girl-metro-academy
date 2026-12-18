@@ -1,0 +1,975 @@
+// ============================================================================
+// engine-math-pad.js — Math Units 1–4 Interactive Engine
+// - U3: 9×9 Incomplete Matrix, 1 Chant -> 2 Equations, Dot Array "几个几", Multiply-Add/Sub
+// - U1: Tens Continuous Borrow Subtraction, Two-Step Add/Sub, SVG Line-Segment Diagrams
+// - U2: RMB 元角分 Conversion/Comparison, Dual-Way Payment Enumeration, Enough + Change
+// - U4: N/S/E/W Metro City SVG Planar Grid Route Planner & Facing Rotations
+// - Toggleable Semi-Transparent Stylus Laser Scratchpad
+// ============================================================================
+
+import { renderItemSvg, renderCurrencySvg, playSfx } from './asset-manager.js';
+
+export class MathPadEngine {
+  constructor({ stageEl, fx, getSettings }) {
+    this.stageEl = stageEl;
+    this.fx = fx;
+    this.getSettings = getSettings;
+
+    this.quest = null;
+    this.zoneData = null;
+    this.slots = {};
+    this.focusedSlot = null;
+    this.choiceValue = null;
+    this.operatorValue = null;
+    this.activeTray = 'A';
+    this.trayA = [];
+    this.trayB = [];
+    this.routeSteps = [];
+
+    this.initScratchpad();
+  }
+
+  initScratchpad() {
+    this.scratchLayer = document.getElementById('laser-scratchpad-layer');
+    this.scratchCanvas = document.getElementById('scratchpad-canvas');
+    this.scratchMode = 'pen';
+    if (!this.scratchCanvas) return;
+
+    const ctx = this.scratchCanvas.getContext('2d');
+    let drawing = false;
+
+    const syncSize = () => {
+      if (!this.scratchCanvas || this.scratchLayer.classList.contains('hidden')) return;
+      const rect = this.scratchCanvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && (this.scratchCanvas.width !== Math.floor(rect.width) || this.scratchCanvas.height !== Math.floor(rect.height))) {
+        this.scratchCanvas.width = Math.floor(rect.width);
+        this.scratchCanvas.height = Math.floor(rect.height);
+      }
+    };
+    this.syncScratchSize = syncSize;
+    window.addEventListener('resize', syncSize);
+
+    this.scratchCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      syncSize();
+      this.scratchCanvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      const r = this.scratchCanvas.getBoundingClientRect();
+      ctx.beginPath();
+      ctx.moveTo(e.clientX - r.left, e.clientY - r.top);
+    });
+
+    this.scratchCanvas.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const r = this.scratchCanvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (this.scratchMode === 'eraser') {
+        ctx.clearRect(x - 16, y - 16, 32, 32);
+      } else {
+        ctx.strokeStyle = '#ffea00';
+        ctx.lineWidth = 3.4;
+        ctx.lineCap = 'round';
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        this.fx.emitStylusPoint(e.clientX, e.clientY);
+      }
+    });
+
+    const stopDraw = () => {
+      drawing = false;
+    };
+    this.scratchCanvas.addEventListener('pointerup', stopDraw);
+    this.scratchCanvas.addEventListener('pointercancel', stopDraw);
+
+    const penBtn = document.getElementById('btn-scratch-pen');
+    const eraserBtn = document.getElementById('btn-scratch-eraser');
+    const clearBtn = document.getElementById('btn-scratch-clear');
+    const closeBtn = document.getElementById('btn-scratch-close');
+
+    if (penBtn) {
+      penBtn.addEventListener('click', () => {
+        this.scratchMode = 'pen';
+        penBtn.classList.add('active');
+        if (eraserBtn) eraserBtn.classList.remove('active');
+      });
+    }
+    if (eraserBtn) {
+      eraserBtn.addEventListener('click', () => {
+        this.scratchMode = 'eraser';
+        eraserBtn.classList.add('active');
+        if (penBtn) penBtn.classList.remove('active');
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => this.clearScratchpad());
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => this.toggleScratchpad(false));
+    }
+  }
+
+  toggleScratchpad(forceState) {
+    if (!this.scratchLayer) return;
+    const nextOpen = typeof forceState === 'boolean' ? forceState : this.scratchLayer.classList.contains('hidden');
+    this.scratchLayer.classList.toggle('hidden', !nextOpen);
+    const toggleBtn = document.getElementById('btn-toggle-scratchpad');
+    if (toggleBtn) toggleBtn.classList.toggle('active', nextOpen);
+    if (nextOpen && this.syncScratchSize) {
+      window.setTimeout(() => this.syncScratchSize(), 30);
+    }
+  }
+
+  clearScratchpad() {
+    if (!this.scratchCanvas) return;
+    const ctx = this.scratchCanvas.getContext('2d');
+    ctx.clearRect(0, 0, this.scratchCanvas.width, this.scratchCanvas.height);
+  }
+
+  loadQuest(quest, zoneData = null) {
+    this.quest = quest;
+    this.zoneData = zoneData;
+    this.slots = {};
+    this.focusedSlot = null;
+    this.choiceValue = null;
+    this.operatorValue = null;
+    this.activeTray = 'A';
+    this.trayA = [];
+    this.trayB = [];
+    this.routeSteps = [];
+
+    // Initialize default focus slot per quest type
+    if (quest.type === 'matrix_fill' && quest.blanks.length > 0) {
+      this.focusedSlot = `cell_${quest.blanks[0].r}_${quest.blanks[0].c}`;
+    } else if (quest.type === 'chant_equations') {
+      this.focusedSlot = 'eq1_a';
+    } else if (quest.type === 'dot_array' || quest.type === 'calc_pad') {
+      this.focusedSlot = 'ans';
+    } else if (quest.type === 'segment_diagram') {
+      this.focusedSlot = 'step1';
+    } else if (quest.type === 'convert_compare') {
+      this.focusedSlot = 'sub';
+    } else if (quest.type === 'enough_change') {
+      this.focusedSlot = 'total';
+    }
+
+    this.render();
+  }
+
+  render() {
+    if (!this.quest) return;
+    const q = this.quest;
+    switch (q.type) {
+      case 'matrix_fill':
+        this.renderMatrixFill(q);
+        break;
+      case 'chant_equations':
+        this.renderChantEquations(q);
+        break;
+      case 'dot_array':
+        this.renderDotArray(q);
+        break;
+      case 'calc_pad':
+        this.renderCalcPad(q);
+        break;
+      case 'segment_diagram':
+        this.renderSegmentDiagram(q);
+        break;
+      case 'convert_compare':
+        this.renderConvertCompare(q);
+        break;
+      case 'dual_pay':
+        this.renderDualPay(q);
+        break;
+      case 'enough_change':
+        this.renderEnoughChange(q);
+        break;
+      case 'route_trace':
+        this.renderRouteTrace(q);
+        break;
+      case 'facing_compass':
+        this.renderFacingCompass(q);
+        break;
+      default:
+        this.stageEl.innerHTML = `<div class="quest-card-panel">Unsupported math quest: ${q.type}</div>`;
+    }
+  }
+
+  renderKeypadHtml(slotOrder = []) {
+    return `
+      <div class="num-keypad" data-slot-order="${slotOrder.join(',')}">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+          .map((n) => `<button type="button" class="num-key-btn" data-num="${n}">${n}</button>`)
+          .join('')}
+        <button type="button" class="num-key-btn" data-num="DEL" style="min-width:70px;background:#5c1d31;">⌫</button>
+        ${slotOrder.length > 1 ? '<button type="button" class="num-key-btn" data-num="NEXT" style="min-width:96px;background:#0277bd;font-size:0.9rem;">NEXT ▶</button>' : ''}
+      </div>
+    `;
+  }
+
+  bindSlotsAndKeypad(slotOrder = []) {
+    this.stageEl.querySelectorAll('[data-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.focusedSlot = btn.getAttribute('data-slot');
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-num]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-num');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        if (key === 'NEXT' && slotOrder.length > 1) {
+          const idx = slotOrder.indexOf(this.focusedSlot);
+          this.focusedSlot = slotOrder[(idx + 1) % slotOrder.length];
+          this.render();
+          return;
+        }
+        if (!this.focusedSlot) return;
+        const cur = this.slots[this.focusedSlot] || '';
+        if (key === 'DEL') {
+          this.slots[this.focusedSlot] = cur.slice(0, -1);
+        } else if (cur.length < 3) {
+          this.slots[this.focusedSlot] = cur === '0' ? key : cur + key;
+        }
+        this.render();
+      });
+    });
+  }
+
+  slotHtml(id) {
+    const val = this.slots[id] ?? '';
+    const focused = this.focusedSlot === id ? 'focused' : '';
+    return `<button type="button" class="math-input-slot ${focused}" data-slot="${id}">${val === '' ? '?' : val}</button>`;
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 3: U3 Multiplication & U1 Regrouping / Segment Diagrams
+  // --------------------------------------------------------------------------
+  renderMatrixFill(q) {
+    const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
+    const slotOrder = q.blanks.map((b) => `cell_${b.r}_${b.c}`);
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;">
+        <table style="border-collapse:separate;border-spacing:8px;">
+          <thead>
+            <tr>
+              <th style="width:68px;height:56px;background:#ff2e55;border-radius:10px;font-size:1.3rem;">×</th>
+              ${q.cols.map((c) => `<th style="width:78px;height:56px;background:#1976d2;border-radius:10px;font-size:1.25rem;">${c}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${q.rows
+              .map(
+                (rVal, rIdx) => `
+                <tr>
+                  <th style="height:58px;background:#1976d2;border-radius:10px;font-size:1.25rem;">${rVal}</th>
+                  ${q.cols
+                    .map((cVal, cIdx) => {
+                      const key = `${rIdx}_${cIdx}`;
+                      if (blankMap.has(key)) {
+                        return `<td style="text-align:center;">${this.slotHtml(`cell_${rIdx}_${cIdx}`)}</td>`;
+                      }
+                      return `<td style="height:58px;background:rgba(255,255,255,0.08);border-radius:10px;text-align:center;font-size:1.22rem;font-weight:800;color:#b9f6ca;">${rVal * cVal}</td>`;
+                    })
+                    .join('')}
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+
+        <div>
+          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">TAP BLANK CELL & ENTER PRODUCT:</div>
+          ${this.renderKeypadHtml(slotOrder)}
+        </div>
+      </div>
+    `;
+    this.bindSlotsAndKeypad(slotOrder);
+  }
+
+  renderChantEquations(q) {
+    const order = ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'];
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div style="margin-top:8px;display:inline-block;padding:10px 22px;border-radius:14px;background:rgba(255,213,79,0.2);border:2px solid #ffd54f;font-size:1.45rem;font-weight:900;color:#ffd54f;">
+          口诀：${q.chant}
+        </div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;align-items:center;gap:10px;font-size:1.4rem;font-weight:900;">
+          <span class="zone-pill">算式 1</span>
+          ${this.slotHtml('eq1_a')} <span>×</span> ${this.slotHtml('eq1_b')} <span>=</span> ${this.slotHtml('eq1_p')}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:1.4rem;font-weight:900;">
+          <span class="zone-pill gold">算式 2</span>
+          ${this.slotHtml('eq2_a')} <span>×</span> ${this.slotHtml('eq2_b')} <span>=</span> ${this.slotHtml('eq2_p')}
+        </div>
+        ${this.renderKeypadHtml(order)}
+      </div>
+    `;
+    this.bindSlotsAndKeypad(order);
+  }
+
+  renderDotArray(q) {
+    const rowsSvg = [];
+    const totalRows = q.extra > 0 ? q.groups + 1 : q.groups;
+    const svgH = totalRows * 38 + 20;
+    const svgW = q.perGroup * 44 + 40;
+
+    for (let r = 0; r < q.groups; r++) {
+      for (let c = 0; c < q.perGroup; c++) {
+        rowsSvg.push(`<circle cx="${28 + c * 42}" cy="${24 + r * 36}" r="13" fill="#18ffff" stroke="#fff" stroke-width="2"/>`);
+      }
+    }
+    if (q.extra > 0) {
+      for (let c = 0; c < q.extra; c++) {
+        rowsSvg.push(`<circle cx="${28 + c * 42}" cy="${24 + q.groups * 36}" r="13" fill="#ffd54f" stroke="#fff" stroke-width="2"/>`);
+      }
+    }
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-prompt-cn">${q.questionText}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;">
+        <svg viewBox="0 0 ${svgW} ${svgH}" width="${Math.min(300, svgW)}" height="${Math.min(220, svgH)}" style="background:#0a1733;border-radius:14px;border:1.5px solid #29b6f6;">
+          ${rowsSvg.join('')}
+        </svg>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;">1. Pick the Matching Expression:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${q.options
+              .map(
+                (opt) =>
+                  `<button type="button" class="choice-option-btn ${this.choiceValue === opt.id ? 'selected' : ''}" data-opt="${opt.id}" style="min-width:140px;">${opt.label}</button>`
+              )
+              .join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
+            <span style="font-weight:800;">2. Total Energy Cores =</span>
+            ${this.slotHtml('ans')}
+          </div>
+          ${this.renderKeypadHtml(['ans'])}
+        </div>
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.choiceValue = btn.getAttribute('data-opt');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+    this.bindSlotsAndKeypad(['ans']);
+  }
+
+  renderCalcPad(q) {
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <span class="zone-pill gold">${q.category}</span>
+        <div class="quest-headline" style="margin-top:6px;">${q.title}</div>
+        <div class="quest-prompt-en">${q.note}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:18px;">
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+          <span style="font-size:2.1rem;font-weight:900;letter-spacing:0.04em;color:#ffffff;">${q.expression}</span>
+          ${this.slotHtml('ans')}
+          <button type="button" id="btn-inline-scratch" class="tool-btn scratch-btn">✏️ OPEN VERTICAL SCRATCHPAD</button>
+        </div>
+        ${this.renderKeypadHtml(['ans'])}
+      </div>
+    `;
+
+    const inlineScratch = document.getElementById('btn-inline-scratch');
+    if (inlineScratch) {
+      inlineScratch.addEventListener('click', () => this.toggleScratchpad());
+    }
+    this.bindSlotsAndKeypad(['ans']);
+  }
+
+  renderSegmentDiagram(q) {
+    const d = q.diagram;
+    let svgHtml = '';
+
+    if (d.mode === 'compare_sum') {
+      const wA = d.barA.widthPct * 3.8;
+      const wB = d.barB.widthPct * 3.8;
+      svgHtml = `
+        <svg viewBox="0 0 540 165" width="100%" style="max-width:540px;background:#0a1630;border-radius:12px;border:1.5px solid rgba(128,216,255,0.35);">
+          <text x="16" y="48" fill="#ffffff" font-size="15" font-weight="800">${d.barA.label}</text>
+          <rect x="86" y="30" width="${wA}" height="24" rx="6" fill="${d.barA.color}"/>
+          <text x="${92 + wA / 2}" y="47" text-anchor="middle" fill="#061226" font-size="14" font-weight="900">${d.barA.valText}</text>
+
+          <text x="16" y="108" fill="#ffffff" font-size="15" font-weight="800">${d.barB.label}</text>
+          <rect x="86" y="90" width="${wB}" height="24" rx="6" fill="${d.barB.color}"/>
+          <text x="${92 + wB / 2}" y="107" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900">${d.barB.valText}</text>
+
+          <line x1="${86 + Math.min(wA, wB)}" y1="54" x2="${86 + Math.min(wA, wB)}" y2="128" stroke="#ffd54f" stroke-dasharray="4 3" stroke-width="2"/>
+          <line x1="${86 + Math.max(wA, wB)}" y1="54" x2="${86 + Math.max(wA, wB)}" y2="128" stroke="#ffd54f" stroke-dasharray="4 3" stroke-width="2"/>
+          <text x="${86 + (wA + wB) / 2}" y="144" text-anchor="middle" fill="#ffd54f" font-size="14" font-weight="900">← ${d.barB.diffText} →</text>
+
+          <path d="M 435 28 Q 452 28 452 72 Q 452 116 435 116" fill="none" stroke="#18ffff" stroke-width="2.5"/>
+          <text x="462" y="77" fill="#18ffff" font-size="15" font-weight="900">${d.totalLabel}</text>
+        </svg>`;
+    } else if (d.mode === 'whole_parts') {
+      let curX = 30;
+      const segs = d.parts
+        .map((p) => {
+          const w = p.widthPct * 4.4;
+          const el = `<rect x="${curX}" y="62" width="${w}" height="30" fill="${p.color}" stroke="#09152e" stroke-width="2"/>
+                      <text x="${curX + w / 2}" y="82" text-anchor="middle" fill="#081226" font-size="13" font-weight="900">${p.label}</text>`;
+          curX += w;
+          return el;
+        })
+        .join('');
+      svgHtml = `
+        <svg viewBox="0 0 520 130" width="100%" style="max-width:520px;background:#0a1630;border-radius:12px;border:1.5px solid rgba(128,216,255,0.35);">
+          <text x="250" y="34" text-anchor="middle" fill="#ffd54f" font-size="16" font-weight="900">┌────────── ${d.totalText} ──────────┐</text>
+          ${segs}
+        </svg>`;
+    } else {
+      svgHtml = `
+        <svg viewBox="0 0 520 120" width="100%" style="max-width:520px;background:#0a1630;border-radius:12px;border:1.5px solid rgba(128,216,255,0.35);">
+          <line x1="60" y1="60" x2="460" y2="60" stroke="#18ffff" stroke-width="6"/>
+          <circle cx="90" cy="60" r="11" fill="#ff2e55" stroke="#fff" stroke-width="2"/>
+          <circle cx="430" cy="60" r="11" fill="#ff2e55" stroke="#fff" stroke-width="2"/>
+          <text x="90" y="35" text-anchor="middle" fill="#ffd54f" font-size="15" font-weight="900">第 ${d.startPage} 页 (含)</text>
+          <text x="430" y="35" text-anchor="middle" fill="#ffd54f" font-size="15" font-weight="900">第 ${d.endPage} 页 (含)</text>
+          <text x="260" y="96" text-anchor="middle" fill="#b9f6ca" font-size="14" font-weight="800">头尾都读：总页数 = 结束页 - 开始页 + 1</text>
+        </svg>`;
+    }
+
+    const order = ['step1', 'ans'];
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-prompt-cn">${q.storyCn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:14px;">
+        ${svgHtml}
+        <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:800;">
+            <span>${q.step1Label}</span> ${this.slotHtml('step1')}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-weight:800;color:#ffd54f;">
+            <span>${q.step2Label}</span> ${this.slotHtml('ans')}
+          </div>
+        </div>
+        ${this.renderKeypadHtml(order)}
+      </div>
+    `;
+    this.bindSlotsAndKeypad(order);
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 4: Math Unit 2 RMB Shopping Street
+  // --------------------------------------------------------------------------
+  renderConvertCompare(q) {
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn} · ${q.contextEn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:800;">
+          <span class="zone-pill">STEP 1 换算统一单位</span>
+          <span>${q.subQuestion.replace('( ? )', '')}</span>
+          ${this.slotHtml('sub')}
+        </div>
+
+        <div style="display:flex;align-items:center;gap:16px;font-size:1.65rem;font-weight:900;">
+          <span class="zone-pill gold">STEP 2 比较大小</span>
+          <span>${q.leftText}</span>
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:56px;border-radius:12px;border:2.5px solid #ffd54f;background:#081329;color:#ffea00;">
+            ${this.operatorValue || '○'}
+          </span>
+          <span>${q.rightText}</span>
+        </div>
+
+        <div style="display:flex;gap:12px;">
+          ${['>', '<', '=']
+            .map(
+              (op) =>
+                `<button type="button" class="tool-btn ${this.operatorValue === op ? 'primary-fire-btn' : ''}" data-op="${op}" style="min-width:82px;font-size:1.4rem;">${op}</button>`
+            )
+            .join('')}
+        </div>
+
+        ${this.renderKeypadHtml(['sub'])}
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-op]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.operatorValue = btn.getAttribute('data-op');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+    this.bindSlotsAndKeypad(['sub']);
+  }
+
+  formatJiao(jiao) {
+    if (jiao === 0) return '0角';
+    const yuan = Math.floor(jiao / 10);
+    const rem = jiao % 10;
+    if (yuan > 0 && rem > 0) return `${yuan}元${rem}角`;
+    if (yuan > 0) return `${yuan}元`;
+    return `${rem}角`;
+  }
+
+  renderDualPay(q) {
+    const sumA = this.trayA.reduce((a, b) => a + b, 0);
+    const sumB = this.trayB.reduce((a, b) => a + b, 0);
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+        <div>
+          <div class="quest-headline">${q.title}</div>
+          <div class="quest-prompt-en">${q.promptEn}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:14px;background:rgba(255,213,79,0.18);border:2px solid #ffd54f;">
+          <div style="width:44px;height:44px;">${renderItemSvg(q.itemSvg)}</div>
+          <div>
+            <div style="font-size:0.8rem;color:#fff;font-weight:800;">${q.itemName}</div>
+            <strong style="font-size:1.3rem;color:#ffea00;">Price: ${q.priceDisplay}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- RMB Currency Dispenser -->
+      <div class="quest-card-panel">
+        <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;margin-bottom:8px;">
+          TAP BILL / COIN TO ADD TO ACTIVE TRAY (${this.activeTray === 'A' ? 'PLAN A' : 'PLAN B'}):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          ${q.availableDenoms
+            .map(
+              (d) =>
+                `<button type="button" class="rmb-coin-btn" data-add-denom="${d}" style="background:transparent;border:2px solid rgba(255,255,255,0.25);border-radius:12px;padding:6px;cursor:pointer;min-width:88px;min-height:72px;display:inline-flex;align-items:center;justify-content:center;">
+                  ${renderCurrencySvg(d)}
+                </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <!-- Two Distinct Payment Trays -->
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px;">
+        ${['A', 'B']
+          .map((trayKey) => {
+            const list = trayKey === 'A' ? this.trayA : this.trayB;
+            const sum = trayKey === 'A' ? sumA : sumB;
+            const active = this.activeTray === trayKey;
+            return `
+              <div class="drop-bin" data-select-tray="${trayKey}" style="border-style:solid;border-color:${active ? '#ffd54f' : 'rgba(128,216,255,0.38)'};cursor:pointer;">
+                <div class="drop-bin-header">
+                  <span>💳 PAYMENT PLAN ${trayKey} (付法 ${trayKey})</span>
+                  <span class="zone-pill ${sum === q.targetJiao ? 'gold' : ''}">Current: ${this.formatJiao(sum)}</span>
+                </div>
+                <div class="drop-bin-items" style="min-height:84px;">
+                  ${
+                    list.length === 0
+                      ? '<span style="font-size:0.82rem;color:#90a4ae;">Tap here to select tray, then tap bills/coins above (tap placed currency to remove).</span>'
+                      : list
+                          .map(
+                            (d, idx) =>
+                              `<button type="button" data-remove-tray="${trayKey}" data-remove-idx="${idx}" style="background:none;border:none;cursor:pointer;padding:2px;" title="Tap to remove">${renderCurrencySvg(d)}</button>`
+                          )
+                          .join('')
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-select-tray]').forEach((box) => {
+      box.addEventListener('click', (e) => {
+        if (e.target.closest('[data-remove-tray]')) return;
+        this.activeTray = box.getAttribute('data-select-tray');
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-add-denom]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = parseInt(btn.getAttribute('data-add-denom'), 10);
+        if (this.activeTray === 'A') this.trayA.push(d);
+        else this.trayB.push(d);
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-remove-tray]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tKey = btn.getAttribute('data-remove-tray');
+        const idx = parseInt(btn.getAttribute('data-remove-idx'), 10);
+        if (tKey === 'A') this.trayA.splice(idx, 1);
+        else this.trayB.splice(idx, 1);
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+  }
+
+  renderEnoughChange(q) {
+    const order = ['total', 'diff'];
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;">
+          ${q.items
+            .map(
+              (it) =>
+                `<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,0.08);">
+                  <div style="width:38px;height:38px;">${renderItemSvg(it.svg)}</div>
+                  <div><strong>${it.name}</strong><div style="color:#ffd54f;font-weight:900;">${it.priceText}</div></div>
+                </div>`
+            )
+            .join('')}
+          <div style="display:flex;align-items:center;padding:8px 16px;border-radius:12px;background:rgba(0,230,118,0.16);border:1.5px solid #00e676;font-weight:900;">
+            👛 ${q.walletText}
+          </div>
+        </div>
+      </div>
+
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:800;">
+          <span>1. ${q.totalLabel}</span>
+          ${this.slotHtml('total')}
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:800;">
+          <span>2. 带的钱够不够？</span>
+          <button type="button" class="tool-btn ${this.choiceValue === 'yes' ? 'primary-fire-btn' : ''}" data-enough="yes">✅ ENOUGH (够)</button>
+          <button type="button" class="tool-btn ${this.choiceValue === 'no' ? 'primary-fire-btn' : ''}" data-enough="no">❌ NOT ENOUGH (不够)</button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:800;">
+          <span>3. ${q.diffLabel}</span>
+          ${this.slotHtml('diff')}
+        </div>
+
+        ${this.renderKeypadHtml(order)}
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-enough]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.choiceValue = btn.getAttribute('data-enough');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+    this.bindSlotsAndKeypad(order);
+  }
+
+  // --------------------------------------------------------------------------
+  // ZONE 5: Math Unit 4 Directions (东南西北) SVG Campus Map
+  // --------------------------------------------------------------------------
+  renderRouteTrace(q) {
+    const grid = (this.zoneData && this.zoneData.mapGrid) || [];
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-prompt-cn">${q.promptCn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:grid;grid-template-columns:1fr 210px;gap:16px;align-items:center;">
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
+          ${grid
+            .flat()
+            .map((cell) => {
+              const isStart = cell.id === q.startCell;
+              const stepIdx = this.routeSteps.indexOf(cell.id);
+              const activeBorder = isStart
+                ? '3px solid #ff2e55'
+                : stepIdx >= 0
+                ? '3px solid #ffd54f'
+                : '2px solid rgba(128,216,255,0.38)';
+              return `
+                <button type="button" class="compass-cell-btn" data-cell-id="${cell.id}"
+                  style="min-height:94px;padding:8px;border-radius:14px;background:rgba(12,26,54,0.9);border:${activeBorder};color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;">
+                  ${isStart ? '<span class="zone-pill" style="background:#ff2e55;color:#fff;border:none;">🚀 START</span>' : ''}
+                  ${stepIdx >= 0 ? `<span class="zone-pill gold">STEP ${stepIdx + 1}</span>` : ''}
+                  <div style="width:34px;height:34px;">${renderItemSvg(cell.icon, cell.color)}</div>
+                  <strong style="font-size:0.84rem;">${cell.nameCn}</strong>
+                  <span style="font-size:0.72rem;color:#b7ccf2;">${cell.nameEn}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;background:#09152e;padding:14px;border-radius:14px;border:1.5px solid #ffd54f;">
+          <div style="font-size:0.82rem;font-weight:900;color:#ffd54f;">平面图方向标</div>
+          <svg viewBox="0 0 140 140" width="128" height="128">
+            <circle cx="70" cy="70" r="56" fill="#10254a" stroke="#29b6f6" stroke-width="2"/>
+            <polygon points="70,18 80,66 60,66" fill="#ff2e55"/>
+            <polygon points="70,122 80,74 60,74" fill="#cfd8dc"/>
+            <text x="70" y="14" text-anchor="middle" fill="#ffea00" font-size="13" font-weight="900">北 N ↑</text>
+            <text x="70" y="137" text-anchor="middle" fill="#b7ccf2" font-size="12" font-weight="800">南 S ↓</text>
+            <text x="12" y="74" text-anchor="middle" fill="#b7ccf2" font-size="12" font-weight="800">西W</text>
+            <text x="128" y="74" text-anchor="middle" fill="#b7ccf2" font-size="12" font-weight="800">东E</text>
+          </svg>
+          <div style="font-size:0.8rem;color:#80d8ff;text-align:center;">
+            Steps Chosen: <strong>${this.routeSteps.length} / ${q.expectedPath.length}</strong>
+          </div>
+          <button type="button" id="btn-undo-step" class="tool-btn" style="width:100%;">↩ UNDO STEP</button>
+        </div>
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('.compass-cell-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.getAttribute('data-cell-id');
+        if (cid === q.startCell && this.routeSteps.length === 0) return;
+        this.routeSteps.push(cid);
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+
+    const undoBtn = document.getElementById('btn-undo-step');
+    if (undoBtn) {
+      undoBtn.addEventListener('click', () => {
+        this.routeSteps.pop();
+        this.render();
+      });
+    }
+  }
+
+  renderFacingCompass(q) {
+    const rotMap = { N: 0, E: 90, S: 180, W: 270 };
+    const deg = rotMap[q.facing] ?? 0;
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-en">${q.promptEn}</div>
+        <div class="quest-prompt-cn">${q.scenarioCn}</div>
+      </div>
+
+      <div class="quest-card-panel" style="display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <svg viewBox="0 0 180 180" width="170" height="170">
+            <circle cx="90" cy="90" r="72" fill="#0b1a38" stroke="#29b6f6" stroke-width="2.5"/>
+            <text x="90" y="30" text-anchor="middle" fill="#ffd54f" font-size="14" font-weight="900">北 N</text>
+            <text x="90" y="158" text-anchor="middle" fill="#ffd54f" font-size="14" font-weight="900">南 S</text>
+            <text x="26" y="95" text-anchor="middle" fill="#ffd54f" font-size="14" font-weight="900">西 W</text>
+            <text x="154" y="95" text-anchor="middle" fill="#ffd54f" font-size="14" font-weight="900">东 E</text>
+            <g transform="translate(90,90) rotate(${deg})">
+              <polygon points="0,-42 14,10 -14,10" fill="#ff2e55" stroke="#fff" stroke-width="2"/>
+              <circle cx="0" cy="6" r="10" fill="#18ffff"/>
+            </g>
+          </svg>
+          <span style="font-size:0.78rem;color:#80d8ff;font-weight:800;">Red Arrow = Facing Direction</span>
+        </div>
+
+        <div class="choice-list">
+          ${q.options
+            .map(
+              (opt) =>
+                `<button type="button" class="choice-option-btn ${this.choiceValue === opt.id ? 'selected' : ''}" data-facing-opt="${opt.id}">
+                  <span class="zone-pill">${opt.id}</span>
+                  <span>${opt.label}</span>
+                </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-facing-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.choiceValue = btn.getAttribute('data-facing-opt');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Validation Entry Point
+  // --------------------------------------------------------------------------
+  validate() {
+    const q = this.quest;
+    if (!q) return { ok: false, message: 'No quest loaded.' };
+
+    if (q.type === 'matrix_fill') {
+      for (const b of q.blanks) {
+        const val = parseInt(this.slots[`cell_${b.r}_${b.c}`], 10);
+        if (val !== b.answer) {
+          return {
+            ok: false,
+            wrongAnswer: `${q.rows[b.r]}×${q.cols[b.c]}=${this.slots[`cell_${b.r}_${b.c}`] || '?'}`,
+            message: `Check cell (${q.rows[b.r]} × ${q.cols[b.c]}) again!`
+          };
+        }
+      }
+      return { ok: true, message: '⚡ Reactor Matrix Restored! Every product is exact!' };
+    }
+
+    if (q.type === 'chant_equations') {
+      const a1 = parseInt(this.slots.eq1_a, 10);
+      const b1 = parseInt(this.slots.eq1_b, 10);
+      const p1 = parseInt(this.slots.eq1_p, 10);
+      const a2 = parseInt(this.slots.eq2_a, 10);
+      const b2 = parseInt(this.slots.eq2_b, 10);
+      const p2 = parseInt(this.slots.eq2_p, 10);
+
+      const valid1 = p1 === q.product && ((a1 === q.factorA && b1 === q.factorB) || (a1 === q.factorB && b1 === q.factorA));
+      const valid2 = p2 === q.product && ((a2 === q.factorA && b2 === q.factorB) || (a2 === q.factorB && b2 === q.factorA));
+      const distinct = a1 !== a2;
+
+      if (valid1 && valid2 && distinct) {
+        return { ok: true, message: `⚡ Twin Turbines Online! ${q.chant} → ${a1}×${b1}=${p1} & ${a2}×${b2}=${p2}!` };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `${a1 || '?'}×${b1 || '?'}=${p1 || '?'} and ${a2 || '?'}×${b2 || '?'}=${p2 || '?'}`,
+        message: 'Make sure BOTH equations match the chant AND swap the two factors!'
+      };
+    }
+
+    if (q.type === 'dot_array') {
+      const num = parseInt(this.slots.ans, 10);
+      if (this.choiceValue === q.answerChoice && num === q.answerNumber) {
+        return { ok: true, message: '⚡ Energy Array Decoded!' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `choice=${this.choiceValue || '?'}, total=${this.slots.ans || '?'}`,
+        message: 'Check both your chosen expression and the total number of cores!'
+      };
+    }
+
+    if (q.type === 'calc_pad') {
+      const num = parseInt(this.slots.ans, 10);
+      if (num === q.answer) {
+        return { ok: true, message: `⚡ Direct Hit! ${q.expression} ${q.answer}` };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `${q.expression} ${this.slots.ans || '?'}`,
+        message: 'Not quite! Open the Laser Scratchpad to check your vertical steps!'
+      };
+    }
+
+    if (q.type === 'segment_diagram') {
+      const s1 = parseInt(this.slots.step1, 10);
+      const ans = parseInt(this.slots.ans, 10);
+      if (s1 === q.step1Answer && ans === q.answer) {
+        return { ok: true, message: '⚡ Two-Step Line-Segment Problem Solved!' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `step1=${this.slots.step1 || '?'}, final=${this.slots.ans || '?'}`,
+        message: 'Check Step 1 and Step 2 carefully against the SVG segment bars!'
+      };
+    }
+
+    if (q.type === 'convert_compare') {
+      const sub = parseInt(this.slots.sub, 10);
+      if (sub === q.subAnswer && this.operatorValue === q.operatorAnswer) {
+        return { ok: true, message: `⚡ Unit Conversion & Comparison Exact! (${q.leftText} ${q.operatorAnswer} ${q.rightText})` };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `converted=${this.slots.sub || '?'}, op=${this.operatorValue || '?'}`,
+        message: 'Convert to the same unit in Step 1 first, then compare > , < , or = !'
+      };
+    }
+
+    if (q.type === 'dual_pay') {
+      const sumA = this.trayA.reduce((a, b) => a + b, 0);
+      const sumB = this.trayB.reduce((a, b) => a + b, 0);
+      const sigA = [...this.trayA].sort((a, b) => b - a).join('+');
+      const sigB = [...this.trayB].sort((a, b) => b - a).join('+');
+
+      if (sumA !== q.targetJiao || sumB !== q.targetJiao) {
+        return {
+          ok: false,
+          wrongAnswer: `PlanA=${this.formatJiao(sumA)}, PlanB=${this.formatJiao(sumB)}`,
+          message: `Both Plan A (${this.formatJiao(sumA)}) and Plan B (${this.formatJiao(sumB)}) must equal ${q.priceDisplay}!`
+        };
+      }
+      if (sigA === sigB) {
+        return {
+          ok: false,
+          wrongAnswer: 'Plan A and Plan B used identical bills/coins',
+          message: 'Plan A and Plan B have the exact same combination — use a DIFFERENT bill/coin mix for Plan B!'
+        };
+      }
+      return { ok: true, message: `⚡ Awesome Enumeration! Two different exact ways to pay ${q.priceDisplay}!` };
+    }
+
+    if (q.type === 'enough_change') {
+      const tot = parseInt(this.slots.total, 10);
+      const diff = parseInt(this.slots.diff, 10);
+      if (tot === q.totalAnswer && this.choiceValue === q.enoughAnswer && diff === q.diffAnswer) {
+        return { ok: true, message: '⚡ Smart Shopper! Total, Enough Check & Change All Correct!' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `total=${this.slots.total || '?'}, enough=${this.choiceValue || '?'}, diff=${this.slots.diff || '?'}`,
+        message: 'Check all 3 steps: 1) Total price, 2) Enough or Not, and 3) Change / Shortfall!'
+      };
+    }
+
+    if (q.type === 'route_trace') {
+      const same =
+        this.routeSteps.length === q.expectedPath.length &&
+        q.expectedPath.every((id, idx) => this.routeSteps[idx] === id);
+      if (same) {
+        return { ok: true, message: '⚡ Villain Intercepted! Exact N/S/E/W Flight Route!' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `path=${this.routeSteps.join('->') || 'empty'}`,
+        message: 'Check the compass (North UP, South DOWN, West LEFT, East RIGHT) and tap every cell along the path!'
+      };
+    }
+
+    if (q.type === 'facing_compass') {
+      if (this.choiceValue === q.answer) {
+        return { ok: true, message: '⚡ Compass Orientation Locked!' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `picked=${this.choiceValue || 'none'}`,
+        message: 'Imagine turning your body to face the red arrow, then check your left & right hands!'
+      };
+    }
+
+    return { ok: false, message: 'Check your answer!' };
+  }
+}

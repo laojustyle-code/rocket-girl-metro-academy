@@ -1,0 +1,424 @@
+{
+  "zoneId": "zone7",
+  "title": "Metro Signal Tower",
+  "subtitle": "English Units 1–10 · Five Senses · Room · Sky & Sea · Seasons & Fruit",
+  "villain": "villain_robot",
+  "villainName": "Static Jammer",
+  "bgAsset": "bg_zone_city",
+  "briefAudio": "brief_zone7.mp3",
+  "briefText": "Rocket Girl! Static Jammer blocked Metro Signal Tower! Reconnect your Five Senses, morning checklist, tidy room positions, sky & sea radar, and fruit plate orders!",
+  "takeoffPool": [
+    {
+      "id": "tk_01",
+      "listenDrag": {
+        "audio": "en_u9_01.mp3",
+        "ttsText": "I hear raindrops with my ears, and I see stars with my eyes!",
+        "prompt": "Listen & drag each sense item to the right body part!",
+        "items": [
+          { "id": "rain", "label": "Raindrops", "svg": "rain", "target": "ears" },
+          { "id": "star", "label": "Stars", "svg": "star", "target": "eyes" }
+        ],
+        "targets": [
+          { "id": "ears", "label": "Ears (hear)" },
+          { "id": "eyes", "label": "Eyes (see)" }
+        ],
+        "local_hint": "Listen again! hear 用耳朵 ears，see 用眼睛 eyes！"
+      },
+      "speech": {
+        "audio": "en_u9_02.mp3",
+        "sfx": "sfx_rain.mp3",
+        "ttsText": "I hear raindrops.",
+        "prompt": "Listen to the rain and speak into the mic:",
+        "iseText": "I hear raindrops.",
+        "local_hint": "Say it clearly! 大声读出：I hear raindrops. 注意 raindrops 尾音！"
+      }
+    },
+    {
+      "id": "tk_02",
+      "listenDrag": {
+        "audio": "en_rev_05.mp3",
+        "ttsText": "Put the books on the desk, and put the shoes under the bed.",
+        "prompt": "Listen & drag each item to the matching position!",
+        "items": [
+          { "id": "book", "label": "Books", "svg": "book", "target": "on_desk" },
+          { "id": "shoe", "label": "Shoes", "svg": "shoe", "target": "under_bed" }
+        ],
+        "targets": [
+          { "id": "on_desk", "label": "ON the desk" },
+          { "id": "under_bed", "label": "UNDER the bed" }
+        ],
+        "local_hint": "Watch prepositions! on 是在上面，under 是在下面！"
+      },
+      "speech": {
+        "audio": "en_rev_07.mp3",
+        "ttsText": "I go to school by bus.",
+        "prompt": "Tell Mayor how you go to school:",
+        "iseText": "I go to school by bus.",
+        "local_hint": "Great! 坐公交车用 by bus，连贯读出 I go to school by bus."
+      }
+    },
+    {
+      "id": "tk_03",
+      "listenDrag": {
+        "audio": "en_rev_08.mp3",
+        "ttsText": "The moon is in the sky. The dolphin is in the sea.",
+        "prompt": "Listen & sort into IN THE SKY or IN THE SEA!",
+        "items": [
+          { "id": "moon", "label": "Moon", "svg": "moon", "target": "sky" },
+          { "id": "dolphin", "label": "Dolphin", "svg": "dolphin", "target": "sea" }
+        ],
+        "targets": [
+          { "id": "sky", "label": "In the Sky" },
+          { "id": "sea", "label": "In the Sea" }
+        ],
+        "local_hint": "Look up & down! sky 是天空，sea 是大海（海豚住海里）！"
+      },
+      "speech": {
+        "audio": "en_rev_10.mp3",
+        "ttsText": "Two grapes, please.",
+        "prompt": "Order yummy fruit nicely:",
+        "iseText": "Two grapes, please.",
+        "local_hint": "Polite voice! 两颗葡萄要加复数 s：Two grapes, please."
+      }
+    }
+  ],
+  "modules": [
+    {
+      "id": "mod1_u9",
+      "title": "Module 1: Unit 9 · The Five Senses",
+      "badge": "Current Focus",
+      "quests": [
+        {
+          "id": "z7_q01",
+          "type": "pair_match",
+          "audio": "en_u9_01.mp3",
+          "ttsText": "We hear with our ears, see with our eyes, smell with our nose, taste with our tongue, and touch with our hands!",
+          "title": "Five Senses Wiring: 五感动词与身体部位连线",
+          "promptEn": "Tap a sense verb on the left, then tap or drag to its body part on the right!",
+          "pairs": [
+            { "id": "p1", "left": "hear", "right": "ears 👂" },
+            { "id": "p2", "left": "see", "right": "eyes 👀" },
+            { "id": "p3", "left": "smell", "right": "nose 👃" },
+            { "id": "p4", "left": "taste", "right": "tongue 👅" },
+            { "id": "p5", "left": "touch", "right": "hands ✋" }
+          ],
+          "local_hint": "Think of 5 senses! hear听-ears，see看-eyes，smell闻-nose，taste尝-tongue，touch摸-hands！"
+        },
+        {
+          "id": "z7_q02",
+          "type": "ise_en",
+          "audio": "en_u9_02.mp3",
+          "sfx": "sfx_rain.mp3",
+          "ttsText": "What do you hear? I hear raindrops.",
+          "title": "Sonic Sense 1: 听雨滴声语音回答",
+          "promptEn": "Listen to the pitter-patter rain sound! Answer: “What do you hear?”",
+          "displaySentence": "I hear raindrops.",
+          "iseText": "I hear raindrops.",
+          "local_hint": "Listen to pitter-patter! 大声读：I hear raindrops.（听见雨滴声）！"
+        },
+        {
+          "id": "z7_q03",
+          "type": "ise_en",
+          "audio": "en_u9_03.mp3",
+          "sfx": "sfx_wind.mp3",
+          "ttsText": "I feel the breeze. What a wonderful world!",
+          "title": "Sonic Sense 2: 微风与感叹句跟读",
+          "promptEn": "Listen to the gentle breeze and speak the Unit 9 exclamation!",
+          "displaySentence": "What a wonderful world!",
+          "iseText": "What a wonderful world!",
+          "local_hint": "Read with joy! 带着开心的语气读感叹句：What a wonderful world!"
+        },
+        {
+          "id": "z7_q04",
+          "type": "bin_sort",
+          "audio": "en_u9_04.mp3",
+          "ttsText": "I smell pretty flowers. I touch soft grass. I taste sweet fruit. I see a clean lake.",
+          "title": "Sense Matcher: 听音把事物拖进对应的感官舱",
+          "promptEn": "Listen & drag each object card into the matching sense action pod!",
+          "items": [
+            { "id": "flw", "label": "Pretty Flowers", "svg": "flower", "target": "smell" },
+            { "id": "grs", "label": "Soft Grass", "svg": "tree", "target": "touch" },
+            { "id": "lak", "label": "Clean Lake", "svg": "cloud", "target": "see" },
+            { "id": "sw_apple", "label": "Sweet Apple", "svg": "apple", "target": "taste" }
+          ],
+          "bins": [
+            { "id": "smell", "label": "I smell..." },
+            { "id": "touch", "label": "I touch..." },
+            { "id": "see", "label": "I see..." },
+            { "id": "taste", "label": "I taste..." }
+          ],
+          "local_hint": "Match the sense! 花香用 smell，柔软草地用 touch，清澈湖水用 see，甜果用 taste！"
+        },
+        {
+          "id": "z7_q05",
+          "type": "choice_en",
+          "audio": "en_u9_05.mp3",
+          "ttsText": "What do you smell? I smell pretty flowers.",
+          "title": "Sense Dialogue: 感官问答配对",
+          "promptEn": "Listen to the question: “What do you smell?” Choose the best reply!",
+          "question": "— What do you smell in the park?",
+          "options": [
+            { "id": "a", "text": "I smell pretty flowers." },
+            { "id": "b", "text": "I hear raindrops." },
+            { "id": "c", "text": "It's on the desk." }
+          ],
+          "answer": "a",
+          "local_hint": "Check the question verb! 问句用 smell（闻到），答句也要用 I smell...！"
+        },
+        {
+          "id": "z7_q06",
+          "type": "ise_en",
+          "audio": "en_u9_06.mp3",
+          "ttsText": "I touch the soft grass and see a clean lake.",
+          "title": "Sonic Sense 3: 五感完整句挑战",
+          "promptEn": "Speak this Unit 9 nature observation sentence clearly!",
+          "displaySentence": "I touch the soft grass.",
+          "iseText": "I touch the soft grass.",
+          "local_hint": "Smooth & clear! 注意 touch 和 soft 的发音：I touch the soft grass."
+        }
+      ]
+    },
+    {
+      "id": "mod2_u1_u4",
+      "title": "Module 2: Unit 1 Morning & Unit 4 Sports",
+      "badge": "Sequence & Safety",
+      "quests": [
+        {
+          "id": "z7_q07",
+          "type": "order_en",
+          "audio": "en_rev_01.mp3",
+          "ttsText": "In the morning, I get up, brush my teeth, wash my face, and then have breakfast!",
+          "title": "Morning Checklist: 晨间流程 and then 排序",
+          "promptEn": "Listen & drag the 4 morning routine cards into order!",
+          "cards": [
+            { "id": "m1", "label": "1. get up", "svg": "sun" },
+            { "id": "m2", "label": "2. brush my teeth", "svg": "brush" },
+            { "id": "m3", "label": "3. wash my face", "svg": "rain" },
+            { "id": "m4", "label": "4. and then have breakfast", "svg": "apple" }
+          ],
+          "correctOrder": ["m1", "m2", "m3", "m4"],
+          "local_hint": "Listen to the order! 先起床 get up → 刷牙 teeth → 洗脸 face → and then 吃早饭！"
+        },
+        {
+          "id": "z7_q08",
+          "type": "choice_en",
+          "audio": "en_rev_02.mp3",
+          "ttsText": "I brush my teeth, and then wash my face. I'm ready for school, Dad!",
+          "title": "Morning Connectors: and then 用法",
+          "promptEn": "Complete Leo's morning sentence!",
+          "question": "I brush my teeth, ___ wash my face.",
+          "options": [
+            { "id": "a", "text": "and then" },
+            { "id": "b", "text": "under the" },
+            { "id": "c", "text": "by bus" }
+          ],
+          "answer": "a",
+          "local_hint": "Connect two actions! 表示“然后、接着”连接两个先后动作用 and then！"
+        },
+        {
+          "id": "z7_q09",
+          "type": "choice_en",
+          "audio": "en_rev_03.mp3",
+          "ttsText": "Can I have a go? Yes, of course. But you should do a warm-up.",
+          "title": "Sports Safety: can 与 should 运动安全问答",
+          "promptEn": "Before playing sports, what safety advice should you give?",
+          "question": "— Can I have a go?  — Yes, of course. But you ___ do a warm-up!",
+          "options": [
+            { "id": "a", "text": "should" },
+            { "id": "b", "text": "are" },
+            { "id": "c", "text": "in" }
+          ],
+          "answer": "a",
+          "local_hint": "Give advice! 运动前“应该”先热身（do a warm-up），提建议用 should！"
+        },
+        {
+          "id": "z7_q10",
+          "type": "choice_en",
+          "audio": "en_rev_04.mp3",
+          "ttsText": "You can play ping-pong very well. Let's play football!",
+          "title": "Playing Sports: play + 球类语法辨析",
+          "promptEn": "Remember: play + ball games takes NO 'the'!",
+          "question": "You can ___ very well! Let's ___ together!",
+          "options": [
+            { "id": "a", "text": "play ping-pong / play football" },
+            { "id": "b", "text": "play the ping-pong / play the football" },
+            { "id": "c", "text": "playing ping-pong / by football" }
+          ],
+          "answer": "a",
+          "local_hint": "No 'the' before ball games! play + 球类中间不加 the，can 后面用动词原形！"
+        }
+      ]
+    },
+    {
+      "id": "mod3_u2_u3_u5_u6",
+      "title": "Module 3: Room · Transport · Sky & Sea",
+      "badge": "Units 2·3·5·6",
+      "quests": [
+        {
+          "id": "z7_q11",
+          "type": "room_place",
+          "audio": "en_rev_05.mp3",
+          "ttsText": "Let's tidy the room together! Put the books on the desk. Put the toys in the box. Put the shoes under the bed.",
+          "title": "Tidy My Room 1: 听指令把物品拖到房间对应位置",
+          "promptEn": "Listen & drag Books, Toys, and Shoes to ON / IN / UNDER spots in the room!",
+          "items": [
+            { "id": "books", "label": "Books", "svg": "book", "target": "on_desk" },
+            { "id": "toys", "label": "Toys", "svg": "bear", "target": "in_box" },
+            { "id": "shoes", "label": "Shoes", "svg": "shoe", "target": "under_bed" }
+          ],
+          "zones": [
+            { "id": "on_desk", "label": "ON the desk", "x": 14, "y": 28 },
+            { "id": "in_box", "label": "IN the box", "x": 45, "y": 58 },
+            { "id": "under_bed", "label": "UNDER the bed", "x": 74, "y": 62 }
+          ],
+          "local_hint": "Check on / in / under! 书放桌上 on the desk，玩具进盒 in the box，鞋在床下 under the bed！"
+        },
+        {
+          "id": "z7_q12",
+          "type": "room_place",
+          "audio": "en_rev_06.mp3",
+          "ttsText": "Put the postcard on the shelf. Put the ball under the desk. Put the bookmark in the box.",
+          "title": "Tidy My Room 2: 书架与书桌方位指令",
+          "promptEn": "Listen carefully & drag Postcard, Ball, and Bookmark to their exact places!",
+          "items": [
+            { "id": "postcard", "label": "Postcard", "svg": "folder", "target": "on_shelf" },
+            { "id": "ball", "label": "Ball", "svg": "badge_circle", "target": "under_desk" },
+            { "id": "bookmark", "label": "Bookmark", "svg": "pencil", "target": "in_box" }
+          ],
+          "zones": [
+            { "id": "on_shelf", "label": "ON the shelf", "x": 16, "y": 18 },
+            { "id": "under_desk", "label": "UNDER the desk", "x": 20, "y": 66 },
+            { "id": "in_box", "label": "IN the box", "x": 62, "y": 56 }
+          ],
+          "local_hint": "Listen for shelf & desk! 明信片放书架上 on the shelf，球在桌下 under the desk！"
+        },
+        {
+          "id": "z7_q13",
+          "type": "pair_match",
+          "audio": "en_rev_07.mp3",
+          "ttsText": "How do you go to school? I go to school by bus, by car, by underground, or on foot!",
+          "title": "On the Way: 交通方式介词精准配对",
+          "promptEn": "Match each way to school carefully (watch 'by' vs 'on')!",
+          "pairs": [
+            { "id": "tr1", "left": "by bus 🚌", "right": "Take the red bus" },
+            { "id": "tr2", "left": "by car 🚗", "right": "Ride in Dad's green car" },
+            { "id": "tr3", "left": "on foot 🚶", "right": "Walk to school" },
+            { "id": "tr4", "left": "London Underground 🚇", "right": "Take the metro train" }
+          ],
+          "local_hint": "Watch 'on foot'! 乘车都用 by（by bus / by car），只有“步行走路”用 on foot！"
+        },
+        {
+          "id": "z7_q14",
+          "type": "bin_sort",
+          "audio": "en_rev_08.mp3",
+          "ttsText": "The sun, moon, and twinkling stars are in the sky! The seahorse, dolphin, and clownfish swim in the blue sea!",
+          "title": "Sky vs Sea Radar: 天空与海洋大分类 (U5 + U6)",
+          "promptEn": "Drag every card into IN THE SKY or IN THE SEA!",
+          "items": [
+            { "id": "sun", "label": "Sun", "svg": "sun", "target": "sky" },
+            { "id": "moon", "label": "Moon", "svg": "moon", "target": "sky" },
+            { "id": "star", "label": "Star", "svg": "star", "target": "sky" },
+            { "id": "seahorse", "label": "Seahorse", "svg": "seahorse", "target": "sea" },
+            { "id": "dolphin", "label": "Dolphin", "svg": "dolphin", "target": "sea" },
+            { "id": "clownfish", "label": "Clownfish", "svg": "fish", "target": "sea" }
+          ],
+          "bins": [
+            { "id": "sky", "label": "In the Sky ☁️" },
+            { "id": "sea", "label": "In the Blue Sea 🌊" }
+          ],
+          "local_hint": "Sky vs Sea! 日月星辰在天上 in the sky；海马、海豚、小丑鱼在海里 in the sea！"
+        },
+        {
+          "id": "z7_q15",
+          "type": "choice_en",
+          "audio": "en_rev_08.mp3",
+          "ttsText": "The sun goes down at night. The moon comes out.",
+          "title": "Sky Log: 日落与月出短语 (Unit 5)",
+          "promptEn": "Choose the right phrases from Unit 5 Sky Log!",
+          "question": "At night, the sun ___ and the moon ___.",
+          "options": [
+            { "id": "a", "text": "goes down / comes out" },
+            { "id": "b", "text": "comes out / goes down" },
+            { "id": "c", "text": "in the sea / on foot" }
+          ],
+          "answer": "a",
+          "local_hint": "Think of nightfall! 到了晚上太阳落山 goes down，月亮出来 comes out！"
+        }
+      ]
+    },
+    {
+      "id": "mod4_u7_u8",
+      "title": "Module 4: Unit 7 Seasons & Unit 8 Fruit Plate",
+      "badge": "Seasons & Orders",
+      "quests": [
+        {
+          "id": "z7_q16",
+          "type": "pair_match",
+          "audio": "en_rev_09.mp3",
+          "ttsText": "It's spring, it's warm. It's summer, it's hot. It's autumn, it's cool. It's winter, it's cold with white snow!",
+          "title": "Seasons Bingo: 四季与天气特征配对",
+          "promptEn": "Link each season on the left with its weather & nature feature!",
+          "pairs": [
+            { "id": "s1", "left": "spring 🌸", "right": "warm · pretty flowers" },
+            { "id": "s2", "left": "summer ☀️", "right": "hot · eat yummy fruit" },
+            { "id": "s3", "left": "autumn 🍂", "right": "cool · leaves fall" },
+            { "id": "s4", "left": "winter ❄️", "right": "cold · white snow" }
+          ],
+          "local_hint": "Match the temperature! 春暖 spring-warm，夏热 summer-hot，秋凉 autumn-cool，冬冷 winter-cold！"
+        },
+        {
+          "id": "z7_q17",
+          "type": "fruit_plate",
+          "audio": "en_rev_10.mp3",
+          "ttsText": "Let's make a fruit plate for Grandma! Two grapes, one apple, and two bananas, please!",
+          "title": "Fruit Plate Order 1: 听英文订单制作水果拼盘",
+          "promptEn": "Listen to the order & tap/drag exact fruits onto the plate: “Two grapes, one apple, and two bananas, please!”",
+          "order": {
+            "grape": 2,
+            "apple": 1,
+            "banana": 2
+          },
+          "availableFruits": ["apple", "pear", "banana", "grape", "orange", "kiwi"],
+          "local_hint": "Count carefully! 听清数量词：2串/颗葡萄(grapes)、1个苹果(apple)、2根香蕉(bananas)！"
+        },
+        {
+          "id": "z7_q18",
+          "type": "fruit_plate",
+          "audio": "en_rev_11.mp3",
+          "ttsText": "What else do we need? Three kiwis, two pears, and one orange, please! Yummy!",
+          "title": "Fruit Plate Order 2: 进阶水果拼盘订单",
+          "promptEn": "Listen & place on plate: “Three kiwis, two pears, and one orange, please!”",
+          "order": {
+            "kiwi": 3,
+            "pear": 2,
+            "orange": 1
+          },
+          "availableFruits": ["apple", "pear", "banana", "grape", "orange", "kiwi"],
+          "local_hint": "Check each fruit! kiwi是猕猴桃(3个)，pear是梨(2个)，orange是橙子(1个)！"
+        },
+        {
+          "id": "z7_q19",
+          "type": "ise_en",
+          "audio": "en_rev_12.mp3",
+          "ttsText": "Two grapes, please. I love to see pretty flowers in spring.",
+          "title": "Fruit & Season Voice Check: 礼貌点单与季节朗读",
+          "promptEn": "Read aloud with polite intonation!",
+          "displaySentence": "Two grapes, please. It's yummy!",
+          "iseText": "Two grapes, please. It's yummy!",
+          "local_hint": "Polite & cheerful! 注意复数 grapes 和礼貌词 please 的升调！"
+        },
+        {
+          "id": "z7_q20",
+          "type": "ise_en",
+          "audio": "rg_victory.mp3",
+          "ttsText": "This is me. Everyone is special!",
+          "title": "Hero Finale (Unit 10): 超英自信宣言",
+          "promptEn": "Unit 10 Finale — Speak your superhero motto aloud!",
+          "displaySentence": "This is me. Everyone is special!",
+          "iseText": "This is me. Everyone is special!",
+          "local_hint": "Be proud, Hero! 自信响亮地读出：This is me. Everyone is special!"
+        }
+      ]
+    }
+  ]
+}

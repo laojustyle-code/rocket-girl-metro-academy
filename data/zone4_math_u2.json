@@ -1,0 +1,179 @@
+{
+  "zoneId": "zone4",
+  "title": "Metro Market",
+  "subtitle": "Math Unit 2 (欢乐购物街 · 人民币) + English Unit 8 Context",
+  "villain": "villain_robot",
+  "villainName": "Coin Snatcher",
+  "bgAsset": "bg_zone_city",
+  "briefAudio": "brief_zone4.mp3",
+  "briefText": "Rocket Girl! Coin Snatcher mixed up prices at Metro Market! Unify 元·角·分 units to compare prices, find TWO different ways to pay exact amounts, and check if your money is enough plus change!",
+  "quests": [
+    {
+      "id": "z4_q01",
+      "type": "convert_compare",
+      "title": "Price Scanner 1: 统一单位比大小",
+      "promptEn": "Unify units first (1元 = 10角), then pick >, <, or = !",
+      "contextEn": "Yummy Apple Pack (4元8角) vs Juicy Pear Pack (50角)",
+      "leftText": "4元8角",
+      "rightText": "50角",
+      "subQuestion": "4元8角 = ( ? )角",
+      "subAnswer": 48,
+      "operatorAnswer": "<",
+      "local_hint": "Unify units first! 1元=10角，先把 4元8角 化成多少角，再和 50角 比大小！"
+    },
+    {
+      "id": "z4_q02",
+      "type": "convert_compare",
+      "title": "Price Scanner 2: 元与角复名数换算",
+      "promptEn": "Convert 3元5角 into 角, then compare with 32角!",
+      "contextEn": "Sweet Banana (3元5角) vs Fresh Kiwi (32角)",
+      "leftText": "3元5角",
+      "rightText": "32角",
+      "subQuestion": "3元5角 = ( ? )角",
+      "subAnswer": 35,
+      "operatorAnswer": ">",
+      "local_hint": "1元 is 10角! 3元是30角，加上5角是多少角？再和32角比一比！"
+    },
+    {
+      "id": "z4_q03",
+      "type": "convert_compare",
+      "title": "Price Scanner 3: 元与分进率换算",
+      "promptEn": "Remember: 1元 = 10角, 1角 = 10分, so 1元 = 100分!",
+      "contextEn": "1元 Coin vs 100分 Piggy Bank",
+      "leftText": "1元",
+      "rightText": "100分",
+      "subQuestion": "1元 = ( ? )角",
+      "subAnswer": 10,
+      "operatorAnswer": "=",
+      "local_hint": "Think step by step! 1元=10角，每1角=10分，10个10分正好是100分！"
+    },
+    {
+      "id": "z4_q04",
+      "type": "convert_compare",
+      "title": "Price Scanner 4: 易混数字比较",
+      "promptEn": "Don't get tricked by swapped digits: 7元3角 vs 73元!",
+      "contextEn": "Grape Cup (7元3角) vs Giant Fruit Basket (73角)",
+      "leftText": "7元3角",
+      "rightText": "73角",
+      "subQuestion": "7元3角 = ( ? )角",
+      "subAnswer": 73,
+      "operatorAnswer": "=",
+      "local_hint": "Check units carefully! 右边是73“角”不是73元，把7元3角化成角看看！"
+    },
+    {
+      "id": "z4_q05",
+      "type": "dual_pay",
+      "title": "Dual Pay Challenge 1: 两种不同付法买葡萄",
+      "promptEn": "“Two grapes cups, please!” Total: 1元5角. Build TWO DIFFERENT exact payment combos!",
+      "itemName": "Yummy Grapes Cup (葡萄杯)",
+      "itemSvg": "grape",
+      "targetJiao": 15,
+      "priceDisplay": "1元5角",
+      "availableDenoms": [10, 5, 1],
+      "local_hint": "Find 2 ways! 1元5角=15角：方法A可用1元+5角，方法B试试全用5角或带1角硬币！"
+    },
+    {
+      "id": "z4_q06",
+      "type": "dual_pay",
+      "title": "Dual Pay Challenge 2: 两种不同付法买水果拼盘",
+      "promptEn": "“Let's make a fruit plate!” Price: 16元. Place bills/coins into Tray A & Tray B differently!",
+      "itemName": "Metro Fruit Plate (鲜果拼盘)",
+      "itemSvg": "apple",
+      "targetJiao": 160,
+      "priceDisplay": "16元",
+      "availableDenoms": [100, 50, 10],
+      "local_hint": "Two combinations! 16元：一种可用10元+5元+1元，另一种可以把10元拆成两张5元！"
+    },
+    {
+      "id": "z4_q07",
+      "type": "dual_pay",
+      "title": "Dual Pay Challenge 3: 两种不同付法买猕猴桃礼盒",
+      "promptEn": "“I like kiwis. They're yummy!” Price: 25元5角. Give TWO distinct exact ways to pay!",
+      "itemName": "Kiwi Energy Box (猕猴桃盒)",
+      "itemSvg": "kiwi",
+      "targetJiao": 255,
+      "priceDisplay": "25元5角",
+      "availableDenoms": [200, 100, 50, 10, 5, 1],
+      "local_hint": "Split a bill! 25元5角：方法A用20元+5元+5角，方法B把20元换成两张10元（或5角换5个1角）！"
+    },
+    {
+      "id": "z4_q08",
+      "type": "dual_pay",
+      "title": "Dual Pay Challenge 4: 两种不同付法买超英指南针",
+      "promptEn": "Hero Compass Kit costs 52元. Build TWO different exact payment plans!",
+      "itemName": "Rocket Compass Kit (指南针套装)",
+      "itemSvg": "compass",
+      "targetJiao": 520,
+      "priceDisplay": "52元",
+      "availableDenoms": [500, 200, 100, 50, 10],
+      "local_hint": "Enumerate ways! 52元：方法A用1张50元+2个1元，方法B用2张20元+1张10元+2个1元！"
+    },
+    {
+      "id": "z4_q09",
+      "type": "enough_change",
+      "title": "Checkout & Change 1: 带 20 元够不够 + 找零",
+      "promptEn": "“Apples (8元) and bananas (9元), please!” You carry a 20元 bill. Is it enough? Find the change!",
+      "items": [
+        { "name": "Red Apples (苹果)", "priceText": "8元", "svg": "apple" },
+        { "name": "Sweet Bananas (香蕉)", "priceText": "9元", "svg": "banana" }
+      ],
+      "walletText": "带了 20 元",
+      "totalLabel": "两样商品总价 (元) =",
+      "totalAnswer": 17,
+      "enoughAnswer": "yes",
+      "diffLabel": "应找回零钱 (元) =",
+      "diffAnswer": 3,
+      "local_hint": "Add then compare! 先算总价 8+9=17元，比20元少所以够买，找零用 20-17！"
+    },
+    {
+      "id": "z4_q10",
+      "type": "enough_change",
+      "title": "Checkout & Change 2: 带 50 元买两箱水果",
+      "promptEn": "Watermelon Box (28元) + Sweet Pear Box (15元). You pay with a 50元 bill!",
+      "items": [
+        { "name": "Watermelon (西瓜箱)", "priceText": "28元", "svg": "orange" },
+        { "name": "Pear Box (香梨箱)", "priceText": "15元", "svg": "pear" }
+      ],
+      "walletText": "付出 50 元",
+      "totalLabel": "两箱水果总价 (元) =",
+      "totalAnswer": 43,
+      "enoughAnswer": "yes",
+      "diffLabel": "应找回零钱 (元) =",
+      "diffAnswer": 7,
+      "local_hint": "Check carry & borrow! 先算 28+15=43元（够买），找零用 50-43 整十退位减！"
+    },
+    {
+      "id": "z4_q11",
+      "type": "enough_change",
+      "title": "Checkout & Change 3: 带 50 元够不够？（差多少钱）",
+      "promptEn": "Deluxe Fruit Basket (36元) + Kiwi Pack (18元). You only have 50元 in your pocket!",
+      "items": [
+        { "name": "Fruit Basket (果篮)", "priceText": "36元", "svg": "apple" },
+        { "name": "Kiwi Pack (奇异果)", "priceText": "18元", "svg": "kiwi" }
+      ],
+      "walletText": "只带了 50 元",
+      "totalLabel": "两样商品总价 (元) =",
+      "totalAnswer": 54,
+      "enoughAnswer": "no",
+      "diffLabel": "还差多少钱 (元) =",
+      "diffAnswer": 4,
+      "local_hint": "Compare with 50! 36+18 个位6+8进1得54元，54元比50元贵，不够买，算还差几元！"
+    },
+    {
+      "id": "z4_q12",
+      "type": "enough_change",
+      "title": "Checkout & Change 4: 元角找零计算（以角为单位核验）",
+      "promptEn": "Fresh Orange Juice costs 6元5角 (65角). Paid 10元 (100角). Enough? How many 角 change?",
+      "items": [
+        { "name": "Orange Juice (鲜橙汁)", "priceText": "6元5角 (65角)", "svg": "orange" }
+      ],
+      "walletText": "付出 10 元 (100角)",
+      "totalLabel": "商品价格合多少角 =",
+      "totalAnswer": 65,
+      "enoughAnswer": "yes",
+      "diffLabel": "找回多少角 (即3元5角) =",
+      "diffAnswer": 35,
+      "local_hint": "Convert to 角! 10元是100角，6元5角是65角，用 100-65 算出找回多少角！"
+    }
+  ]
+}

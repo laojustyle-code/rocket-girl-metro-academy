@@ -1,0 +1,286 @@
+{
+  "zoneId": "zone2",
+  "title": "Frozen Tower",
+  "subtitle": "Chinese Unit 7 · Ancient Eastern Code (古诗·想象·手写封印)",
+  "villain": "villain_fog",
+  "villainName": "Frost Cipher",
+  "bgAsset": "bg_zone_fog",
+  "briefAudio": "brief_zone2.mp3",
+  "briefText": "Rocket Girl! Frost Cipher locked the Frozen Tower with Ancient Eastern Codes. Use your Sonic Voice to shatter the ice poems, rebuild the mist & snow stories, and trace 12 Hanzi seals!",
+  "quests": [
+    {
+      "id": "z2_poem_1",
+      "type": "ise_poem",
+      "title": "Sonic Icebreaker 1: 《江雪》",
+      "author": "唐 · 柳宗元",
+      "lines": [
+        "千山鸟飞绝，",
+        "万径人踪灭。",
+        "孤舟蓑笠翁，",
+        "独钓寒江雪。"
+      ],
+      "iseText": "江雪。千山鸟飞绝，万径人踪灭。孤舟蓑笠翁，独钓寒江雪。",
+      "highlights": [
+        { "char": "蓑", "pinyin": "suō", "note": "平舌音 suō（蓑衣）" },
+        { "char": "笠", "pinyin": "lì", "note": "斗笠 lì" },
+        { "char": "翁", "pinyin": "wēng", "note": "老翁 wēng（后鼻音）" }
+      ],
+      "local_hint": "Speak loud & clear! 注意“蓑(suō)笠(lì)翁”读准平舌音哦！"
+    },
+    {
+      "id": "z2_poem_2",
+      "type": "ise_poem",
+      "title": "Sonic Icebreaker 2: 《敕勒歌》",
+      "author": "北朝民歌",
+      "lines": [
+        "敕勒川，阴山下。",
+        "天似穹庐，笼盖四野。",
+        "天苍苍，野茫茫，",
+        "风吹草低见牛羊。"
+      ],
+      "iseText": "敕勒歌。敕勒川，阴山下。天似穹庐，笼盖四野。天苍苍，野茫茫，风吹草低见牛羊。",
+      "highlights": [
+        { "char": "敕", "pinyin": "chì", "note": "翘舌音 chì（敕勒川）" },
+        { "char": "似", "pinyin": "sì", "note": "平舌音 sì（天似穹庐）" },
+        { "char": "笼", "pinyin": "lǒng", "note": "第三声 lǒng（笼盖四野）" },
+        { "char": "见", "pinyin": "xiàn", "note": "必考易错音：读 xiàn（同“现”，显露）！" }
+      ],
+      "local_hint": "Watch the key sound! 最后一句“见牛羊”的“见”一定要读 xiàn！"
+    },
+    {
+      "id": "z2_poem_3",
+      "type": "ise_poem",
+      "title": "Sonic Icebreaker 3: 《夜宿山寺》",
+      "author": "唐 · 李白",
+      "lines": [
+        "危楼高百尺，",
+        "手可摘星辰。",
+        "不敢高声语，",
+        "恐惊天上人。"
+      ],
+      "iseText": "夜宿山寺。危楼高百尺，手可摘星辰。不敢高声语，恐惊天上人。",
+      "highlights": [
+        { "char": "宿", "pinyin": "sù", "note": "住宿 sù（平舌音）" },
+        { "char": "危", "pinyin": "wēi", "note": "危楼指“高楼”" },
+        { "char": "辰", "pinyin": "chén", "note": "翘舌前鼻音 chén（星辰）" }
+      ],
+      "local_hint": "Great voice! “危楼”在这里指很高的楼，“星辰(chén)”读准前鼻音！"
+    },
+    {
+      "id": "z2_logic_1",
+      "type": "order_cards",
+      "title": "Logic Rebuild 1: 《雪孩子》形态变化",
+      "promptEn": "Drag the 4 transformation cards of Snow Kid into the exact textbook order!",
+      "promptCn": "按《雪孩子》课文中形态变化的先后顺序排列：",
+      "cards": [
+        { "id": "c1", "text": "雪孩子 (洁白的雪)" },
+        { "id": "c2", "text": "浑身水淋淋化成水" },
+        { "id": "c3", "text": "太阳晒着变成很轻很轻的水汽" },
+        { "id": "c4", "text": "飞上天空变成一朵美丽的白云" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "local_hint": "Think of heat! 雪遇热先化成水，太阳晒变成水汽，飞上天变白云！"
+    },
+    {
+      "id": "z2_logic_2",
+      "type": "order_cards",
+      "title": "Logic Rebuild 2: 《雪孩子》故事脉络",
+      "promptEn": "Put the 4 key plot scenes of 《雪孩子》 in chronological order!",
+      "promptCn": "按《雪孩子》故事发展的先后顺序拖拽排序：",
+      "cards": [
+        { "id": "p1", "text": "雪孩子陪小白兔一起玩耍跳舞" },
+        { "id": "p2", "text": "小白兔睡着了，火把旁边的柴烧着了" },
+        { "id": "p3", "text": "雪孩子冲进屋里冒着烟呛救出小白兔" },
+        { "id": "p4", "text": "雪孩子化作水汽飞上天变成白云" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4"],
+      "local_hint": "Follow the story! 先陪玩，接着屋里着火，救出小白兔，最后变白云！"
+    },
+    {
+      "id": "z2_logic_3",
+      "type": "choice_card",
+      "title": "Logic Rebuild 3: 《雾在哪里》拟人句辨析",
+      "promptEn": "Tap the sentence that writes about Fog as a naughty child (拟人句)!",
+      "promptCn": "《雾在哪里》把雾当作淘气的孩子来写，下面哪一句运用了拟人手法？",
+      "options": [
+        { "id": "a", "text": "雾把大海藏了起来，海水和船只都看不见了。" },
+        { "id": "b", "text": "“我要把大海藏起来。”雾躲在城市上空淘气地说着，悠闲地散步。" },
+        { "id": "c", "text": "早晨大雾弥漫，远处的桥梁和街道一片白茫茫。" }
+      ],
+      "answer": "b",
+      "local_hint": "Look for human actions! 找一找哪句话里雾会“说话”还会“悠闲散步”！"
+    },
+    {
+      "id": "z2_logic_4",
+      "type": "splice_sentence",
+      "title": "Logic Rebuild 4: 《雾在哪里》句式拼接（大海篇）",
+      "promptEn": "Drag or tap the word blocks to build the pattern “无论……还是……都……”!",
+      "promptCn": "用“无论……还是……都……”拼出《雾在哪里》描写雾藏起大海的句子：",
+      "blocks": [
+        { "id": "b1", "text": "无论" },
+        { "id": "b2", "text": "海水、船只，" },
+        { "id": "b3", "text": "还是" },
+        { "id": "b4", "text": "蓝天、太阳，" },
+        { "id": "b5", "text": "都" },
+        { "id": "b6", "text": "看不见了。" }
+      ],
+      "correctOrders": [
+        ["b1", "b2", "b3", "b4", "b5", "b6"],
+        ["b1", "b4", "b3", "b2", "b5", "b6"]
+      ],
+      "local_hint": "Match the pattern! 记住关联词顺序：无论……还是……都……！"
+    },
+    {
+      "id": "z2_logic_5",
+      "type": "splice_sentence",
+      "title": "Logic Rebuild 5: 《雾在哪里》句式拼接（城市篇）",
+      "promptEn": "Assemble the second “无论……还是……都……” sentence about the city!",
+      "promptCn": "当雾把海岸和城市藏起来时，拼出完整的句子：",
+      "blocks": [
+        { "id": "c1", "text": "无论" },
+        { "id": "c2", "text": "房屋、街道，" },
+        { "id": "c3", "text": "还是" },
+        { "id": "c4", "text": "树木、桥梁，" },
+        { "id": "c5", "text": "都" },
+        { "id": "c6", "text": "不见了。" }
+      ],
+      "correctOrders": [
+        ["c1", "c2", "c3", "c4", "c5", "c6"],
+        ["c1", "c4", "c3", "c2", "c5", "c6"]
+      ],
+      "local_hint": "Great rhythm! 先放“无论”，中间用“还是”连接两类景物，最后“都不见了”！"
+    },
+    {
+      "id": "z2_hanzi_01",
+      "type": "hanzi_write",
+      "char": "散",
+      "pinyin": "sàn",
+      "word": "散步",
+      "radical": "攵（反文旁）",
+      "structure": "左右结构",
+      "tip": "左边的“月”第一笔是竖（不是撇）！右边是四笔反文旁“攵”。",
+      "local_hint": "Watch the stroke! “散”左下角“月”的第一笔是竖，右边是反文旁！"
+    },
+    {
+      "id": "z2_hanzi_02",
+      "type": "hanzi_write",
+      "char": "步",
+      "pinyin": "bù",
+      "word": "散步",
+      "radical": "止",
+      "structure": "上下结构",
+      "tip": "重难点易错字：“步”的下半部分不是“少”，千万不要多写右边一点！",
+      "local_hint": "Careful! “步”字下面没有点，千万别写成“少”字哦！"
+    },
+    {
+      "id": "z2_hanzi_03",
+      "type": "hanzi_write",
+      "char": "消",
+      "pinyin": "xiāo",
+      "word": "消失",
+      "radical": "氵（三点水）",
+      "structure": "左右结构",
+      "tip": "左窄右宽：左边三点水呈弧形，右边上“小”下“月”（月首笔是竖）。",
+      "local_hint": "Left narrow, right wide! “消”左边三点水，右边上面是小、下面是月！"
+    },
+    {
+      "id": "z2_hanzi_04",
+      "type": "hanzi_write",
+      "char": "失",
+      "pinyin": "shī",
+      "word": "消失",
+      "radical": "丿",
+      "structure": "独体字",
+      "tip": "独体字查首笔“丿”：第一笔短撇，竖撇出头穿过两横，捺画舒展。",
+      "local_hint": "Nice strokes! “失”第一笔是短撇，中间竖撇要穿过两横写舒展！"
+    },
+    {
+      "id": "z2_hanzi_05",
+      "type": "hanzi_write",
+      "char": "汽",
+      "pinyin": "qì",
+      "word": "水汽",
+      "radical": "氵（三点水）",
+      "structure": "左右结构",
+      "tip": "同音字辨析：水变成的“水汽”有水，所以左边一定要写三点水“氵”！",
+      "local_hint": "Think of water! “水汽”是水变的，左边有氵，右边再写“气”！"
+    },
+    {
+      "id": "z2_hanzi_06",
+      "type": "hanzi_write",
+      "char": "连",
+      "pinyin": "lián",
+      "word": "连忙",
+      "radical": "辶（走之）",
+      "structure": "半包围结构",
+      "tip": "笔顺规则：先写里面的“车”，最后写外面的走之底“辶”（点、横折折撇、平捺）。",
+      "local_hint": "Inside first! 半包围的“连”要先写里面的“车”，最后写走之底！"
+    },
+    {
+      "id": "z2_hanzi_07",
+      "type": "hanzi_write",
+      "char": "忙",
+      "pinyin": "máng",
+      "word": "连忙",
+      "radical": "忄（竖心旁）",
+      "structure": "左右结构",
+      "tip": "竖心旁笔顺必考：先写左点、右点，第三笔再写中间的竖！右边是“亡”。",
+      "local_hint": "Check radical order! 竖心旁“忄”先写左右两点，再写竖，右边是亡！"
+    },
+    {
+      "id": "z2_hanzi_08",
+      "type": "hanzi_write",
+      "char": "桥",
+      "pinyin": "qiáo",
+      "word": "桥梁",
+      "radical": "木（木字旁）",
+      "structure": "左右结构",
+      "tip": "古代桥用木头造，左窄右宽：木字旁末笔捺变点，右边是“乔”（第一笔平撇）。",
+      "local_hint": "Wood radical! “桥”左边木字旁捺变点，右边“乔”第一笔是撇！"
+    },
+    {
+      "id": "z2_hanzi_09",
+      "type": "hanzi_write",
+      "char": "梁",
+      "pinyin": "liáng",
+      "word": "桥梁",
+      "radical": "木",
+      "structure": "上下结构",
+      "tip": "上半部分左“氵”右“刃”（刀加一点）加右点，下半部分是稳稳托住的“木”。",
+      "local_hint": "Top and bottom! “梁”上面有三点水和刃，下面是木字托底！"
+    },
+    {
+      "id": "z2_hanzi_10",
+      "type": "hanzi_write",
+      "char": "棉",
+      "pinyin": "mián",
+      "word": "棉被",
+      "radical": "木（木字旁）",
+      "structure": "左右结构",
+      "tip": "棉花是植物（木字旁），右边上“白”下“巾”，注意不要写成三点水的“绵”！",
+      "local_hint": "Plant radical! “棉被”的“棉”左边是木字旁，右边上白下巾！"
+    },
+    {
+      "id": "z2_hanzi_11",
+      "type": "hanzi_write",
+      "char": "被",
+      "pinyin": "bèi",
+      "word": "棉被",
+      "radical": "衤（衣字旁）",
+      "structure": "左右结构",
+      "tip": "园地七易错字：棉被和衣服有关，左边是五笔“衤”（两点），不是四笔“礻”！",
+      "local_hint": "Two dots on left! “棉被”和衣物有关，左边是衣字旁“衤”（有两点）！"
+    },
+    {
+      "id": "z2_hanzi_12",
+      "type": "hanzi_write",
+      "char": "领",
+      "pinyin": "lǐng",
+      "word": "带领",
+      "radical": "页（页字旁）",
+      "structure": "左右结构",
+      "tip": "园地七易错字：左边是“令”（下面有一点，不要漏掉点写成“今”！），右边是“页”。",
+      "local_hint": "Don't miss the dot! “带领”的“领”左边是“令”（有一点），右边是页！"
+    }
+  ]
+}

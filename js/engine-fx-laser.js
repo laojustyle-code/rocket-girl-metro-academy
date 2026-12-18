@@ -1,0 +1,579 @@
+// ============================================================================
+// engine-fx-laser.js — Stylus Laser Beam Trail, Dual-Eye Heat Vision Attack FX,
+// Shockwave Sparks & H.264 MP4 Cutscene Director Player
+// ============================================================================
+
+import { ASSET_PATHS } from './config.js';
+import { playSfx } from './asset-manager.js';
+
+const missingVideoCache = new Set();
+
+export class LaserFxEngine {
+  constructor() {
+    this.trailCanvas = document.getElementById('laser-trail-canvas');
+    this.ctx = this.trailCanvas ? this.trailCanvas.getContext('2d') : null;
+    this.particles = [];
+    this.shockwaves = [];
+    this.trailPoints = [];
+    this.tractorBeam = null;
+    this.eyeLaserBeam = null; // Active Rocket Girl dual-eye laser attack animation
+    this.rafId = null;
+    this.cutsceneRafId = null;
+    this.cutsceneResolve = null;
+
+    this.resize = this.resize.bind(this);
+    this.loop = this.loop.bind(this);
+
+    if (this.trailCanvas) {
+      this.resize();
+      window.addEventListener('resize', this.resize);
+      this.rafId = requestAnimationFrame(this.loop);
+    }
+
+    const skipBtn = document.getElementById('btn-skip-cutscene');
+    if (skipBtn) {
+      skipBtn.addEventListener('click', () => this.finishCutscene());
+    }
+  }
+
+  resize() {
+    if (!this.trailCanvas) return;
+    this.trailCanvas.width = window.innerWidth;
+    this.trailCanvas.height = window.innerHeight;
+  }
+
+  /**
+   * Emits red laser trail + golden sparks while stylus drags or writes
+   */
+  emitStylusPoint(x, y, originX = null, originY = null) {
+    this.trailPoints.push({ x, y, life: 1.0 });
+    if (this.trailPoints.length > 26) this.trailPoints.shift();
+
+    if (originX !== null && originY !== null) {
+      this.tractorBeam = { x1: originX, y1: originY, x2: x, y2: y, life: 1.0 };
+    }
+
+    for (let i = 0; i < 2; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.2 + Math.random() * 3.2;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 2 + Math.random() * 2.8,
+        color: Math.random() > 0.45 ? '#ffd54f' : '#ff2e55',
+        life: 1.0
+      });
+    }
+  }
+
+  clearTractorBeam() {
+    this.tractorBeam = null;
+  }
+
+  /**
+   * Celebratory spark burst at (x, y)
+   */
+  burstSparks(x, y, count = 28) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+      const speed = 2.2 + Math.random() * 7.5;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.4,
+        size: 2.5 + Math.random() * 4.2,
+        color: i % 3 === 0 ? '#18ffff' : i % 2 === 0 ? '#ffd54f' : '#ff2e55',
+        life: 1.0
+      });
+    }
+  }
+
+  /**
+   * Fires high-energy dual red Heat Vision laser beams precisely from Rocket Girl's
+   * left & right eyes onto the villain sprite on the right, bursting molten sparks & shockwaves.
+   */
+  fireDualEyeLaser(heroEl, villainEl, durationMs = 780) {
+    return new Promise((resolve) => {
+      const w = window.innerWidth || 1280;
+      const h = window.innerHeight || 800;
+
+      // Locate exact rendered image bounding box for Rocket Girl (2048x2048 square sprite)
+      const heroImg = heroEl ? heroEl.querySelector('img') || heroEl : null;
+      const villainImg = villainEl ? villainEl.querySelector('img') || villainEl : null;
+
+      let leftEye = { x: w * 0.14, y: h * 0.34 };
+      let rightEye = { x: w * 0.17, y: h * 0.335 };
+      if (heroImg) {
+        const r = heroImg.getBoundingClientRect();
+        if (r.width > 20 && r.height > 20) {
+          // object-fit: contain inside square box -> compute actual image draw rect
+          const side = Math.min(r.width, r.height);
+          const ox = r.left + (r.width - side) * 0.5;
+          const oy = r.top + (r.height - side) * 0.5;
+          // Calibrated to rg_idle.webp exact left/right pupil centers
+          leftEye = { x: ox + side * 0.472, y: oy + side * 0.236 };
+          rightEye = { x: ox + side * 0.575, y: oy + side * 0.231 };
+        }
+      }
+
+      let target = { x: w * 0.84, y: h * 0.34 };
+      if (villainImg) {
+        const vr = villainImg.getBoundingClientRect();
+        if (vr.width > 20 && vr.height > 20) {
+          target = {
+            x: vr.left + vr.width * 0.52,
+            y: vr.top + vr.height * 0.42
+          };
+        }
+      }
+
+      const startTs = performance.now();
+      this.eyeLaserBeam = {
+        leftEye,
+        rightEye,
+        target,
+        startTs,
+        duration: durationMs
+      };
+
+      // Impact shockwaves + molten explosion sparks at impact point
+      this.shockwaves.push({ x: target.x, y: target.y, radius: 12, maxRadius: 135, life: 1.0, color: '#ff2e55' });
+      window.setTimeout(() => {
+        this.shockwaves.push({ x: target.x, y: target.y, radius: 10, maxRadius: 175, life: 1.0, color: '#ffd54f' });
+        this.burstSparks(target.x, target.y, 44);
+      }, 150);
+
+      window.setTimeout(() => {
+        this.burstSparks(target.x, target.y, 34);
+      }, 380);
+
+      window.setTimeout(() => {
+        this.eyeLaserBeam = null;
+        resolve();
+      }, durationMs);
+    });
+  }
+
+  drawDualEyeLaser(ctx, beam, now) {
+    const elapsed = now - beam.startTs;
+    const t = Math.min(1, elapsed / beam.duration);
+    if (t >= 1) return;
+
+    // Extend rapidly (0 -> 0.14), hold blazing intensity (0.14 -> 0.78), fade cleanly (0.78 -> 1)
+    const reach = Math.min(1, t / 0.14);
+    const alpha = t < 0.78 ? 1 : Math.max(0, 1 - (t - 0.78) / 0.22);
+    const pulse = 1 + Math.sin(now * 0.05) * 0.18;
+
+    const eyes = [beam.leftEye, beam.rightEye];
+    eyes.forEach((eye, idx) => {
+      const tx = eye.x + (beam.target.x - eye.x) * reach;
+      const ty = eye.y + (beam.target.y + (idx === 0 ? -5 : 5) - eye.y) * reach;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+
+      // Outer crimson plasma aura
+      ctx.shadowColor = '#ff1744';
+      ctx.shadowBlur = 32;
+      ctx.strokeStyle = `rgba(255, 23, 68, ${0.58 * alpha})`;
+      ctx.lineWidth = 22 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(eye.x, eye.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      // Mid blazing scarlet beam
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = `rgba(255, 82, 82, ${0.95 * alpha})`;
+      ctx.lineWidth = 10 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(eye.x, eye.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      // White-gold superheated core
+      ctx.shadowColor = '#ffea00';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = `rgba(255, 253, 231, ${0.98 * alpha})`;
+      ctx.lineWidth = 3.8 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(eye.x, eye.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      // Glowing flare at Rocket Girl's eye socket
+      const eyeGrad = ctx.createRadialGradient(eye.x, eye.y, 1, eye.x, eye.y, 20 * pulse);
+      eyeGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+      eyeGrad.addColorStop(0.35, `rgba(255, 234, 0, ${0.9 * alpha})`);
+      eyeGrad.addColorStop(0.7, `rgba(255, 23, 68, ${0.65 * alpha})`);
+      eyeGrad.addColorStop(1, 'rgba(255, 23, 68, 0)');
+      ctx.fillStyle = eyeGrad;
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y, 20 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    });
+
+    // Impact plasma core flare + continuous sparks while beam hits villain
+    if (reach >= 0.95) {
+      const ix = beam.target.x;
+      const iy = beam.target.y;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hitGrad = ctx.createRadialGradient(ix, iy, 4, ix, iy, 68 * pulse);
+      hitGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+      hitGrad.addColorStop(0.28, `rgba(255, 234, 0, ${0.92 * alpha})`);
+      hitGrad.addColorStop(0.6, `rgba(255, 46, 85, ${0.7 * alpha})`);
+      hitGrad.addColorStop(1, 'rgba(255, 46, 85, 0)');
+      ctx.fillStyle = hitGrad;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 68 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Continuous molten spark shower
+      for (let k = 0; k < 4; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.8 + Math.random() * 8.5;
+        this.particles.push({
+          x: ix + (Math.random() - 0.5) * 18,
+          y: iy + (Math.random() - 0.5) * 18,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.5,
+          size: 2.2 + Math.random() * 4,
+          color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#ffea00' : '#ff2e55',
+          life: 0.95
+        });
+      }
+    }
+  }
+
+  loop(now = performance.now()) {
+    if (!this.ctx || !this.trailCanvas) return;
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.trailCanvas.width, this.trailCanvas.height);
+
+    // Tractor Beam between drag start and current stylus tip
+    if (this.tractorBeam && this.tractorBeam.life > 0.05) {
+      const b = this.tractorBeam;
+      ctx.save();
+      ctx.strokeStyle = `rgba(24, 255, 255, ${0.42 * b.life})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+      b.life -= 0.08;
+    }
+
+    // Active Rocket Girl Dual-Eye Heat Vision Beam
+    if (this.eyeLaserBeam) {
+      this.drawDualEyeLaser(ctx, this.eyeLaserBeam, now);
+    }
+
+    // Expanding Impact Shockwave Rings
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.radius += (sw.maxRadius - sw.radius) * 0.16;
+      sw.life -= 0.045;
+      if (sw.life <= 0) {
+        this.shockwaves.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = Math.max(0, sw.life * 0.85);
+      ctx.lineWidth = 6 * sw.life;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Red-Core Laser Stylus Trail
+    if (this.trailPoints.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < this.trailPoints.length; i++) {
+        const p0 = this.trailPoints[i - 1];
+        const p1 = this.trailPoints[i];
+        ctx.strokeStyle = `rgba(255, 46, 85, ${p1.life * 0.72})`;
+        ctx.lineWidth = 7 * p1.life;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 234, 0, ${p1.life * 0.9})`;
+        ctx.lineWidth = 2.4 * p1.life;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (let i = this.trailPoints.length - 1; i >= 0; i--) {
+      this.trailPoints[i].life -= 0.07;
+      if (this.trailPoints[i].life <= 0) this.trailPoints.splice(i, 1);
+    }
+
+    // Molten Sparks
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.14;
+      pt.life -= 0.032;
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  /**
+   * Plays external H.264 MP4 cutscene or falls back to 2.5s 3D Dual-Beam Laser Canvas Cutscene
+   */
+  playCutscene(videoFilename, caption = 'LASER BEAM ACTIVATED!', sfxEnabled = true) {
+    return new Promise((resolve) => {
+      this.finishCutscene();
+      this.cutsceneResolve = resolve;
+
+      const overlay = document.getElementById('cutscene-overlay');
+      const videoEl = document.getElementById('cutscene-video');
+      const canvasEl = document.getElementById('cutscene-canvas');
+      const captionEl = document.getElementById('cutscene-caption');
+      if (!overlay || !canvasEl) {
+        resolve();
+        return;
+      }
+
+      if (captionEl) captionEl.textContent = caption;
+      overlay.classList.remove('hidden');
+
+      const runCanvasFallback = () => {
+        playSfx('sfx_laser.mp3', sfxEnabled);
+        if (videoEl) {
+          videoEl.classList.add('hidden');
+          videoEl.removeAttribute('src');
+        }
+        canvasEl.classList.remove('hidden');
+        this.start3DLaserCanvas(canvasEl, videoFilename || '');
+      };
+
+      if (!videoFilename || window.__CANVAS_PREVIEW__ || missingVideoCache.has(videoFilename)) {
+        runCanvasFallback();
+        return;
+      }
+
+      if (videoEl) {
+        canvasEl.classList.add('hidden');
+        videoEl.classList.remove('hidden');
+        videoEl.muted = !sfxEnabled;
+        videoEl.currentTime = 0;
+        videoEl.src = `${ASSET_PATHS.videoDir}${videoFilename}`;
+        videoEl.onended = () => this.finishCutscene();
+        videoEl.onerror = () => {
+          missingVideoCache.add(videoFilename);
+          runCanvasFallback();
+        };
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // If browser autoplay policy blocks unmuted playback, retry muted once before canvas fallback
+            videoEl.muted = true;
+            const retry = videoEl.play();
+            if (retry && typeof retry.catch === 'function') {
+              retry.catch(() => runCanvasFallback());
+            }
+          });
+        }
+      } else {
+        runCanvasFallback();
+      }
+    });
+  }
+
+  /**
+   * 2.5s Full-Screen 3D Perspective Dual-Beam Red Laser Cut + Molten Metal Sparks
+   */
+  start3DLaserCanvas(canvas, modeFile = '') {
+    const w = (canvas.width = window.innerWidth || 1280);
+    const h = (canvas.height = window.innerHeight || 800);
+    const ctx = canvas.getContext('2d');
+    const startTs = performance.now();
+    const duration = 2200;
+    const isIce = modeFile.includes('ice');
+    const isTakeoff = modeFile.includes('takeoff');
+
+    const sparks = [];
+    const shards = Array.from({ length: 22 }, (_, i) => ({
+      x: w * 0.5 + (Math.random() - 0.5) * 320,
+      y: h * 0.48 + (Math.random() - 0.5) * 180,
+      vx: (Math.random() - 0.5) * 9,
+      vy: (Math.random() - 0.5) * 9,
+      r: 14 + Math.random() * 26,
+      rot: i * 0.4
+    }));
+
+    const renderFrame = (now) => {
+      const t = Math.min(1, (now - startTs) / duration);
+      ctx.fillStyle = '#050b1a';
+      ctx.fillRect(0, 0, w, h);
+
+      const horizonY = h * 0.46;
+      ctx.strokeStyle = isIce ? 'rgba(24, 255, 255, 0.26)' : 'rgba(41, 182, 246, 0.24)';
+      ctx.lineWidth = 1.5;
+      for (let i = -8; i <= 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 + i * 32, horizonY);
+        ctx.lineTo(w * 0.5 + i * 190, h);
+        ctx.stroke();
+      }
+      for (let row = 1; row <= 7; row++) {
+        const py = horizonY + Math.pow(row / 7, 1.8) * (h - horizonY);
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(w, py);
+        ctx.stroke();
+      }
+
+      const cutX = w * 0.25 + w * 0.5 * Math.min(1, t * 1.25);
+      const cutY = horizonY + Math.sin(t * Math.PI * 3) * 28;
+
+      ctx.save();
+      ctx.fillStyle = isIce ? 'rgba(128, 222, 234, 0.22)' : 'rgba(38, 50, 56, 0.85)';
+      ctx.strokeStyle = isIce ? '#84ffff' : '#ffd54f';
+      ctx.lineWidth = 3;
+      ctx.fillRect(w * 0.22, h * 0.26, w * 0.56, h * 0.4);
+      ctx.strokeRect(w * 0.22, h * 0.26, w * 0.56, h * 0.4);
+
+      ctx.shadowColor = '#ff1744';
+      ctx.shadowBlur = 24;
+      ctx.strokeStyle = '#ffab00';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.25, horizonY);
+      ctx.lineTo(cutX, cutY);
+      ctx.stroke();
+      ctx.restore();
+
+      const leftEye = { x: w * 0.12, y: h * 0.86 };
+      const rightEye = { x: w * 0.2, y: h * 0.88 };
+
+      [leftEye, rightEye].forEach((eye) => {
+        ctx.save();
+        ctx.shadowColor = '#ff1744';
+        ctx.shadowBlur = 30;
+        ctx.strokeStyle = 'rgba(255, 23, 68, 0.9)';
+        ctx.lineWidth = isTakeoff ? 18 : 14;
+        ctx.beginPath();
+        ctx.moveTo(eye.x, eye.y);
+        ctx.lineTo(cutX, cutY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fffde7';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(eye.x, eye.y);
+        ctx.lineTo(cutX, cutY);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      for (let k = 0; k < 5; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 8;
+        sparks.push({
+          x: cutX,
+          y: cutY,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.5,
+          life: 1.0,
+          color: isIce ? '#84ffff' : Math.random() > 0.4 ? '#ffea00' : '#ff2e55'
+        });
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.18;
+        sp.life -= 0.04;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = sp.life;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (t > 0.65) {
+        const st = (t - 0.65) / 0.35;
+        shards.forEach((sh) => {
+          ctx.save();
+          ctx.translate(sh.x + sh.vx * st * 22, sh.y + sh.vy * st * 22);
+          ctx.rotate(sh.rot + st * 2);
+          ctx.fillStyle = isIce ? `rgba(132, 255, 255, ${1 - st})` : `rgba(255, 213, 79, ${1 - st})`;
+          ctx.fillRect(-sh.r * 0.5, -sh.r * 0.3, sh.r, sh.r * 0.6);
+          ctx.restore();
+        });
+      }
+
+      if (t < 1) {
+        this.cutsceneRafId = requestAnimationFrame(renderFrame);
+      } else {
+        this.finishCutscene();
+      }
+    };
+
+    this.cutsceneRafId = requestAnimationFrame(renderFrame);
+  }
+
+  finishCutscene() {
+    if (this.cutsceneRafId) {
+      cancelAnimationFrame(this.cutsceneRafId);
+      this.cutsceneRafId = null;
+    }
+    const videoEl = document.getElementById('cutscene-video');
+    if (videoEl) {
+      try {
+        videoEl.onended = null;
+        videoEl.onerror = null;
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.load();
+      } catch (_e) {}
+    }
+    const overlay = document.getElementById('cutscene-overlay');
+    if (overlay) overlay.classList.add('hidden');
+
+    if (this.cutsceneResolve) {
+      const done = this.cutsceneResolve;
+      this.cutsceneResolve = null;
+      done();
+    }
+  }
+}

@@ -1,0 +1,475 @@
+{
+  "zoneId": "zone6",
+  "title": "Eastern Code Vault",
+  "subtitle": "Chinese Units 1–6 · 古诗日积月累 · 多音字 · 查字典 · 成语寓言",
+  "villain": "villain_master",
+  "villainName": "Master Mind",
+  "bgAsset": "bg_zone_city",
+  "briefAudio": "brief_zone6.mp3",
+  "briefText": "Rocket Girl! Master Mind sealed the Eastern Code Vault! Recite the 5 classic poems, crack polyphonic characters, radical dictionary steps, measure words, rhetorical questions, and fable wisdom!",
+  "quests": [
+    {
+      "id": "z6_poem_01",
+      "type": "ise_poem",
+      "title": "Vault Sonic Seal 1: 《梅花》",
+      "author": "宋 · 王安石",
+      "lines": [
+        "墙角数枝梅，",
+        "凌寒独自开。",
+        "遥知不是雪，",
+        "为有暗香来。"
+      ],
+      "iseText": "梅花。墙角数枝梅，凌寒独自开。遥知不是雪，为有暗香来。",
+      "highlights": [
+        { "char": "凌", "pinyin": "líng", "note": "后鼻音 líng（冒着严寒）" },
+        { "char": "为", "pinyin": "wèi", "note": "易错多音字：读第四声 wèi（因为）！" }
+      ],
+      "local_hint": "Mind the tone! “为有暗香来”是“因为有暗香”，所以“为”读第四声 wèi！"
+    },
+    {
+      "id": "z6_poem_02",
+      "type": "ise_poem",
+      "title": "Vault Sonic Seal 2: 《登鹳雀楼》",
+      "author": "唐 · 王之涣",
+      "lines": [
+        "白日依山尽，",
+        "黄河入海流。",
+        "欲穷千里目，",
+        "更上一层楼。"
+      ],
+      "iseText": "登鹳雀楼。白日依山尽，黄河入海流。欲穷千里目，更上一层楼。",
+      "highlights": [
+        { "char": "鹳", "pinyin": "guàn", "note": "鹳雀楼 guàn" },
+        { "char": "穷", "pinyin": "qióng", "note": "欲穷指“想要看尽”" },
+        { "char": "更", "pinyin": "gèng", "note": "读第四声 gèng（再、更加）" }
+      ],
+      "local_hint": "Stand tall & read! “更(gèng)上一层楼”读出站得高看得远的气势！"
+    },
+    {
+      "id": "z6_poem_03",
+      "type": "ise_poem",
+      "title": "Vault Sonic Seal 3: 《望庐山瀑布》",
+      "author": "唐 · 李白",
+      "lines": [
+        "日照香炉生紫烟，",
+        "遥看瀑布挂前川。",
+        "飞流直下三千尺，",
+        "疑是银河落九天。"
+      ],
+      "iseText": "望庐山瀑布。日照香炉生紫烟，遥看瀑布挂前川。飞流直下三千尺，疑是银河落九天。",
+      "highlights": [
+        { "char": "瀑", "pinyin": "pù", "note": "瀑布 pù（不要读成 bào）" },
+        { "char": "川", "pinyin": "chuān", "note": "翘舌音 chuān（大河）" },
+        { "char": "疑", "pinyin": "yí", "note": "怀疑、好像 yí" }
+      ],
+      "local_hint": "Check pronunciation! “瀑布”的“瀑”读 pù，“三千尺”读出壮观想象！"
+    },
+    {
+      "id": "z6_poem_04",
+      "type": "ise_poem",
+      "title": "Vault Sonic Seal 4: 《小儿垂钓》",
+      "author": "唐 · 胡令能",
+      "lines": [
+        "蓬头稚子学垂纶，",
+        "侧坐莓苔草映身。",
+        "路人借问遥招手，",
+        "怕得鱼惊不应人。"
+      ],
+      "iseText": "小儿垂钓。蓬头稚子学垂纶，侧坐莓苔草映身。路人借问遥招手，怕得鱼惊不应人。",
+      "highlights": [
+        { "char": "稚", "pinyin": "zhì", "note": "翘舌音 zhì（小孩子）" },
+        { "char": "纶", "pinyin": "lún", "note": "垂纶 lún（钓鱼线）" },
+        { "char": "侧", "pinyin": "cè", "note": "平舌音 cè（侧坐）" },
+        { "char": "应", "pinyin": "yìng", "note": "读第四声 yìng（回应、答应）" }
+      ],
+      "local_hint": "Watch tricky tones! “垂纶(lún)”“侧(cè)坐”“不应(yìng)人”要读准字音！"
+    },
+    {
+      "id": "z6_poem_05",
+      "type": "ise_poem",
+      "title": "Vault Sonic Seal 5: 《数九歌》",
+      "author": "语文园地二 · 日积月累",
+      "lines": [
+        "一九二九不出手，三九四九冰上走。",
+        "五九六九，沿河看柳。",
+        "七九河开，八九雁来。",
+        "九九加一九，耕牛遍地走。"
+      ],
+      "iseText": "一九二九不出手，三九四九冰上走。五九六九，沿河看柳。七九河开，八九雁来。九九加一九，耕牛遍地走。",
+      "highlights": [
+        { "char": "沿", "pinyin": "yán", "note": "沿河看柳 yán" },
+        { "char": "耕", "pinyin": "gēng", "note": "后鼻音 gēng（耕牛）" }
+      ],
+      "local_hint": "Keep the rhythm! 按一二九、三四九、五六九、七八九、九九的节拍朗读！"
+    },
+    {
+      "id": "z6_word_01",
+      "type": "choice_card",
+      "title": "Polyphone 1: 多音字“教”辨析",
+      "promptEn": "Pick the right pinyin pair for “教” in the sentence!",
+      "promptCn": "给加点字选正确读音：“鲤鱼阿姨在【教】室里【教】小蝌蚪捕食。”",
+      "options": [
+        { "id": "a", "text": "jiào / jiāo" },
+        { "id": "b", "text": "jiāo / jiào" },
+        { "id": "c", "text": "jiào / jiào" }
+      ],
+      "answer": "a",
+      "local_hint": "Noun vs action! “教室、教师”读第四声 jiào；把本领“教给”别人读第一声 jiāo！"
+    },
+    {
+      "id": "z6_word_02",
+      "type": "choice_card",
+      "title": "Polyphone 2: 多音字“没”辨析（《我是什么》）",
+      "promptEn": "Choose the right readings for “没” in 《我是什么》!",
+      "promptCn": "选出正确读音：“洪水淹【没】了庄稼，幸好村民们【没】有受伤。”",
+      "options": [
+        { "id": "a", "text": "méi / mò" },
+        { "id": "b", "text": "mò / méi" },
+        { "id": "c", "text": "méi / méi" }
+      ],
+      "answer": "b",
+      "local_hint": "Think of water! 水漫过去“淹没、沉没”读 mò；表示不存在“没有”读 méi！"
+    },
+    {
+      "id": "z6_word_03",
+      "type": "choice_card",
+      "title": "Polyphone 3: 多音字“种”辨析",
+      "promptEn": "Distinguish noun vs verb pronunciation of “种”!",
+      "promptCn": "选出正确读音：“农民伯伯把饱满的【种】子【种】进肥沃的田里。”",
+      "options": [
+        { "id": "a", "text": "zhǒng / zhòng" },
+        { "id": "b", "text": "zhòng / zhǒng" },
+        { "id": "c", "text": "zhǒng / zhǒng" }
+      ],
+      "answer": "a",
+      "local_hint": "Thing vs planting! 植物“种子、种类”读第三声 zhǒng；动手“种田、种树”读 zhòng！"
+    },
+    {
+      "id": "z6_word_04",
+      "type": "choice_card",
+      "title": "Polyphone 4: 多音字“为”辨析（《植物妈妈有办法》）",
+      "promptEn": "Pick the exact tones of “为” in this textbook sentence!",
+      "promptCn": "选出正确读音：“因【为】植物妈妈有办法，孩子们长大才能四海【为】家。”",
+      "options": [
+        { "id": "a", "text": "wéi / wèi" },
+        { "id": "b", "text": "wèi / wéi" },
+        { "id": "c", "text": "wéi / wéi" }
+      ],
+      "answer": "b",
+      "local_hint": "Reason vs become! 表原因“因为、为了”读 wèi；“四海为家、成为”读第二声 wéi！"
+    },
+    {
+      "id": "z6_word_05",
+      "type": "choice_card",
+      "title": "Polyphone 5: 多音字“号”辨析（《寒号鸟》）",
+      "promptEn": "Be careful! How is “号” read in “寒号鸟” vs “铜号”?",
+      "promptCn": "选出正确读音：“寒【号】鸟在崖缝里冻得悲哀地【号】叫，远处吹响了铜【号】。”",
+      "options": [
+        { "id": "a", "text": "hào / háo / hào" },
+        { "id": "b", "text": "háo / háo / hào" },
+        { "id": "c", "text": "háo / hào / háo" }
+      ],
+      "answer": "b",
+      "local_hint": "Crying sound is háo! 寒号鸟因拖拉挨冻“号叫”得名，前两个都读第二声 háo，铜号读 hào！"
+    },
+    {
+      "id": "z6_word_06",
+      "type": "choice_card",
+      "title": "Polyphone 6: 多音字“当”辨析（《寒号鸟》）",
+      "promptEn": "Select the right tones for “当”!",
+      "promptCn": "选出正确读音：“寒号鸟把喜鹊的劝告【当】作耳旁风，【当】寒冬腊月来临时傻了眼。”",
+      "options": [
+        { "id": "a", "text": "dàng / dāng" },
+        { "id": "b", "text": "dāng / dàng" },
+        { "id": "c", "text": "dāng / dāng" }
+      ],
+      "answer": "a",
+      "local_hint": "Check meaning! “当作、上当”读第四声 dàng；“当时、当夜晚来临”读第一声 dāng！"
+    },
+    {
+      "id": "z6_dict_07",
+      "type": "order_cards",
+      "title": "Dictionary Code 1: 部首查字法四步排序",
+      "promptEn": "Drag the 4 steps of Radical Dictionary Lookup (部首查字法) into order!",
+      "promptCn": "遇到不认识的字用“部首查字法”，请按正确步骤排序：",
+      "cards": [
+        { "id": "d1", "text": "第一步：确定要查字的部首，数清部首有几画" },
+        { "id": "d2", "text": "第二步：在“部首目录”里找到这个部首和检字表页码" },
+        { "id": "d3", "text": "第三步：按页码在“检字表”找部首，再数除部首外的笔画找字" },
+        { "id": "d4", "text": "第四步：按照检字表标明的正文页码，在字典正文中找到该字" }
+      ],
+      "correctOrder": ["d1", "d2", "d3", "d4"],
+      "local_hint": "Think of opening Xinhua Dict! 先定部首→查部首目录→翻检字表数剩余笔画→翻正文！"
+    },
+    {
+      "id": "z6_dict_08",
+      "type": "choice_card",
+      "title": "Dictionary Code 2: 部首查字法数笔画实战",
+      "promptEn": "When looking up “桥” by radical, what is its radical and remaining stroke count?",
+      "promptCn": "用部首查字法查“桥”字，先查什么部首？除去部首还有几画？",
+      "options": [
+        { "id": "a", "text": "先查“木”部（4画），再查除部首外 6 画" },
+        { "id": "b", "text": "先查“木”部（4画），再查除部首外 10 画" },
+        { "id": "c", "text": "先查“乔”部（6画），再查除部首外 4 画" }
+      ],
+      "answer": "a",
+      "local_hint": "Subtract the radical! “桥”查木字旁（4画），右边“乔”（撇横撇捺撇竖）是除部首外的6画！"
+    },
+    {
+      "id": "z6_dict_09",
+      "type": "choice_card",
+      "title": "Dictionary Code 3: 独体字查字典规则",
+      "promptEn": "How do we find the radical of single-component characters (独体字) like “久” or “失”?",
+      "promptCn": "像“久、乎、失”这样不好拆分部首的独体字，用部首查字法一般怎么查？",
+      "options": [
+        { "id": "a", "text": "查这个字的最后一笔" },
+        { "id": "b", "text": "查这个字的第一笔（起笔），如“久、失”都查“丿”部" },
+        { "id": "c", "text": "没法用部首查字法查" }
+      ],
+      "answer": "b",
+      "local_hint": "First stroke rule! 园地二、七秘诀：独体字本身不是部首时，一般查它的第一笔！"
+    },
+    {
+      "id": "z6_dict_10",
+      "type": "choice_card",
+      "title": "Pictophonetic Code: 《树之歌》形声字规律",
+      "promptEn": "Why do 杨, 榕, 梧, 桐, 枫, 松, 柏, 桦, 桂 all share the radical “木”?",
+      "promptCn": "《树之歌》里的“杨、桐、枫、松、柏、桂”都是形声字，左边的“木”表示什么？",
+      "options": [
+        { "id": "a", "text": "形旁表义：表示它们都和树木有关（右边的声旁提示读音）" },
+        { "id": "b", "text": "表示这些字全都读 mù" },
+        { "id": "c", "text": "只是碰巧写在一起，没有规律" }
+      ],
+      "answer": "a",
+      "local_hint": "Meaning + Sound! 形声字“形旁表义、声旁表音”，木字旁说明都与树木有关！"
+    },
+    {
+      "id": "z6_mw_11",
+      "type": "choice_card",
+      "title": "Measure Words 1: 《场景歌》海边量词搭配",
+      "promptEn": "Select the exact textbook measure words for the seaside scene!",
+      "promptCn": "《场景歌》海边美景填空：“一（ ）海鸥，一（ ）沙滩，一（ ）军舰，一（ ）帆船。”",
+      "options": [
+        { "id": "a", "text": "只 / 片 / 艘 / 条" },
+        { "id": "b", "text": "条 / 块 / 只 / 艘" },
+        { "id": "c", "text": "群 / 方 / 条 / 艘" }
+      ],
+      "answer": "a",
+      "local_hint": "Big ship vs small boat! 大型军舰用“一艘”，小帆船用“一条”，海鸥“一只”，沙滩“一片”！"
+    },
+    {
+      "id": "z6_mw_12",
+      "type": "choice_card",
+      "title": "Measure Words 2: 《场景歌》乡村与公园量词",
+      "promptEn": "Pick the accurate measure words for pond, stone bridge, and bamboo!",
+      "promptCn": "《场景歌》填空：“一（ ）鱼塘，一（ ）稻田，一（ ）石桥，一（ ）翠竹。”",
+      "options": [
+        { "id": "a", "text": "方 / 块 / 孔 / 丛" },
+        { "id": "b", "text": "个 / 片 / 座 / 棵" },
+        { "id": "c", "text": "块 / 方 / 道 / 群" }
+      ],
+      "answer": "a",
+      "local_hint": "Recall the chant! 方形鱼塘用“一方”，弯弯石拱桥有桥洞用“一孔”，翠竹聚在一起用“一丛”！"
+    },
+    {
+      "id": "z6_mw_13",
+      "type": "choice_card",
+      "title": "Measure Words 3: 《场景歌》少先队出游量词",
+      "promptEn": "Match the measure words for flag, bugle, Young Pioneers, and laughter!",
+      "promptCn": "《场景歌》第四节：“一（ ）队旗，一（ ）铜号，一（ ）‘红领巾’，一（ ）欢笑。”",
+      "options": [
+        { "id": "a", "text": "面 / 把 / 队 / 片" },
+        { "id": "b", "text": "张 / 支 / 群 / 阵" },
+        { "id": "c", "text": "面 / 个 / 排 / 声" }
+      ],
+      "answer": "a",
+      "local_hint": "Chant it aloud! 一面队旗，一把铜号，一队“红领巾”（指少先队员），一片欢笑！"
+    },
+    {
+      "id": "z6_idiom_14",
+      "type": "choice_card",
+      "title": "Speech Idioms 1: 带“言/语”的四字词语（园地五）",
+      "promptEn": "Which “言/语” idiom means talking quietly to oneself?",
+      "promptCn": "种葫芦的人盯着小葫芦，自己对自己小声说话，应该用哪个四字词语？",
+      "options": [
+        { "id": "a", "text": "自言自语" },
+        { "id": "b", "text": "豪言壮语" },
+        { "id": "c", "text": "千言万语" }
+      ],
+      "answer": "a",
+      "local_hint": "Look at “自”! “自”就是自己，自己跟自己说话就是“自言自语”！"
+    },
+    {
+      "id": "z6_idiom_15",
+      "type": "choice_card",
+      "title": "Speech Idioms 2: 带“言/语”的四字词语对比",
+      "promptEn": "Match 'just two or three sentences' vs 'thousands of words to say'!",
+      "promptCn": "“这件事他用（ ）就讲清楚了；久别重逢的亲人心里有（ ）说不完。”依次填：",
+      "options": [
+        { "id": "a", "text": "三言两语 / 千言万语" },
+        { "id": "b", "text": "不言不语 / 少言寡语" },
+        { "id": "c", "text": "甜言蜜语 / 只言片语" }
+      ],
+      "answer": "a",
+      "local_hint": "Check the numbers! 几句话就说完是“三言两语”，说不完的许多话是“千言万语”！"
+    },
+    {
+      "id": "z6_idiom_16",
+      "type": "choice_card",
+      "title": "Speech Idioms 3: 豪言壮语 vs 少言寡语",
+      "promptEn": "Pick the idiom describing someone who speaks very little all day!",
+      "promptCn": "平时话很少、不爱多说话，在语文园地五中对应的四字词语是：",
+      "options": [
+        { "id": "a", "text": "少言寡语" },
+        { "id": "b", "text": "甜言蜜语" },
+        { "id": "c", "text": "豪言壮语" }
+      ],
+      "answer": "a",
+      "local_hint": "“寡” means few! “少”和“寡”都是少的意思，话很少就是“少言寡语”！"
+    },
+    {
+      "id": "z6_text_17",
+      "type": "order_cards",
+      "title": "Nature Order: 《小蝌蚪找妈妈》生长顺序",
+      "promptEn": "Put the 4 growth stages of Little Tadpole in exact scientific & textbook order!",
+      "promptCn": "按《小蝌蚪找妈妈》中小蝌蚪变成青蛙的生长顺序排列：",
+      "cards": [
+        { "id": "t1", "text": "大脑袋、黑身子、长尾巴的小蝌蚪" },
+        { "id": "t2", "text": "先长出两条后腿" },
+        { "id": "t3", "text": "过了几天，再长出两条前腿" },
+        { "id": "t4", "text": "尾巴变短，最后尾巴消失变成青蛙" }
+      ],
+      "correctOrder": ["t1", "t2", "t3", "t4"],
+      "local_hint": "Back legs first! 千万记牢：小蝌蚪是先长“后腿”，再长“前腿”，最后尾巴变短消失！"
+    },
+    {
+      "id": "z6_text_18",
+      "type": "choice_card",
+      "title": "Nature Secret: 《植物妈妈有办法》种子传播",
+      "promptEn": "How do Dandelion, Cocklebur (苍耳), and Pea spread their seeds?",
+      "promptCn": "《植物妈妈有办法》中，蒲公英、苍耳、豌豆分别靠什么传播种子？",
+      "options": [
+        { "id": "a", "text": "蒲公英靠风吹，苍耳挂住动物皮毛，豌豆靠太阳晒豆荚炸开" },
+        { "id": "b", "text": "蒲公英靠太阳晒，苍耳靠风吹，豌豆靠小鸟吃" },
+        { "id": "c", "text": "三种植物全都靠风吹到四海为家" }
+      ],
+      "answer": "a",
+      "local_hint": "Think of their gear! 蒲公英有降落伞靠风，苍耳带刺挂动物皮毛，豌豆晒太阳炸开！"
+    },
+    {
+      "id": "z6_text_19",
+      "type": "choice_card",
+      "title": "Action Verbs: 《我是什么》动词精准辨析",
+      "promptEn": "Choose the exact action verbs for Rain, Hail (冰雹), and Snow!",
+      "promptCn": "《我是什么》动词填空：“小水滴聚在一起（ ）下来，变成冰雹（ ）下来，到了冬天变成雪花（ ）下来。”",
+      "options": [
+        { "id": "a", "text": "落 / 打 / 飘" },
+        { "id": "b", "text": "飘 / 落 / 打" },
+        { "id": "c", "text": "掉 / 落 / 飞" }
+      ],
+      "answer": "a",
+      "local_hint": "Feel the weight! 雨滴“落”下来，冰雹又硬又重“打”下来，雪花轻盈“飘”下来！"
+    },
+    {
+      "id": "z6_text_20",
+      "type": "choice_card",
+      "title": "Homophones: “漂”与“飘”辨析",
+      "promptEn": "Paper boat in water vs Kite in the wind — pick 漂 or 飘!",
+      "promptCn": "选字填空：“松鼠折的纸船顺着溪水（ ）流到山脚，小熊扎的风筝乘着微风（ ）荡到山顶。”",
+      "options": [
+        { "id": "a", "text": "漂 / 飘" },
+        { "id": "b", "text": "飘 / 漂" },
+        { "id": "c", "text": "漂 / 漂" }
+      ],
+      "answer": "a",
+      "local_hint": "Look at the radical! 水里浮着用三点水“漂”，风里飞着用风字旁“飘”！"
+    },
+    {
+      "id": "z6_sent_21",
+      "type": "choice_card",
+      "title": "Sentence Transform 1: 反问句改陈述句（《我要的是葫芦》）",
+      "promptEn": "Change “叶子上的虫还用治？” into a statement without changing its meaning!",
+      "promptCn": "把反问句“叶子上的虫还用治？”改成意思不变的陈述句，正确的是：",
+      "options": [
+        { "id": "a", "text": "叶子上的虫不用治。" },
+        { "id": "b", "text": "叶子上的虫需要治。" },
+        { "id": "c", "text": "叶子上的虫快去治！" }
+      ],
+      "answer": "a",
+      "local_hint": "Keep original speaker's meaning! 种葫芦的人觉得“还用治？”意思就是他认为“不用治。”（问号改句号）！"
+    },
+    {
+      "id": "z6_sent_22",
+      "type": "choice_card",
+      "title": "Sentence Transform 2: 反问句改陈述句（《坐井观天》）",
+      "promptEn": "Change the Frog's rhetorical question into a statement!",
+      "promptCn": "把青蛙说的“天不过井口那么大，还用飞那么远吗？”改成意思相同的陈述句：",
+      "options": [
+        { "id": "a", "text": "天不过井口那么大，不用飞那么远。" },
+        { "id": "b", "text": "天不过井口那么大，要飞那么远。" },
+        { "id": "c", "text": "天无边无际，不用飞那么远吗？" }
+      ],
+      "answer": "a",
+      "local_hint": "Remove rhetorical words! 把“还用……吗”换成“不用……”，句末问号改成句号！"
+    },
+    {
+      "id": "z6_sent_23",
+      "type": "splice_sentence",
+      "title": "Vivid Sentence: 把句子写具体（语文园地五）",
+      "promptEn": "Assemble the expanded vivid sentence with descriptive adjectives!",
+      "promptCn": "仿照园地五例句，拼出写具体的句子：",
+      "blocks": [
+        { "id": "s1", "text": "细长的柳条上" },
+        { "id": "s2", "text": "长出了" },
+        { "id": "s3", "text": "点点嫩绿的" },
+        { "id": "s4", "text": "小芽。" }
+      ],
+      "correctOrders": [
+        ["s1", "s2", "s3", "s4"]
+      ],
+      "local_hint": "Where + verb + what! 先说“细长的柳条上”，再接“长出了”“点点嫩绿的”“小芽。”！"
+    },
+    {
+      "id": "z6_fable_24",
+      "type": "choice_card",
+      "title": "Fable Wisdom 1: 《坐井观天》寓意理解",
+      "promptEn": "Why did the Frog think the sky was only as big as the well mouth?",
+      "promptCn": "《坐井观天》中青蛙认为天只有井口那么大，这篇寓言告诉我们什么道理？",
+      "options": [
+        { "id": "a", "text": "认识事物、看问题要站得高、眼界开阔，不能目光短浅、自以为是" },
+        { "id": "b", "text": "住在井底最安全，不要随便跳出去" },
+        { "id": "c", "text": "小鸟飞得太累了，应该听青蛙的话" }
+      ],
+      "answer": "a",
+      "local_hint": "Think about view! 青蛙被井壁挡住视线，告诉我们看问题眼界要开阔，别自以为是！"
+    },
+    {
+      "id": "z6_fable_25",
+      "type": "choice_card",
+      "title": "Fable Wisdom 2: 《寒号鸟》寓意理解",
+      "promptEn": "Compare the hardworking Magpie and the procrastinating Shivering Bird!",
+      "promptCn": "《寒号鸟》中喜鹊早早做窝温暖过冬，寒号鸟“得过且过”最终冻死，告诉我们：",
+      "options": [
+        { "id": "a", "text": "美好的生活要靠辛勤劳动创造，不能懒惰拖延、得过且过" },
+        { "id": "b", "text": "冬天太冷了，怎么准备都没有用" },
+        { "id": "c", "text": "只要晒太阳就能度过寒冬腊月" }
+      ],
+      "answer": "a",
+      "local_hint": "No procrastination! 寒号鸟总说“明天就做窝”，告诉我们不能懒惰拖延、得过且过！"
+    },
+    {
+      "id": "z6_fable_26",
+      "type": "choice_card",
+      "title": "Fable Wisdom 3: 《我要的是葫芦》寓意理解",
+      "promptEn": "Why did all the little gourds turn yellow and fall off?",
+      "promptCn": "《我要的是葫芦》里种葫芦的人只要葫芦、不治叶子上的蚜虫，结果葫芦都落了。这告诉我们：",
+      "options": [
+        { "id": "a", "text": "事物之间是有密切联系的，不能只盯着结果而不管叶子和过程" },
+        { "id": "b", "text": "葫芦生来就很容易掉下来，和蚜虫无关" },
+        { "id": "c", "text": "邻居多管闲事把葫芦吓掉了" }
+      ],
+      "answer": "a",
+      "local_hint": "Leaves feed the gourd! 叶子和葫芦紧密相连，事物之间有联系，要听劝告及时治虫！"
+    }
+  ]
+}

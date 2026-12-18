@@ -1,0 +1,316 @@
+{
+  "zoneId": "zone1",
+  "title": "Foggy Logistics Hub",
+  "subtitle": "Math Unit 5 · Classification & Hierarchical Trees",
+  "villain": "villain_fog",
+  "villainName": "Foggy Bot",
+  "bgAsset": "bg_zone_fog",
+  "briefAudio": "brief_zone1.mp3",
+  "briefText": "Rocket Girl! Foggy Bot scrambled the Metro Supply Hub. Sort every item using ONE unified rule, re-sort by a second rule, build a 2-level classification tree, and record 正 tallies!",
+  "missions": [
+    {
+      "id": "u5_m1_stationery",
+      "title": "Mission 1: Academy Stationery Pod",
+      "promptEn": "Organize 10 stationery items from the Metro Classroom!",
+      "local_hint": "Keep trying! 每次分类只能用同一个标准，别把颜色和用途混在一起哦！",
+      "items": [
+        { "id": "st_1", "nameEn": "Blue Pencil", "nameCn": "蓝铅笔", "svgType": "pencil", "colorHex": "#29b6f6", "usage": "writing", "color": "blue", "treeL1": "writing", "treeL2": "writing_blue" },
+        { "id": "st_2", "nameEn": "Blue Pen", "nameCn": "蓝钢笔", "svgType": "pen", "colorHex": "#29b6f6", "usage": "writing", "color": "blue", "treeL1": "writing", "treeL2": "writing_blue" },
+        { "id": "st_3", "nameEn": "Blue Gel Pen", "nameCn": "蓝水笔", "svgType": "pen", "colorHex": "#0288d1", "usage": "writing", "color": "blue", "treeL1": "writing", "treeL2": "writing_blue" },
+        { "id": "st_4", "nameEn": "Red Pencil", "nameCn": "红铅笔", "svgType": "pencil", "colorHex": "#ef5350", "usage": "writing", "color": "red", "treeL1": "writing", "treeL2": "writing_red" },
+        { "id": "st_5", "nameEn": "Red Marker Pen", "nameCn": "红批改笔", "svgType": "pen", "colorHex": "#e53935", "usage": "writing", "color": "red", "treeL1": "writing", "treeL2": "writing_red" },
+        { "id": "st_6", "nameEn": "Blue Crayon", "nameCn": "蓝蜡笔", "svgType": "crayon", "colorHex": "#29b6f6", "usage": "drawing", "color": "blue", "treeL1": "art_store", "treeL2": "other_blue" },
+        { "id": "st_7", "nameEn": "Blue Brush", "nameCn": "蓝画笔", "svgType": "brush", "colorHex": "#039be5", "usage": "drawing", "color": "blue", "treeL1": "art_store", "treeL2": "other_blue" },
+        { "id": "st_8", "nameEn": "Red Paint Brush", "nameCn": "红画笔", "svgType": "brush", "colorHex": "#ef5350", "usage": "drawing", "color": "red", "treeL1": "art_store", "treeL2": "other_red" },
+        { "id": "st_9", "nameEn": "Blue Pencil Box", "nameCn": "蓝文具盒", "svgType": "box", "colorHex": "#29b6f6", "usage": "storage", "color": "blue", "treeL1": "art_store", "treeL2": "other_blue" },
+        { "id": "st_10", "nameEn": "Red File Bag", "nameCn": "红文件袋", "svgType": "folder", "colorHex": "#ef5350", "usage": "storage", "color": "red", "treeL1": "art_store", "treeL2": "other_red" }
+      ],
+      "stage1": {
+        "criterionName": "By Function (按用途分)",
+        "ruleReminder": "Unified Rule: Look at WHAT each stationery item is used for — ignore its color!",
+        "local_hint": "Focus! 只看文具的用途（写字、画画、收纳），先别管颜色哦！",
+        "attr": "usage",
+        "bins": [
+          { "id": "writing", "labelEn": "Writing", "labelCn": "书写类" },
+          { "id": "drawing", "labelEn": "Drawing", "labelCn": "绘图类" },
+          { "id": "storage", "labelEn": "Storage", "labelCn": "收纳类" }
+        ]
+      },
+      "stage2": {
+        "criterionName": "By Color (换标准：按颜色重分)",
+        "ruleReminder": "New Rule! Same 10 items, different standard → different result! Sort by COLOR now.",
+        "local_hint": "Switch standard! 同一批物品改按“颜色”分，只看红和蓝！",
+        "attr": "color",
+        "bins": [
+          { "id": "blue", "labelEn": "Blue Items", "labelCn": "蓝色文具" },
+          { "id": "red", "labelEn": "Red Items", "labelCn": "红色文具" }
+        ]
+      },
+      "stage3": {
+        "criterionName": "2-Level Classification Tree (逐层分类树：先用途 → 再颜色)",
+        "ruleReminder": "First split into Level 1 branches by Function, then drag down into Level 2 pods by Color!",
+        "local_hint": "Step by step! 先按第一层用途分进两大类，再按颜色分进第二层！",
+        "level1Attr": "treeL1",
+        "level2Attr": "treeL2",
+        "branches": [
+          {
+            "id": "writing",
+            "labelEn": "L1: Writing Tools",
+            "labelCn": "书写类",
+            "children": [
+              { "id": "writing_blue", "labelEn": "Blue Writing", "labelCn": "蓝色书写" },
+              { "id": "writing_red", "labelEn": "Red Writing", "labelCn": "红色书写" }
+            ]
+          },
+          {
+            "id": "art_store",
+            "labelEn": "L1: Art & Storage",
+            "labelCn": "绘图与收纳",
+            "children": [
+              { "id": "other_blue", "labelEn": "Blue Art/Box", "labelCn": "蓝色绘纳" },
+              { "id": "other_red", "labelEn": "Red Art/Box", "labelCn": "红色绘纳" }
+            ]
+          }
+        ]
+      },
+      "stage4": {
+        "title": "Tally & Count Table (按用途分类统计 · 画“正”字记录)",
+        "instruction": "Write strokes on each 正 Tally Pad (1 stroke = 1 item, one full 正 = 5) and enter the total number!",
+        "local_hint": "Count carefully! 一个“正”字有5笔代表5件，数清每类有几件！",
+        "rows": [
+          { "id": "writing", "labelEn": "Writing (书写类)", "expected": 5 },
+          { "id": "drawing", "labelEn": "Drawing (绘图类)", "expected": 3 },
+          { "id": "storage", "labelEn": "Storage (收纳类)", "expected": 2 }
+        ]
+      }
+    },
+    {
+      "id": "u5_m2_toys",
+      "title": "Mission 2: Hero Toy Depot",
+      "promptEn": "Sort 9 donated toys by Material first, then by Play Type!",
+      "local_hint": "Nice try! 先想清楚按“材质”还是按“用途”，标准一定要统一！",
+      "items": [
+        { "id": "ty_1", "nameEn": "Plastic Cube", "nameCn": "塑料魔方", "svgType": "cube", "colorHex": "#ffa726", "material": "plastic", "playType": "puzzle", "treeL1": "plastic_grp", "treeL2": "pl_puzzle" },
+        { "id": "ty_2", "nameEn": "Plastic Lego", "nameCn": "塑料积木", "svgType": "blocks", "colorHex": "#ff7043", "material": "plastic", "playType": "puzzle", "treeL1": "plastic_grp", "treeL2": "pl_puzzle" },
+        { "id": "ty_3", "nameEn": "Plastic Ring", "nameCn": "塑料呼啦圈", "svgType": "ring", "colorHex": "#26c6da", "material": "plastic", "playType": "sports", "treeL1": "plastic_grp", "treeL2": "pl_other" },
+        { "id": "ty_4", "nameEn": "Plastic Jump Rope", "nameCn": "塑料跳绳", "svgType": "rope", "colorHex": "#66bb6a", "material": "plastic", "playType": "sports", "treeL1": "plastic_grp", "treeL2": "pl_other" },
+        { "id": "ty_5", "nameEn": "Plastic Hero Figure", "nameCn": "塑料玩偶", "svgType": "robot_toy", "colorHex": "#ef5350", "material": "plastic", "playType": "doll", "treeL1": "plastic_grp", "treeL2": "pl_other" },
+        { "id": "ty_6", "nameEn": "Plush Bear", "nameCn": "毛绒小熊", "svgType": "bear", "colorHex": "#8d6e63", "material": "plush", "playType": "doll", "treeL1": "non_plastic", "treeL2": "np_plush" },
+        { "id": "ty_7", "nameEn": "Plush Bunny", "nameCn": "毛绒小兔", "svgType": "bunny", "colorHex": "#f48fb1", "material": "plush", "playType": "doll", "treeL1": "non_plastic", "treeL2": "np_plush" },
+        { "id": "ty_8", "nameEn": "Metal Lock Puzzle", "nameCn": "金属九连环", "svgType": "metal_ring", "colorHex": "#b0bec5", "material": "metal", "playType": "puzzle", "treeL1": "non_plastic", "treeL2": "np_metal" },
+        { "id": "ty_9", "nameEn": "Metal Scooter", "nameCn": "金属滑板车", "svgType": "scooter", "colorHex": "#78909c", "material": "metal", "playType": "sports", "treeL1": "non_plastic", "treeL2": "np_metal" }
+      ],
+      "stage1": {
+        "criterionName": "By Material (按材质分)",
+        "ruleReminder": "Unified Rule: Check what MATERIAL each toy is made of (Plastic, Plush, or Metal)!",
+        "local_hint": "Check material! 摸一摸想一想：它是塑料、毛绒还是金属做的？",
+        "attr": "material",
+        "bins": [
+          { "id": "plastic", "labelEn": "Plastic", "labelCn": "塑料类" },
+          { "id": "plush", "labelEn": "Plush", "labelCn": "毛绒类" },
+          { "id": "metal", "labelEn": "Metal", "labelCn": "金属类" }
+        ]
+      },
+      "stage2": {
+        "criterionName": "By Play Function (换标准：按玩法用途重分)",
+        "ruleReminder": "Standard Changed! Re-sort the SAME 9 toys into Puzzle, Sports, or Doll!",
+        "local_hint": "New standard! 改按玩法分：动脑益智、户外运动，还是抱抱玩偶？",
+        "attr": "playType",
+        "bins": [
+          { "id": "puzzle", "labelEn": "Puzzle", "labelCn": "益智类" },
+          { "id": "sports", "labelEn": "Sports", "labelCn": "运动类" },
+          { "id": "doll", "labelEn": "Dolls", "labelCn": "玩偶类" }
+        ]
+      },
+      "stage3": {
+        "criterionName": "2-Level Classification Tree (逐层分类：先是否塑料 → 再细分)",
+        "ruleReminder": "Level 1 splits Plastic vs Non-Plastic; Level 2 splits into sub-categories!",
+        "local_hint": "Look at the tree! 第一层先分塑料和非塑料，第二层再往细里分！",
+        "level1Attr": "treeL1",
+        "level2Attr": "treeL2",
+        "branches": [
+          {
+            "id": "plastic_grp",
+            "labelEn": "L1: Plastic Toys",
+            "labelCn": "塑料玩具",
+            "children": [
+              { "id": "pl_puzzle", "labelEn": "Plastic Puzzle", "labelCn": "塑料益智" },
+              { "id": "pl_other", "labelEn": "Plastic Sport/Doll", "labelCn": "塑料运动玩偶" }
+            ]
+          },
+          {
+            "id": "non_plastic",
+            "labelEn": "L1: Plush & Metal",
+            "labelCn": "毛绒与金属",
+            "children": [
+              { "id": "np_plush", "labelEn": "Plush Toys", "labelCn": "毛绒类" },
+              { "id": "np_metal", "labelEn": "Metal Toys", "labelCn": "金属类" }
+            ]
+          }
+        ]
+      },
+      "stage4": {
+        "title": "Tally & Count Table (按材质分类统计 · 画“正”字记录)",
+        "instruction": "Draw 正 tally strokes for Plastic, Plush, and Metal toys, then fill in the counts!",
+        "local_hint": "Almost there! 塑料类刚好5个画一个完整的“正”字，其余按笔画记！",
+        "rows": [
+          { "id": "plastic", "labelEn": "Plastic (塑料类)", "expected": 5 },
+          { "id": "plush", "labelEn": "Plush (毛绒类)", "expected": 2 },
+          { "id": "metal", "labelEn": "Metal (金属类)", "expected": 2 }
+        ]
+      }
+    },
+    {
+      "id": "u5_m3_schoolbag",
+      "title": "Mission 3: Cadet Schoolbag Pack",
+      "promptEn": "Help Cadet Leo tidy 10 books & notebooks in his schoolbag!",
+      "local_hint": "You can do it! 整理书包可以按“学科”分，也可以按“课本/作业本”分！",
+      "items": [
+        { "id": "sb_1", "nameEn": "Math Textbook", "nameCn": "数学课本", "svgType": "book", "colorHex": "#42a5f5", "subject": "math", "bookType": "textbook", "treeL1": "textbook", "treeL2": "tb_math" },
+        { "id": "sb_2", "nameEn": "Math Oral Book", "nameCn": "口算读本", "svgType": "book", "colorHex": "#1e88e5", "subject": "math", "bookType": "textbook", "treeL1": "textbook", "treeL2": "tb_math" },
+        { "id": "sb_3", "nameEn": "Math Workbook A", "nameCn": "数学练习册A", "svgType": "notebook", "colorHex": "#29b6f6", "subject": "math", "bookType": "workbook", "treeL1": "workbook", "treeL2": "wb_math" },
+        { "id": "sb_4", "nameEn": "Math Workbook B", "nameCn": "数学练习册B", "svgType": "notebook", "colorHex": "#039be5", "subject": "math", "bookType": "workbook", "treeL1": "workbook", "treeL2": "wb_math" },
+        { "id": "sb_5", "nameEn": "Math Scratch Book", "nameCn": "数学演算本", "svgType": "notebook", "colorHex": "#0277bd", "subject": "math", "bookType": "workbook", "treeL1": "workbook", "treeL2": "wb_math" },
+        { "id": "sb_6", "nameEn": "Chinese Textbook", "nameCn": "语文课本", "svgType": "book", "colorHex": "#ef5350", "subject": "chinese", "bookType": "textbook", "treeL1": "textbook", "treeL2": "tb_lang" },
+        { "id": "sb_7", "nameEn": "Chinese Reader", "nameCn": "语文阅读书", "svgType": "book", "colorHex": "#e53935", "subject": "chinese", "bookType": "textbook", "treeL1": "textbook", "treeL2": "tb_lang" },
+        { "id": "sb_8", "nameEn": "Hanzi Grid Book", "nameCn": "田字格写字本", "svgType": "notebook", "colorHex": "#ff7043", "subject": "chinese", "bookType": "workbook", "treeL1": "workbook", "treeL2": "wb_lang" },
+        { "id": "sb_9", "nameEn": "English Textbook", "nameCn": "英语课本", "svgType": "book", "colorHex": "#ab47bc", "subject": "english", "bookType": "textbook", "treeL1": "textbook", "treeL2": "tb_lang" },
+        { "id": "sb_10", "nameEn": "English Copybook", "nameCn": "英语抄写本", "svgType": "notebook", "colorHex": "#8e24aa", "subject": "english", "bookType": "workbook", "treeL1": "workbook", "treeL2": "wb_lang" }
+      ],
+      "stage1": {
+        "criterionName": "By Subject (按学科分)",
+        "ruleReminder": "Unified Rule: Sort every book by SUBJECT (Math, Chinese, or English)!",
+        "local_hint": "Look at subject! 看封面的学科名称：数学、语文还是英语？",
+        "attr": "subject",
+        "bins": [
+          { "id": "math", "labelEn": "Math", "labelCn": "数学类" },
+          { "id": "chinese", "labelEn": "Chinese", "labelCn": "语文类" },
+          { "id": "english", "labelEn": "English", "labelCn": "英语类" }
+        ]
+      },
+      "stage2": {
+        "criterionName": "By Book Type (换标准：按课本/练习本重分)",
+        "ruleReminder": "New Standard! Ignore the subject — sort into Textbooks vs Workbooks!",
+        "local_hint": "Switch rule! 不管哪一科，只看它是“课本读本”还是“练习作业本”！",
+        "attr": "bookType",
+        "bins": [
+          { "id": "textbook", "labelEn": "Textbooks", "labelCn": "课本读本" },
+          { "id": "workbook", "labelEn": "Workbooks", "labelCn": "练习作业本" }
+        ]
+      },
+      "stage3": {
+        "criterionName": "2-Level Classification Tree (先课本/练习本 → 再数学/语言)",
+        "ruleReminder": "First split Textbooks vs Workbooks, then split Math vs Language (CN/EN)!",
+        "local_hint": "Two steps! 第一层先分课本与练习本，第二层再分数学和语英！",
+        "level1Attr": "treeL1",
+        "level2Attr": "treeL2",
+        "branches": [
+          {
+            "id": "textbook",
+            "labelEn": "L1: Textbooks",
+            "labelCn": "课本读本",
+            "children": [
+              { "id": "tb_math", "labelEn": "Math Books", "labelCn": "数学课本" },
+              { "id": "tb_lang", "labelEn": "CN/EN Books", "labelCn": "语英课本" }
+            ]
+          },
+          {
+            "id": "workbook",
+            "labelEn": "L1: Workbooks",
+            "labelCn": "练习作业本",
+            "children": [
+              { "id": "wb_math", "labelEn": "Math Pads", "labelCn": "数学练习本" },
+              { "id": "wb_lang", "labelEn": "CN/EN Pads", "labelCn": "语英练习本" }
+            ]
+          }
+        ]
+      },
+      "stage4": {
+        "title": "Tally & Count Table (按学科分类统计 · 画“正”字记录)",
+        "instruction": "Record 正 strokes for Math, Chinese, and English items in Leo's schoolbag!",
+        "local_hint": "Check counts! 数清楚数学、语文、英语各有几本，合起来一共10本！",
+        "rows": [
+          { "id": "math", "labelEn": "Math (数学类)", "expected": 5 },
+          { "id": "chinese", "labelEn": "Chinese (语文类)", "expected": 3 },
+          { "id": "english", "labelEn": "English (英语类)", "expected": 2 }
+        ]
+      }
+    },
+    {
+      "id": "u5_m4_badges",
+      "title": "Mission 4: Metro Energy Cores",
+      "promptEn": "Sort 10 superhero energy badges by Shape and Glow Color!",
+      "local_hint": "Stay sharp! 先看图形是圆、三角还是正方形，换标准时再看颜色！",
+      "items": [
+        { "id": "bg_1", "nameEn": "Gold Circle 1", "nameCn": "金色圆徽章", "svgType": "badge_circle", "colorHex": "#ffd54f", "shape": "circle", "hue": "gold", "treeL1": "gold", "treeL2": "gold_circle" },
+        { "id": "bg_2", "nameEn": "Gold Circle 2", "nameCn": "金色圆晶核", "svgType": "badge_circle", "colorHex": "#ffca28", "shape": "circle", "hue": "gold", "treeL1": "gold", "treeL2": "gold_circle" },
+        { "id": "bg_3", "nameEn": "Gold Circle 3", "nameCn": "金色圆护盾", "svgType": "badge_circle", "colorHex": "#ffb300", "shape": "circle", "hue": "gold", "treeL1": "gold", "treeL2": "gold_circle" },
+        { "id": "bg_4", "nameEn": "Cyan Circle 1", "nameCn": "青色圆徽章", "svgType": "badge_circle", "colorHex": "#26c6da", "shape": "circle", "hue": "cyan", "treeL1": "cyan", "treeL2": "cyan_circle" },
+        { "id": "bg_5", "nameEn": "Cyan Circle 2", "nameCn": "青色圆晶核", "svgType": "badge_circle", "colorHex": "#00acc1", "shape": "circle", "hue": "cyan", "treeL1": "cyan", "treeL2": "cyan_circle" },
+        { "id": "bg_6", "nameEn": "Gold Triangle 1", "nameCn": "金色三角徽章", "svgType": "badge_tri", "colorHex": "#ffd54f", "shape": "triangle", "hue": "gold", "treeL1": "gold", "treeL2": "gold_poly" },
+        { "id": "bg_7", "nameEn": "Gold Triangle 2", "nameCn": "金色三角晶核", "svgType": "badge_tri", "colorHex": "#ffb300", "shape": "triangle", "hue": "gold", "treeL1": "gold", "treeL2": "gold_poly" },
+        { "id": "bg_8", "nameEn": "Cyan Triangle", "nameCn": "青色三角徽章", "svgType": "badge_tri", "colorHex": "#26c6da", "shape": "triangle", "hue": "cyan", "treeL1": "cyan", "treeL2": "cyan_poly" },
+        { "id": "bg_9", "nameEn": "Gold Square", "nameCn": "金色方徽章", "svgType": "badge_sq", "colorHex": "#ffca28", "shape": "square", "hue": "gold", "treeL1": "gold", "treeL2": "gold_poly" },
+        { "id": "bg_10", "nameEn": "Cyan Square", "nameCn": "青色方徽章", "svgType": "badge_sq", "colorHex": "#00bcd4", "shape": "square", "hue": "cyan", "treeL1": "cyan", "treeL2": "cyan_poly" }
+      ],
+      "stage1": {
+        "criterionName": "By Shape (按形状分)",
+        "ruleReminder": "Unified Rule: Sort by geometric SHAPE (Circle, Triangle, Square) — ignore color!",
+        "local_hint": "Look at shape! 只数图形有几条边或是圆形，不要被金色青色干扰！",
+        "attr": "shape",
+        "bins": [
+          { "id": "circle", "labelEn": "Circles", "labelCn": "圆形" },
+          { "id": "triangle", "labelEn": "Triangles", "labelCn": "三角形" },
+          { "id": "square", "labelEn": "Squares", "labelCn": "正方形" }
+        ]
+      },
+      "stage2": {
+        "criterionName": "By Glow Color (换标准：按颜色重分)",
+        "ruleReminder": "Rule Switched! Now sort the SAME 10 energy cores by Gold vs Cyan!",
+        "local_hint": "Color rule now! 现在只看金色和青色，不同标准结果不一样哦！",
+        "attr": "hue",
+        "bins": [
+          { "id": "gold", "labelEn": "Gold Cores", "labelCn": "金色晶核" },
+          { "id": "cyan", "labelEn": "Cyan Cores", "labelCn": "青色晶核" }
+        ]
+      },
+      "stage3": {
+        "criterionName": "2-Level Classification Tree (先颜色 → 再圆与多边形)",
+        "ruleReminder": "First branch by Color (Gold / Cyan), then split Circles vs Polygons!",
+        "local_hint": "Great focus! 先按颜色分左右两支，再把圆形和有角图形分开！",
+        "level1Attr": "treeL1",
+        "level2Attr": "treeL2",
+        "branches": [
+          {
+            "id": "gold",
+            "labelEn": "L1: Gold Cores",
+            "labelCn": "金色能量核",
+            "children": [
+              { "id": "gold_circle", "labelEn": "Gold Circles", "labelCn": "金色圆形" },
+              { "id": "gold_poly", "labelEn": "Gold Tri/Square", "labelCn": "金色三角/方" }
+            ]
+          },
+          {
+            "id": "cyan",
+            "labelEn": "L1: Cyan Cores",
+            "labelCn": "青色能量核",
+            "children": [
+              { "id": "cyan_circle", "labelEn": "Cyan Circles", "labelCn": "青色圆形" },
+              { "id": "cyan_poly", "labelEn": "Cyan Tri/Square", "labelCn": "青色三角/方" }
+            ]
+          }
+        ]
+      },
+      "stage4": {
+        "title": "Tally & Count Table (按形状分类统计 · 画“正”字记录)",
+        "instruction": "Tally 正 strokes for Circles, Triangles, and Squares and verify the total!",
+        "local_hint": "Count shapes! 圆形有5个写一个“正”，三角形3个写3笔，正方形2个！",
+        "rows": [
+          { "id": "circle", "labelEn": "Circles (圆形)", "expected": 5 },
+          { "id": "triangle", "labelEn": "Triangles (三角形)", "expected": 3 },
+          { "id": "square", "labelEn": "Squares (正方形)", "expected": 2 }
+        ]
+      }
+    }
+  ]
+}

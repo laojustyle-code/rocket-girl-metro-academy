@@ -1,0 +1,154 @@
+{
+  "zoneId": "zone5",
+  "title": "Sky & Compass HQ",
+  "subtitle": "Math Unit 4 (东南西北·校园导览) + English Unit 5/6 Landmarks",
+  "villain": "villain_master",
+  "villainName": "Shadow Navigator",
+  "bgAsset": "bg_zone_city",
+  "briefAudio": "brief_zone5.mp3",
+  "briefText": "Rocket Girl! Shadow Navigator is hiding across Metro City. Remember map rule: North UP, South DOWN, West LEFT, East RIGHT (上北下南，左西右东). Trace flight paths and check facing rotations!",
+  "mapGrid": [
+    [
+      { "r": 0, "c": 0, "id": "observatory", "nameEn": "Sky Observatory", "nameCn": "天文台 (Stars)", "icon": "star", "color": "#5c6bc0" },
+      { "r": 0, "c": 1, "id": "hospital", "nameEn": "North Hospital", "nameCn": "医院 (北面)", "icon": "cross", "color": "#ef5350" },
+      { "r": 0, "c": 2, "id": "sunrise", "nameEn": "Sunrise Beacon", "nameCn": "日出塔 (东升)", "icon": "sun", "color": "#ffa726" }
+    ],
+    [
+      { "r": 1, "c": 0, "id": "market", "nameEn": "Metro Market", "nameCn": "超市 (西面)", "icon": "cart", "color": "#26a69a" },
+      { "r": 1, "c": 1, "id": "school", "nameEn": "Metro Academy", "nameCn": "学校 (中心)", "icon": "school", "color": "#29b6f6" },
+      { "r": 1, "c": 2, "id": "park", "nameEn": "City Park", "nameCn": "公园 (东面)", "icon": "tree", "color": "#66bb6a" }
+    ],
+    [
+      { "r": 2, "c": 0, "id": "metro", "nameEn": "Underground", "nameCn": "地铁站", "icon": "bus", "color": "#ab47bc" },
+      { "r": 2, "c": 1, "id": "home", "nameEn": "Hero Community", "nameCn": "小区 (南面)", "icon": "home", "color": "#ff7043" },
+      { "r": 2, "c": 2, "id": "aquarium", "nameEn": "Blue Sea Hall", "nameCn": "海洋馆 (Dolphin)", "icon": "dolphin", "color": "#0288d1" }
+    ]
+  ],
+  "quests": [
+    {
+      "id": "z5_q01",
+      "type": "route_trace",
+      "title": "Flight Path 1: 从学校出发两步追踪",
+      "promptEn": "Start at Metro Academy (学校). Fly EAST 1 block, then SOUTH 1 block. Tap each stop in order!",
+      "promptCn": "平面图上北下南、左西右东：从【学校】出发，先向【东】飞 1 格，再向【南】飞 1 格到达哪里？",
+      "startCell": "school",
+      "expectedPath": ["park", "aquarium"],
+      "local_hint": "Up=N, Down=S, Left=W, Right=E! 先往右（东）点公园，再往下（南）点海洋馆！"
+    },
+    {
+      "id": "z5_q02",
+      "type": "route_trace",
+      "title": "Flight Path 2: 三步巡逻航线",
+      "promptEn": "Start at Hero Community (小区). Fly WEST 1, then NORTH 2 blocks! Tap every cell on the way!",
+      "promptCn": "从【小区】出发：先向【西】飞 1 格，再向【北】连续飞 2 格，依次点击经过的地点！",
+      "startCell": "home",
+      "expectedPath": ["metro", "market", "observatory"],
+      "local_hint": "Trace every grid! 从小区往左（西）到地铁站，再往上（北）经过超市到天文台！"
+    },
+    {
+      "id": "z5_q03",
+      "type": "route_trace",
+      "title": "Flight Path 3: 拦截反派折返路线",
+      "promptEn": "Start at Metro Market (超市). Fly NORTH 1, EAST 2, then SOUTH 1 block!",
+      "promptCn": "从【超市】出发：先向【北】1 格 → 向【东】2 格 → 再向【南】1 格，依次点击路线！",
+      "startCell": "market",
+      "expectedPath": ["observatory", "hospital", "sunrise", "park"],
+      "local_hint": "Step by step! 超市向上到天文台，向右两格经医院到日出塔，再向下到公园！"
+    },
+    {
+      "id": "z5_q04",
+      "type": "route_trace",
+      "title": "Flight Path 4: 海洋馆到超市导航",
+      "promptEn": "Start at Blue Sea Hall (海洋馆). Fly NORTH 1, WEST 1, then WEST 1 again!",
+      "promptCn": "从【海洋馆】出发：先向【北】飞 1 格，再向【西】飞 2 格回到超市，依次点击经过格子！",
+      "startCell": "aquarium",
+      "expectedPath": ["park", "school", "market"],
+      "local_hint": "Follow N then W! 海洋馆往北一格是公园，再往左（西）依次点学校、超市！"
+    },
+    {
+      "id": "z5_q05",
+      "type": "route_trace",
+      "title": "Flight Path 5: 日出塔环城追击",
+      "promptEn": "Start at Sunrise Beacon (日出塔). Fly WEST 1, SOUTH 2, then WEST 1!",
+      "promptCn": "从【日出塔】出发：向【西】1 格 → 向【南】2 格 → 向【西】1 格，依次点击所有途经格子！",
+      "startCell": "sunrise",
+      "expectedPath": ["hospital", "school", "home", "metro"],
+      "local_hint": "Check each move! 日出塔向西到医院，向南两格经学校到小区，再向西到地铁站！"
+    },
+    {
+      "id": "z5_q06",
+      "type": "facing_compass",
+      "title": "Compass Rotation 1: 早晨面向太阳（面向东）",
+      "promptEn": "In the morning, Rocket Girl faces the rising sun (EAST). What direction is on her RIGHT hand?",
+      "scenarioCn": "早晨太阳从东方升起，Rocket Girl 面向太阳（面向东）站立：她的右手边是什么方向？",
+      "facing": "E",
+      "options": [
+        { "id": "S", "label": "South (南)" },
+        { "id": "N", "label": "North (北)" },
+        { "id": "W", "label": "West (西)" }
+      ],
+      "answer": "S",
+      "local_hint": "Imagine facing East! 面向东时：前面是东、背后是西、左手是北、右手是南！"
+    },
+    {
+      "id": "z5_q07",
+      "type": "facing_compass",
+      "title": "Compass Rotation 2: 傍晚面向落日（面向西）",
+      "promptEn": "At sunset, Rocket Girl faces the setting sun (WEST). What direction is on her RIGHT hand?",
+      "scenarioCn": "傍晚太阳从西方落下，Rocket Girl 面向落日（面向西）悬停：这时她的右手边是什么方向？",
+      "facing": "W",
+      "options": [
+        { "id": "N", "label": "North (北)" },
+        { "id": "S", "label": "South (南)" },
+        { "id": "E", "label": "East (东)" }
+      ],
+      "answer": "N",
+      "local_hint": "Turn around! 面向西与面向东相反：背后是东，左手边是南，右手边是北！"
+    },
+    {
+      "id": "z5_q08",
+      "type": "facing_compass",
+      "title": "Compass Rotation 3: 面向北面医院时",
+      "promptEn": "Rocket Girl stands at School facing North Hospital (NORTH). What direction is BEHIND her?",
+      "scenarioCn": "Rocket Girl 站在学校面向北面的医院：她的背后是什么方向？右手边又是什么方向？",
+      "facing": "N",
+      "options": [
+        { "id": "S_E", "label": "背后是南 (South)，右手边是东 (East)" },
+        { "id": "S_W", "label": "背后是南 (South)，右手边是西 (West)" },
+        { "id": "E_S", "label": "背后是东 (East)，右手边是南 (South)" }
+      ],
+      "answer": "S_E",
+      "local_hint": "Same as map! 面向北就像看地图：前北后南，左西右东，所以右手边是东！"
+    },
+    {
+      "id": "z5_q09",
+      "type": "facing_compass",
+      "title": "Compass Rotation 4: 面向南面小区时",
+      "promptEn": "Rocket Girl faces South (南). If she turns LEFT 90°, which direction will she face?",
+      "scenarioCn": "Rocket Girl 面向南站立，向左转（左手边）后，她面向什么方向？",
+      "facing": "S",
+      "options": [
+        { "id": "E", "label": "East (东)" },
+        { "id": "W", "label": "West (西)" },
+        { "id": "N", "label": "North (北)" }
+      ],
+      "answer": "E",
+      "local_hint": "Check clockwise! 东南西北顺时针排：面向南时右手是西，左手边正好是东！"
+    },
+    {
+      "id": "z5_q10",
+      "type": "facing_compass",
+      "title": "Relative Reference: 观测点变化判断",
+      "promptEn": "Look at the Metro Map: Metro Academy (学校) is in which direction OF City Park (公园)?",
+      "scenarioCn": "看平面图注意“谁在谁的哪一面”：公园在学校的东面，反过来【学校】在【公园】的哪一面？",
+      "facing": "N",
+      "options": [
+        { "id": "W", "label": "West (西面)" },
+        { "id": "E", "label": "East (东面)" },
+        { "id": "N", "label": "North (北面)" }
+      ],
+      "answer": "W",
+      "local_hint": "Stand at the Park! “在公园的哪面”要站在公园往学校看：学校在左边，左西！"
+    }
+  ]
+}

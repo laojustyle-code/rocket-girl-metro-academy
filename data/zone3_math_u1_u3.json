@@ -1,0 +1,339 @@
+{
+  "zoneId": "zone3",
+  "title": "Multiplication Power Plant",
+  "subtitle": "Math Unit 3 (表内乘法) & Unit 1 (100以内退位减与线段图)",
+  "villain": "villain_robot",
+  "villainName": "Volt Crusher",
+  "bgAsset": "bg_zone_city",
+  "briefAudio": "brief_zone3.mp3",
+  "briefText": "Rocket Girl! Volt Crusher drained the Multiplication Power Plant. Repair the 9×9 matrix, fire multiply-add combos, and toggle your Laser Scratchpad to crack tricky regrouping & line-segment problems!",
+  "quests": [
+    {
+      "id": "z3_q01",
+      "type": "matrix_fill",
+      "title": "Reactor Grid 1: 2 · 4 · 5 · 8 Multiplication Table",
+      "promptEn": "Fill in the 4 missing products in the multiplication power grid!",
+      "rows": [2, 4, 5],
+      "cols": [4, 5, 8],
+      "blanks": [
+        { "r": 0, "c": 2, "answer": 16 },
+        { "r": 1, "c": 0, "answer": 16 },
+        { "r": 1, "c": 1, "answer": 20 },
+        { "r": 2, "c": 2, "answer": 40 }
+      ],
+      "local_hint": "Check row × col! 看清横行和竖列的因数：二八、四四、四五、五八各是多少？"
+    },
+    {
+      "id": "z3_q02",
+      "type": "matrix_fill",
+      "title": "Reactor Grid 2: 3 · 6 · 9 Multiple Matrix",
+      "promptEn": "Complete the 3-6-9 Reactor Matrix (notice the diagonal square number)!",
+      "rows": [3, 6, 9],
+      "cols": [3, 6, 9],
+      "blanks": [
+        { "r": 0, "c": 1, "answer": 18 },
+        { "r": 1, "c": 1, "answer": 36 },
+        { "r": 1, "c": 2, "answer": 54 },
+        { "r": 2, "c": 0, "answer": 27 }
+      ],
+      "local_hint": "Use 3-6-9 chants! 回想三六、六六、六九、三九的口诀，9的积个位十位和是9！"
+    },
+    {
+      "id": "z3_q03",
+      "type": "matrix_fill",
+      "title": "Reactor Grid 3: 7 · 8 · 9 High-Energy Core",
+      "promptEn": "Crack the high-level 7, 8, 9 multiplication cells!",
+      "rows": [7, 8, 9],
+      "cols": [6, 7, 8],
+      "blanks": [
+        { "r": 0, "c": 1, "answer": 49 },
+        { "r": 0, "c": 2, "answer": 56 },
+        { "r": 1, "c": 0, "answer": 48 },
+        { "r": 2, "c": 1, "answer": 63 }
+      ],
+      "local_hint": "Almost got it! 忘了7×8可以用7×7加7推算，六八、七九再核对一遍！"
+    },
+    {
+      "id": "z3_q04",
+      "type": "chant_equations",
+      "title": "Twin Beam 1: 一句口诀写两道乘法算式",
+      "promptEn": "Write BOTH multiplication equations for the chant below!",
+      "chant": "三七二十一",
+      "factorA": 3,
+      "factorB": 7,
+      "product": 21,
+      "local_hint": "Swap the factors! 一句不同因数的口诀能写两道算式，交换两个因数位置即可！"
+    },
+    {
+      "id": "z3_q05",
+      "type": "chant_equations",
+      "title": "Twin Beam 2: 一句口诀写两道乘法算式",
+      "promptEn": "Enter the two multiplication equations for “四八三十二”!",
+      "chant": "四八三十二",
+      "factorA": 4,
+      "factorB": 8,
+      "product": 32,
+      "local_hint": "Two equations! 把4和8分别放在第一个因数位置，积都是三十二！"
+    },
+    {
+      "id": "z3_q06",
+      "type": "chant_equations",
+      "title": "Twin Beam 3: 一句口诀写两道乘法算式",
+      "promptEn": "Power up both turbines using “六九五十四”!",
+      "chant": "六九五十四",
+      "factorA": 6,
+      "factorB": 9,
+      "product": 54,
+      "local_hint": "Check product! 六九五十四：先写6乘9，再交换因数写9乘6！"
+    },
+    {
+      "id": "z3_q07",
+      "type": "dot_array",
+      "title": "Energy Array 1: 看点阵图辨析“几个几”",
+      "promptEn": "Each row has 6 cores, and there are 4 rows (4个6). Find the total!",
+      "groups": 4,
+      "perGroup": 6,
+      "extra": 0,
+      "questionText": "4 行能量核，每行 6 个（表示 4 个 6 相加），一共有多少个？",
+      "options": [
+        { "id": "a", "label": "4 + 6 = 10" },
+        { "id": "b", "label": "6 × 4 = 24" },
+        { "id": "c", "label": "6 × 3 = 18" }
+      ],
+      "answerChoice": "b",
+      "answerNumber": 24,
+      "local_hint": "Count groups! 每份6个，有4份，是4个6相加，用乘法算每份数×份数！"
+    },
+    {
+      "id": "z3_q08",
+      "type": "dot_array",
+      "title": "Energy Array 2: 看图列乘加算式",
+      "promptEn": "3 full pods of 5 cores PLUS 2 extra cores. Pick the right expression & total!",
+      "groups": 3,
+      "perGroup": 5,
+      "extra": 2,
+      "questionText": "前 3 排每排 5 个，第 4 排只有 2 个，一共多少个能量核？",
+      "options": [
+        { "id": "a", "label": "5 × 3 + 2" },
+        { "id": "b", "label": "5 × 4 + 2" },
+        { "id": "c", "label": "5 + 3 + 2" }
+      ],
+      "answerChoice": "a",
+      "answerNumber": 17,
+      "local_hint": "Full rows first! 先算3排完整的5个（5×3），再加上多出来的2个！"
+    },
+    {
+      "id": "z3_q09",
+      "type": "dot_array",
+      "title": "Energy Array 3: 看图列乘减算式",
+      "promptEn": "Think of 5 pods of 4 cores, with 1 core missing from the last pod!",
+      "groups": 4,
+      "perGroup": 4,
+      "extra": 3,
+      "questionText": "前 4 排每排 4 个，第 5 排有 3 个（比 5 个 4 少 1），哪个乘减算式正确？",
+      "options": [
+        { "id": "a", "label": "4 × 5 - 1" },
+        { "id": "b", "label": "4 × 4 - 1" },
+        { "id": "c", "label": "5 × 5 - 1" }
+      ],
+      "answerChoice": "a",
+      "answerNumber": 19,
+      "local_hint": "Suppose all full! 假设5排全满是5个4，再减去最后1排缺少的1个！"
+    },
+    {
+      "id": "z3_q10",
+      "type": "calc_pad",
+      "category": "Multiply-Add (乘加两步)",
+      "title": "Combo Calc 1: 乘加混合运算",
+      "expression": "5 × 3 + 2 =",
+      "note": "Rule: Multiply FIRST, then Add! (先算乘法，再算加法)",
+      "answer": 17,
+      "local_hint": "Order matters! 乘加混合先算 5×3，再用得数加 2 哦！"
+    },
+    {
+      "id": "z3_q11",
+      "type": "calc_pad",
+      "category": "Multiply-Subtract (乘减两步)",
+      "title": "Combo Calc 2: 乘减混合运算",
+      "expression": "6 × 4 - 3 =",
+      "note": "Rule: Multiply FIRST, then Subtract! (先算乘法，再算减法)",
+      "answer": 21,
+      "local_hint": "Multiply first! 先想口诀“四六二十四”，再减去 3！"
+    },
+    {
+      "id": "z3_q12",
+      "type": "calc_pad",
+      "category": "Multiply-Add (乘加两步)",
+      "title": "Combo Calc 3: 乘加混合运算",
+      "expression": "7 × 5 + 6 =",
+      "note": "Open Laser Scratchpad on top bar if you want to write steps!",
+      "answer": 41,
+      "local_hint": "Step by step! 先用“五七三十五”，再用 35 + 6 注意个位满十进一！"
+    },
+    {
+      "id": "z3_q13",
+      "type": "calc_pad",
+      "category": "Multiply-Subtract (乘减两步)",
+      "title": "Combo Calc 4: 乘减混合运算",
+      "expression": "8 × 6 - 5 =",
+      "note": "Multiply 8 × 6 first, then subtract 5!",
+      "answer": 43,
+      "local_hint": "Great effort! 先算“六八四十八”，再用 48 减去 5！"
+    },
+    {
+      "id": "z3_q14",
+      "type": "calc_pad",
+      "category": "Multiply-Add (乘加两步)",
+      "title": "Combo Calc 5: 9的乘加挑战",
+      "expression": "9 × 4 + 8 =",
+      "note": "Use the Laser Scratchpad to check your carry!",
+      "answer": 44,
+      "local_hint": "Check carry! 四九三十六，再用 36 加 8，个位 6+8 满十向十位进 1！"
+    },
+    {
+      "id": "z3_q15",
+      "type": "calc_pad",
+      "category": "U1 Tens Regrouping (整十数退位减)",
+      "title": "Regroup Laser 1: 整十数减两位数易错题",
+      "expression": "80 - 34 =",
+      "note": "Ones digit 0 < 4: Borrow 1 ten as 10 ones! Don't forget tens become 7!",
+      "answer": 46,
+      "local_hint": "Watch the borrow! 个位0减4不够，从十位8退1当10，十位剩7再减3！"
+    },
+    {
+      "id": "z3_q16",
+      "type": "calc_pad",
+      "category": "U1 Tens Regrouping (整十数退位减)",
+      "title": "Regroup Laser 2: 整十数减两位数",
+      "expression": "70 - 26 =",
+      "note": "Tap 'SCRATCHPAD' above to write the vertical subtraction column!",
+      "answer": 44,
+      "local_hint": "Use scratchpad! 个位 10-6=4，十位7退1还剩6，记得用 6-2 哦！"
+    },
+    {
+      "id": "z3_q17",
+      "type": "calc_pad",
+      "category": "U1 Tens Regrouping (整十数退位减)",
+      "title": "Regroup Laser 3: 整十数减两位数",
+      "expression": "90 - 47 =",
+      "note": "Check with addition: Difference + 47 should equal 90!",
+      "answer": 43,
+      "local_hint": "Verify by adding! 十位9退1剩8再减4，算完用“差+47”验算是不是90！"
+    },
+    {
+      "id": "z3_q18",
+      "type": "calc_pad",
+      "category": "U1 Tens Regrouping (整十数退位减)",
+      "title": "Regroup Laser 4: 整十数减两位数",
+      "expression": "60 - 18 =",
+      "note": "Remember the tiny borrow dot above the 6!",
+      "answer": 42,
+      "local_hint": "Don't forget the dot! 十位6头上点退位点变成5，5减1等于4，个位10减8！"
+    },
+    {
+      "id": "z3_q19",
+      "type": "calc_pad",
+      "category": "U1 Mixed Add/Sub (两步加减混合)",
+      "title": "Two-Step Stream 1: 加减混合",
+      "expression": "56 - 40 + 18 =",
+      "note": "Compute from LEFT to RIGHT step by step!",
+      "answer": 34,
+      "local_hint": "Left to right! 从左往右依次算：先算 56-40，再用结果加 18！"
+    },
+    {
+      "id": "z3_q20",
+      "type": "calc_pad",
+      "category": "U1 Mixed Add/Sub (两步加减混合)",
+      "title": "Two-Step Stream 2: 进位加与退位减混合",
+      "expression": "55 + 37 - 25 =",
+      "note": "Write a chained vertical column on the Laser Scratchpad!",
+      "answer": 67,
+      "local_hint": "Two steps! 先算 55+37（个位5+7进1），再用和减去 25（或巧算55-25+37）！"
+    },
+    {
+      "id": "z3_q21",
+      "type": "calc_pad",
+      "category": "U1 Continuous Sub (连减两步)",
+      "title": "Two-Step Stream 3: 连减运算",
+      "expression": "98 - 74 - 16 =",
+      "note": "Subtract 74 first, then subtract 16!",
+      "answer": 8,
+      "local_hint": "Careful borrow! 先算 98-74=24，再用 24-16（个位4减6不够要退位）！"
+    },
+    {
+      "id": "z3_q22",
+      "type": "segment_diagram",
+      "title": "SVG Line Diagram 1: 比少求和两步应用题",
+      "promptEn": "Read the SVG segment bars: Find Male Teachers first, then Total Teachers!",
+      "storyCn": "学院有女教师 24 名，男教师比女教师少 6 名。男、女教师一共有多少名？",
+      "diagram": {
+        "mode": "compare_sum",
+        "barA": { "label": "女教师", "valText": "24名", "widthPct": 82, "color": "#29b6f6" },
+        "barB": { "label": "男教师", "valText": "?名", "diffText": "少6名", "widthPct": 60, "color": "#26a69a" },
+        "totalLabel": "一共 ? 名"
+      },
+      "step1Label": "Step 1 男教师人数 =",
+      "step1Answer": 18,
+      "step2Label": "Step 2 男女教师一共 =",
+      "answer": 42,
+      "local_hint": "Two steps! 先用 24-6 求出男教师人数，再把男教师和女教师24名加起来！"
+    },
+    {
+      "id": "z3_q23",
+      "type": "segment_diagram",
+      "title": "SVG Line Diagram 2: 比多求和两步应用题",
+      "promptEn": "Read the SVG bars: Find Blue Mechs first, then the combined total!",
+      "storyCn": "基地有红机甲 18 台，蓝机甲比红机甲多 9 台。两种机甲一共有多少台？",
+      "diagram": {
+        "mode": "compare_sum",
+        "barA": { "label": "红机甲", "valText": "18台", "widthPct": 56, "color": "#ef5350" },
+        "barB": { "label": "蓝机甲", "valText": "?台", "diffText": "多9台", "widthPct": 84, "color": "#42a5f5" },
+        "totalLabel": "一共 ? 台"
+      },
+      "step1Label": "Step 1 蓝机甲台数 =",
+      "step1Answer": 27,
+      "step2Label": "Step 2 两种机甲一共 =",
+      "answer": 45,
+      "local_hint": "Don't stop at step 1! 先算 18+9 求蓝机甲，别忘了再加红机甲18台求总数！"
+    },
+    {
+      "id": "z3_q24",
+      "type": "segment_diagram",
+      "title": "SVG Line Diagram 3: 连续减少线段图",
+      "promptEn": "50 hovercraft parked; 22 flew out, then 15 more flew out. How many remain?",
+      "storyCn": "停机坪原有 50 架飞艇，先飞走 22 架，又飞走 15 架，现在还剩多少架？",
+      "diagram": {
+        "mode": "whole_parts",
+        "totalText": "原有 50 架",
+        "parts": [
+          { "label": "先飞走 22架", "widthPct": 44, "color": "#ff7043" },
+          { "label": "又飞走 15架", "widthPct": 30, "color": "#ffa726" },
+          { "label": "还剩 ?架", "widthPct": 26, "color": "#66bb6a" }
+        ]
+      },
+      "step1Label": "Step 1 先飞走后剩 =",
+      "step1Answer": 28,
+      "step2Label": "Step 2 最后还剩 =",
+      "answer": 13,
+      "local_hint": "Subtract twice! 先算 50-22（整十退位），再减去又飞走的 15 架！"
+    },
+    {
+      "id": "z3_q25",
+      "type": "segment_diagram",
+      "title": "SVG Line Diagram 4: 页码“算头又算尾”必考题",
+      "promptEn": "Rocket Girl read from Page 13 to Page 25 (including BOTH Page 13 & Page 25)!",
+      "storyCn": "Rocket Girl 读飞行手册，从第 13 页读到第 25 页，她今天一共读了多少页？",
+      "diagram": {
+        "mode": "page_range",
+        "startPage": 13,
+        "endPage": 25,
+        "caption": "第13页 ──●════════════════════●── 第25页（头尾两页都读了！）"
+      },
+      "step1Label": "25 - 13 的差 =",
+      "step1Answer": 12,
+      "step2Label": "算头又算尾一共读了(页) =",
+      "answer": 13,
+      "local_hint": "Include both ends! 25-13把第13页也减掉了，算头又算尾一定要记得 +1 哦！"
+    }
+  ]
+}

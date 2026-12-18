@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rocket Girl: Metro Academy — Interactive Anime Stage</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/tablet-11.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
+</head>
+<body>
+  <!-- Full-Screen Stylus Laser Trail & Dual-Eye Heat Vision FX Canvas -->
+  <canvas id="laser-trail-canvas" aria-hidden="true"></canvas>
+
+  <!-- Full-Screen Red Alert Edge Flash (Intro Alarm Cutscene) -->
+  <div id="alarm-vignette-overlay" class="alarm-vignette-overlay hidden" aria-hidden="true">
+    <div class="alarm-banner-strip">🚨 METRO CITY ALERT · EMERGENCY SIGNAL INCOMING 🚨</div>
+  </div>
+
+  <!-- Top HUD Toast Notification -->
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- =====================================================================
+       VIEW 1: FULL-SCREEN 3D METRO CITY INTERACTIVE COMMAND MAP
+       ===================================================================== -->
+  <section id="map-view" class="view-screen active">
+    <div id="map-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
+    <div class="scene-atmosphere-vignette map-vignette" aria-hidden="true"></div>
+
+    <!-- Top Map Command Bar (All Global Controls Docked Top) -->
+    <header class="map-header">
+      <div class="brand-lockup">
+        <button id="btn-parent-hold-map" class="rg-crest-btn" type="button" title="Hold 2 seconds for Parent Settings">
+          <span class="hold-ring" id="hold-ring-map"></span>
+          <span class="crest-icon">🚀</span>
+        </button>
+        <div class="brand-titles">
+          <h1>ROCKET GIRL: METRO ACADEMY</h1>
+          <p>METRO CITY 3D DEFENSE · GRADE 2 SEMESTER 1 <span class="hold-tip">(Hold 🚀 2s for Parent Console)</span></p>
+        </div>
+      </div>
+
+      <div class="hud-stats-bar">
+        <div class="stat-chip energy-chip">
+          <span class="stat-icon">⚡</span>
+          <div>
+            <small>SOLAR ENERGY</small>
+            <strong id="hud-total-energy">0</strong>
+          </div>
+        </div>
+        <div class="stat-chip badge-chip">
+          <span class="stat-icon">🛡️</span>
+          <div>
+            <small>ZONES CLEARED</small>
+            <strong id="hud-zones-cleared">0 / 7</strong>
+          </div>
+        </div>
+        <button id="btn-map-intro-voice" class="hud-btn" type="button">
+          🔊 MAYOR BLOOM
+        </button>
+        <button id="btn-sound-toggle" class="hud-btn" type="button">
+          🔔 SFX: ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Full-Screen Interactive 3D Map Beacons Stage -->
+    <main class="map-board-wrap map-stage-canvas">
+      <!-- Floating Mayor Bloom Compact Comms Pill -->
+      <div class="mayor-map-card">
+        <div id="mayor-map-avatar" class="mayor-avatar-frame"></div>
+        <div class="mayor-map-speech">
+          <div class="speech-tag">📡 MAYOR BLOOM · METRO HQ LIVE</div>
+          <p id="mayor-map-text">Welcome back, Rocket Girl! Villains are jamming 7 districts across Metro City. Tap any glowing Zone Beacon on the map to launch!</p>
+        </div>
+      </div>
+
+      <!-- 7 Interactive Map Beacons Anchored Directly on 3D Landmarks -->
+      <div id="zone-cards-grid" class="zone-beacons-layer">
+        <!-- Populated dynamically by app.js -->
+      </div>
+    </main>
+
+    <!-- Bottom-Right 180x120 Palm Rejection Safe Zone -->
+    <div class="palm-dead-zone" aria-hidden="true">
+      <span>PALM GUARD · 180×120</span>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       VIEW 2: 100% FULL-SCREEN INTERACTIVE ANIME BATTLE STAGE
+       ===================================================================== -->
+  <section id="combat-view" class="view-screen hidden">
+    <!-- Full-Bleed HD Zone Background with Per-Zone Atmosphere Filter -->
+    <div id="combat-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
+    <div class="scene-atmosphere-vignette combat-vignette" aria-hidden="true"></div>
+    <div class="stage-ambient-particles" aria-hidden="true"></div>
+
+    <!-- TOP SUPERHERO BATTLE HUD BAR (All Action Buttons Docked Safely at Top) -->
+    <header class="stage-top-hud">
+      <!-- Left Cluster: Parent Hold + Nav + Rocket Girl Energy Bar -->
+      <div class="hud-top-left">
+        <button id="btn-parent-hold-combat" class="rg-crest-btn small" type="button" title="Hold 2 seconds for Parent Settings">
+          <span class="hold-ring" id="hold-ring-combat"></span>
+          <span class="crest-icon">🚀</span>
+        </button>
+        <button id="btn-back-map" class="hud-mini-btn" type="button" title="Back to Metro City Map">🗺️ MAP</button>
+        <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="Replay Audio">🔊 AUDIO</button>
+        <button id="btn-hint-pulse" class="hud-mini-btn hint-btn" type="button" title="Rocket Hint Pulse">💡 HINT</button>
+
+        <div class="hero-hp-pod">
+          <div class="fighter-meter-head">
+            <span class="fighter-name hero-name">⚡ ROCKET GIRL</span>
+            <strong id="combat-energy-text" class="meter-val hero-val">15%</strong>
+          </div>
+          <div class="fighter-bar-track hero-bar-track">
+            <div id="hero-energy-bar" class="fighter-bar-fill hero-bar-fill" style="width: 15%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Cluster: Quest Counter + Primary Actions (Top-Docked, Zero Bottom-Right Conflict) -->
+      <div class="hud-top-center">
+        <div class="quest-nav-cluster">
+          <button id="btn-prev-quest" class="tool-btn icon-only" type="button" aria-label="Previous Quest">◀</button>
+          <div class="quest-counter-pill">
+            <span id="combat-zone-tag" class="zone-code-inline">Z1</span>
+            <span id="quest-progress-label">1 / 4</span>
+          </div>
+          <button id="btn-next-quest" class="tool-btn icon-only" type="button" aria-label="Next Quest">▶</button>
+        </div>
+
+        <button id="btn-toggle-scratchpad" class="tool-btn scratch-btn" type="button">✏️ PAD</button>
+        <button id="btn-reset-quest" class="tool-btn clear-btn" type="button">↺</button>
+        <button id="btn-submit-quest" class="tool-btn primary-fire-btn fire-cta-btn" type="button">
+          🔴 FIRE LASER
+        </button>
+      </div>
+
+      <!-- Right Cluster: Villain Boss Health Bar -->
+      <div class="hud-top-right">
+        <div class="villain-hp-pod">
+          <div class="fighter-meter-head">
+            <strong id="combat-villain-hp-text" class="meter-val villain-val">100 HP</strong>
+            <span id="combat-villain-name" class="fighter-name villain-name">👾 FREDDIE FREEZE</span>
+          </div>
+          <div class="fighter-bar-track villain-bar-track">
+            <div id="villain-hp-ghost" class="fighter-bar-ghost" style="width: 100%"></div>
+            <div id="villain-hp-bar" class="fighter-bar-fill villain-bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- FULL-SCREEN ANIME ACTORS LAYER (Rocket Girl Front-Left vs Villain Upper-Right) -->
+    <div id="anime-stage-actors" class="anime-stage-actors" aria-hidden="true">
+      <!-- Hero Actor: Rocket Girl (Roxy) Hovering Left Foreground -->
+      <div id="rg-stage-actor" class="stage-actor hero-actor">
+        <div class="actor-shadow hero-shadow"></div>
+        <div id="rg-state-art" class="actor-sprite-slot"></div>
+        <div class="actor-nameplate hero-nameplate">
+          <span class="actor-role-dot"></span>
+          <span>ROXY · <em id="rg-state-caption">READY</em></span>
+        </div>
+      </div>
+
+      <!-- Villain Actor: Freddie Freeze / District Boss Hovering Right Upper-Mid -->
+      <div id="villain-stage-actor" class="stage-actor villain-actor">
+        <div class="actor-shadow villain-shadow"></div>
+        <div id="villain-state-art" class="actor-sprite-slot"></div>
+        <div class="actor-nameplate villain-nameplate">
+          <span id="villain-stage-title">FREDDIE FREEZE</span>
+        </div>
+      </div>
+
+      <!-- Comic-Book Impact Onomatopoeia Layer (ZAP! / BOOM! / SUPER!) -->
+      <div id="comic-sfx-layer" class="comic-sfx-layer"></div>
+    </div>
+
+    <!-- CENTER-LOWER FLOATING GLASSMORPHISM TACTICAL HUD (Core Interactive Quest Area) -->
+    <main id="floating-hud-panel" class="floating-hud-panel">
+      <!-- Compact Sub-Header: Zone Title, Sub-Navigation Pills, Mayor Hint Strip -->
+      <div class="hud-panel-subbar">
+        <div class="hud-zone-meta">
+          <strong id="combat-zone-title">Foggy Logistics Hub</strong>
+          <span class="meta-sep">·</span>
+          <span id="quest-type-label" class="quest-type-chip">CLASSIFICATION LAB</span>
+        </div>
+        <div id="sub-navigation-pills" class="sub-nav-pills"></div>
+        <button id="btn-toggle-brief" class="mini-brief-toggle" type="button" title="Show/Hide Mayor Bloom Briefing">
+          📡 BRIEF
+        </button>
+      </div>
+
+      <!-- Collapsible Mayor Bloom Mission Briefing & DeepSeek Heuristic Hint -->
+      <div id="hud-brief-drawer" class="hud-brief-drawer hidden">
+        <div id="mayor-combat-avatar" class="mayor-mini-avatar"></div>
+        <div class="brief-drawer-copy">
+          <span class="speech-tag">MAYOR BLOOM BRIEFING</span>
+          <p id="mayor-brief-text" class="mayor-brief-text"></p>
+        </div>
+      </div>
+
+      <div id="ai-hint-box" class="ai-hint-box hidden">
+        <span class="hint-tag">💡 ROCKET HINT PULSE</span>
+        <p id="ai-hint-text"></p>
+      </div>
+
+      <!-- Dynamic Interactive Quest Stage -->
+      <div id="quest-stage-container" class="quest-stage-container">
+        <div id="quest-feedback-strip" class="quest-feedback-strip hidden"></div>
+        <div id="quest-stage" class="quest-stage"></div>
+
+        <!-- Semi-Transparent Stylus Laser Scratchpad Overlay -->
+        <div id="laser-scratchpad-layer" class="laser-scratchpad-layer hidden">
+          <div class="scratchpad-topbar">
+            <span class="scratch-title">⚡ LASER SCRATCHPAD (Vertical Math Columns)</span>
+            <div class="scratch-controls">
+              <button id="btn-scratch-pen" class="mini-tool-btn active" type="button">🖊️ PEN</button>
+              <button id="btn-scratch-eraser" class="mini-tool-btn" type="button">🧽 ERASE</button>
+              <button id="btn-scratch-clear" class="mini-tool-btn" type="button">🗑️ WIPE</button>
+              <button id="btn-scratch-close" class="mini-tool-btn close" type="button">✕ HIDE</button>
+            </div>
+          </div>
+          <canvas id="scratchpad-canvas"></canvas>
+        </div>
+      </div>
+    </main>
+
+    <!-- HARD REQUIREMENT: Bottom-Right 180px × 120px Anti-Mistouch Dead Zone -->
+    <div id="palm-dead-zone" class="palm-dead-zone" aria-hidden="true">
+      <span>PALM GUARD · 180×120 NO-BUTTON ZONE</span>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       OVERLAY 0: MAYOR BLOOM EMERGENCY CALL INTRO (Cutscene Director)
+       ===================================================================== -->
+  <div id="mayor-call-overlay" class="modal-backdrop mayor-call-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mayor-call-zone-title">
+    <div class="mayor-call-card">
+      <div class="mayor-call-topbar">
+        <div class="call-status-pill">
+          <span class="live-red-dot"></span>
+          <span>EMERGENCY CALL · MAYOR BLOOM · METRO HQ</span>
+        </div>
+        <button id="btn-skip-intro" class="tool-btn clear-btn skip-intro-btn" type="button">
+          ⏭ SKIP
+        </button>
+      </div>
+
+      <div class="mayor-call-body">
+        <div class="mayor-call-portrait-col">
+          <div id="mayor-call-avatar-slot" class="mayor-call-avatar-slot"></div>
+          <div class="voice-eq-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <strong class="mayor-call-speaker">MAYOR BLOOM</strong>
+        </div>
+
+        <div class="mayor-call-content">
+          <div class="call-target-badges">
+            <span id="mayor-call-zone-code" class="zone-pill gold">ZONE 1 · PRIORITY</span>
+            <span id="mayor-call-villain-badge" class="zone-pill danger-pill">TARGET: FREDDIE FREEZE</span>
+          </div>
+          <h2 id="mayor-call-zone-title">Foggy Logistics Hub</h2>
+          <p id="mayor-call-brief-text" class="mayor-call-brief-text"></p>
+          <div class="mayor-call-actions">
+            <button id="btn-launch-mission-now" class="tool-btn primary-fire-btn" type="button">
+              🚀 LAUNCH ROCKET GIRL!
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       OVERLAY 1: ZONE VICTORY CELEBRATION STAGE (After fx_laser_cut.mp4 Finisher)
+       ===================================================================== -->
+  <div id="victory-modal" class="modal-backdrop victory-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-zone-title">
+    <div class="victory-card">
+      <div class="victory-rays" aria-hidden="true"></div>
+      <div class="victory-content">
+        <div class="victory-hero-col">
+          <div id="victory-hero-art" class="victory-hero-art"></div>
+        </div>
+        <div class="victory-info-col">
+          <span class="zone-pill gold">🏆 MISSION ACCOMPLISHED</span>
+          <h2 id="victory-zone-title">ZONE CLEARED!</h2>
+          <p id="victory-subtitle" class="victory-subtitle">Freddie Freeze has been stopped! Metro City is safe thanks to your superhero brainpower!</p>
+          <div class="victory-stars" aria-label="3 Stars">⭐ ⭐ ⭐</div>
+          <div class="victory-stats-row">
+            <div class="v-stat-box">
+              <small>SOLAR ENERGY</small>
+              <strong id="victory-total-energy">0</strong>
+            </div>
+            <div class="v-stat-box">
+              <small>ZONES SAVED</small>
+              <strong id="victory-zones-count">1 / 7</strong>
+            </div>
+          </div>
+          <div class="victory-actions">
+            <button id="btn-victory-replay-clip" class="tool-btn" type="button">🎬 WATCH VICTORY CLIP</button>
+            <button id="btn-victory-back-map" class="tool-btn primary-fire-btn" type="button">🗺️ BACK TO METRO MAP</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: TAKEOFF ENGLISH UNLOCK CHECK (Before Zone 1–6)
+       ===================================================================== -->
+  <div id="takeoff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="takeoff-title">
+    <div class="modal-card takeoff-card">
+      <header class="modal-header">
+        <div>
+          <span class="zone-pill gold">PRE-FLIGHT SIGNAL CHECK</span>
+          <h2 id="takeoff-title">🚀 ROCKET TAKEOFF UNLOCK (2 MINI CHECKS)</h2>
+        </div>
+        <div class="modal-top-actions">
+          <button id="btn-takeoff-audio" class="tool-btn" type="button">🔊 LISTEN</button>
+          <button id="btn-takeoff-close" class="tool-btn clear-btn" type="button">✕ BACK</button>
+        </div>
+      </header>
+      <div id="takeoff-body" class="takeoff-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: PARENT SETTINGS CONSOLE (Hold Rocket Emblem 2 Seconds)
+       ===================================================================== -->
+  <div id="parent-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
+    <div class="modal-card parent-card">
+      <header class="modal-header">
+        <div>
+          <span class="zone-pill">PARENT & TEACHER CONSOLE · LOCALSTORAGE ONLY</span>
+          <h2 id="parent-modal-title">⚙️ Rocket Girl Academy Configuration</h2>
+        </div>
+        <div class="modal-top-actions">
+          <button id="btn-save-settings" class="tool-btn primary-fire-btn" type="button">💾 SAVE & CLOSE</button>
+          <button id="btn-close-settings" class="tool-btn clear-btn" type="button">✕ CANCEL</button>
+        </div>
+      </header>
+
+      <div class="parent-grid">
+        <div class="settings-panel">
+          <h3>🎙️ iFlytek Speech Assessment (讯飞语音评测 ISE)</h3>
+          <p class="settings-note">Keys stay strictly in this tablet's localStorage (zero hardcoding). Leave blank to auto-use Mock Mode.</p>
+          <label class="field-row">
+            <span>AppID</span>
+            <input id="cfg-xf-appid" type="text" placeholder="e.g. 5f8aXXXX" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>APIKey</span>
+            <input id="cfg-xf-apikey" type="password" placeholder="iFlytek ISE APIKey" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>APISecret</span>
+            <input id="cfg-xf-apisecret" type="password" placeholder="iFlytek ISE APISecret" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>Pass Score (<strong id="cfg-pass-score-val">75</strong> / 100)</span>
+            <input id="cfg-xf-passscore" type="range" min="50" max="95" step="1" value="75" />
+          </label>
+        </div>
+
+        <div class="settings-panel">
+          <h3>🧠 DeepSeek Heuristic Tutor & Study Switches</h3>
+          <p class="settings-note">Triggered after 2 consecutive wrong tries on the same question (≤40 chars guiding hint).</p>
+          <label class="field-row">
+            <span>DeepSeek APIKey</span>
+            <input id="cfg-ds-apikey" type="password" placeholder="sk-..." autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>Base URL</span>
+            <input id="cfg-ds-baseurl" type="text" value="https://api.deepseek.com" />
+          </label>
+          <label class="field-row">
+            <span>Model</span>
+            <input id="cfg-ds-model" type="text" value="deepseek-chat" />
+          </label>
+          <label class="field-row">
+            <span>Mock Speech Mode (No-Key Test)</span>
+            <select id="cfg-mock-speech">
+              <option value="auto_high">Mock High Score (86–96 pts · Instant Demo)</option>
+              <option value="auto_low">Mock Low Score (55–64 pts · Retry Test)</option>
+              <option value="live_only">Live Xunfei WSS Only (Fallback if empty)</option>
+            </select>
+          </label>
+          <label class="field-row checkbox-row">
+            <input id="cfg-takeoff-enabled" type="checkbox" checked />
+            <span>Enable Takeoff English Check before Zones 1–6</span>
+          </label>
+          <div class="danger-zone-row">
+            <button id="btn-reset-progress" class="tool-btn danger-btn" type="button">🗑️ RESET ALL PROGRESS</button>
+            <span id="reset-confirm-msg" class="reset-msg"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       OVERLAY 3: 3D CUTSCENE VIDEO / CANVAS DUAL-LASER FALLBACK PLAYER
+       ===================================================================== -->
+  <div id="cutscene-overlay" class="cutscene-overlay hidden">
+    <video id="cutscene-video" class="cutscene-video hidden" playsinline preload="metadata"></video>
+    <canvas id="cutscene-canvas" class="cutscene-canvas"></canvas>
+    <div class="cutscene-hud">
+      <div id="cutscene-caption" class="cutscene-caption">LASER BEAM ACTIVATED!</div>
+      <button id="btn-skip-cutscene" class="tool-btn clear-btn" type="button">⏭ SKIP</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

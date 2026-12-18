@@ -1,0 +1,8 @@
+raw_assets/
+RocketGirl_Assets/
+rocket-girl-metro-academy.zip
+scripts/__pycache__/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
