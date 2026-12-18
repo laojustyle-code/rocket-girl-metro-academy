@@ -135,16 +135,16 @@ def check_references() -> None:
                 print(f"  [FAIL] {jf.name} 导入了不存在的模块: {imp}")
                 raise SystemExit(1)
         if node_bin:
-            chk = subprocess.run(
-                [node_bin, "--input-type=module", "-e", "import fs from 'fs';"],
+            # 严格按 ES Module 模式做完整语法编译校验（防止 node --check 默认 CJS 漏检 ESM 错误）
+            res = subprocess.run(
+                [node_bin, "--check", "--input-type=module"],
+                input=text,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
             )
-            _ = chk
-            # 对 ESM 做 syntax check（使用 node --check）
-            res = subprocess.run([node_bin, "--check", str(jf)], capture_output=True, text=True)
             if res.returncode != 0:
-                print(f"  [FAIL] JS 语法错误 {jf.name}:\n{res.stderr}")
+                print(f"  [FAIL] ESM 语法错误 {jf.name}:\n{res.stderr}")
                 raise SystemExit(1)
     print(f"  [PASS] 全部 {len(js_files)} 个 JS 模块语法与 import 路径校验通过（node={bool(node_bin)}）！")
 

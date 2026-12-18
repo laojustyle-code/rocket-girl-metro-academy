@@ -1493,6 +1493,180 @@ body {
   background: #1976d2;
 }
 
+/* =========================================================================
+   首页身份选择启动屏（学生免密直入 / 家长密码进后台，全端自适应）
+   ========================================================================= */
+.role-select-screen {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto !important;
+}
+
+.role-bg-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 30%, rgba(12, 28, 64, 0.72) 0%, rgba(5, 11, 26, 0.92) 78%);
+}
+
+.role-select-shell {
+  position: relative;
+  z-index: 6;
+  width: min(980px, 95vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.role-hero-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-hero-header h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.55rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.role-hero-header p {
+  font-size: clamp(0.88rem, 1.5vw, 1.02rem);
+  color: #cfe0ff;
+  max-width: 680px;
+  line-height: 1.45;
+}
+
+.role-cards-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.role-card {
+  border-radius: 24px;
+  padding: 24px 22px;
+  background: linear-gradient(160deg, rgba(16, 36, 76, 0.92), rgba(8, 19, 44, 0.96));
+  backdrop-filter: blur(14px);
+  border: 2.5px solid rgba(128, 216, 255, 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.role-card-student {
+  border-color: rgba(255, 213, 79, 0.82);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 28px rgba(255, 46, 85, 0.24);
+}
+
+.role-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: var(--rg-gold-bright);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72), 0 0 36px rgba(255, 213, 79, 0.38);
+}
+
+.role-card-art {
+  width: 158px;
+  height: 158px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.role-parent-avatar {
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3.5px solid var(--rg-gold);
+  box-shadow: 0 0 26px rgba(41, 182, 246, 0.42);
+}
+
+.role-parent-avatar img {
+  object-fit: cover !important;
+}
+
+.role-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.role-card-body h2 {
+  font-size: clamp(1.18rem, 2.1vw, 1.45rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.role-card-body p {
+  font-size: 0.88rem;
+  color: #c2d6f8;
+  line-height: 1.5;
+  max-width: 340px;
+}
+
+.role-cta-pill {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 999px;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.student-cta {
+  background: linear-gradient(135deg, #ff2e55 0%, #d81b46 100%);
+  color: #ffffff;
+  border: 2px solid #ffd54f;
+  box-shadow: 0 0 22px rgba(255, 46, 85, 0.55);
+}
+
+.parent-cta {
+  background: linear-gradient(135deg, #1976d2 0%, #0d47a1 100%);
+  color: #ffffff;
+  border: 2px solid #80d8ff;
+  box-shadow: 0 0 20px rgba(41, 182, 246, 0.45);
+}
+
+@media (max-width: 720px) {
+  .role-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .role-card {
+    padding: 18px 16px;
+  }
+  .role-card-art {
+    width: 118px;
+    height: 118px;
+  }
+  .role-parent-avatar {
+    width: 112px;
+    height: 112px;
+  }
+}
+
 /* Cutscene Fullscreen Layer */
 .cutscene-overlay {
   position: fixed;

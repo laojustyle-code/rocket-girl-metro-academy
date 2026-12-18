@@ -1,6 +1,6 @@
 raw_assets/
 RocketGirl_Assets/
-rocket-girl-metro-academy.zip
+*.zip
 scripts/__pycache__/
 __pycache__/
 *.pyc

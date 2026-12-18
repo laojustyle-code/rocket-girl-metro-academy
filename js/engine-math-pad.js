@@ -7,7 +7,7 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v11';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v13';
 
 export class MathPadEngine {
   constructor({ stageEl, fx, getSettings, onAutoSolve, onAutoMistake }) {

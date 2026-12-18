@@ -11,39 +11,39 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v11';
+} from './config.js?v=v13';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v11';
+} from './curriculum-stages.js?v=v13';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v11';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v11';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v11';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v11';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v11';
-import { MathPadEngine } from './engine-math-pad.js?v=v11';
-import { HanziSealEngine } from './engine-hanzi.js?v=v11';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v11';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v11';
+} from './asset-manager.js?v=v13';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v13';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v13';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v13';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v13';
+import { MathPadEngine } from './engine-math-pad.js?v=v13';
+import { HanziSealEngine } from './engine-hanzi.js?v=v13';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v13';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v13';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v11';
-import { ParentDashboard } from './parent-dashboard.js?v=v11';
+} from './analytics-manager.js?v=v13';
+import { ParentDashboard } from './parent-dashboard.js?v=v13';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v11';
+} from './cloudbase-bridge.js?v=v13';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -199,6 +199,7 @@ class RocketGirlAcademyApp {
 
   async init() {
     this.bindGlobalControls();
+    this.bindRoleSelectControls();
     this.bindLongPressParentTriggers();
     this.bindParentPinGate();
     this.bindParentModalControls();
@@ -217,10 +218,56 @@ class RocketGirlAcademyApp {
       }
     }
 
-    this.renderMapView();
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('role') === 'student') {
+      this.renderMapView();
+    } else {
+      this.renderRoleSelectView();
+    }
 
     // 后台预加载英语题库，保证起飞热身池（若家长开启）随时就绪
     await this.fetchSourceJson('zone7');
+  }
+
+  // --------------------------------------------------------------------------
+  // 视图 0：首页身份选择启动屏（选学生直接做题，选家长输入密码进后台）
+  // --------------------------------------------------------------------------
+  renderRoleSelectView() {
+    stopVoice();
+    this.cancelActiveIntro();
+    this.clearIdleCheerTimer();
+    this.stopRoxyPatrolLoop();
+    this.hideRoxyBubble();
+    this.iseRecorder.stop();
+    this.dragTreeEngine.destroy();
+    this.mathPadEngine.destroy();
+    this.chineseEngine.destroy();
+    this.englishEngine.destroy();
+    this.mathPadEngine.toggleScratchpad(false);
+
+    document.getElementById('combat-view')?.classList.add('hidden');
+    document.getElementById('map-view')?.classList.add('hidden');
+    document.getElementById('role-select-view')?.classList.remove('hidden');
+
+    mountSmartImage(document.getElementById('role-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
+    mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.rg_idle, 'Rocket Girl', 'contain');
+    mountSmartImage(document.getElementById('role-parent-art'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
+  }
+
+  bindRoleSelectControls() {
+    document.getElementById('btn-enter-student')?.addEventListener('click', () => {
+      playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
+      this.renderMapView();
+    });
+
+    document.getElementById('btn-enter-parent')?.addEventListener('click', () => {
+      playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
+      this.openParentPinGate('standalone');
+    });
+
+    document.getElementById('btn-switch-role')?.addEventListener('click', () => {
+      this.renderRoleSelectView();
+    });
   }
 
   async fetchSourceJson(srcKey) {
@@ -280,6 +327,7 @@ class RocketGirlAcademyApp {
     releaseSceneImages(document.getElementById('villain-state-art'));
     releaseSceneImages(document.getElementById('victory-hero-art'));
 
+    document.getElementById('role-select-view')?.classList.add('hidden');
     document.getElementById('combat-view')?.classList.add('hidden');
     document.getElementById('map-view')?.classList.remove('hidden');
 
@@ -1284,8 +1332,9 @@ class RocketGirlAcademyApp {
     });
   }
 
-  openParentPinGate() {
+  openParentPinGate(targetMode = 'modal') {
     this.pinInput = '';
+    this.pinTargetMode = targetMode;
     const msg = document.getElementById('pin-gate-msg');
     if (msg) {
       msg.style.color = '#90caf9';
@@ -1304,38 +1353,61 @@ class RocketGirlAcademyApp {
     ).join('');
   }
 
+  processPinKey(k) {
+    const modal = document.getElementById('parent-pin-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const expected = String(this.settings.parentPin || '9805');
+    if (k === 'CLR') {
+      this.pinInput = '';
+    } else if (k === 'DEL') {
+      this.pinInput = (this.pinInput || '').slice(0, -1);
+    } else if (/^\d$/.test(k) && (this.pinInput || '').length < expected.length) {
+      this.pinInput = (this.pinInput || '') + k;
+    }
+    this.syncPinDots();
+    if ((this.pinInput || '').length === expected.length) {
+      if (this.pinInput === expected) {
+        modal.classList.add('hidden');
+        this.pinInput = '';
+        window.sessionStorage.setItem('rg_parent_unlocked_session_v1', '1');
+        if (this.pinTargetMode === 'standalone') {
+          window.location.href = 'parent.html';
+        } else {
+          this.openParentModal();
+        }
+      } else {
+        const msg = document.getElementById('pin-gate-msg');
+        if (msg) {
+          msg.style.color = '#ff8a80';
+          msg.textContent = '❌ 密码不对哦，请重新输入！';
+        }
+        playSfx(ASSET_PATHS.sfx.bounce, this.settings.sfxEnabled);
+        this.pinInput = '';
+        window.setTimeout(() => this.syncPinDots(), 260);
+      }
+    }
+  }
+
   bindParentPinGate() {
     const modal = document.getElementById('parent-pin-modal');
     if (!modal) return;
     modal.querySelectorAll('[data-pin-num]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const k = btn.getAttribute('data-pin-num');
-        const expected = String(this.settings.parentPin || '9805');
-        if (k === 'CLR') {
-          this.pinInput = '';
-        } else if (k === 'DEL') {
-          this.pinInput = (this.pinInput || '').slice(0, -1);
-        } else if ((this.pinInput || '').length < expected.length) {
-          this.pinInput = (this.pinInput || '') + k;
-        }
-        this.syncPinDots();
-        if ((this.pinInput || '').length === expected.length) {
-          if (this.pinInput === expected) {
-            modal.classList.add('hidden');
-            this.pinInput = '';
-            this.openParentModal();
-          } else {
-            const msg = document.getElementById('pin-gate-msg');
-            if (msg) {
-              msg.style.color = '#ff8a80';
-              msg.textContent = '❌ 密码不对哦，请重新输入！';
-            }
-            playSfx(ASSET_PATHS.sfx.bounce, this.settings.sfxEnabled);
-            this.pinInput = '';
-            window.setTimeout(() => this.syncPinDots(), 260);
-          }
-        }
+        this.processPinKey(btn.getAttribute('data-pin-num'));
       });
+    });
+
+    // 支持电脑端直接敲数字键盘输入家长密码
+    window.addEventListener('keydown', (e) => {
+      if (modal.classList.contains('hidden')) return;
+      if (/^\d$/.test(e.key)) {
+        this.processPinKey(e.key);
+      } else if (e.key === 'Backspace') {
+        this.processPinKey('DEL');
+      } else if (e.key === 'Escape') {
+        modal.classList.add('hidden');
+        this.pinInput = '';
+      }
     });
 
     document.getElementById('btn-pin-cancel')?.addEventListener('click', () => {

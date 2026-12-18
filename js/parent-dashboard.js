@@ -6,9 +6,9 @@ import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v11';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v11';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v11';
+} from './analytics-manager.js?v=v13';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v13';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v13';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 

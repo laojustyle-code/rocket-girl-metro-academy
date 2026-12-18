@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#071022" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v11" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v11" />
+  <link rel="stylesheet" href="css/theme.css?v=v13" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v13" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -26,9 +26,47 @@
   <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
   <!-- =====================================================================
+       视图 0：首页身份选择启动屏（学生免密码直入 / 家长输入密码 9805 进后台）
+       ===================================================================== -->
+  <section id="role-select-view" class="view-screen role-select-screen active">
+    <div id="role-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
+    <div class="role-bg-vignette" aria-hidden="true"></div>
+
+    <div class="role-select-shell">
+      <header class="role-hero-header">
+        <span class="zone-pill gold">🚀 二年级上册 · 数语英三科同步超英学院</span>
+        <h1>火箭女孩：大都会学院</h1>
+        <p>请选择你的身份进入：小朋友直接免密闯关，家长凭密码查看学情、标准答案与关卡开放</p>
+      </header>
+
+      <div class="role-cards-grid">
+        <button id="btn-enter-student" type="button" class="role-card role-card-student">
+          <div class="role-card-art" id="role-student-art"></div>
+          <div class="role-card-body">
+            <span class="zone-pill gold">免密码 · 直接开始</span>
+            <h2>🚀 我是学生（超英小战士）</h2>
+            <p>7 大数学单元同步语/英关卡 · 全屏专注做题 · 答对发射超长激光击败 7 位 3D 反派！</p>
+            <span class="role-cta-pill student-cta">立刻出发做题 ▶</span>
+          </div>
+        </button>
+
+        <button id="btn-enter-parent" type="button" class="role-card role-card-parent">
+          <div class="role-card-art role-parent-avatar" id="role-parent-art"></div>
+          <div class="role-card-body">
+            <span class="zone-pill">🔐 需输入家长密码</span>
+            <h2>🛡️ 我是家长 / 老师</h2>
+            <p>实时掌握做题情况、学习耗时、薄弱分析、全站 177 题标准答案与 7 关自由开放开关。</p>
+            <span class="role-cta-pill parent-cta">输入密码进入后台 🔐</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
        视图 1：全屏 3D 大都会互动指挥地图
        ===================================================================== -->
-  <section id="map-view" class="view-screen active">
+  <section id="map-view" class="view-screen hidden">
     <div id="map-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="scene-atmosphere-vignette map-vignette" aria-hidden="true"></div>
 
@@ -65,6 +103,9 @@
         </button>
         <button id="btn-sound-toggle" class="hud-btn" type="button">
           🔔 音效：开
+        </button>
+        <button id="btn-switch-role" class="hud-btn" type="button" title="返回首页选择学生或家长身份">
+          👤 切换身份
         </button>
       </div>
     </header>
@@ -523,6 +564,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=v11"></script>
+  <script type="module" src="js/app.js?v=v13"></script>
 </body>
 </html>

@@ -3,8 +3,8 @@
 // Shockwave Sparks & H.264 MP4 Cutscene Director Player
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v11';
-import { playSfx } from './asset-manager.js?v=v11';
+import { ASSET_PATHS } from './config.js?v=v13';
+import { playSfx } from './asset-manager.js?v=v13';
 
 const missingVideoCache = new Set();
 
@@ -91,12 +91,6 @@ export class LaserFxEngine {
     }
   }
 
-  /**
-   * Fires high-energy dual red Heat Vision laser beams precisely from Rocket Girl's
-   * left & right eyes onto the villain sprite on the right, bursting molten sparks & shockwaves.
-   */
-  fireDualEyeLaser(heroEl, villainEl, durationMs = 780) {
-    return new Promise((resolve) => {
   computeEyeAnchors(heroEl, villainEl) {
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 800;
