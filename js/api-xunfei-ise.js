@@ -1,10 +1,13 @@
 // ============================================================================
 // api-xunfei-ise.js — iFlytek Speech Evaluation (ISE) WebSocket Client
-// - Native Web Crypto API (crypto.subtle) RFC1123 + HMAC-SHA256 WSS Auth
+// - Priority 1: CloudBase Cloud Function (rg-xunfei-auth) ephemeral WSS sign (Zero client secret)
+// - Priority 2: Local Parent-configured Web Crypto HMAC-SHA256 WSS Auth
 // - Real-time Microphone 16kHz 16-bit Mono PCM Resampler (1280B / 40ms frames)
 // - Dual Mode: Chinese (cn_vip) & English (en_vip) XML Result Parser
-// - Seamless Mock High/Low Score Fallback when API keys are unconfigured
+// - Seamless Mock High/Low Score Fallback when neither cloud proxy nor local keys exist
 // ============================================================================
+
+import { fetchXunfeiCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v14';
 
 const ISE_HOST = 'ise-api.xfyun.cn';
 const ISE_PATH = '/v2/open-ise';
@@ -203,26 +206,51 @@ export class XunfeiIseRecorder {
     this.voicedFrames = 0;
 
     const { text, lang = 'cn', category = 'read_sentence', settings = {}, onStatus, onResult } = opts;
-    const hasKeys = Boolean(settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
-    const useMock =
+    const mode = settings.mockSpeechMode || 'auto_smart';
+    const hasLocalKeys = Boolean(settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
+    const hasCloudProxy = hasCloudXunfeiProxy(settings);
+    const forceMock =
       window.__CANVAS_PREVIEW__ ||
-      !hasKeys ||
-      settings.mockSpeechMode === 'auto_high' ||
-      settings.mockSpeechMode === 'auto_low';
+      mode === 'auto_high' ||
+      mode === 'auto_low';
 
-    if (useMock && (!hasKeys || settings.mockSpeechMode !== 'live_only')) {
-      this.runMockSession(settings.mockSpeechMode, onStatus, onResult);
+    if (forceMock || (!hasCloudProxy && !hasLocalKeys)) {
+      this.runMockSession(mode === 'auto_low' ? 'auto_low' : 'auto_high', onStatus, onResult);
       return;
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.runMockSession('auto_high', onStatus, onResult, '麦克风暂不可用 → 自动切换模拟声波评测');
+      this.runMockSession('auto_high', onStatus, onResult, '麦克风暂不可用（需 HTTPS 网址）→ 自动切换模拟声波评测');
       return;
     }
 
     try {
-      if (onStatus) onStatus('正在连接讯飞声波评测引擎...');
-      const wssUrl = await buildXunfeiAuthUrl(settings.xfApiKey, settings.xfApiSecret);
+      let activeAppId = '';
+      let wssUrl = '';
+
+      // 优先走 CloudBase 云函数预签名（密钥严格保存在服务器端环境变量）
+      if (hasCloudProxy) {
+        if (onStatus) onStatus('☁️ 正在向云端安全申请讯飞声波鉴权...');
+        const cloudAuth = await fetchXunfeiCloudAuth(settings);
+        if (cloudAuth.ok && cloudAuth.wssUrl && cloudAuth.appId) {
+          activeAppId = cloudAuth.appId;
+          wssUrl = cloudAuth.wssUrl;
+        }
+      }
+
+      // 备用：使用家长本地配置的讯飞密钥在浏览器端签名
+      if (!wssUrl && hasLocalKeys) {
+        if (onStatus) onStatus('正在连接讯飞声波评测引擎...');
+        activeAppId = settings.xfAppId;
+        wssUrl = await buildXunfeiAuthUrl(settings.xfApiKey, settings.xfApiSecret);
+      }
+
+      // 若云函数尚未配置环境变量且本地也没填密钥，则平滑降级到模拟体验
+      if (!wssUrl || !activeAppId) {
+        this.runMockSession('auto_high', onStatus, onResult, '云端讯飞尚未配置环境变量 → 自动切换模拟声波体验');
+        return;
+      }
+
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -240,7 +268,7 @@ export class XunfeiIseRecorder {
 
         // Frame 0: Parameter setup + aus=1
         const firstPayload = {
-          common: { app_id: settings.xfAppId },
+          common: { app_id: activeAppId },
           business: {
             sub: 'ise',
             ent,

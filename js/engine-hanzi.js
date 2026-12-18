@@ -5,8 +5,9 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v13';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v13';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v14';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v14';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v14';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {
@@ -46,7 +47,13 @@ export class HanziSealEngine {
     const q = this.quest;
     const maskedWord = q.word.replace(q.char, '【 ？ 】');
     const settings = this.getSettings();
-    const hasOcrKey = Boolean((settings.dsOcrApiKey || settings.dsApiKey || '').trim());
+    const hasCloudOcr = hasCloudOcrProxy(settings);
+    const hasLocalOcrKey = Boolean((settings.dsOcrApiKey || settings.dsApiKey || '').trim());
+    const ocrBtnLabel = hasCloudOcr
+      ? 'DeepSeek OCR 云端识别'
+      : hasLocalOcrKey
+      ? 'DeepSeek OCR 识别'
+      : '手写容错识别';
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
@@ -89,7 +96,7 @@ export class HanziSealEngine {
           ${
             this.mode === 'ocr'
               ? `<button type="button" id="btn-hz-ocr-submit" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
-                  ${this.ocrBusy ? '🔍 正在调用 DeepSeek OCR 识别...' : `🔍 写好啦 · ${hasOcrKey ? 'DeepSeek OCR 识别' : '手写容错识别'}`}
+                  ${this.ocrBusy ? '🔍 正在调用 DeepSeek OCR 识别...' : `🔍 写好啦 · ${ocrBtnLabel}`}
                 </button>`
               : ''
           }

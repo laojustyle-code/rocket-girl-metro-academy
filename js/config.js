@@ -312,6 +312,8 @@ export const DEFAULT_SETTINGS = {
   cloudbaseAiModel: 'hy4-flash',
   cloudbaseAiEndpoint: '',
   cloudbaseFamilyId: 'default_family',
+  xunfeiAuthEndpoint: '',
+  ocrProxyEndpoint: '',
   xfAppId: '',
   xfApiKey: '',
   xfApiSecret: '',
@@ -323,7 +325,7 @@ export const DEFAULT_SETTINGS = {
   dsOcrApiKey: '',
   dsOcrBaseUrl: '',
   dsOcrModel: '',
-  mockSpeechMode: 'auto_high',
+  mockSpeechMode: 'auto_smart',
   enableTakeoff: false,
   sfxEnabled: true,
   unlockedStages: ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']

@@ -148,6 +148,23 @@ def check_references() -> None:
                 raise SystemExit(1)
     print(f"  [PASS] 全部 {len(js_files)} 个 JS 模块语法与 import 路径校验通过（node={bool(node_bin)}）！")
 
+    # 校验 CloudBase 云函数语法（CommonJS）
+    cf_dir = ROOT / "cloudfunctions"
+    if cf_dir.exists() and node_bin:
+        cf_files = sorted(cf_dir.glob("*/index.js"))
+        for cf in cf_files:
+            res = subprocess.run(
+                [node_bin, "--check", str(cf)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            if res.returncode != 0:
+                print(f"  [FAIL] 云函数语法错误 {cf.relative_to(ROOT)}:\n{res.stderr}")
+                raise SystemExit(1)
+        if cf_files:
+            print(f"  [PASS] 全部 {len(cf_files)} 个 CloudBase 云函数语法校验通过！")
+
     # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
     ver_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]

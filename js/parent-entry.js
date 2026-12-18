@@ -10,15 +10,15 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v13';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v13';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v13';
-import { ParentDashboard } from './parent-dashboard.js?v=v13';
+} from './config.js?v=v14';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v14';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v14';
+import { ParentDashboard } from './parent-dashboard.js?v=v14';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v13';
+} from './cloudbase-bridge.js?v=v14';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -179,12 +179,14 @@ class StandaloneParentApp {
     setVal('sp-cb-envid', s.cloudbaseEnvId || '');
     setVal('sp-cb-model', s.cloudbaseAiModel || 'hy4-flash');
     setVal('sp-cb-endpoint', s.cloudbaseAiEndpoint || '');
+    setVal('sp-xf-proxy', s.xunfeiAuthEndpoint || '');
+    setVal('sp-ocr-proxy', s.ocrProxyEndpoint || '');
     setVal('sp-xf-appid', s.xfAppId || '');
     setVal('sp-xf-apikey', s.xfApiKey || '');
     setVal('sp-xf-apisecret', s.xfApiSecret || '');
     setVal('sp-xf-pass', String(s.passScore ?? 70));
     setVal('sp-xf-tol', String(s.speechTolerance ?? 8));
-    setVal('sp-mock-speech', s.mockSpeechMode || 'auto_high');
+    setVal('sp-mock-speech', s.mockSpeechMode || 'auto_smart');
     setVal('sp-ds-apikey', s.dsApiKey || '');
     setVal('sp-ds-baseurl', s.dsBaseUrl || 'https://api.deepseek.com');
     setVal('sp-ds-model', s.dsModel || 'deepseek-chat');
@@ -244,12 +246,14 @@ class StandaloneParentApp {
         cloudbaseEnvId: (document.getElementById('sp-cb-envid')?.value || '').trim(),
         cloudbaseAiModel: document.getElementById('sp-cb-model')?.value || 'hy4-flash',
         cloudbaseAiEndpoint: (document.getElementById('sp-cb-endpoint')?.value || '').trim(),
+        xunfeiAuthEndpoint: (document.getElementById('sp-xf-proxy')?.value || '').trim(),
+        ocrProxyEndpoint: (document.getElementById('sp-ocr-proxy')?.value || '').trim(),
         xfAppId: (document.getElementById('sp-xf-appid')?.value || '').trim(),
         xfApiKey: (document.getElementById('sp-xf-apikey')?.value || '').trim(),
         xfApiSecret: (document.getElementById('sp-xf-apisecret')?.value || '').trim(),
         passScore: parseInt(document.getElementById('sp-xf-pass')?.value || '70', 10),
         speechTolerance: parseInt(document.getElementById('sp-xf-tol')?.value || '8', 10),
-        mockSpeechMode: document.getElementById('sp-mock-speech')?.value || 'auto_high',
+        mockSpeechMode: document.getElementById('sp-mock-speech')?.value || 'auto_smart',
         dsApiKey: (document.getElementById('sp-ds-apikey')?.value || '').trim(),
         dsBaseUrl: (document.getElementById('sp-ds-baseurl')?.value || '').trim() || 'https://api.deepseek.com',
         dsModel: (document.getElementById('sp-ds-model')?.value || '').trim() || 'deepseek-chat',

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071022" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v13" />
+  <link rel="stylesheet" href="css/theme.css?v=v14" />
   <style>
     html, body {
       overflow-y: auto !important;
@@ -163,17 +163,21 @@
 
           <div class="settings-panel">
             <h3>🎙️ 讯飞语音评测（ISE 口语/古诗打分）</h3>
-            <p class="settings-note">已开启童声友好容错，接近过关线或连读 2 次后自动防卡关。</p>
+            <p class="settings-note">推荐通过 CloudBase 云函数 <code>rg-xunfei-auth</code> 免密签发（所有访客零配置直用）；下方本地密钥仅作本机备用。</p>
             <label class="field-row">
-              <span>AppID</span>
+              <span>云函数 HTTP 鉴权代理地址（可选，部署 CloudBase SDK 时留空自动调用 rg-xunfei-auth）</span>
+              <input id="sp-xf-proxy" type="text" placeholder="留空自动走 CloudBase 云函数，或填 https://.../xunfei-auth" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>AppID（可选 · 本机备用）</span>
               <input id="sp-xf-appid" type="text" placeholder="例如：5f8aXXXX" autocomplete="off" />
             </label>
             <label class="field-row">
-              <span>APIKey</span>
+              <span>APIKey（可选 · 本机备用）</span>
               <input id="sp-xf-apikey" type="password" placeholder="讯飞 ISE APIKey" autocomplete="off" />
             </label>
             <label class="field-row">
-              <span>APISecret</span>
+              <span>APISecret（可选 · 本机备用）</span>
               <input id="sp-xf-apisecret" type="password" placeholder="讯飞 ISE APISecret" autocomplete="off" />
             </label>
             <label class="field-row">
@@ -185,20 +189,25 @@
               <input id="sp-xf-tol" type="range" min="0" max="15" step="1" value="8" />
             </label>
             <label class="field-row">
-              <span>模拟语音评分模式（无讯飞密钥时）</span>
+              <span>语音评测模式</span>
               <select id="sp-mock-speech">
-                <option value="auto_high">模拟高分（86–96分 · 顺畅体验）</option>
-                <option value="auto_low">模拟低分（55–64分 · 重试测试）</option>
-                <option value="live_only">仅使用真实讯飞录音（无密钥自动回退）</option>
+                <option value="auto_smart">智能模式（有云端代理/密钥自动真机讯飞评测 · 推荐）</option>
+                <option value="live_only">强制真实讯飞录音（无代理/密钥自动回退）</option>
+                <option value="auto_high">仅模拟高分（86–96分 · 无麦演示）</option>
+                <option value="auto_low">仅模拟低分（55–64分 · 重试测试）</option>
               </select>
             </label>
           </div>
 
           <div class="settings-panel">
             <h3>📷 手写体 OCR 与可选自定义模型接口</h3>
-            <p class="settings-note">用于田字格自由手写体 OCR 识别（支持 Top-3 宽容匹配），或作为 CloudBase 之外的备用模型接口。</p>
+            <p class="settings-note">推荐通过 CloudBase 云函数 <code>rg-ocr-proxy</code> 在后端安全代理 DeepSeek OCR（所有访客零配置直用）；下方仅作本机备用。</p>
             <label class="field-row">
-              <span>APIKey（DeepSeek / 视觉 OCR 密钥）</span>
+              <span>OCR 云函数 HTTP 代理地址（可选，部署 CloudBase SDK 时留空自动调用 rg-ocr-proxy）</span>
+              <input id="sp-ocr-proxy" type="text" placeholder="留空自动走 CloudBase 云函数，或填 https://.../ocr-proxy" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>APIKey（可选 · 本机备用）</span>
               <input id="sp-ds-apikey" type="password" placeholder="sk-..." autocomplete="off" />
             </label>
             <label class="field-row">
@@ -232,6 +241,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v13"></script>
+  <script type="module" src="js/parent-entry.js?v=v14"></script>
 </body>
 </html>

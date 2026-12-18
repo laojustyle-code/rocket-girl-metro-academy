@@ -1,0 +1,7 @@
+{
+  "name": "rg-ocr-proxy",
+  "version": "1.0.0",
+  "description": "Server-side OCR proxy for DeepSeek Vision / OCR (Rocket Girl Metro Academy)",
+  "main": "index.js",
+  "private": true
+}

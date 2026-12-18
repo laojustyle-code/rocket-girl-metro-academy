@@ -1,0 +1,7 @@
+{
+  "name": "rg-xunfei-auth",
+  "version": "1.0.0",
+  "description": "Server-side ephemeral WSS signer for iFlytek ISE (Rocket Girl Metro Academy)",
+  "main": "index.js",
+  "private": true
+}

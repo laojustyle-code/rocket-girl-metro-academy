@@ -11,39 +11,39 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v13';
+} from './config.js?v=v14';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v13';
+} from './curriculum-stages.js?v=v14';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v13';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v13';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v13';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v13';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v13';
-import { MathPadEngine } from './engine-math-pad.js?v=v13';
-import { HanziSealEngine } from './engine-hanzi.js?v=v13';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v13';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v13';
+} from './asset-manager.js?v=v14';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v14';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v14';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v14';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v14';
+import { MathPadEngine } from './engine-math-pad.js?v=v14';
+import { HanziSealEngine } from './engine-hanzi.js?v=v14';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v14';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v14';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v13';
-import { ParentDashboard } from './parent-dashboard.js?v=v13';
+} from './analytics-manager.js?v=v14';
+import { ParentDashboard } from './parent-dashboard.js?v=v14';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v13';
+} from './cloudbase-bridge.js?v=v14';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -1449,7 +1449,7 @@ class RocketGirlAcademyApp {
     if (ocrModelEl) ocrModelEl.value = this.settings.dsOcrModel || '';
     const ocrBaseEl = document.getElementById('cfg-ds-ocr-baseurl');
     if (ocrBaseEl) ocrBaseEl.value = this.settings.dsOcrBaseUrl || '';
-    document.getElementById('cfg-mock-speech').value = this.settings.mockSpeechMode || 'auto_high';
+    document.getElementById('cfg-mock-speech').value = this.settings.mockSpeechMode || 'auto_smart';
     document.getElementById('cfg-takeoff-enabled').checked = Boolean(this.settings.enableTakeoff);
 
     document.getElementById('parent-modal')?.classList.remove('hidden');

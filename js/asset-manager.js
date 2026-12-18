@@ -4,7 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v13';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v14';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v14';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
@@ -37,18 +38,22 @@ export function isLikelyPalmTouch(e) {
  * 返回当前语音评测模式清晰状态徽章（让家长和孩子一目了然是真机录音还是模拟体验）
  */
 export function getSpeechModeBadgeHtml(settings) {
-  const hasKeys = Boolean(settings && settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
-  const mode = (settings && settings.mockSpeechMode) || 'auto_high';
+  const hasLocalKeys = Boolean(settings && settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
+  const hasCloudProxy = hasCloudXunfeiProxy(settings);
+  const mode = (settings && settings.mockSpeechMode) || 'auto_smart';
   const canMic = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const isLive = hasKeys && mode === 'live_only';
+  const wantsLive = mode === 'auto_smart' || mode === 'live_only';
 
-  if (isLive && canMic) {
+  if (wantsLive && hasCloudProxy && canMic) {
+    return '<span class="zone-pill" style="background:rgba(0,230,118,0.2);color:#b9f6ca;border-color:#00e676;">☁️ 真实讯飞云端评测（免配密钥）</span>';
+  }
+  if (wantsLive && hasLocalKeys && canMic) {
     return '<span class="zone-pill" style="background:rgba(0,230,118,0.2);color:#b9f6ca;border-color:#00e676;">🎙️ 真实讯飞麦克风评测</span>';
   }
-  if (isLive && !canMic) {
+  if (wantsLive && (hasCloudProxy || hasLocalKeys) && !canMic) {
     return '<span class="zone-pill gold">⚠️ 非 HTTPS 浏览器禁麦，已自动切模拟打分</span>';
   }
-  return '<span class="zone-pill">🧪 模拟语音体验（长按左上角 🚀 2秒可配真实讯飞）</span>';
+  return '<span class="zone-pill">🧪 模拟语音体验（部署 CloudBase 云函数或在家长端配讯飞后自动真机评测）</span>';
 }
 
 function getAudioCtx() {

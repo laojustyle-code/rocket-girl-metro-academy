@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI } from './cloudbase-bridge.js?v=v13';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v14';
 
 export async function fetchHeuristicHint({ quest, wrongAnswer, settings }) {
   const fallback =
@@ -143,7 +143,40 @@ export async function recognizeHandwritingWithDeepSeek({
     };
   };
 
-  if (!apiKey || window.__CANVAS_PREVIEW__) {
+  if (window.__CANVAS_PREVIEW__) {
+    return localTolerantFallback('本地手写识别：');
+  }
+
+  // 1. 优先走 CloudBase 云函数代理（rg-ocr-proxy，密钥严格存在云端环境变量）
+  const cloudOcr = await callCloudBaseOcrProxy({
+    imageDataUrl,
+    expectedChar,
+    expectedWord,
+    settings
+  });
+  if (cloudOcr && cloudOcr.invoked) {
+    const candidates = Array.isArray(cloudOcr.candidates) ? cloudOcr.candidates : [];
+    const recognized = cloudOcr.recognized || candidates[0] || '';
+    const pass =
+      Boolean(cloudOcr.pass) ||
+      recognized.includes(expectedChar) ||
+      candidates.some((c) => c.includes(expectedChar));
+    const reason =
+      cloudOcr.reason ||
+      (pass
+        ? `云端 DeepSeek OCR 认出“${expectedChar}”啦，写得真不错！`
+        : `云端识别更像“${recognized || '别的字'}”，对照字形再写一遍哦！`);
+    return {
+      ok: pass,
+      source: cloudOcr.source || 'cloudbase_ocr',
+      recognized,
+      candidates,
+      message: reason
+    };
+  }
+
+  // 2. 备用：家长本地配置的 DeepSeek OCR 密钥直连
+  if (!apiKey) {
     return localTolerantFallback('本地手写识别：');
   }
 
