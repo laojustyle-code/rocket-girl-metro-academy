@@ -5,9 +5,9 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v14';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v14';
-import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v14';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v18';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v18';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v18';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {

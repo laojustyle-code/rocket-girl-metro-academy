@@ -2,13 +2,14 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v18';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v14';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v14';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v14';
+} from './analytics-manager.js?v=v18';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v18';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v18';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -73,10 +74,187 @@ export class ParentDashboard {
   async open(defaultTab = 'overview') {
     this.activeTab = defaultTab;
     this.syncTabUI();
+    this.renderPlayGateBanner();
     await this.ensureCatalogLoaded();
     this.renderOverviewTab();
     this.renderDetailsTab();
     this.renderStageLocksTab();
+  }
+
+  /**
+   * 置顶渲染「🚦 作业验收与市长任务下达控制面板」
+   * 只有家长点击允许开启后，孩子才能进入游戏并触发「布鲁姆市长紧急来电下达任务」仪式！
+   */
+  renderPlayGateBanner() {
+    const host = document.getElementById('parent-play-gate-banner');
+    if (!host) return;
+    const s = this.getSettings();
+    const status = evaluatePlayAccess(s);
+    const curNote =
+      s.missionOrderNote || '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
+    const curDur = Number(s.missionDurationMin || 0);
+    let draftStageId = getActiveAssignedStageId(s);
+    const prog = this.getProgress ? this.getProgress() : {};
+    const completedMap = prog.completedQuests || {};
+    const clearedSet = new Set(prog.clearedZones || []);
+
+    const statusBadge = status.allowed
+      ? `<span class="pg-status-pill pg-open">🟢 已开启允许游戏${
+          status.unlimited ? '（手动关闭前一直开放）' : `（剩余约 ${status.remainingMin} 分钟）`
+        }</span>`
+      : status.expired
+      ? `<span class="pg-status-pill pg-locked">⏰ 本次游戏时长已到 · 已自动锁定发射井</span>`
+      : `<span class="pg-status-pill pg-locked">🔴 已锁定 · 孩子目前无法进入游戏（等待家长验收作业）</span>`;
+
+    const stageChipsHtml = CURRICULUM_STAGES.map((st, idx) => {
+      const doneCnt = (completedMap[st.id] || []).length;
+      const totalCnt = st.items.length;
+      const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
+      const isSelected = st.id === draftStageId;
+      const stateTag = isCleared
+        ? '🏆 已通关'
+        : doneCnt > 0
+        ? `⭐ 已玩 ${doneCnt}/${totalCnt}`
+        : '🆕 未玩过';
+      return `
+        <button
+          type="button"
+          class="pg-stage-chip ${isSelected ? 'selected' : ''} ${isCleared ? 'chip-cleared' : doneCnt > 0 ? 'chip-partial' : ''}"
+          data-pg-stage="${st.id}"
+          title="${escapeHtml(st.title)} · ${escapeHtml(st.subjectSummary)}"
+        >
+          <span class="pg-stage-num">第${idx + 1}关 · ${stateTag}</span>
+          <span class="pg-stage-name">${escapeHtml(st.shortTag.replace(/^第\d+关\s*·\s*/, ''))}</span>
+        </button>
+      `;
+    }).join('');
+
+    const curStageObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
+
+    host.innerHTML = `
+      <div class="pg-top-row">
+        <div class="pg-title-block">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:1.05rem;color:#fff;">🚦 作业验收总闸门 · 布鲁姆市长任务指令台</strong>
+            ${statusBadge}
+          </div>
+          <p class="pg-sub-desc">
+            每次只开放家长选定的 <strong>1 个关卡</strong>（不能多关同开），孩子无法随机乱选；地图上已玩过、已通关和未玩过的关卡会清晰区分显示！
+          </p>
+        </div>
+      </div>
+
+      <div class="pg-stage-picker-box">
+        <div class="pg-stage-picker-head">
+          <span>🎯 选择本次唯一出击关卡（单选）：当前已选 <strong id="pg-selected-name">${escapeHtml(curStageObj.shortTag)} · ${escapeHtml(curStageObj.title)}</strong></span>
+        </div>
+        <div id="pg-stage-chips" class="pg-stage-chips-grid">
+          ${stageChipsHtml}
+        </div>
+      </div>
+
+      <div class="pg-controls-grid">
+        <label class="pg-field">
+          <span>⏱️ 本次开放时长</span>
+          <select id="pg-duration-select">
+            <option value="0" ${curDur === 0 ? 'selected' : ''}>不限时长（家长手动关闭前一直允许）</option>
+            <option value="20" ${curDur === 20 ? 'selected' : ''}>限时 20 分钟（到点自动收队锁定）</option>
+            <option value="30" ${curDur === 30 ? 'selected' : ''}>限时 30 分钟（到点自动收队锁定）</option>
+            <option value="45" ${curDur === 45 ? 'selected' : ''}>限时 45 分钟（到点自动收队锁定）</option>
+          </select>
+        </label>
+
+        <label class="pg-field pg-field-note">
+          <span>📡 市长下达任务表扬语（将展示在市长来电屏幕上）</span>
+          <input id="pg-order-note" type="text" value="${escapeHtml(curNote)}" placeholder="例如：今天作业全对且写字工整，市长准许立即出击！" />
+        </label>
+      </div>
+
+      <div class="pg-quick-chips">
+        <span style="font-size:0.78rem;color:#90caf9;">快捷表扬语：</span>
+        <button type="button" class="pg-chip-btn" data-pg-preset="学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！">✅ 作业全完成，准许出击</button>
+        <button type="button" class="pg-chip-btn" data-pg-preset="今天写字工整、效率超高！布鲁姆市长特批你和光之巨人联合出动！">⭐ 写字认真，奖励出动</button>
+        <button type="button" class="pg-chip-btn" data-pg-preset="家庭任务和学校作业双双满分！大都会警报拉响，火箭女孩立即起飞！">🔥 速度超快，即刻起飞</button>
+      </div>
+
+      <div class="pg-action-row">
+        ${
+          status.allowed
+            ? `
+              <button type="button" id="btn-pg-grant" class="tool-btn primary-fire-btn pg-main-btn">
+                📡 切换为所选关卡并重新下达市长任务
+              </button>
+              <button type="button" id="btn-pg-lock" class="tool-btn danger-btn pg-lock-btn">
+                🔒 立即关闭游戏权限（锁定发射井）
+              </button>
+            `
+            : `
+              <button type="button" id="btn-pg-grant" class="tool-btn pg-grant-btn">
+                🚀 同意发射 · 开启【<span id="pg-grant-stage-label">${escapeHtml(curStageObj.shortTag)}</span>】并下达市长任务！
+              </button>
+            `
+        }
+      </div>
+    `;
+
+    const syncChipDom = () => {
+      host.querySelectorAll('[data-pg-stage]').forEach((el) => {
+        el.classList.toggle('selected', el.getAttribute('data-pg-stage') === draftStageId);
+      });
+      const stObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
+      const nameEl = document.getElementById('pg-selected-name');
+      if (nameEl) nameEl.textContent = `${stObj.shortTag} · ${stObj.title}`;
+      const btnLbl = document.getElementById('pg-grant-stage-label');
+      if (btnLbl) btnLbl.textContent = stObj.shortTag;
+    };
+
+    host.querySelectorAll('[data-pg-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        draftStageId = btn.getAttribute('data-pg-stage') || 'stage1';
+        syncChipDom();
+      });
+    });
+
+    host.querySelectorAll('[data-pg-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById('pg-order-note');
+        if (inp) inp.value = btn.getAttribute('data-pg-preset') || '';
+      });
+    });
+
+    document.getElementById('btn-pg-grant')?.addEventListener('click', () => {
+      const dur = parseInt(document.getElementById('pg-duration-select')?.value || '0', 10) || 0;
+      const note =
+        (document.getElementById('pg-order-note')?.value || '').trim() ||
+        '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
+      const token = `mission_${Date.now()}`;
+      this.saveSettingsAndApply({
+        playAllowed: true,
+        unlockedStages: [draftStageId],
+        missionTargetStageIds: [draftStageId],
+        missionAuthToken: token,
+        missionOrderNote: note,
+        missionDurationMin: dur,
+        missionGrantedAt: Date.now()
+      });
+      this.renderPlayGateBanner();
+      this.renderStageLocksTab();
+      const stObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId);
+      if (this.onToast) {
+        this.onToast(`📡 已同意发射并指定唯一关卡【${stObj ? stObj.shortTag : draftStageId}】！孩子端将立即弹出市长来电！`);
+      }
+    });
+
+    document.getElementById('btn-pg-lock')?.addEventListener('click', () => {
+      this.saveSettingsAndApply({
+        playAllowed: false,
+        missionGrantedAt: 0
+      });
+      this.renderPlayGateBanner();
+      if (this.onToast) {
+        this.onToast('🔒 已关闭游戏权限！孩子端发射井已锁定，待下次验收作业后再开启。');
+      }
+    });
   }
 
   async ensureCatalogLoaded() {
@@ -411,33 +589,40 @@ export class ParentDashboard {
   }
 
   // --------------------------------------------------------------------------
-  // 标签页 3：🔓 关卡开放控制（开放某一关 / 多关 / 全部开放）
+  // 标签页 3：🔓 关卡开放控制（严格单选模式：每次仅开放 1 关，杜绝孩子乱选）
   // --------------------------------------------------------------------------
   renderStageLocksTab() {
     const pane = document.getElementById('parent-pane-stages');
     if (!pane) return;
 
     const settings = this.getSettings();
-    const unlocked = new Set(
-      Array.isArray(settings.unlockedStages) && settings.unlockedStages.length > 0
-        ? settings.unlockedStages
-        : CURRICULUM_STAGES.map((s) => s.id)
-    );
+    const activeStageId = getActiveAssignedStageId(settings);
+    const prog = this.getProgress ? this.getProgress() : {};
+    const completedMap = prog.completedQuests || {};
+    const clearedSet = new Set(prog.clearedZones || []);
 
     const cardsHtml = CURRICULUM_STAGES.map((st) => {
-      const isOpen = unlocked.has(st.id);
+      const isOpen = st.id === activeStageId;
+      const doneCnt = (completedMap[st.id] || []).length;
+      const totalCnt = st.items.length;
+      const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
+      const stateStr = isCleared
+        ? `🏆 已通关 (${doneCnt}/${totalCnt})`
+        : doneCnt > 0
+        ? `⭐ 已玩过 (${doneCnt}/${totalCnt})`
+        : `🆕 未玩过 (0/${totalCnt})`;
       return `
         <div class="stage-lock-card ${isOpen ? 'is-open' : ''}">
           <div>
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="zone-pill ${isOpen ? 'gold' : ''}">${st.shortTag}</span>
               <strong style="color:#fff;font-size:0.95rem;">${st.title}</strong>
             </div>
-            <div style="font-size:0.76rem;color:#90caf9;margin-top:4px;">反派：${st.villainName} · 共 ${st.items.length} 题</div>
+            <div style="font-size:0.76rem;color:#90caf9;margin-top:4px;">反派：${st.villainName} · ${stateStr}</div>
           </div>
           <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.84rem;font-weight:800;color:${isOpen ? '#69f0ae' : '#90a4ae'};">
-            <input type="checkbox" class="stage-lock-checkbox" data-stage-lock="${st.id}" ${isOpen ? 'checked' : ''} style="width:22px;height:22px;"/>
-            ${isOpen ? '已开放' : '已锁定'}
+            <input type="radio" name="active-stage-radio" class="stage-lock-radio" data-stage-lock="${st.id}" ${isOpen ? 'checked' : ''} style="width:20px;height:20px;"/>
+            ${isOpen ? '🎯 当前唯一开放' : '设为今日关卡'}
           </label>
         </div>
       `;
@@ -445,47 +630,24 @@ export class ParentDashboard {
 
     pane.innerHTML = `
       <div class="settings-panel" style="margin-bottom:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <div>
-            <h3>🔓 自定义关卡开放节奏</h3>
-            <p class="settings-note">可以配合学校每周进度，只开放当前正在学的 1 个单元，或随时全部开放（实时生效于大都会地图）。</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btn-unlock-all" class="tool-btn primary-fire-btn" style="min-height:42px;">🌍 全部开放 (1–7关)</button>
-            <button type="button" id="btn-unlock-only-1" class="tool-btn" style="min-height:42px;">1️⃣ 仅开放第 1 关</button>
-          </div>
+        <div>
+          <h3>🔓 单关精准指派（每次仅开放 1 关）</h3>
+          <p class="settings-note">为保证学习专注度，地图上每次只开放 1 个家长指定的关卡，孩子不能随意切换其他未指派关卡；玩过与没玩过的关卡会在地图上以不同颜色区分展示。</p>
         </div>
       </div>
 
       <div class="stage-lock-grid">${cardsHtml}</div>
     `;
 
-    const applyUnlockedSet = (nextArr) => {
-      if (nextArr.length === 0) {
-        if (this.onToast) this.onToast('⚠️ 请至少保持 1 个关卡处于开放状态哦！');
+    pane.querySelectorAll('.stage-lock-radio').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        const sid = radio.getAttribute('data-stage-lock');
+        this.saveSettingsAndApply({ unlockedStages: [sid], missionTargetStageIds: [sid] });
         this.renderStageLocksTab();
-        return;
-      }
-      this.saveSettingsAndApply({ unlockedStages: nextArr });
-      this.renderStageLocksTab();
-      if (this.onToast) this.onToast(`✅ 关卡开放已更新（当前开放 ${nextArr.length} / ${CURRICULUM_STAGES.length} 关）`);
-    };
-
-    document.getElementById('btn-unlock-all')?.addEventListener('click', () => {
-      applyUnlockedSet(CURRICULUM_STAGES.map((s) => s.id));
-    });
-
-    document.getElementById('btn-unlock-only-1')?.addEventListener('click', () => {
-      applyUnlockedSet(['stage1']);
-    });
-
-    pane.querySelectorAll('.stage-lock-checkbox').forEach((cb) => {
-      cb.addEventListener('change', () => {
-        const sid = cb.getAttribute('data-stage-lock');
-        const nextSet = new Set(unlocked);
-        if (cb.checked) nextSet.add(sid);
-        else nextSet.delete(sid);
-        applyUnlockedSet(CURRICULUM_STAGES.map((s) => s.id).filter((id) => nextSet.has(id)));
+        this.renderPlayGateBanner();
+        const stObj = CURRICULUM_STAGES.find((s) => s.id === sid);
+        if (this.onToast) this.onToast(`✅ 已将今日唯一开放关卡切换为【${stObj ? stObj.shortTag : sid}】！`);
       });
     });
   }

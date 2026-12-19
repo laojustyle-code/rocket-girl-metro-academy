@@ -112,6 +112,15 @@ export async function syncStateToCloudBase({ settings, progress, analytics }) {
       updatedAt: new Date().toISOString(),
       unlockedStages: settings.unlockedStages || [],
       parentPin: settings.parentPin || '9805',
+      minigameTrigger: settings.minigameTrigger || 'every_5',
+      playAllowed: Boolean(settings.playAllowed),
+      missionAuthToken: String(settings.missionAuthToken || ''),
+      missionOrderNote: String(settings.missionOrderNote || ''),
+      missionDurationMin: Number(settings.missionDurationMin || 0),
+      missionGrantedAt: Number(settings.missionGrantedAt || 0),
+      missionTargetStageIds: Array.isArray(settings.missionTargetStageIds)
+        ? settings.missionTargetStageIds
+        : settings.unlockedStages || [],
       progress,
       analytics
     };

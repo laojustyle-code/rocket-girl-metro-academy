@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071022" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v14" />
+  <link rel="stylesheet" href="css/theme.css?v=v18" />
   <style>
     html, body {
       overflow-y: auto !important;
@@ -122,6 +122,9 @@
     </header>
 
     <section class="parent-main-shell">
+      <!-- 置顶：作业验收与布鲁姆市长游戏允许开关（一进后台立刻可操作） -->
+      <section id="parent-play-gate-banner" class="play-gate-admin-card"></section>
+
       <nav class="parent-tabs-bar" aria-label="家长后台功能标签">
         <button type="button" class="parent-tab-btn active" data-parent-tab="overview">📊 学情总览与掌握分析</button>
         <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题明细与标准答案</button>
@@ -226,6 +229,15 @@
               <span>手写 OCR 独立接口地址（可选）</span>
               <input id="sp-ds-ocr-baseurl" type="text" placeholder="留空复用上方 Base URL" autocomplete="off" />
             </label>
+            <label class="field-row">
+              <span>🎮 20秒手操激战与光之巨人召唤频率（防沉迷调节）</span>
+              <select id="sp-minigame-trigger">
+                <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
+                <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
+                <option value="boss_only">仅在每关打败大 Boss 时触发</option>
+                <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
+              </select>
+            </label>
             <label class="field-row checkbox-row">
               <input id="sp-takeoff-enabled" type="checkbox" />
               <span>进关前额外弹出 2 道英语起飞热身</span>
@@ -241,6 +253,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v14"></script>
+  <script type="module" src="js/parent-entry.js?v=v18"></script>
 </body>
 </html>

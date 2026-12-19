@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#071022" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v14" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v14" />
+  <link rel="stylesheet" href="css/theme.css?v=v18" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v18" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -53,10 +53,10 @@
         <button id="btn-enter-parent" type="button" class="role-card role-card-parent">
           <div class="role-card-art role-parent-avatar" id="role-parent-art"></div>
           <div class="role-card-body">
-            <span class="zone-pill">🔐 需输入家长密码</span>
-            <h2>🛡️ 我是家长 / 老师</h2>
-            <p>实时掌握做题情况、学习耗时、薄弱分析、全站 177 题标准答案与 7 关自由开放开关。</p>
-            <span class="role-cta-pill parent-cta">输入密码进入后台 🔐</span>
+            <span class="zone-pill">🔐 需输入家长端密码</span>
+            <h2>🛡️ 家长端</h2>
+            <p>验收作业一键允许发射、指定今日唯一关卡、查看学情耗时分析与全站 177 题标准答案。</p>
+            <span class="role-cta-pill parent-cta">输入密码进入家长端 🔐</span>
           </div>
         </button>
       </div>
@@ -98,6 +98,9 @@
             <strong id="hud-zones-cleared">0 / 7</strong>
           </div>
         </div>
+        <button id="btn-hero-base" class="hud-btn hero-base-cta" type="button" title="武器研发室、光之巨人/机甲霸王龙召唤、7大反派激光监狱">
+          ⚔️ 英雄基地
+        </button>
         <button id="btn-map-intro-voice" class="hud-btn" type="button">
           🔊 市长播报
         </button>
@@ -232,6 +235,9 @@
           <span id="quest-type-label" class="quest-type-chip">同步任务</span>
         </div>
         <div id="stage-subject-tabs" class="stage-subject-tabs"></div>
+        <span id="battle-charge-pill" class="battle-charge-pill" title="答对题目为 20 秒手操激战与光之巨人召唤充能">
+          ⚡ 激战充能 <strong id="battle-charge-text">0 / 5</strong>
+        </span>
         <button id="btn-toggle-brief" class="mini-brief-toggle" type="button" title="展开/收起市长英文任务简报">
           📡 简报
         </button>
@@ -411,6 +417,9 @@
         </div>
       </header>
 
+      <!-- 置顶：作业验收与布鲁姆市长游戏允许开关 -->
+      <section id="parent-play-gate-banner" class="play-gate-admin-card"></section>
+
       <nav class="parent-tabs-bar" aria-label="家长后台功能标签">
         <button type="button" class="parent-tab-btn active" data-parent-tab="overview">📊 学情总览与掌握分析</button>
         <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题明细与标准答案</button>
@@ -510,6 +519,15 @@
               <option value="auto_low">仅模拟低分（55–64分 · 重试测试）</option>
             </select>
           </label>
+          <label class="field-row">
+            <span>🎮 20秒手操激战与光之巨人召唤频率</span>
+            <select id="cfg-minigame-trigger">
+              <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
+              <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
+              <option value="boss_only">仅在每关打败大 Boss 时触发</option>
+              <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
+            </select>
+          </label>
           <label class="field-row checkbox-row">
             <input id="cfg-takeoff-enabled" type="checkbox" />
             <span>进关前额外弹出 2 道英语起飞热身（默认关闭，因每关内已同步含英语）</span>
@@ -565,6 +583,84 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=v14"></script>
+  <!-- 浮层 5：男孩专属「⚔️ 超英秘密基地」（客串助战英雄 / 激光武器库 / 7大反派激光监狱） -->
+  <div id="hero-base-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="超英秘密基地"></div>
+
+  <!-- 浮层 6：20 秒全屏亲手操作打反派 + 召唤光之巨人/机甲霸王龙激战小游戏 -->
+  <div id="battle-minigame-overlay" class="battle-minigame-overlay hidden" role="dialog" aria-modal="true" aria-label="超英手操激战小游戏"></div>
+
+  <!-- 浮层 7：作业待命锁屏（家长未开启允许前，孩子点击学生端拦截在此等待任务令） -->
+  <div id="student-lock-overlay" class="modal-backdrop student-lock-backdrop hidden" role="dialog" aria-modal="true" aria-label="发射井待命锁定">
+    <div class="student-lock-card">
+      <div class="lock-top-badge">
+        <span class="lock-pulse-dot"></span>
+        <span id="lock-status-tag">🔒 大都会火箭发射井 · 待命锁定中</span>
+      </div>
+      <div class="lock-hero-stage">
+        <div id="lock-mayor-avatar" class="lock-mayor-ring"></div>
+        <div id="lock-roxy-art" class="lock-roxy-box"></div>
+      </div>
+      <h2 id="lock-title" class="lock-title">先完成学校与家长任务，发射井即刻解锁！</h2>
+      <p class="lock-en-line">"Hold on, Rocket Girl! Finish your school homework and parent tasks first, then ask your parents to send the launch order!"</p>
+      <p id="lock-cn-desc" class="lock-cn-desc">
+        完成今天的学习任务后，请爸爸妈妈进入家长后台点击<strong>「🚀 允许游戏并下达市长任务」</strong>，布鲁姆市长就会立刻发来紧急行动指令哦！
+      </p>
+      <div class="lock-actions-row">
+        <button id="btn-lock-check" type="button" class="tool-btn primary-fire-btn lock-btn-big">
+          🔄 我做完作业啦 · 检查市长最新指令
+        </button>
+        <div class="lock-sub-actions">
+          <button id="btn-lock-parent-unlock" type="button" class="tool-btn">🔐 家长验收解锁</button>
+          <button id="btn-lock-back-home" type="button" class="tool-btn clear-btn">🏠 返回身份选择</button>
+        </div>
+      </div>
+      <div id="lock-poll-hint" class="lock-poll-hint">📡 正在自动监听大都会总部云端信号（家长手机点击开启后自动解锁）...</div>
+    </div>
+  </div>
+
+  <!-- 浮层 8：布鲁姆市长正式下达超英行动任务（家长开启游戏后触发的震撼大片来电） -->
+  <div id="mayor-dispatch-overlay" class="modal-backdrop mayor-dispatch-backdrop hidden" role="dialog" aria-modal="true" aria-label="布鲁姆市长下达行动任务">
+    <div class="dispatch-alarm-frame" aria-hidden="true"></div>
+    <div class="mayor-dispatch-card">
+      <div class="dispatch-topbar">
+        <span class="dispatch-auth-pill">🟢 MISSION AUTHORIZED · 行动已获批准</span>
+        <span id="dispatch-time-pill" class="zone-pill gold">⏱️ 家长特批行动</span>
+      </div>
+
+      <div class="dispatch-hero-row">
+        <div class="dispatch-mayor-wrap">
+          <div id="dispatch-mayor-avatar" class="dispatch-mayor-avatar"></div>
+          <div class="dispatch-wave-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="dispatch-mayor-name">MAYOR BLOOM · 布鲁姆市长</div>
+        </div>
+        <div class="dispatch-copy">
+          <div class="dispatch-code-line">📡 METRO CITY HQ · TOP SECRET LAUNCH ORDER</div>
+          <h2 class="dispatch-headline">火箭女孩，布鲁姆市长正式下达今日任务！</h2>
+          <p class="dispatch-en-quote">"Attention Rocket Girl! Fantastic job finishing all your homework! Mayor Bloom hereby authorizes your superhero mission. Metro City needs you — launch now!"</p>
+          <div class="dispatch-parent-note-box">
+            <span class="dispatch-note-tag">🏆 总部表彰与今日指令</span>
+            <p id="dispatch-parent-note">学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！</p>
+          </div>
+          <div id="dispatch-targets-box" class="dispatch-targets-box">
+            <span class="dispatch-note-tag">🎯 今日指定出击城区</span>
+            <div id="dispatch-targets-pills" class="dispatch-targets-pills"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dispatch-actions-row">
+        <button id="btn-accept-mayor-dispatch" type="button" class="tool-btn dispatch-launch-btn">
+          🚀 收到市长指令！火箭起飞进入大都会！
+        </button>
+        <button id="btn-dispatch-go-map" type="button" class="tool-btn clear-btn hidden" style="min-height:54px;">
+          🗺️ 先看大都会地图
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=v18"></script>
 </body>
 </html>

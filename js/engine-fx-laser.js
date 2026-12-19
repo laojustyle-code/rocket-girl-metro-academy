@@ -3,8 +3,8 @@
 // Shockwave Sparks & H.264 MP4 Cutscene Director Player
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v14';
-import { playSfx } from './asset-manager.js?v=v14';
+import { ASSET_PATHS } from './config.js?v=v18';
+import { playSfx } from './asset-manager.js?v=v18';
 
 const missingVideoCache = new Set();
 
@@ -124,9 +124,9 @@ export class LaserFxEngine {
   }
 
   /**
-   * 翻倍时长电影级双眼热射线激光动画（实时追踪 Roxy 飞行双眼坐标 + 4 波持续冲击波）
+   * 翻倍时长电影级双眼热射线激光动画（实时追踪 Roxy 飞行双眼坐标 + 4 波持续冲击波 + 支持武器换色/闪电/彩虹）
    */
-  fireDualEyeLaser(heroEl, villainEl, durationMs = 1600) {
+  fireDualEyeLaser(heroEl, villainEl, durationMs = 1600, weaponStyle = null) {
     return new Promise((resolve) => {
       const { leftEye, rightEye, target } = this.computeEyeAnchors(heroEl, villainEl);
 
@@ -138,7 +138,8 @@ export class LaserFxEngine {
         rightEye,
         target,
         startTs,
-        duration: durationMs
+        duration: durationMs,
+        weaponStyle
       };
 
       const fireImpactWave = (maxR, color, sparkCount) => {
@@ -147,10 +148,12 @@ export class LaserFxEngine {
         if (sparkCount > 0) this.burstSparks(cur.x, cur.y, sparkCount);
       };
 
+      const c1 = (weaponStyle && weaponStyle.outerColor) || '#ff2e55';
+      const c2 = (weaponStyle && weaponStyle.midColor) || '#ffd54f';
       // 4 波渐强冲击波环 + 持续灼热火花雨，完美撑满翻倍激光时长
-      fireImpactWave(145, '#ff2e55', 30);
-      window.setTimeout(() => fireImpactWave(185, '#ffd54f', 42), Math.round(durationMs * 0.16));
-      window.setTimeout(() => fireImpactWave(165, '#ff5252', 36), Math.round(durationMs * 0.45));
+      fireImpactWave(145, c1, 30);
+      window.setTimeout(() => fireImpactWave(185, c2, 42), Math.round(durationMs * 0.16));
+      window.setTimeout(() => fireImpactWave(165, c1, 36), Math.round(durationMs * 0.45));
       window.setTimeout(() => fireImpactWave(210, '#18ffff', 48), Math.round(durationMs * 0.74));
 
       window.setTimeout(() => {
@@ -178,49 +181,66 @@ export class LaserFxEngine {
     const alpha = t < 0.84 ? 1 : Math.max(0, 1 - (t - 0.84) / 0.16);
     const pulse = 1 + Math.sin(now * 0.045) * 0.22;
 
+    const ws = beam.weaponStyle || null;
+    const isRainbow = Boolean(ws && ws.rainbow);
+    const isLightning = Boolean(ws && ws.lightning);
+    const hue = (now * 0.32) % 360;
+    const outerCol = isRainbow ? `hsl(${hue}, 100%, 56%)` : (ws && ws.outerColor) || '#ff1744';
+    const midCol = isRainbow ? `hsl(${(hue + 55) % 360}, 100%, 66%)` : (ws && ws.midColor) || '#ff5252';
+    const coreCol = (ws && ws.coreColor) || '#fffde7';
+    const widthBoost = ws && ws.beamWidth ? ws.beamWidth / 9 : 1;
+
     const eyes = [beam.leftEye, beam.rightEye];
     eyes.forEach((eye, idx) => {
       const tx = eye.x + (beam.target.x - eye.x) * reach;
       const ty = eye.y + (beam.target.y + (idx === 0 ? -5 : 5) - eye.y) * reach;
 
+      const traceBeamPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(eye.x, eye.y);
+        if (isLightning) {
+          const segs = 6;
+          for (let s = 1; s < segs; s++) {
+            const f = s / segs;
+            const jx = eye.x + (tx - eye.x) * f;
+            const jy = eye.y + (ty - eye.y) * f + (Math.random() - 0.5) * 18;
+            ctx.lineTo(jx, jy);
+          }
+        }
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      };
+
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
       ctx.lineCap = 'round';
 
-      // Outer crimson plasma aura
-      ctx.shadowColor = '#ff1744';
+      // Outer plasma aura
+      ctx.shadowColor = outerCol;
       ctx.shadowBlur = 32;
-      ctx.strokeStyle = `rgba(255, 23, 68, ${0.58 * alpha})`;
-      ctx.lineWidth = 22 * pulse;
-      ctx.beginPath();
-      ctx.moveTo(eye.x, eye.y);
-      ctx.lineTo(tx, ty);
-      ctx.stroke();
+      ctx.strokeStyle = outerCol;
+      ctx.lineWidth = 22 * pulse * widthBoost;
+      traceBeamPath();
 
-      // Mid blazing scarlet beam
+      // Mid blazing beam
       ctx.shadowBlur = 18;
-      ctx.strokeStyle = `rgba(255, 82, 82, ${0.95 * alpha})`;
-      ctx.lineWidth = 10 * pulse;
-      ctx.beginPath();
-      ctx.moveTo(eye.x, eye.y);
-      ctx.lineTo(tx, ty);
-      ctx.stroke();
+      ctx.strokeStyle = midCol;
+      ctx.lineWidth = 10 * pulse * widthBoost;
+      traceBeamPath();
 
-      // White-gold superheated core
+      // Superheated core
       ctx.shadowColor = '#ffea00';
       ctx.shadowBlur = 12;
-      ctx.strokeStyle = `rgba(255, 253, 231, ${0.98 * alpha})`;
+      ctx.strokeStyle = coreCol;
       ctx.lineWidth = 3.8 * pulse;
-      ctx.beginPath();
-      ctx.moveTo(eye.x, eye.y);
-      ctx.lineTo(tx, ty);
-      ctx.stroke();
+      traceBeamPath();
 
       // Glowing flare at Rocket Girl's eye socket
       const eyeGrad = ctx.createRadialGradient(eye.x, eye.y, 1, eye.x, eye.y, 20 * pulse);
-      eyeGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-      eyeGrad.addColorStop(0.35, `rgba(255, 234, 0, ${0.9 * alpha})`);
-      eyeGrad.addColorStop(0.7, `rgba(255, 23, 68, ${0.65 * alpha})`);
+      eyeGrad.addColorStop(0, '#ffffff');
+      eyeGrad.addColorStop(0.35, midCol);
+      eyeGrad.addColorStop(0.7, outerCol);
       eyeGrad.addColorStop(1, 'rgba(255, 23, 68, 0)');
       ctx.fillStyle = eyeGrad;
       ctx.beginPath();

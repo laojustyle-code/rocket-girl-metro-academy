@@ -30,7 +30,9 @@ export const ASSET_PATHS = {
     villain_drodd: 'villain_drodd',
     villain_thunderhawk: 'villain_thunderhawk',
     villain_bubbles: 'villain_bubbles',
-    villain_ditto: 'villain_ditto'
+    villain_ditto: 'villain_ditto',
+    hero_ultra_light: 'hero_ultra_light',
+    hero_mecha_rex: 'hero_mecha_rex'
   },
   videos: {
     laserCut: 'fx_laser_cut.mp4',
@@ -50,7 +52,14 @@ export const ASSET_PATHS = {
     rgThink3: 'rg_think_3.mp3',
     rgThink4: 'rg_think_4.mp3',
     rgIdleCheer: 'rg_idle_cheer.mp3',
-    rgVictory: 'rg_victory.mp3'
+    rgVictory: 'rg_victory.mp3',
+    ultraSummon: 'ultra_summon.mp3',
+    mechaSummon: 'mecha_summon.mp3',
+    rgMinigameGo: 'rg_minigame_go.mp3',
+    rgCombo3: 'rg_combo_3.mp3',
+    rgCombo5: 'rg_combo_5.mp3',
+    mayorMissionApproved: 'mayor_mission_approved.mp3',
+    mayorMissionLocked: 'mayor_mission_locked.mp3'
   },
   sfx: {
     laser: 'sfx_laser.mp3',
@@ -59,7 +68,9 @@ export const ASSET_PATHS = {
     ding: 'sfx_ding.mp3',
     alarm: 'sfx_alarm.mp3',
     rain: 'sfx_rain.mp3',
-    wind: 'sfx_wind.mp3'
+    wind: 'sfx_wind.mp3',
+    shield: 'sfx_shield.mp3',
+    ultimate: 'sfx_ultimate.mp3'
   }
 };
 
@@ -328,14 +339,59 @@ export const DEFAULT_SETTINGS = {
   mockSpeechMode: 'auto_smart',
   enableTakeoff: false,
   sfxEnabled: true,
-  unlockedStages: ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']
+  minigameTrigger: 'every_5', // 'every_5' | 'every_3' | 'boss_only' | 'off'
+  playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
+  missionAuthToken: '',
+  missionOrderNote: '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！',
+  missionDurationMin: 0, // 0 = 手动关闭前一直允许；>0 = 限时分钟数
+  missionGrantedAt: 0,
+  missionTargetStageIds: ['stage1'], // 家长本次任务唯一指定的开放关卡（严格单关）
+  unlockedStages: ['stage1']
 };
+
+/**
+ * 严格返回当前唯一允许进入的 1 个关卡 ID（防止多关同时开启让孩子乱选）
+ */
+export function getActiveAssignedStageId(settings = {}) {
+  if (settings && Array.isArray(settings.missionTargetStageIds) && settings.missionTargetStageIds.length > 0) {
+    return settings.missionTargetStageIds[0];
+  }
+  if (settings && Array.isArray(settings.unlockedStages) && settings.unlockedStages.length > 0) {
+    return settings.unlockedStages[0];
+  }
+  return 'stage1';
+}
+
+/**
+ * 统一评估当前是否处于「家长已批准游戏」状态（支持手动开关 + 可选倒计时自动收队）
+ */
+export function evaluatePlayAccess(settings = {}) {
+  if (!settings || !settings.playAllowed) {
+    return { allowed: false, expired: false, remainingMin: 0, unlimited: false };
+  }
+  const durMin = Number(settings.missionDurationMin || 0);
+  const grantedAt = Number(settings.missionGrantedAt || 0);
+  if (durMin <= 0 || grantedAt <= 0) {
+    return { allowed: true, expired: false, remainingMin: 0, unlimited: true };
+  }
+  const elapsedMs = Date.now() - grantedAt;
+  const totalMs = durMin * 60 * 1000;
+  if (elapsedMs >= totalMs) {
+    return { allowed: false, expired: true, remainingMin: 0, unlimited: false };
+  }
+  const remainingMin = Math.max(1, Math.ceil((totalMs - elapsedMs) / 60000));
+  return { allowed: true, expired: false, remainingMin, unlimited: false };
+}
 
 export const DEFAULT_PROGRESS = {
   energy: 120,
   completedQuests: {},
   clearedZones: [],
-  takeoffUnlockedSession: {}
+  takeoffUnlockedSession: {},
+  unlockedWeapons: ['red_heat'],
+  equippedWeapon: 'red_heat',
+  unlockedAllies: ['ultra_nova'],
+  equippedAlly: 'ultra_nova'
 };
 
 export function loadSettings() {
