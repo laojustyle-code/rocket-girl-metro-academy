@@ -13,41 +13,41 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v18';
+} from './config.js?v=v19';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v18';
+} from './curriculum-stages.js?v=v19';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v18';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v18';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v18';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v18';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v18';
-import { MathPadEngine } from './engine-math-pad.js?v=v18';
-import { HanziSealEngine } from './engine-hanzi.js?v=v18';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v18';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v18';
+} from './asset-manager.js?v=v19';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v19';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v19';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v19';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v19';
+import { MathPadEngine } from './engine-math-pad.js?v=v19';
+import { HanziSealEngine } from './engine-hanzi.js?v=v19';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v19';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v19';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v18';
-import { ParentDashboard } from './parent-dashboard.js?v=v18';
+} from './analytics-manager.js?v=v19';
+import { ParentDashboard } from './parent-dashboard.js?v=v19';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v18';
-import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v18';
-import { HeroBaseModal } from './hero-base-ui.js?v=v18';
+} from './cloudbase-bridge.js?v=v19';
+import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v19';
+import { HeroBaseModal } from './hero-base-ui.js?v=v19';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -1867,7 +1867,7 @@ class RocketGirlAcademyApp {
     document.getElementById('cfg-takeoff-enabled').checked = Boolean(this.settings.enableTakeoff);
 
     document.getElementById('parent-modal')?.classList.remove('hidden');
-    this.parentDashboard.open('overview');
+    this.parentDashboard.open('launch');
   }
 
   bindParentModalControls() {

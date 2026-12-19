@@ -5,8 +5,8 @@
 // - 零死亡挫败设计：被擦中仅护盾闪烁，20 秒必胜结算，激励孩子迅速做对下一组题再次充能！
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v18';
-import { playSfx, playVoice } from './asset-manager.js?v=v18';
+import { ASSET_PATHS } from './config.js?v=v19';
+import { playSfx, playVoice } from './asset-manager.js?v=v19';
 
 export const WEAPON_CATALOG = [
   {

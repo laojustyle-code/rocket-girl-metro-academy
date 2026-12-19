@@ -10,15 +10,15 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v18';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v18';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v18';
-import { ParentDashboard } from './parent-dashboard.js?v=v18';
+} from './config.js?v=v19';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v19';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v19';
+import { ParentDashboard } from './parent-dashboard.js?v=v19';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v18';
+} from './cloudbase-bridge.js?v=v19';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -173,7 +173,9 @@ class StandaloneParentApp {
     const banner = document.getElementById('standalone-cb-banner');
     if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
     this.fillSettingsForm();
-    await this.dashboard.open('overview');
+    // 默认直接打开第 1 选项卡「🚀 允许发射」，一进来干干净净只看开关与选关
+    await this.dashboard.open('launch');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   fillSettingsForm() {
@@ -255,7 +257,14 @@ class StandaloneParentApp {
       this.syncPinDots();
     });
 
-    document.getElementById('btn-sp-save')?.addEventListener('click', () => {
+    document.getElementById('btn-scroll-up')?.addEventListener('click', () => {
+      window.scrollBy({ top: -Math.round(window.innerHeight * 0.65), behavior: 'smooth' });
+    });
+    document.getElementById('btn-scroll-down')?.addEventListener('click', () => {
+      window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: 'smooth' });
+    });
+
+    const handleSaveAllSettings = () => {
       const nextPin = (document.getElementById('sp-parent-pin')?.value || '').trim();
       if (nextPin && !/^\d{4,8}$/.test(nextPin)) {
         this.showToast('⚠️ 家长密码请设置为 4–8 位纯数字哦！');
@@ -287,8 +296,11 @@ class StandaloneParentApp {
       this.fillSettingsForm();
       const banner = document.getElementById('standalone-cb-banner');
       if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
-      this.showToast('✅ 全部设置已保存（含新密码与 CloudBase 配置）！');
-    });
+      this.showToast('✅ 设置已保存并同步到云端！');
+    };
+
+    document.getElementById('btn-sp-save')?.addEventListener('click', handleSaveAllSettings);
+    document.getElementById('btn-sp-save-basic')?.addEventListener('click', handleSaveAllSettings);
 
     document.getElementById('btn-sp-reset')?.addEventListener('click', () => {
       const msg = document.getElementById('sp-reset-msg');

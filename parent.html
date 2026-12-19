@@ -1,23 +1,37 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="parent-scroll-page">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071022" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v18" />
+  <link rel="stylesheet" href="css/theme.css?v=v19" />
   <style>
-    html, body {
+    /* 彻底解除移动端/PC端垂直滚动锁死，单滚动容器原生顺滑滑动 */
+    html.parent-scroll-page {
       overflow-y: auto !important;
+      overflow-x: hidden !important;
       height: auto !important;
-      min-height: 100vh;
+      min-height: 100%;
+      overscroll-behavior-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      touch-action: pan-y !important;
+      background: #071022;
+    }
+    html.parent-scroll-page body {
+      overflow: visible !important;
+      height: auto !important;
+      min-height: 100dvh;
+      overscroll-behavior-y: auto !important;
+      touch-action: pan-y !important;
       background: radial-gradient(circle at 20% 10%, #142c5c 0%, #071022 72%);
+      padding-bottom: env(safe-area-inset-bottom, 24px);
     }
     .parent-standalone-wrap {
-      max-width: 1180px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 18px 16px 42px 16px;
+      padding: 14px 14px 86px 14px;
     }
     .parent-login-screen {
       min-height: 100dvh;
@@ -31,43 +45,137 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      padding: 16px 20px;
-      border-radius: 18px;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 16px;
       background: linear-gradient(155deg, rgba(16, 36, 74, 0.94), rgba(9, 20, 44, 0.96));
-      border: 1.5px solid rgba(41, 182, 246, 0.48);
-      margin-bottom: 16px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+      border: 1.5px solid rgba(41, 182, 246, 0.45);
+      margin-bottom: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
     .parent-top-banner h1 {
-      font-size: 1.3rem;
+      font-size: 1.16rem;
       color: #ffffff;
+      margin-top: 2px;
     }
     .parent-top-banner p {
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       color: #9ec5f8;
       margin-top: 3px;
     }
-    .parent-main-shell {
-      background: linear-gradient(165deg, rgba(16, 34, 68, 0.92), rgba(9, 19, 42, 0.96));
-      border: 1.5px solid rgba(128, 216, 255, 0.34);
-      border-radius: 20px;
-      padding: 18px 20px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    .parent-top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+    .parent-top-actions .tool-btn {
+      min-height: 38px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+    .parent-main-shell {
+      background: linear-gradient(165deg, rgba(14, 30, 62, 0.94), rgba(8, 17, 38, 0.97));
+      border: 1.5px solid rgba(128, 216, 255, 0.34);
+      border-radius: 18px;
+      padding: 14px 16px 20px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    }
+    .parent-tabs-sticky {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 24, 52, 0.96);
+      backdrop-filter: blur(8px);
+      margin: -14px -16px 16px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(128, 216, 255, 0.25);
+      border-radius: 18px 18px 0 0;
+    }
+    .parent-tabs-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+      flex-wrap: nowrap;
+    }
+    .parent-tabs-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .parent-tab-btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 10px 15px !important;
+      font-size: 0.9rem !important;
+      border-radius: 12px !important;
+    }
+    .parent-tab-btn.tab-launch-highlight:not(.active) {
+      border-color: rgba(0, 230, 118, 0.55) !important;
+      color: #b9f6ca !important;
+    }
+
+    /* 手机/平板端右下角轻量上下滚动快捷悬浮按钮 */
+    .mobile-scroll-fab {
+      position: fixed;
+      right: 14px;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scroll-fab-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(128, 216, 255, 0.65);
+      background: rgba(11, 28, 66, 0.88);
+      color: #e1f5fe;
+      font-size: 1.12rem;
+      font-weight: 900;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+    }
+    .scroll-fab-btn:active {
+      transform: scale(0.92);
+      background: rgba(0, 176, 255, 0.5);
+    }
+
     @media (max-width: 760px) {
-      .parent-subj-grid {
-        grid-template-columns: 1fr !important;
+      .parent-standalone-wrap {
+        padding: 10px 10px 92px 10px;
       }
+      .parent-top-banner {
+        padding: 12px 14px;
+      }
+      .parent-top-banner h1 {
+        font-size: 1.05rem;
+      }
+      .parent-main-shell {
+        padding: 12px 12px 18px;
+      }
+      .parent-tabs-sticky {
+        margin: -12px -12px 14px;
+        padding: 10px 12px;
+      }
+      .parent-subj-grid,
       .parent-grid {
         grid-template-columns: 1fr !important;
       }
       .parent-table-wrap {
         max-height: 62vh;
-        overflow-x: auto;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
       }
       .parent-detail-table {
-        min-width: 720px;
+        min-width: 680px;
       }
     }
   </style>
@@ -78,10 +186,10 @@
   <!-- 视图 A：家长独立密码登录屏（默认密码 9805，学生端免密码） -->
   <section id="parent-login-screen" class="parent-login-screen">
     <div class="pin-gate-card" style="width:min(420px, 94vw);">
-      <span class="zone-pill gold">🔐 火箭女孩大都会学院 · 独立家长端</span>
-      <h1 style="font-size:1.35rem;color:#ffffff;">请输入家长管理密码</h1>
+      <span class="zone-pill gold">🔐 火箭女孩大都会学院 · 家长端</span>
+      <h1 style="font-size:1.35rem;color:#ffffff;">请输入家长端密码</h1>
       <p id="standalone-pin-msg" style="font-size:0.84rem;color:#90caf9;">
-        初始默认密码由家长保管，登录后可查看全部学情、177 题标准答案并管理关卡开放
+        登录后可一键批准发射与指定今日关卡、查看学情报告与 177 题标准答案
       </p>
       <div id="standalone-pin-dots" class="pin-dots-row"></div>
       <div class="pin-pad-grid">
@@ -99,90 +207,76 @@
         <button type="button" class="pin-key" data-sp-num="DEL" style="background:#5c1d31;">⌫</button>
       </div>
       <div style="display:flex;gap:10px;width:100%;margin-top:4px;">
-        <a href="index.html" class="tool-btn" style="flex:1;text-decoration:none;min-height:44px;">🏠 返回身份选择</a>
-        <a href="index.html?role=student" class="tool-btn primary-fire-btn" style="flex:1;text-decoration:none;min-height:44px;">🚀 学生直接做题</a>
+        <a href="index.html" class="tool-btn" style="flex:1;text-decoration:none;min-height:44px;">🏠 返回首页</a>
+        <a href="index.html?role=student" class="tool-btn primary-fire-btn" style="flex:1;text-decoration:none;min-height:44px;">🚀 学生端入口</a>
       </div>
     </div>
   </section>
 
-  <!-- 视图 B：家长管理主控台（登录后展示） -->
+  <!-- 视图 B：极简 5 选项卡家长端主控台（每页只干一件事） -->
   <main id="parent-dashboard-screen" class="parent-standalone-wrap hidden">
     <header class="parent-top-banner">
       <div>
-        <span class="zone-pill gold">📊 独立家长端 · 手机/电脑自适应</span>
-        <h1>火箭女孩大都会学院 · 学情分析与关卡管控中心</h1>
-        <p id="standalone-cb-banner">CloudBase AI+ 适配就绪 · 学情实时同步</p>
+        <span class="zone-pill gold">🛡️ 家长端控制台</span>
+        <h1>火箭女孩大都会学院</h1>
+        <p id="standalone-cb-banner">CloudBase 全栈云端同步已就绪</p>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="btn-standalone-refresh" class="tool-btn" type="button">🔄 刷新最新学情</button>
-        <a href="index.html?role=student" class="tool-btn" style="text-decoration:none;">🚀 切换学生端</a>
-        <a href="index.html" class="tool-btn" style="text-decoration:none;">🏠 返回首页</a>
-        <button id="btn-standalone-lock" class="tool-btn clear-btn" type="button">🔒 退出锁定</button>
+      <div class="parent-top-actions">
+        <button id="btn-standalone-refresh" class="tool-btn" type="button">🔄 刷新</button>
+        <a href="index.html?role=student" class="tool-btn" style="text-decoration:none;">🚀 去学生端</a>
+        <a href="index.html" class="tool-btn" style="text-decoration:none;">🏠 首页</a>
+        <button id="btn-standalone-lock" class="tool-btn clear-btn" type="button">🔒 锁定退出</button>
       </div>
     </header>
 
     <section class="parent-main-shell">
-      <!-- 置顶：作业验收与布鲁姆市长游戏允许开关（一进后台立刻可操作） -->
-      <section id="parent-play-gate-banner" class="play-gate-admin-card"></section>
+      <div class="parent-tabs-sticky">
+        <nav class="parent-tabs-bar" aria-label="家长端功能切换">
+          <button type="button" class="parent-tab-btn tab-launch-highlight active" data-parent-tab="launch">🚀 允许发射</button>
+          <button type="button" class="parent-tab-btn" data-parent-tab="overview">📊 学情概览</button>
+          <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题答案</button>
+          <button type="button" class="parent-tab-btn" data-parent-tab="basic">🎮 玩法与密码</button>
+          <button type="button" class="parent-tab-btn" data-parent-tab="advanced">☁️ 高级接口</button>
+        </nav>
+      </div>
 
-      <nav class="parent-tabs-bar" aria-label="家长后台功能标签">
-        <button type="button" class="parent-tab-btn active" data-parent-tab="overview">📊 学情总览与掌握分析</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题明细与标准答案</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="stages">🔓 关卡开放控制</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="settings">⚙️ 密码、CloudBase 与评测设置</button>
-      </nav>
+      <!-- 选项卡 1：允许发射与指定今日唯一关卡（默认首页，极简清晰） -->
+      <section id="parent-pane-launch"></section>
 
-      <section id="parent-pane-overview"></section>
+      <!-- 选项卡 2：学情概览与 AI 诊断 -->
+      <section id="parent-pane-overview" class="hidden"></section>
+
+      <!-- 选项卡 3：177 题逐题明细与标准答案 -->
       <section id="parent-pane-details" class="hidden"></section>
-      <section id="parent-pane-stages" class="hidden"></section>
 
-      <section id="parent-pane-settings" class="hidden">
+      <!-- 选项卡 4：常用玩法、语音宽容度与家长密码（极简日常配置） -->
+      <section id="parent-pane-basic" class="hidden">
         <div class="parent-grid">
           <div class="settings-panel">
-            <h3>🔐 家长登录密码与 CloudBase AI+</h3>
-            <p class="settings-note" id="sp-cb-status">部署到 WorkBuddy 后自动通过 CloudBase 资源点调用多模型（混元/DeepSeek/GLM），无需 API Key。</p>
+            <h3>🔐 家长密码与游戏节奏</h3>
+            <p class="settings-note">常用日常开关都在这里，改完点底部蓝色「保存设置」即刻同步到孩子平板。</p>
             <label class="field-row">
               <span>家长端登录密码（初始 9805，建议 4–8 位数字）</span>
               <input id="sp-parent-pin" type="password" placeholder="9805" autocomplete="off" />
             </label>
             <label class="field-row">
-              <span>CloudBase 环境 ID（部署到 WorkBuddy 时绑定）</span>
-              <input id="sp-cb-envid" type="text" placeholder="例如：cloud1-xxxx" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>CloudBase AI+ 首选模型（直扣资源点）</span>
-              <select id="sp-cb-model">
-                <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
-                <option value="hy4">腾讯混元 hy4（深度分析）</option>
-                <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
-                <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
+              <span>🎮 20秒手操激战与光之巨人召唤频率</span>
+              <select id="sp-minigame-trigger">
+                <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
+                <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
+                <option value="boss_only">仅在每关打败大 Boss 时触发</option>
+                <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
               </select>
             </label>
-            <label class="field-row">
-              <span>CloudBase 云函数 AI 代理路径（可选，如 /api/ai）</span>
-              <input id="sp-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
+            <label class="field-row checkbox-row">
+              <input id="sp-takeoff-enabled" type="checkbox" />
+              <span>进关前额外弹出 2 道英语起飞热身（默认关闭）</span>
             </label>
           </div>
 
           <div class="settings-panel">
-            <h3>🎙️ 讯飞语音评测（ISE 口语/古诗打分）</h3>
-            <p class="settings-note">推荐通过 CloudBase 云函数 <code>rg-xunfei-auth</code> 免密签发（所有访客零配置直用）；下方本地密钥仅作本机备用。</p>
-            <label class="field-row">
-              <span>云函数 HTTP 鉴权代理地址（可选，部署 CloudBase SDK 时留空自动调用 rg-xunfei-auth）</span>
-              <input id="sp-xf-proxy" type="text" placeholder="留空自动走 CloudBase 云函数，或填 https://.../xunfei-auth" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>AppID（可选 · 本机备用）</span>
-              <input id="sp-xf-appid" type="text" placeholder="例如：5f8aXXXX" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>APIKey（可选 · 本机备用）</span>
-              <input id="sp-xf-apikey" type="password" placeholder="讯飞 ISE APIKey" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>APISecret（可选 · 本机备用）</span>
-              <input id="sp-xf-apisecret" type="password" placeholder="讯飞 ISE APISecret" autocomplete="off" />
-            </label>
+            <h3>🎙️ 朗读与背诵宽容度调节</h3>
+            <p class="settings-note">已针对二年级童声优化，若觉得打分偏严可以适当调低过关线或调高容错分。</p>
             <label class="field-row">
               <span>朗读过关分数线（当前：<strong id="sp-pass-val">70</strong> / 100 分）</span>
               <input id="sp-xf-pass" type="range" min="50" max="95" step="1" value="70" />
@@ -194,65 +288,93 @@
             <label class="field-row">
               <span>语音评测模式</span>
               <select id="sp-mock-speech">
-                <option value="auto_smart">智能模式（有云端代理/密钥自动真机讯飞评测 · 推荐）</option>
+                <option value="auto_smart">智能模式（线上自动真机讯飞评测 · 推荐）</option>
                 <option value="live_only">强制真实讯飞录音（无代理/密钥自动回退）</option>
                 <option value="auto_high">仅模拟高分（86–96分 · 无麦演示）</option>
                 <option value="auto_low">仅模拟低分（55–64分 · 重试测试）</option>
               </select>
             </label>
+            <div style="margin-top:10px;">
+              <button id="btn-sp-save-basic" class="tool-btn primary-fire-btn" type="button" style="width:100%;min-height:48px;">
+                💾 保存玩法与密码设置
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 选项卡 5：高级接口与数据重置（低频技术配置收纳区） -->
+      <section id="parent-pane-advanced" class="hidden">
+        <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(0,230,118,0.45);background:rgba(0,230,118,0.08);">
+          <h3>✅ 线上云端全栈链路说明</h3>
+          <p class="settings-note" id="sp-cb-status" style="color:#b9f6ca;font-size:0.88rem;">
+            线上已通过 CloudBase 匿名登录自动打通讯飞语音评测与 DeepSeek 官方 OCR 云函数，家长端无需填写任何密钥即可直接使用。以下配置仅用于本机调试或覆盖默认模型。
+          </p>
+        </div>
+
+        <div class="parent-grid">
+          <div class="settings-panel">
+            <h3>☁️ CloudBase AI+（学情诊断模型）</h3>
+            <label class="field-row">
+              <span>CloudBase 环境 ID（线上自动注入，一般留空）</span>
+              <input id="sp-cb-envid" type="text" placeholder="线上自动识别，留空即可" autocomplete="off" />
+            </label>
+            <label class="field-row">
+              <span>CloudBase AI+ 首选模型（直扣资源点）</span>
+              <select id="sp-cb-model">
+                <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
+                <option value="hy4">腾讯混元 hy4（深度分析）</option>
+                <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
+                <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
+              </select>
+            </label>
+            <label class="field-row">
+              <span>AI 代理路径（可选，留空自动走 CloudBase SDK）</span>
+              <input id="sp-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
+            </label>
           </div>
 
           <div class="settings-panel">
-            <h3>📷 手写体 OCR 与可选自定义模型接口</h3>
-            <p class="settings-note">推荐通过 CloudBase 云函数 <code>rg-ocr-proxy</code> 在后端安全代理 DeepSeek OCR（所有访客零配置直用）；下方仅作本机备用。</p>
+            <h3>🔧 本地备用密钥（线上免填，仅离线调试用）</h3>
             <label class="field-row">
-              <span>OCR 云函数 HTTP 代理地址（可选，部署 CloudBase SDK 时留空自动调用 rg-ocr-proxy）</span>
-              <input id="sp-ocr-proxy" type="text" placeholder="留空自动走 CloudBase 云函数，或填 https://.../ocr-proxy" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>APIKey（可选 · 本机备用）</span>
-              <input id="sp-ds-apikey" type="password" placeholder="sk-..." autocomplete="off" />
+              <span>讯飞云函数 HTTP 代理（留空自动直调 rg-xunfei-auth）</span>
+              <input id="sp-xf-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
             </label>
             <label class="field-row">
-              <span>接口地址（Base URL）</span>
-              <input id="sp-ds-baseurl" type="text" value="https://api.deepseek.com" />
+              <span>讯飞 AppID / APIKey / APISecret（本机备用）</span>
+              <input id="sp-xf-appid" type="text" placeholder="AppID（线上留空）" autocomplete="off" />
+              <input id="sp-xf-apikey" type="password" placeholder="APIKey（线上留空）" autocomplete="off" style="margin-top:6px;" />
+              <input id="sp-xf-apisecret" type="password" placeholder="APISecret（线上留空）" autocomplete="off" style="margin-top:6px;" />
             </label>
             <label class="field-row">
-              <span>文本模型名（Model）</span>
-              <input id="sp-ds-model" type="text" value="deepseek-chat" />
+              <span>OCR 云函数 HTTP 代理（留空自动直调 rg-ocr-proxy）</span>
+              <input id="sp-ocr-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
             </label>
             <label class="field-row">
-              <span>手写 OCR 视觉模型名（如 DeepSeek-OCR / DeepSeek-VL2）</span>
-              <input id="sp-ds-ocr-model" type="text" placeholder="留空自动复用上方模型" autocomplete="off" />
+              <span>自定义 OpenAI 兼容备用密钥（可选）</span>
+              <input id="sp-ds-apikey" type="password" placeholder="sk-...（线上留空）" autocomplete="off" />
+              <input id="sp-ds-baseurl" type="text" value="https://api.deepseek.com" style="margin-top:6px;" />
+              <input id="sp-ds-model" type="text" value="deepseek-chat" style="margin-top:6px;" />
+              <input id="sp-ds-ocr-model" type="text" placeholder="OCR 模型名（线上留空）" autocomplete="off" style="margin-top:6px;" />
+              <input id="sp-ds-ocr-baseurl" type="text" placeholder="OCR Base URL（线上留空）" autocomplete="off" style="margin-top:6px;" />
             </label>
-            <label class="field-row">
-              <span>手写 OCR 独立接口地址（可选）</span>
-              <input id="sp-ds-ocr-baseurl" type="text" placeholder="留空复用上方 Base URL" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>🎮 20秒手操激战与光之巨人召唤频率（防沉迷调节）</span>
-              <select id="sp-minigame-trigger">
-                <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
-                <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
-                <option value="boss_only">仅在每关打败大 Boss 时触发</option>
-                <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
-              </select>
-            </label>
-            <label class="field-row checkbox-row">
-              <input id="sp-takeoff-enabled" type="checkbox" />
-              <span>进关前额外弹出 2 道英语起飞热身</span>
-            </label>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
-              <button id="btn-sp-save" class="tool-btn primary-fire-btn" type="button">💾 保存全部设置</button>
-              <button id="btn-sp-reset" class="tool-btn danger-btn" type="button">🗑️ 重置全部学习进度与学情</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+              <button id="btn-sp-save" class="tool-btn primary-fire-btn" type="button" style="flex:1;">💾 保存全部高级设置</button>
+              <button id="btn-sp-reset" class="tool-btn danger-btn" type="button">🗑️ 重置学习记录</button>
             </div>
             <span id="sp-reset-msg" class="reset-msg"></span>
           </div>
         </div>
       </section>
     </section>
+
+    <!-- 手机端右下角快捷上下翻页悬浮按钮 -->
+    <div class="mobile-scroll-fab" aria-label="快捷上下滚动">
+      <button id="btn-scroll-up" type="button" class="scroll-fab-btn" title="向上翻页">▲</button>
+      <button id="btn-scroll-down" type="button" class="scroll-fab-btn" title="向下翻页">▼</button>
+    </div>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v18"></script>
+  <script type="module" src="js/parent-entry.js?v=v19"></script>
 </body>
 </html>

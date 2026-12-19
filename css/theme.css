@@ -2927,3 +2927,160 @@ body {
   border-color: rgba(64, 196, 255, 0.55);
   color: #b3e5fc;
 }
+
+
+/* ============================================================================
+   v19 极简家长端「🚀 允许发射」分步清爽卡片 + 移动端无阻尼滚动修复
+   ============================================================================ */
+.parent-card {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+.launch-clean-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.launch-status-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.launch-status-hero.is-open {
+  background: linear-gradient(135deg, rgba(0, 200, 83, 0.22), rgba(0, 176, 255, 0.16));
+  border: 2px solid #00e676;
+}
+.launch-status-hero.is-locked {
+  background: linear-gradient(135deg, rgba(255, 23, 68, 0.2), rgba(255, 111, 0, 0.12));
+  border: 2px solid rgba(255, 82, 82, 0.72);
+}
+.lsh-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lsh-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.lsh-dot.open {
+  background: #00e676;
+  box-shadow: 0 0 14px #00e676;
+}
+.lsh-dot.locked {
+  background: #ff5252;
+  box-shadow: 0 0 14px #ff5252;
+}
+.lsh-title {
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+.lsh-sub {
+  font-size: 0.84rem;
+  color: #cfe8ff;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.lsh-quick-btn {
+  min-height: 42px;
+  padding: 8px 14px;
+}
+
+.launch-step-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(11, 24, 56, 0.78);
+  border: 1.5px solid rgba(128, 216, 255, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.launch-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.96rem;
+  color: #fff;
+}
+.launch-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #00b0ff, #2962ff);
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.launch-step-tip {
+  font-size: 0.82rem;
+  color: #90caf9;
+  font-weight: 600;
+}
+.launch-step-tip em {
+  font-style: normal;
+  color: #ffd54f;
+  font-weight: 900;
+}
+
+.pg-dur-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.pg-dur-pill {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(128, 216, 255, 0.3);
+  background: rgba(8, 19, 44, 0.8);
+  color: #b3e5fc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.pg-dur-pill strong {
+  font-size: 0.95rem;
+  color: #fff;
+}
+.pg-dur-pill span {
+  font-size: 0.72rem;
+  opacity: 0.82;
+}
+.pg-dur-pill.active {
+  background: linear-gradient(135deg, rgba(0, 176, 255, 0.34), rgba(0, 230, 118, 0.24));
+  border-color: #00e676;
+  box-shadow: 0 0 14px rgba(0, 230, 118, 0.25);
+}
+.pg-note-input {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(128, 216, 255, 0.38);
+  background: rgba(5, 13, 32, 0.9);
+  color: #fff;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .pg-dur-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pg-stage-chips-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
