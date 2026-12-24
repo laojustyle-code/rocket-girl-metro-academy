@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#071022" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v19" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v19" />
+  <link rel="stylesheet" href="css/theme.css?v=v21" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v21" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -34,19 +34,19 @@
 
     <div class="role-select-shell">
       <header class="role-hero-header">
-        <span class="zone-pill gold">🚀 二年级上册 · 数语英三科同步超英学院</span>
-        <h1>火箭女孩：大都会学院</h1>
-        <p>请选择你的身份进入：小朋友直接免密闯关，家长凭密码查看学情、标准答案与关卡开放</p>
+        <span class="zone-pill gold">💎 集齐大都会 7 颗超能宝石 · Super Haley × Rocket Girl</span>
+        <h1>火箭女孩：大都会宝石保卫战</h1>
+        <p>先看 2 分钟专属英文动画磨耳朵，再由 Super Haley 走迷宫攒齐 4 件神装，与 Roxy 并肩合体打败大反派！</p>
       </header>
 
       <div class="role-cards-grid">
         <button id="btn-enter-student" type="button" class="role-card role-card-student">
           <div class="role-card-art" id="role-student-art"></div>
           <div class="role-card-body">
-            <span class="zone-pill gold">免密码 · 直接开始</span>
-            <h2>🚀 我是学生（超英小战士）</h2>
-            <p>7 大数学单元同步语/英关卡 · 全屏专注做题 · 答对发射超长激光击败 7 位 3D 反派！</p>
-            <span class="role-cta-pill student-cta">立刻出发做题 ▶</span>
+            <span class="zone-pill gold">免密码 · 英雄出击</span>
+            <h2>🦸‍♂️ 我是 Super Haley（学生端）</h2>
+            <p>7 位反派 7 颗宝石无顺序自由探险 · 走迷宫攒神装 · 与 Roxy、光之巨人并肩手操打 Boss！</p>
+            <span class="role-cta-pill student-cta">立刻出发救 Roxy ▶</span>
           </div>
         </button>
 
@@ -78,8 +78,8 @@
           <span class="crest-icon">🚀</span>
         </button>
         <div class="brand-titles">
-          <h1>火箭女孩：大都会学院</h1>
-          <p>按数学 1–7 单元主线排关 · 每关同步融合同期语/英课程 <span class="hold-tip">（长按 🚀 2秒进家长设置）</span></p>
+          <h1>大都会宝石保卫战 · Super Haley</h1>
+          <p>7 位反派私藏 7 颗超能宝石（不分先后）· 夺回全部宝石守护大都会 <span class="hold-tip">（长按 🚀 2秒进家长端）</span></p>
         </div>
       </div>
 
@@ -91,11 +91,10 @@
             <strong id="hud-total-energy">0</strong>
           </div>
         </div>
-        <div class="stat-chip badge-chip">
-          <span class="stat-icon">🛡️</span>
+        <div class="stat-chip gems-rack-chip" title="集齐大都会 7 颗超能能量宝石（不分先后顺序）">
           <div>
-            <small>已通关阶段</small>
-            <strong id="hud-zones-cleared">0 / 7</strong>
+            <small>💎 能量宝石 (<span id="hud-zones-cleared">0 / 7</span>)</small>
+            <div id="hud-gems-rack" class="hud-gems-rack"></div>
           </div>
         </div>
         <button id="btn-hero-base" class="hud-btn hero-base-cta" type="button" title="武器研发室、光之巨人/机甲霸王龙召唤、7大反派激光监狱">
@@ -152,6 +151,7 @@
           <span class="hold-ring" id="hold-ring-combat"></span>
           <span class="crest-icon">🚀</span>
         </button>
+        <button id="btn-back-maze" class="hud-mini-btn" type="button" title="返回当前反派基地迷宫地图">🧭 迷宫</button>
         <button id="btn-back-map" class="hud-mini-btn" type="button" title="返回大都会地图">🗺️ 地图</button>
         <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="重播语音">🔊 重播</button>
 
@@ -525,6 +525,14 @@
               <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
             </select>
           </label>
+          <label class="field-row">
+            <span>🎬 2 分钟英文动画片磨耳朵跳过规则</span>
+            <select id="cfg-cinema-skip">
+              <option value="after_45s">首看满 45 秒后可跳过（默认推荐）</option>
+              <option value="must_watch">首次必须完整看完本集故事剧</option>
+              <option value="always">随时可直接跳过动画进迷宫</option>
+            </select>
+          </label>
           <label class="field-row checkbox-row">
             <input id="cfg-takeoff-enabled" type="checkbox" />
             <span>进关前额外弹出 2 道英语起飞热身（默认关闭，因每关内已同步含英语）</span>
@@ -576,7 +584,7 @@
         <button type="button" class="pin-key" data-pin-num="0">0</button>
         <button type="button" class="pin-key" data-pin-num="DEL" style="background:#5c1d31;">⌫</button>
       </div>
-      <button type="button" id="btn-pin-cancel" class="tool-btn clear-btn" style="width:100%;min-height:42px;">✕ 返回做题</button>
+      <button type="button" id="btn-pin-cancel" class="tool-btn clear-btn" style="width:100%;min-height:42px;">✕ 取消返回</button>
     </div>
   </div>
 
@@ -658,6 +666,12 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=v19"></script>
+  <!-- 浮层 9：2 分钟独立反派 3D 动态英文故事剧场（磨耳朵 + Roxy 遇险呼唤 Haley） -->
+  <div id="episode-cinema-overlay" class="episode-cinema-overlay hidden" role="dialog" aria-modal="true" aria-label="大都会英文故事剧场"></div>
+
+  <!-- 浮层 10：反派基地走迷宫与 4 件实战神装装配舞台 -->
+  <div id="dungeon-map-overlay" class="dungeon-map-overlay hidden" role="dialog" aria-modal="true" aria-label="反派基地迷宫与神装收集"></div>
+
+  <script type="module" src="js/app.js?v=v21"></script>
 </body>
 </html>

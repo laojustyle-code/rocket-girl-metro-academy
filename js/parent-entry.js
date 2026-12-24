@@ -10,15 +10,15 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v19';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v19';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v19';
-import { ParentDashboard } from './parent-dashboard.js?v=v19';
+} from './config.js?v=v21';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v21';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v21';
+import { ParentDashboard } from './parent-dashboard.js?v=v21';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v19';
+} from './cloudbase-bridge.js?v=v21';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -91,6 +91,7 @@ class StandaloneParentApp {
       if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
       if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
       if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
+      if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
       if (Object.keys(patch).length > 0) {
         this.settings = saveSettings({ ...this.settings, ...patch });
       }
@@ -202,6 +203,7 @@ class StandaloneParentApp {
     setVal('sp-ds-ocr-model', s.dsOcrModel || '');
     setVal('sp-ds-ocr-baseurl', s.dsOcrBaseUrl || '');
     setVal('sp-minigame-trigger', s.minigameTrigger || 'every_5');
+    setVal('sp-cinema-skip', s.cinemaSkipRule || 'after_45s');
 
     const pv = document.getElementById('sp-pass-val');
     if (pv) pv.textContent = String(s.passScore ?? 70);
@@ -290,6 +292,7 @@ class StandaloneParentApp {
         dsOcrModel: (document.getElementById('sp-ds-ocr-model')?.value || '').trim(),
         dsOcrBaseUrl: (document.getElementById('sp-ds-ocr-baseurl')?.value || '').trim(),
         minigameTrigger: document.getElementById('sp-minigame-trigger')?.value || 'every_5',
+        cinemaSkipRule: document.getElementById('sp-cinema-skip')?.value || 'after_45s',
         enableTakeoff: Boolean(document.getElementById('sp-takeoff-enabled')?.checked)
       });
       syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });

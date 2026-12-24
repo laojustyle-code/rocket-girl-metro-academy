@@ -5,8 +5,8 @@
 // - 零死亡挫败设计：被擦中仅护盾闪烁，20 秒必胜结算，激励孩子迅速做对下一组题再次充能！
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v19';
-import { playSfx, playVoice } from './asset-manager.js?v=v19';
+import { ASSET_PATHS } from './config.js?v=v21';
+import { playSfx, playVoice } from './asset-manager.js?v=v21';
 
 export const WEAPON_CATALOG = [
   {
@@ -144,9 +144,9 @@ export class BattleMinigameEngine {
   }
 
   /**
-   * 启动一场 20 秒全屏亲手操作打反派激战
+   * 启动一场 20–30 秒全屏亲手操作「Super Haley + Roxy 双人并肩打反派」激战（真实吃满迷宫 4 件神装 Buff！）
    */
-  start({ stageId = 'stage1', villainName = 'WEATHERMAN', villainSrc = 'assets/img/villain_weatherman.webp', bgSrc = 'assets/img/bg_zone_fog.webp', durationSec = 20, practiceMode = false }) {
+  start({ stageId = 'stage1', villainName = 'WEATHERMAN', villainSrc = 'assets/img/villain_weatherman.webp', bgSrc = 'assets/img/bg_zone_fog.webp', durationSec = 20, practiceMode = false, earnedGears = [] }) {
     if (!this.overlayEl) return;
     this.stop();
 
@@ -155,6 +155,13 @@ export class BattleMinigameEngine {
     const ally = getAllyById(progress.equippedAlly || 'ultra_nova');
     const projStyle = VILLAIN_PROJECTILE_STYLE[stageId] || VILLAIN_PROJECTILE_STYLE.stage1;
 
+    const gearIds = new Set((earnedGears || []).map((g) => (typeof g === 'string' ? g : g.id)));
+    const hasLaserGear = gearIds.has('gear_laser');
+    const hasShieldGear = gearIds.has('gear_shield');
+    const hasBeaconGear = gearIds.has('gear_beacon');
+    const hasReactorGear = gearIds.has('gear_reactor');
+    const finalDuration = !practiceMode && hasReactorGear ? Math.max(durationSec, 30) : durationSec;
+
     this.state = {
       stageId,
       villainName,
@@ -162,8 +169,13 @@ export class BattleMinigameEngine {
       weapon,
       ally,
       projStyle,
-      duration: durationSec,
-      timeLeft: durationSec,
+      earnedGears: earnedGears || [],
+      hasLaserGear,
+      hasShieldGear,
+      hasBeaconGear,
+      hasReactorGear,
+      duration: finalDuration,
+      timeLeft: finalDuration,
       // 坐标均以归一化比例 (0~1) 计算，自动完美适配任何平板/电脑分辨率
       heroY: 0.52,
       heroTargetY: 0.52,
@@ -177,8 +189,8 @@ export class BattleMinigameEngine {
       villainMaxHp: 1000,
       fireCooldown: 0,
       enemyFireTimer: 0.9,
-      rage: 35, // 开局自带 35% 怒气，几秒内就能攒满爽放大招！
-      ultimateTimer: 0, // >0 时处于 3.0s 超级合体必杀无敌演出
+      rage: hasBeaconGear ? 90 : 35, // 拿了召唤信标开局直接 90% 怒气，秒招光之巨人！
+      ultimateTimer: 0, // >0 时处于 3.1s 三英雄合体必杀无敌演出
       screenShake: 0,
       // 实体数组
       heroBeams: [],
@@ -196,14 +208,17 @@ export class BattleMinigameEngine {
       dragging: false
     };
 
-    // 预加载 4 张高清精灵图
+    // 预加载 5 张高清精灵图（新增 3D Super Haley 飞行姿态！）
+    this.haleyImg = this.preloadImage('assets/img/hero_haley_fly.webp');
     this.heroImg = this.preloadImage('assets/img/rg_idle.webp');
     this.villainImg = this.preloadImage(villainSrc);
     this.allyImg = this.preloadImage(ally.asset);
     this.bgImg = this.preloadImage(bgSrc);
 
-    this.renderShell();
+    // 必须先显示全屏容器再初始化 Canvas 尺寸，否则 hidden 状态下 getBoundingClientRect() 返回 0x0 导致整场黑屏条纹！
     this.overlayEl.classList.remove('hidden');
+    this.renderShell();
+    this.resizeCanvas();
 
     playSfx(ASSET_PATHS.sfx.alarm, true);
     playVoice(ASSET_PATHS.voices.rgMinigameGo, "Energy full! Take control! Let's blast the villain together!", 'en-US', true);
@@ -223,11 +238,13 @@ export class BattleMinigameEngine {
         <header class="bm-topbar">
           <div class="bm-chip bm-chip-hero">
             <span class="bm-badge-dot"></span>
-            <span>🚀 ROXY · <strong>${s.weapon.name}</strong></span>
+            <span>🦸‍♂️ HALEY &amp; ROXY · <strong>${s.weapon.name}</strong>${
+              s.earnedGears.length > 0 ? ` · 🎒${s.earnedGears.length}神装` : ''
+            }</span>
           </div>
 
           <div class="bm-timer-box">
-            <span class="bm-timer-label">${s.practiceMode ? '训练试射' : '手操激战'}</span>
+            <span class="bm-timer-label">${s.practiceMode ? '训练试射' : s.hasReactorGear ? '满装决战' : '双人激战'}</span>
             <strong id="bm-timer-val" class="bm-timer-val">${s.duration.toFixed(1)}s</strong>
           </div>
 
@@ -246,13 +263,13 @@ export class BattleMinigameEngine {
 
         <!-- 左侧隐形触控飞行指示 -->
         <div class="bm-move-hint" id="bm-move-hint">
-          <span>👆 按住画面左侧上下滑动，操控 Roxy 躲避弹幕！</span>
+          <span>👆 上下滑动操控 Super Haley &amp; Roxy 并肩飞行躲避弹幕！</span>
         </div>
 
         <!-- 终极合体大招震撼横幅 -->
         <div id="bm-ult-banner" class="bm-ult-banner hidden">
-          <div class="bm-ult-en">${s.ally.ultTitle}</div>
-          <div class="bm-ult-cn">✨ 召唤 ${s.ally.name} · ${s.ally.ultCn}！</div>
+          <div class="bm-ult-en">HALEY × ROXY × ${s.ally.enName}!!</div>
+          <div class="bm-ult-cn">✨ 三英雄终极合体 · ${s.ally.ultCn}！</div>
         </div>
 
         <!-- 底部怒气充能条 -->
@@ -377,53 +394,78 @@ export class BattleMinigameEngine {
 
   resizeCanvas() {
     if (!this.canvas) return;
-    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const rect = this.canvas.parentElement ? this.canvas.parentElement.getBoundingClientRect() : { width: 0, height: 0 };
+    const w = rect.width > 100 ? rect.width : window.innerWidth || 1280;
+    const h = rect.height > 100 ? rect.height : window.innerHeight || 800;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.max(640, Math.round(rect.width * dpr));
-    this.canvas.height = Math.max(400, Math.round(rect.height * dpr));
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.viewW = rect.width;
-    this.viewH = rect.height;
+    this.viewW = w;
+    this.viewH = h;
   }
 
   triggerLaserFire() {
     const s = this.state;
     if (!this.running || s.fireCooldown > 0) return;
-    s.fireCooldown = 0.13; // 每秒可连射 7 发，爽感爆棚！
+    s.fireCooldown = s.hasLaserGear ? 0.10 : 0.13;
     playSfx(ASSET_PATHS.sfx.laser, true);
 
     const w = s.weapon;
+    const dmgBoost = s.hasLaserGear ? 1.4 : 1.0;
+    const boostedWeapon = s.hasLaserGear
+      ? { ...w, beamWidth: w.beamWidth + 4, damage: Math.round(w.damage * dmgBoost) }
+      : w;
+
+    // 1. Super Haley 蓝色能量拳炮（上方主火力）
     s.heroBeams.push({
-      x: 0.23,
-      y: s.heroY - 0.045,
-      vx: 1.55,
-      damage: w.damage,
-      weapon: w,
+      x: 0.27,
+      y: s.heroY - 0.055,
+      vx: 1.62,
+      damage: boostedWeapon.damage,
+      weapon: {
+        ...boostedWeapon,
+        outerColor: s.hasLaserGear ? '#00e5ff' : '#2979ff',
+        midColor: '#80d8ff'
+      },
       life: 1.0
     });
-    // 发射口火花
-    this.spawnParticles(0.23 * this.viewW, (s.heroY - 0.045) * this.viewH, w.midColor, 5);
+    // 2. Roxy 双眼热射线（下方并肩齐射！）
+    s.heroBeams.push({
+      x: 0.21,
+      y: s.heroY + 0.055,
+      vx: 1.56,
+      damage: Math.round(boostedWeapon.damage * 0.65),
+      weapon: boostedWeapon,
+      life: 1.0
+    });
+    this.spawnParticles(0.27 * this.viewW, (s.heroY - 0.055) * this.viewH, '#00e5ff', 5);
   }
 
   triggerShield() {
     const s = this.state;
     if (!this.running || s.heroShieldCd > 0) return;
-    s.heroShieldTimer = 1.45;
-    s.heroShieldCd = 2.6;
+    s.heroShieldTimer = s.hasShieldGear ? 2.5 : 1.45;
+    s.heroShieldCd = s.hasShieldGear ? 1.4 : 2.6;
     playSfx(ASSET_PATHS.sfx.shield, true);
-    this.addPopup(0.20 * this.viewW, (s.heroY - 0.12) * this.viewH, 'SHIELD UP!', '#40c4ff');
+    this.addPopup(
+      0.22 * this.viewW,
+      (s.heroY - 0.14) * this.viewH,
+      s.hasShieldGear ? 'SUPER SHIELD MATRIX!' : 'SHIELD UP!',
+      '#40c4ff'
+    );
   }
 
   triggerUltimate() {
     const s = this.state;
     if (!this.running || s.rage < 100 || s.ultimateTimer > 0) return;
     s.rage = 0;
-    s.ultimateTimer = 3.1;
+    s.ultimateTimer = 3.2;
     s.ultimatesUsed += 1;
     s.screenShake = 1.0;
 
     playSfx(ASSET_PATHS.sfx.ultimate, true);
-    playVoice(s.ally.summonVoice, s.ally.ultTitle, 'en-US', true);
+    playVoice(ASSET_PATHS.voices.haleyUltTogether, 'Ready, Haley? Together with our giant hero — maximum power, fire!', 'en-US', true);
 
     // 清空场上所有敌方弹幕并转为金色爆炸火花
     for (const shot of s.enemyShots) {
@@ -431,15 +473,15 @@ export class BattleMinigameEngine {
     }
     s.enemyShots = [];
 
-    // 巨额必杀伤害
-    const ultDmg = 220;
+    // 巨额三英雄合体必杀伤害
+    const ultDmg = s.hasReactorGear ? 300 : 220;
     this.dealBossDamage(ultDmg, true);
-    this.addPopup(0.62 * this.viewW, 0.30 * this.viewH, s.ally.ultTitle, '#ffd740', 1.55);
+    this.addPopup(0.60 * this.viewW, 0.28 * this.viewH, `HALEY × ${s.ally.ultTitle}`, '#ffd740', 1.45);
 
     const banner = document.getElementById('bm-ult-banner');
     if (banner) {
       banner.classList.remove('hidden');
-      window.setTimeout(() => banner.classList.add('hidden'), 2600);
+      window.setTimeout(() => banner.classList.add('hidden'), 2700);
     }
   }
 
@@ -491,6 +533,9 @@ export class BattleMinigameEngine {
 
   loop(now) {
     if (!this.running) return;
+    if (!this.viewW || this.viewW < 200 || !this.viewH || this.viewH < 200) {
+      this.resizeCanvas();
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
     this.lastTs = now;
 
@@ -654,10 +699,11 @@ export class BattleMinigameEngine {
       rs.x += rs.vx * dt;
       rs.y += rs.vy * dt;
       if (rs.x >= 0.67 && rs.x <= 0.85 && Math.abs(rs.y - s.villainY) < 0.22) {
-        this.dealBossDamage(75, true);
+        const refDmg = s.hasShieldGear ? 150 : 75;
+        this.dealBossDamage(refDmg, true);
         playSfx(ASSET_PATHS.sfx.ding, true);
         this.spawnParticles(0.73 * this.viewW, rs.y * this.viewH, '#00e5ff', 22);
-        this.addPopup(0.68 * this.viewW, rs.y * this.viewH - 20, 'COUNTER SMASH!! -75', '#00e5ff', 1.35);
+        this.addPopup(0.68 * this.viewW, rs.y * this.viewH - 20, `COUNTER SMASH!! -${refDmg}`, '#00e5ff', 1.35);
       } else if (rs.x < 0.96) {
         nextReflected.push(rs);
       }
@@ -792,50 +838,66 @@ export class BattleMinigameEngine {
       ctx.restore();
     }
 
-    // 3. 主角 Roxy + 火箭喷射尾焰 + 护盾
+    // 3. 双主角编队：Super Haley 领衔冲锋 + Roxy 紧随护航 + 联合能量护盾！
     ctx.save();
-    // 喷射尾焰
-    const flameLen = 36 + Math.sin(tSec * 36) * 12;
-    const fGrad = ctx.createLinearGradient(heroX - 30, heroY + 25, heroX - 30 - flameLen, heroY + 42);
-    fGrad.addColorStop(0, '#fff59d');
-    fGrad.addColorStop(0.5, '#ff9100');
-    fGrad.addColorStop(1, 'rgba(255,23,68,0)');
-    ctx.fillStyle = fGrad;
-    ctx.beginPath();
-    ctx.moveTo(heroX - 18, heroY + 18);
-    ctx.lineTo(heroX - 26 - flameLen, heroY + 36);
-    ctx.lineTo(heroX - 8, heroY + 44);
-    ctx.closePath();
-    ctx.fill();
-
+    // 3A. Rocket Girl（左下方错落护航，不与 Super Haley 重叠）
+    const roxyX = heroX - W * 0.058;
+    const roxyY = heroY + H * 0.115 + Math.sin(tSec * 7 + 1) * 4;
     if (this.heroImg && this.heroImg.complete && this.heroImg.naturalWidth > 0) {
-      const hh = Math.min(H * 0.28, 185);
+      const hh = Math.min(H * 0.22, 148);
       const hw = hh * (this.heroImg.naturalWidth / this.heroImg.naturalHeight);
       ctx.save();
-      ctx.translate(heroX, heroY);
-      ctx.rotate(0.14); // 帅气前倾飞行姿态
-      if (s.heroHitFlash > 0) {
-        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(tSec * 40);
-      }
-      ctx.shadowColor = '#40c4ff';
-      ctx.shadowBlur = 18;
+      ctx.translate(roxyX, roxyY);
+      ctx.rotate(0.14);
+      if (s.heroHitFlash > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.sin(tSec * 40);
+      ctx.shadowColor = '#ff5252';
+      ctx.shadowBlur = 16;
       ctx.drawImage(this.heroImg, -hw / 2, -hh / 2, hw, hh);
       ctx.restore();
     }
 
-    // 蓝光六边形能量弹反护盾
+    // 3B. Super Haley（正前方领衔冲锋！）
+    const haleyX = heroX + W * 0.044;
+    const haleyY = heroY - H * 0.072 + Math.sin(tSec * 8) * 4;
+    const flameLen = 40 + Math.sin(tSec * 36) * 12;
+    const fGrad = ctx.createLinearGradient(haleyX - 36, haleyY + 8, haleyX - 36 - flameLen, haleyY + 26);
+    fGrad.addColorStop(0, '#e0f7fa');
+    fGrad.addColorStop(0.5, '#00e5ff');
+    fGrad.addColorStop(1, 'rgba(41,121,255,0)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath();
+    ctx.moveTo(haleyX - 24, haleyY + 2);
+    ctx.lineTo(haleyX - 34 - flameLen, haleyY + 22);
+    ctx.lineTo(haleyX - 12, haleyY + 28);
+    ctx.closePath();
+    ctx.fill();
+
+    if (this.haleyImg && this.haleyImg.complete && this.haleyImg.naturalWidth > 0) {
+      const sh = Math.min(H * 0.25, 168);
+      const sw = sh * (this.haleyImg.naturalWidth / this.haleyImg.naturalHeight);
+      ctx.save();
+      ctx.translate(haleyX, haleyY);
+      if (s.heroHitFlash > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.sin(tSec * 40);
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 22;
+      ctx.drawImage(this.haleyImg, -sw / 2, -sh / 2, sw, sh);
+      ctx.restore();
+    }
+
+    // 蓝光双人联合能量弹反护盾
     if (s.heroShieldTimer > 0) {
       ctx.save();
       ctx.strokeStyle = '#00e5ff';
       ctx.fillStyle = 'rgba(0, 229, 255, 0.18)';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = s.hasShieldGear ? 6 : 4;
       ctx.shadowColor = '#00e5ff';
-      ctx.shadowBlur = 20;
+      ctx.shadowBlur = 24;
+      const rad = Math.min(H * (s.hasShieldGear ? 0.22 : 0.18), 132);
       ctx.beginPath();
-      ctx.arc(heroX + 10, heroY, Math.min(H * 0.16, 102), -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.arc(heroX + 16, heroY, rad, -Math.PI * 0.58, Math.PI * 0.58);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(heroX, heroY, Math.min(H * 0.15, 92), 0, Math.PI * 2);
+      ctx.arc(heroX + 4, heroY, rad * 0.9, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1010,15 +1072,20 @@ export class BattleMinigameEngine {
       : Math.min(90, Math.max(25, Math.round(s.totalDamage / 18) + s.reflects * 10 + s.ultimatesUsed * 15));
 
     playSfx(ASSET_PATHS.sfx.ding, true);
-    playVoice(ASSET_PATHS.voices.rgVictory, 'Mission accomplished! Metro City is safe!', 'en-US', true);
+    playVoice(
+      ASSET_PATHS.voices.haleyGemVictory,
+      'We did it, Haley! We won back the Power Gem and saved Metro City together!',
+      'en-US',
+      true
+    );
 
     const modal = document.getElementById('bm-result-modal');
     if (modal) {
       modal.classList.remove('hidden');
       modal.innerHTML = `
         <div class="bm-result-card">
-          <span class="zone-pill gold">🏆 超英激战大捷 · MISSION COMPLETE!</span>
-          <h2 class="bm-result-title">${s.villainName} 被彻底击退！</h2>
+          <span class="zone-pill gold">🏆 SUPER HALEY × ROXY 并肩大捷！</span>
+          <h2 class="bm-result-title">${s.villainName} 被彻底击飞！</h2>
           <div class="bm-stat-grid">
             <div class="bm-stat-box"><span>💥 总伤害</span><strong>${s.totalDamage}</strong></div>
             <div class="bm-stat-box"><span>🎯 激光命中</span><strong>${s.hits} 次</strong></div>

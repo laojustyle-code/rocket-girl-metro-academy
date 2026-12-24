@@ -113,6 +113,7 @@ export async function syncStateToCloudBase({ settings, progress, analytics }) {
       unlockedStages: settings.unlockedStages || [],
       parentPin: settings.parentPin || '9805',
       minigameTrigger: settings.minigameTrigger || 'every_5',
+      cinemaSkipRule: settings.cinemaSkipRule || 'after_45s',
       playAllowed: Boolean(settings.playAllowed),
       missionAuthToken: String(settings.missionAuthToken || ''),
       missionOrderNote: String(settings.missionOrderNote || ''),

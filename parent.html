@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071022" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v19" />
+  <link rel="stylesheet" href="css/theme.css?v=v21" />
   <style>
     /* 彻底解除移动端/PC端垂直滚动锁死，单滚动容器原生顺滑滑动 */
     html.parent-scroll-page {
@@ -163,7 +163,21 @@
       }
       .parent-tabs-sticky {
         margin: -12px -12px 14px;
-        padding: 10px 12px;
+        padding: 10px 10px;
+      }
+      /* 手机端 5 个选项卡整齐排成 2 行网格，一眼全部看见，彻底告别半字截断 */
+      .parent-tabs-bar {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        overflow-x: visible !important;
+      }
+      .parent-tab-btn {
+        width: 100% !important;
+        padding: 8px 4px !important;
+        font-size: 0.78rem !important;
+        justify-content: center !important;
+        text-align: center !important;
       }
       .parent-subj-grid,
       .parent-grid {
@@ -266,6 +280,14 @@
                 <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
                 <option value="boss_only">仅在每关打败大 Boss 时触发</option>
                 <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
+              </select>
+            </label>
+            <label class="field-row">
+              <span>🎬 2 分钟英文动画片磨耳朵跳过规则</span>
+              <select id="sp-cinema-skip">
+                <option value="after_45s">首看满 45 秒后可跳过（默认推荐 · 保证磨耳朵）</option>
+                <option value="must_watch">首次必须完整看完本集故事剧</option>
+                <option value="always">随时可直接跳过动画进迷宫</option>
               </select>
             </label>
             <label class="field-row checkbox-row">
@@ -375,6 +397,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v19"></script>
+  <script type="module" src="js/parent-entry.js?v=v21"></script>
 </body>
 </html>

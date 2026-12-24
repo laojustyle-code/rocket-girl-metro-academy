@@ -2,14 +2,15 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v19';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v21';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v19';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v19';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v19';
+} from './analytics-manager.js?v=v21';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v21';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v21';
+import { getGemByStageId } from './episodes-story.js?v=v21';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -101,6 +102,7 @@ export class ParentDashboard {
     const completedMap = prog.completedQuests || {};
     const clearedSet = new Set(prog.clearedZones || []);
     const curStageObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
+    const curGem = getGemByStageId(curStageObj.id);
 
     const statusCardHtml = status.allowed
       ? `
@@ -108,8 +110,8 @@ export class ParentDashboard {
           <div class="lsh-left">
             <span class="lsh-dot open"></span>
             <div>
-              <div class="lsh-title">🟢 已允许发射 · 孩子正在执行任务</div>
-              <div class="lsh-sub">当前唯一开放：<strong>${escapeHtml(curStageObj.shortTag)} · ${escapeHtml(curStageObj.title)}</strong> · ${
+              <div class="lsh-title">🟢 已允许发射 · Super Haley 正在执行任务</div>
+              <div class="lsh-sub">今日宝石目标：<strong>${curGem.icon} ${escapeHtml(curGem.nameCn)} · ${escapeHtml(curStageObj.title)}</strong> · ${
                 status.unlimited ? '手动关闭前一直开放' : `剩余约 ${status.remainingMin} 分钟`
               }</div>
             </div>
@@ -127,29 +129,30 @@ export class ParentDashboard {
               <div class="lsh-title">${
                 status.expired ? '⏰ 本次游玩时间已到 · 已自动锁定' : '🔴 当前已锁定 · 孩子无法进入游戏'
               }</div>
-              <div class="lsh-sub">请确认孩子已完成学校与家长任务，选好下方关卡后点击绿色按钮批准发射！</div>
+              <div class="lsh-sub">请确认孩子已完成学校与家长任务，任意挑选下方 1 颗能量宝石后点击绿色按钮批准发射！</div>
             </div>
           </div>
         </div>
       `;
 
-    const stageChipsHtml = CURRICULUM_STAGES.map((st, idx) => {
+    const stageChipsHtml = CURRICULUM_STAGES.map((st) => {
+      const gem = getGemByStageId(st.id);
       const doneCnt = (completedMap[st.id] || []).length;
       const totalCnt = st.items.length;
       const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
       const isSelected = st.id === draftStageId;
       const stateTag = isCleared
-        ? '🏆 已通关'
+        ? '💎 已夺回'
         : doneCnt > 0
-        ? `⭐ 已玩 ${doneCnt}/${totalCnt}`
-        : '🆕 未玩过';
+        ? `⭐ 进行中 ${doneCnt}/${totalCnt}`
+        : '🆕 未探索';
       return `
         <button
           type="button"
           class="pg-stage-chip ${isSelected ? 'selected' : ''} ${isCleared ? 'chip-cleared' : doneCnt > 0 ? 'chip-partial' : ''}"
           data-pg-stage="${st.id}"
         >
-          <span class="pg-stage-num">第${idx + 1}关 · ${stateTag}</span>
+          <span class="pg-stage-num">${gem.icon} ${escapeHtml(gem.nameCn)} · ${stateTag}</span>
           <span class="pg-stage-name">${escapeHtml(st.title)}</span>
         </button>
       `;
@@ -166,13 +169,13 @@ export class ParentDashboard {
       <div class="launch-clean-stack">
         ${statusCardHtml}
 
-        <!-- 第 1 步：选今天玩哪一关（严格单选） -->
+        <!-- 第 1 步：任意挑选今天夺回哪 1 颗超能宝石（不分先后顺序） -->
         <div class="launch-step-card">
           <div class="launch-step-head">
             <span class="launch-step-num">1</span>
             <div>
-              <strong>选择今天只开放哪 1 关</strong>
-              <span class="launch-step-tip">（已选：<em id="pg-selected-name">${escapeHtml(curStageObj.shortTag)} · ${escapeHtml(curStageObj.title)}</em>）</span>
+              <strong>任意挑选今天夺回哪 1 颗能量宝石（不分先后）</strong>
+              <span class="launch-step-tip">（已选：<em id="pg-selected-name">${curGem.icon} ${escapeHtml(curGem.nameCn)} · ${escapeHtml(curStageObj.title)}</em>）</span>
             </div>
           </div>
           <div id="pg-stage-chips" class="pg-stage-chips-grid">
@@ -220,7 +223,7 @@ export class ParentDashboard {
 
           <div class="pg-action-row" style="margin-top:6px;">
             <button type="button" id="btn-pg-grant" class="tool-btn pg-grant-btn">
-              🚀 ${status.allowed ? '切换关卡并重新发射' : '同意发射'} · 开启【<span id="pg-grant-stage-label">${escapeHtml(curStageObj.shortTag)} ${escapeHtml(curStageObj.title)}</span>】
+              <span>🚀 ${status.allowed ? '切换宝石任务并重新发射' : '同意发射'} · 夺回【<strong id="pg-grant-stage-label">${curGem.icon} ${escapeHtml(curGem.nameCn)}</strong>】</span>
             </button>
             ${
               status.allowed
@@ -237,10 +240,11 @@ export class ParentDashboard {
         el.classList.toggle('selected', el.getAttribute('data-pg-stage') === draftStageId);
       });
       const stObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
+      const gObj = getGemByStageId(stObj.id);
       const nameEl = document.getElementById('pg-selected-name');
-      if (nameEl) nameEl.textContent = `${stObj.shortTag} · ${stObj.title}`;
+      if (nameEl) nameEl.textContent = `${gObj.icon} ${gObj.nameCn} · ${stObj.title}`;
       const btnLbl = document.getElementById('pg-grant-stage-label');
-      if (btnLbl) btnLbl.textContent = `${stObj.shortTag} ${stObj.title}`;
+      if (btnLbl) btnLbl.textContent = `${gObj.icon} ${gObj.nameCn}`;
     };
 
     host.querySelectorAll('[data-pg-stage]').forEach((btn) => {

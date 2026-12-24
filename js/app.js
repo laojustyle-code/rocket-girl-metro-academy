@@ -13,41 +13,44 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v19';
+} from './config.js?v=v21';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v19';
+} from './curriculum-stages.js?v=v21';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v19';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v19';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v19';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v19';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v19';
-import { MathPadEngine } from './engine-math-pad.js?v=v19';
-import { HanziSealEngine } from './engine-hanzi.js?v=v19';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v19';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v19';
+} from './asset-manager.js?v=v21';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v21';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v21';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v21';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v21';
+import { MathPadEngine } from './engine-math-pad.js?v=v21';
+import { HanziSealEngine } from './engine-hanzi.js?v=v21';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v21';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v21';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v19';
-import { ParentDashboard } from './parent-dashboard.js?v=v19';
+} from './analytics-manager.js?v=v21';
+import { ParentDashboard } from './parent-dashboard.js?v=v21';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v19';
-import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v19';
-import { HeroBaseModal } from './hero-base-ui.js?v=v19';
+} from './cloudbase-bridge.js?v=v21';
+import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v21';
+import { HeroBaseModal } from './hero-base-ui.js?v=v21';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v21';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v21';
+import { getGemByStageId } from './episodes-story.js?v=v21';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -82,6 +85,8 @@ class RocketGirlAcademyApp {
     this.analytics = loadAnalytics();
     this.sourceCache = {};
     this.currentStage = null;
+    this.fullStageQuestList = [];
+    this.activeDungeonRoom = null;
     this.questList = [];
     this.questIdx = 0;
     this.wrongStreak = 0;
@@ -108,6 +113,35 @@ class RocketGirlAcademyApp {
       overlayEl: document.getElementById('battle-minigame-overlay'),
       getProgress: () => this.progress,
       onComplete: null
+    });
+
+    this.episodeCinema = new EpisodeCinemaEngine({
+      overlayEl: document.getElementById('episode-cinema-overlay'),
+      getSettings: () => this.settings,
+      getProgress: () => this.progress,
+      onMarkWatched: (stageId) => {
+        if (!Array.isArray(this.progress.watchedEpisodes)) this.progress.watchedEpisodes = [];
+        if (!this.progress.watchedEpisodes.includes(stageId)) {
+          this.progress.watchedEpisodes.push(stageId);
+          saveProgress(this.progress);
+          syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+        }
+      }
+    });
+
+    this.dungeonMap = new DungeonMapView({
+      overlayEl: document.getElementById('dungeon-map-overlay'),
+      getSettings: () => this.settings,
+      getProgress: () => this.progress,
+      onEnterRoom: (room) => this.enterDungeonRoom(room),
+      onStartBossBattle: (earnedGears) => this.launchFullGearBossBattle(earnedGears),
+      onRewatchEpisode: async (stageId) => {
+        await this.episodeCinema.play(stageId, { forceFullWatch: true });
+        if (this.currentStage && this.fullStageQuestList.length > 0) {
+          this.dungeonMap.open(this.currentStage, this.fullStageQuestList);
+        }
+      },
+      onBackToMap: () => this.renderMapView()
     });
 
     this.heroBaseModal = new HeroBaseModal({
@@ -275,6 +309,7 @@ class RocketGirlAcademyApp {
     if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
     if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
     if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
+    if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
     if (Object.keys(patch).length > 0) {
       this.settings = saveSettings({ ...this.settings, ...patch });
     }
@@ -320,6 +355,8 @@ class RocketGirlAcademyApp {
 
   showStudentLockScreen(isExpired = false, speak = true) {
     this.stopPlayGateTimers();
+    this.episodeCinema?.stop();
+    this.dungeonMap?.close();
     this.battleMinigame?.stop();
     this.heroBaseModal?.close();
     document.getElementById('mayor-dispatch-overlay')?.classList.add('hidden');
@@ -406,17 +443,18 @@ class RocketGirlAcademyApp {
 
     const assignedStageId = getActiveAssignedStageId(this.settings);
     const targetStage = CURRICULUM_STAGES.find((st) => st.id === assignedStageId) || CURRICULUM_STAGES[0];
+    const targetGem = getGemByStageId(targetStage.id);
     this.pendingSingleTargetStageId = targetStage.id;
 
     const pillsEl = document.getElementById('dispatch-targets-pills');
     if (pillsEl) {
-      pillsEl.innerHTML = `<span class="dispatch-target-chip">🚀 ${targetStage.shortTag} · ${targetStage.title}（反派 ${targetStage.villainName}）</span>`;
+      pillsEl.innerHTML = `<span class="dispatch-target-chip">${targetGem.icon} 夺回【${targetGem.nameCn}】· ${targetStage.title}（反派 ${targetStage.villainName}）</span>`;
     }
 
     const mainBtn = document.getElementById('btn-accept-mayor-dispatch');
     const mapBtn = document.getElementById('btn-dispatch-go-map');
     if (mainBtn) {
-      mainBtn.textContent = `🚀 收到市长指令！直飞【${targetStage.shortTag} · ${targetStage.title}】出击！`;
+      mainBtn.textContent = `🦸‍♂️ 收到市长指令！Super Haley 直飞夺回【${targetGem.nameCn}】！`;
     }
     mapBtn?.classList.remove('hidden');
 
@@ -527,7 +565,7 @@ class RocketGirlAcademyApp {
     document.getElementById('role-select-view')?.classList.remove('hidden');
 
     mountSmartImage(document.getElementById('role-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
-    mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.rg_idle, 'Rocket Girl', 'contain');
+    mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.hero_haley_idle, 'Super Haley', 'contain');
     mountSmartImage(document.getElementById('role-parent-art'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
   }
 
@@ -595,6 +633,8 @@ class RocketGirlAcademyApp {
     this.chineseEngine.destroy();
     this.englishEngine.destroy();
     this.mathPadEngine.toggleScratchpad(false);
+    this.episodeCinema?.stop();
+    this.dungeonMap?.close();
     document.getElementById('victory-modal')?.classList.add('hidden');
     document.getElementById('mayor-call-overlay')?.classList.add('hidden');
     document.getElementById('alarm-vignette-overlay')?.classList.add('hidden');
@@ -619,7 +659,16 @@ class RocketGirlAcademyApp {
     const clearedEl = document.getElementById('hud-zones-cleared');
     if (clearedEl) {
       clearedEl.textContent = `${clearedStages.length} / ${CURRICULUM_STAGES.length}`;
-      clearedEl.title = `已全部通关 ${clearedStages.length} 关，已挑战过 ${playedStagesCount} 关`;
+      clearedEl.title = `已夺回 ${clearedStages.length} 颗超能宝石，已探索 ${playedStagesCount} 个反派基地`;
+    }
+    // 渲染顶部 7 颗超能能量宝石镶嵌底座（无先后顺序，夺回哪颗点亮哪颗！）
+    const gemsRack = document.getElementById('hud-gems-rack');
+    if (gemsRack) {
+      gemsRack.innerHTML = CURRICULUM_STAGES.map((st) => {
+        const gem = getGemByStageId(st.id);
+        const got = clearedStages.includes(st.id);
+        return `<span class="gem-slot-dot ${got ? 'lit' : ''}" style="--gem-glow:${gem.glow};background:${got ? gem.grad : 'rgba(255,255,255,0.1)'};" title="${gem.nameCn}（${st.villainName}）${got ? ' · ✅已夺回' : ' · 待夺回'}">${got ? gem.icon : '◇'}</span>`;
+      }).join('');
     }
     const sfxBtn = document.getElementById('btn-sound-toggle');
     if (sfxBtn) sfxBtn.textContent = this.settings.sfxEnabled ? '🔔 音效：开' : '🔕 音效：关';
@@ -627,15 +676,17 @@ class RocketGirlAcademyApp {
     const grid = document.getElementById('zone-cards-grid');
     if (!grid) return;
 
-    // 严格单关开放：每次只允许进入家长指派的唯一 1 关，玩过/通关/未玩过三态截然不同
+    // 严格单关开放：每次只允许进入家长指派的唯一 1 颗宝石任务（不按一二三四顺序，完全以 7 宝石集齐为主线！）
     const assignedStageId = getActiveAssignedStageId(this.settings);
     const assignedCfg = CURRICULUM_STAGES.find((s) => s.id === assignedStageId) || CURRICULUM_STAGES[0];
+    const assignedGem = getGemByStageId(assignedCfg.id);
     const mapTextEl = document.getElementById('mayor-map-text');
     if (mapTextEl && assignedCfg) {
-      mapTextEl.textContent = `Mission Alert! Today's assigned zone is ${assignedCfg.shortTag} (${assignedCfg.villainName}). Tap the glowing beacon to launch!`;
+      mapTextEl.textContent = `Super Haley! ${assignedCfg.villainName} stole the ${assignedGem.nameEn}! Tap the glowing beacon to watch the story and save Roxy!`;
     }
 
     grid.innerHTML = CURRICULUM_STAGES.map((st) => {
+      const gem = getGemByStageId(st.id);
       const doneArr = this.progress.completedQuests[st.id] || [];
       const total = st.items.length;
       const pct = Math.min(100, Math.round((doneArr.length / Math.max(1, total)) * 100));
@@ -645,24 +696,24 @@ class RocketGirlAcademyApp {
 
       let stateClass = 'unplayed-locked-zone';
       let topStatusText = '🔒 未探索';
-      let titlePrefix = '🔒 ';
-      let footAction = '🔒 等待市长指派';
+      let titlePrefix = `${gem.icon} `;
+      let footAction = '🔒 待市长指派';
 
       if (isAssigned) {
         stateClass = cleared ? 'active-assigned-zone cleared-zone' : 'active-assigned-zone';
-        topStatusText = cleared ? '🎯 今日复刷任务' : '🎯 今日唯一任务';
-        titlePrefix = cleared ? '🏆 ' : '⚡ ';
-        footAction = cleared ? '🔄 再次出发 ▶' : '🚀 立即出发 ▶';
+        topStatusText = cleared ? '🎯 今日复刷' : '🎯 今日任务';
+        titlePrefix = `${gem.icon} `;
+        footAction = cleared ? '🔄 再次出发 ▶' : '🦸‍♂️ 出发救Roxy ▶';
       } else if (cleared) {
         stateClass = 'played-cleared-zone';
-        topStatusText = '✅ 已守护通关';
-        titlePrefix = '🏆 ';
-        footAction = '🏆 已通关（非今日关）';
+        topStatusText = '💎 已夺回';
+        titlePrefix = `${gem.icon} `;
+        footAction = '🏆 已夺回（非今日）';
       } else if (hasPlayed) {
         stateClass = 'played-partial-zone';
-        topStatusText = `⭐ 已玩过 (${pct}%)`;
-        titlePrefix = '⭐ ';
-        footAction = '⏸️ 暂未指派';
+        topStatusText = `⭐ 已玩 ${pct}%`;
+        titlePrefix = `${gem.icon} `;
+        footAction = '⏸️ 待再次指派';
       }
 
       const subjPills = st.subjectTags
@@ -675,18 +726,18 @@ class RocketGirlAcademyApp {
           data-stage-open="${isAssigned ? '1' : '0'}"
           data-stage-state="${isAssigned ? 'assigned' : cleared ? 'cleared' : hasPlayed ? 'partial' : 'unplayed'}"
           style="left:${st.pinX}%;top:${st.pinY}%;"
-          title="${st.code} · ${st.title} — ${st.desc}">
+          title="${gem.nameCn} · ${st.title}（反派 ${st.villainName}）">
           <div class="beacon-head">
-            <span class="zone-pill ${isAssigned ? 'gold' : cleared ? 'cleared-pill' : ''}">${st.shortTag}</span>
+            <span class="zone-pill ${isAssigned ? 'gold' : cleared ? 'cleared-pill' : ''}">${gem.icon} ${gem.nameCn}</span>
             <span class="beacon-weeks-tag ${isAssigned ? 'tag-assigned' : cleared ? 'tag-cleared' : hasPlayed ? 'tag-partial' : 'tag-locked'}">${topStatusText}</span>
           </div>
-          <div class="beacon-title">${titlePrefix}${st.title}</div>
+          <div class="beacon-title">${titlePrefix}${st.title} · <small style="opacity:0.82;">${st.villainName}</small></div>
           <div class="beacon-subjects-row">${subjPills}</div>
           <div class="zone-progress-bar">
             <div class="zone-progress-fill ${cleared ? 'fill-cleared' : hasPlayed ? 'fill-partial' : ''}" style="width:${pct}%"></div>
           </div>
           <div class="beacon-foot">
-            <span>三科进度 ${doneArr.length}/${total}</span>
+            <span>神装进度 ${doneArr.length}/${total}</span>
             <span class="beacon-action-label">${footAction}</span>
           </div>
         </article>
@@ -699,8 +750,8 @@ class RocketGirlAcademyApp {
           const stState = card.getAttribute('data-stage-state');
           const msg =
             stState === 'cleared'
-              ? `🏆 这一关已经通关啦！今天布鲁姆市长指派的是【${assignedCfg.shortTag} · ${assignedCfg.title}】，快去点击发光的今日任务关吧！`
-              : `🔒 每次只能挑战家长指派的 1 个关卡哦！今天请点击发光的【${assignedCfg.shortTag} · ${assignedCfg.title}】出发！`;
+              ? `💎 这颗宝石已经成功夺回啦！今天布鲁姆市长指派的是【${assignedGem.icon} ${assignedGem.nameCn} · ${assignedCfg.title}】，快去点击发光城区吧！`
+              : `🔒 每次只能执行家长指派的 1 颗宝石任务哦！今天请点击发光的【${assignedGem.icon} ${assignedGem.nameCn}】出发！`;
           this.showToast(msg, 3400);
           return;
         }
@@ -735,23 +786,56 @@ class RocketGirlAcademyApp {
       return;
     }
 
-    // 若家长手动开启了额外“起飞前英语热身”，则先过 2 道热身题
-    if (this.settings.enableTakeoff) {
-      const enData = await this.fetchSourceJson('zone7');
-      const pool = (enData && enData.takeoffPool) || [];
-      if (pool.length > 0) {
-        this.englishEngine.openTakeoffModal({
-          takeoffPool: pool,
-          onUnlocked: async () => {
-            await this.runEpisodeIntroAndEnter(stageCfg, questList);
-          },
-          onCancel: () => {}
-        });
-        return;
-      }
+    this.currentStage = stageCfg;
+    this.fullStageQuestList = questList;
+    this.activeDungeonRoom = null;
+
+    // 第一/二幕：播放本关独立 2 分钟 3D 英文故事剧（反派偷走宝石 → Roxy 遇险呼唤 Haley → Super Haley 降临！）
+    await this.episodeCinema.play(stageCfg.id);
+
+    // 第三幕：打开反派基地「走迷宫 · 攒 4 件神装」地图，由 Super Haley 自由挑房间闯关！
+    this.dungeonMap.open(stageCfg, questList);
+  }
+
+  /**
+   * 从迷宫地图点进某个房间（仅加载该房间的 3–7 道题，全屏专注做完即回迷宫开宝箱拿神装！）
+   */
+  enterDungeonRoom(room) {
+    if (!this.currentStage || !room || !room.quests || room.quests.length === 0) return;
+    this.activeDungeonRoom = room;
+    this.activeRoomWasCleared = Boolean(room.cleared);
+    const gem = getGemByStageId(this.currentStage.id);
+    // 一次性准备舞台并只加载一次当前题，避免英语听力题触发双声道叠音
+    this.prepareCombatStage(this.currentStage, room.quests, { room, gem });
+  }
+
+  /**
+   * 集齐 4 件神装后开启「Super Haley × Roxy × 光之巨人 30 秒满装终极手操决战」→ 胜利夺回能量宝石！
+   */
+  async launchFullGearBossBattle(earnedGears = []) {
+    if (!this.currentStage) return;
+    const gem = getGemByStageId(this.currentStage.id);
+    const sId = this.currentStage.id;
+    const trigMode = this.settings.minigameTrigger || 'every_5';
+
+    if (trigMode !== 'off') {
+      await this.runBattleMinigamePromise(30, earnedGears, gem.sceneImg);
     }
 
-    await this.runEpisodeIntroAndEnter(stageCfg, questList);
+    if (!Array.isArray(this.progress.clearedZones)) this.progress.clearedZones = [];
+    if (!this.progress.clearedZones.includes(sId)) {
+      this.progress.clearedZones.push(sId);
+      saveProgress(this.progress);
+      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+    }
+
+    await this.fx.playCutscene(
+      ASSET_PATHS.videos.laserCut,
+      `💎 ${gem.nameEn.toUpperCase()} RECLAIMED! SUPER HALEY & ROXY WIN!!`,
+      this.settings.sfxEnabled
+    );
+
+    this.openVictoryStage();
   }
 
   // --------------------------------------------------------------------------
@@ -890,7 +974,7 @@ class RocketGirlAcademyApp {
   // --------------------------------------------------------------------------
   // 视图 2：全屏互动动画舞台（一关内无缝混合 数学 + 语文 + 英语 五大引擎）
   // --------------------------------------------------------------------------
-  prepareCombatStage(stageCfg, questList) {
+  prepareCombatStage(stageCfg, questList, { room = null, gem = null } = {}) {
     this.currentStage = stageCfg;
     this.questList = questList;
     this.questIdx = 0;
@@ -901,13 +985,18 @@ class RocketGirlAcademyApp {
     document.getElementById('combat-view')?.classList.remove('hidden');
     document.getElementById('floating-hud-panel')?.classList.remove('combat-ducked');
 
-    mountSmartImage(
-      document.getElementById('combat-bg-layer'),
-      ASSET_PATHS.images.bg_zone_fog,
-      stageCfg.title,
-      'cover',
-      stageCfg.bgClass
-    );
+    const bgLayer = document.getElementById('combat-bg-layer');
+    if (gem && gem.sceneImg && bgLayer) {
+      bgLayer.innerHTML = `<img src="${gem.sceneImg}" alt="${gem.nameCn}" class="smart-sprite-img" style="width:100%;height:100%;object-fit:cover;" />`;
+    } else {
+      mountSmartImage(
+        bgLayer,
+        ASSET_PATHS.images.bg_zone_fog,
+        stageCfg.title,
+        'cover',
+        stageCfg.bgClass
+      );
+    }
     mountSmartImage(
       document.getElementById('mayor-combat-avatar'),
       ASSET_PATHS.images.mayor_call,
@@ -924,15 +1013,21 @@ class RocketGirlAcademyApp {
     const villainActor = document.getElementById('villain-stage-actor');
     villainActor?.classList.remove('villain-defeated', 'villain-hit');
 
-    document.getElementById('combat-zone-tag').textContent = stageCfg.shortTag;
-    document.getElementById('combat-zone-title').textContent = `${stageCfg.shortTag} · ${stageCfg.title}`;
+    const shortRoomTag = room
+      ? `${room.icon} ${room.title.replace(/^数学|^语文|^英语|^反派/, '')}`
+      : stageCfg.shortTag;
+    document.getElementById('combat-zone-tag').textContent = shortRoomTag;
+    document.getElementById('combat-zone-title').textContent =
+      room && gem
+        ? `${gem.icon} ${gem.nameCn} · ${room.title}（宝箱：${room.gear.icon}${room.gear.name}）`
+        : `${stageCfg.shortTag} · ${stageCfg.title}`;
     document.getElementById('combat-villain-name').textContent = `👾 ${stageCfg.villainName.toUpperCase()}`;
     document.getElementById('villain-stage-title').textContent = stageCfg.villainName.toUpperCase();
     document.getElementById('mayor-brief-text').textContent = stageCfg.briefText;
 
     this.setHeroState('rg_idle', 'READY');
 
-    // 自动跳到本关第一道未完成题
+    // 自动跳到当前房间/本关第一道未完成题（若已全部做完则从第 1 题开始复刷）
     const solved = new Set(this.progress.completedQuests[stageCfg.id] || []);
     const firstUnsolved = this.questList.findIndex((q) => !solved.has(q.id));
     this.questIdx = firstUnsolved >= 0 ? firstUnsolved : 0;
@@ -1034,9 +1129,13 @@ class RocketGirlAcademyApp {
 
   updateCombatMeters() {
     if (!this.currentStage) return;
-    const total = Math.max(1, this.questList.length);
+    // 严格按整关总题数计算 Boss 血条与英雄总充能，防止进入单个迷宫房间时因题数少导致 Boss 血条误判 0 HP
+    const fullTotal = Math.max(
+      1,
+      (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length
+    );
     const doneCount = (this.progress.completedQuests[this.currentStage.id] || []).length;
-    const ratio = Math.min(1, doneCount / total);
+    const ratio = Math.min(1, doneCount / fullTotal);
     const energyPct = Math.max(15, Math.round(ratio * 100));
     const villainHp = Math.max(0, Math.round((1 - ratio) * 100));
 
@@ -1387,7 +1486,9 @@ class RocketGirlAcademyApp {
       newlyAdded = true;
     }
 
-    if (list.length >= this.questList.length && !this.progress.clearedZones.includes(sId)) {
+    const fullTotal =
+      (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length;
+    if (list.length >= fullTotal && !this.progress.clearedZones.includes(sId)) {
       this.progress.clearedZones.push(sId);
     }
     saveProgress(this.progress);
@@ -1483,44 +1584,63 @@ class RocketGirlAcademyApp {
         await this.sleep(820);
       }
 
-      // 4. 若反派血条清空 → 如有开启小游戏先打 20 秒 Boss 终极手操决战 → 必杀技视频 + 胜利结算
+      // 4. 检测当前迷宫房间是否已全部破关 → 立即退回迷宫地图开宝箱装配实战神装！
       const sId = this.currentStage.id;
-      const doneCount = (this.progress.completedQuests[sId] || []).length;
+      const doneArr = this.progress.completedQuests[sId] || [];
+      const doneSet = new Set(doneArr);
       const trigMode = this.settings.minigameTrigger || 'every_5';
       const chargeTarget = trigMode === 'every_3' ? 3 : 5;
 
-      if (doneCount >= this.questList.length) {
-        if (trigMode !== 'off') {
-          this.battleCharge = 0;
-          this.updateBattleChargePill();
-          await this.runBattleMinigamePromise(20);
+      if (this.activeDungeonRoom) {
+        const roomAllSolved = this.activeDungeonRoom.quests.every((rq) => doneSet.has(rq.id));
+        const justClearedNow = roomAllSolved && !this.activeRoomWasCleared;
+        const finishedReplayLast = this.activeRoomWasCleared && this.questIdx >= this.questList.length - 1;
+        if (justClearedNow || finishedReplayLast) {
+          const unlockedGear = justClearedNow ? this.activeDungeonRoom.gear : null;
+          this.activeDungeonRoom = null;
+          this.activeRoomWasCleared = false;
+          hudPanel?.classList.remove('combat-ducked');
+          document.getElementById('combat-view')?.classList.add('hidden');
+          this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
+            newlyUnlockedGear: unlockedGear
+          });
+          if (!justClearedNow) {
+            this.showToast('✅ 本房间复刷练习完成！可选择其他迷宫房间或开启满装 Boss 决战！');
+          }
+          return;
         }
-        const villainActor = document.getElementById('villain-stage-actor');
-        villainActor?.classList.add('villain-defeated');
-        this.spawnComicWord('K.O.!!');
-        await this.sleep(650);
-
-        await this.fx.playCutscene(
-          ASSET_PATHS.videos.laserCut,
-          `🔥 HEAT VISION FINISHER! ${this.currentStage.villainName.toUpperCase()} DEFEATED!`,
-          this.settings.sfxEnabled
-        );
-
-        hudPanel?.classList.remove('combat-ducked');
-        this.openVictoryStage();
-        return;
+      } else {
+        const fullTotal = (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length;
+        if (doneArr.length >= fullTotal) {
+          const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList);
+          const gears = computeEarnedGears(rooms, doneArr);
+          hudPanel?.classList.remove('combat-ducked');
+          await this.launchFullGearBossBattle(gears);
+          return;
+        }
       }
 
-      // 4.5 关卡中途攒满充能槽 → 立即启动 20 秒全屏亲手操作打反派 + 召唤光之巨人/机甲霸王龙！
+      // 4.5 关卡中途攒满充能槽 → 携带当前已获得的迷宫神装，触发 20 秒双人前哨激战！
       if ((trigMode === 'every_5' || trigMode === 'every_3') && this.battleCharge >= chargeTarget) {
         this.battleCharge = 0;
         this.updateBattleChargePill();
-        await this.runBattleMinigamePromise(20);
+        const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList);
+        const curGears = computeEarnedGears(rooms, doneArr);
+        const gem = getGemByStageId(sId);
+        await this.runBattleMinigamePromise(20, curGears, gem.sceneImg);
       }
 
-      // 5. 恢复面板并切入下一题（自动复位安静专注模式与 Roxy 静立姿态）
+      // 5. 恢复面板并切入房间内下一道未做题（若后面的都做过了，自动回头补前面跳过未做的题！）
       hudPanel?.classList.remove('combat-ducked');
-      if (this.questIdx < this.questList.length - 1) {
+      const nextAfter = this.questList.findIndex((item, idx) => idx > this.questIdx && !doneSet.has(item.id));
+      const anyEarlier = this.questList.findIndex((item) => !doneSet.has(item.id));
+      if (!this.activeRoomWasCleared && nextAfter >= 0) {
+        this.questIdx = nextAfter;
+        this.loadCurrentQuest();
+      } else if (!this.activeRoomWasCleared && anyEarlier >= 0) {
+        this.questIdx = anyEarlier;
+        this.loadCurrentQuest();
+      } else if (this.questIdx < this.questList.length - 1) {
         this.questIdx += 1;
         this.loadCurrentQuest();
       } else {
@@ -1540,19 +1660,34 @@ class RocketGirlAcademyApp {
     }
 
     const clearedCount = (this.progress.clearedZones || []).filter((id) => id.startsWith('stage')).length;
-    mountSmartImage(document.getElementById('victory-hero-art'), ASSET_PATHS.images.rg_happy, 'Rocket Girl Victory', 'contain');
-    document.getElementById('victory-zone-title').textContent = `${this.currentStage.shortTag} · ${this.currentStage.title} 守护成功！`;
+    const gem = getGemByStageId(this.currentStage.id);
+    const artSlot = document.getElementById('victory-hero-art');
+    if (artSlot) {
+      artSlot.innerHTML = `
+        <div class="victory-duo-wrap">
+          <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" class="victory-haley-img" />
+          <div class="victory-gem-burst" style="background:${gem.grad};box-shadow:0 0 36px ${gem.glow};">${gem.icon}</div>
+          <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="victory-roxy-img" />
+        </div>
+      `;
+    }
+    document.getElementById('victory-zone-title').textContent = `${gem.icon} 成功夺回【${gem.nameCn}】！`;
     document.getElementById('victory-subtitle').textContent =
-      `"Mission accomplished! Metro City is safe!" 成功击败 ${this.currentStage.villainName}，${this.currentStage.weeks}数语英三科任务全部通关！`;
+      `"We did it, Haley! You won back the ${gem.nameEn} and saved Metro City with me!" Super Haley 与 Rocket Girl 联手击败 ${this.currentStage.villainName}，宝石已镶嵌进大都会底座！`;
     document.getElementById('victory-total-energy').textContent = String(this.progress.energy || 0);
-    document.getElementById('victory-zones-count').textContent = `${clearedCount} / ${CURRICULUM_STAGES.length}`;
+    document.getElementById('victory-zones-count').textContent = `${clearedCount} / ${CURRICULUM_STAGES.length} 颗宝石`;
 
     modal.classList.remove('hidden');
     const cx = window.innerWidth * 0.5;
     const cy = window.innerHeight * 0.35;
     this.fx.burstSparks(cx - 120, cy, 32);
     this.fx.burstSparks(cx + 120, cy, 32);
-    playVoice(ASSET_PATHS.voices.rgVictory, 'Mission accomplished! Metro City is safe!', 'en-US', this.settings.sfxEnabled);
+    playVoice(
+      ASSET_PATHS.voices.haleyGemVictory,
+      'We did it, Haley! We won back the Power Gem and saved Metro City together!',
+      'en-US',
+      this.settings.sfxEnabled
+    );
   }
 
   updateBattleChargePill() {
@@ -1576,13 +1711,14 @@ class RocketGirlAcademyApp {
     pill.classList.toggle('charge-hot', cur >= target - 1);
   }
 
-  runBattleMinigamePromise(durationSec = 20) {
+  runBattleMinigamePromise(durationSec = 20, earnedGears = [], customBgSrc = '') {
     return new Promise((resolve) => {
       if (!this.currentStage) {
         resolve();
         return;
       }
       const villainFile = `${this.currentStage.villainAsset || 'villain_fog'}.webp`;
+      const gem = getGemByStageId(this.currentStage.id);
       this.battleMinigame.onComplete = (res) => {
         if (res && res.bonusEnergy > 0) {
           this.progress.energy = (this.progress.energy || 0) + res.bonusEnergy;
@@ -1596,9 +1732,10 @@ class RocketGirlAcademyApp {
         stageId: this.currentStage.id,
         villainName: this.currentStage.villainName || 'FREDDIE FREEZE',
         villainSrc: `assets/img/${villainFile}`,
-        bgSrc: 'assets/img/bg_zone_fog.webp',
+        bgSrc: customBgSrc || gem.sceneImg || 'assets/img/bg_zone_fog.webp',
         durationSec,
-        practiceMode: false
+        practiceMode: false,
+        earnedGears
       });
     });
   }
@@ -1631,6 +1768,17 @@ class RocketGirlAcademyApp {
       const btn = document.getElementById('btn-sound-toggle');
       if (btn) btn.textContent = this.settings.sfxEnabled ? '🔔 音效：开' : '🔕 音效：关';
       if (!this.settings.sfxEnabled) stopVoice();
+    });
+
+    document.getElementById('btn-back-maze')?.addEventListener('click', () => {
+      if (this.currentStage && this.fullStageQuestList && this.fullStageQuestList.length > 0) {
+        stopVoice();
+        this.iseRecorder.stop();
+        document.getElementById('combat-view')?.classList.add('hidden');
+        this.dungeonMap.open(this.currentStage, this.fullStageQuestList);
+      } else {
+        this.renderMapView();
+      }
     });
 
     document.getElementById('btn-back-map')?.addEventListener('click', () => {
@@ -1864,6 +2012,8 @@ class RocketGirlAcademyApp {
     document.getElementById('cfg-mock-speech').value = this.settings.mockSpeechMode || 'auto_smart';
     const mgEl = document.getElementById('cfg-minigame-trigger');
     if (mgEl) mgEl.value = this.settings.minigameTrigger || 'every_5';
+    const csEl = document.getElementById('cfg-cinema-skip');
+    if (csEl) csEl.value = this.settings.cinemaSkipRule || 'after_45s';
     document.getElementById('cfg-takeoff-enabled').checked = Boolean(this.settings.enableTakeoff);
 
     document.getElementById('parent-modal')?.classList.remove('hidden');
@@ -1901,6 +2051,7 @@ class RocketGirlAcademyApp {
         dsOcrBaseUrl: document.getElementById('cfg-ds-ocr-baseurl')?.value.trim() || '',
         mockSpeechMode: document.getElementById('cfg-mock-speech').value,
         minigameTrigger: document.getElementById('cfg-minigame-trigger')?.value || 'every_5',
+        cinemaSkipRule: document.getElementById('cfg-cinema-skip')?.value || 'after_45s',
         enableTakeoff: document.getElementById('cfg-takeoff-enabled').checked
       });
       syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });

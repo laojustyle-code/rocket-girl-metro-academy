@@ -32,7 +32,16 @@ export const ASSET_PATHS = {
     villain_bubbles: 'villain_bubbles',
     villain_ditto: 'villain_ditto',
     hero_ultra_light: 'hero_ultra_light',
-    hero_mecha_rex: 'hero_mecha_rex'
+    hero_mecha_rex: 'hero_mecha_rex',
+    hero_haley_idle: 'hero_haley_idle',
+    hero_haley_fly: 'hero_haley_fly',
+    ep_scene_stage1: 'ep_scene_stage1',
+    ep_scene_stage2: 'ep_scene_stage2',
+    ep_scene_stage3: 'ep_scene_stage3',
+    ep_scene_stage4: 'ep_scene_stage4',
+    ep_scene_stage5: 'ep_scene_stage5',
+    ep_scene_stage6: 'ep_scene_stage6',
+    ep_scene_stage7: 'ep_scene_stage7'
   },
   videos: {
     laserCut: 'fx_laser_cut.mp4',
@@ -59,7 +68,13 @@ export const ASSET_PATHS = {
     rgCombo3: 'rg_combo_3.mp3',
     rgCombo5: 'rg_combo_5.mp3',
     mayorMissionApproved: 'mayor_mission_approved.mp3',
-    mayorMissionLocked: 'mayor_mission_locked.mp3'
+    mayorMissionLocked: 'mayor_mission_locked.mp3',
+    haleyGear1: 'haley_gear_1.mp3',
+    haleyGear2: 'haley_gear_2.mp3',
+    haleyGear3: 'haley_gear_3.mp3',
+    haleyGear4: 'haley_gear_4.mp3',
+    haleyUltTogether: 'haley_ult_together.mp3',
+    haleyGemVictory: 'haley_gem_victory.mp3'
   },
   sfx: {
     laser: 'sfx_laser.mp3',
@@ -340,6 +355,7 @@ export const DEFAULT_SETTINGS = {
   enableTakeoff: false,
   sfxEnabled: true,
   minigameTrigger: 'every_5', // 'every_5' | 'every_3' | 'boss_only' | 'off'
+  cinemaSkipRule: 'after_45s', // 'after_45s' | 'must_watch' | 'always'
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   missionAuthToken: '',
   missionOrderNote: '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！',
@@ -387,6 +403,7 @@ export const DEFAULT_PROGRESS = {
   energy: 120,
   completedQuests: {},
   clearedZones: [],
+  watchedEpisodes: [],
   takeoffUnlockedSession: {},
   unlockedWeapons: ['red_heat'],
   equippedWeapon: 'red_heat',
