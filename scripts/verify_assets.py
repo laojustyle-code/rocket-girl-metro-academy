@@ -92,6 +92,14 @@ def check_references() -> None:
                 if q.get("sfx") and not (ASSETS / "audio" / "sfx" / q["sfx"]).exists():
                     missing.append(f"{jf.name} -> assets/audio/sfx/{q['sfx']}")
 
+    # 检查 episodes-story.js 引用的所有整集 3D 电影 videoUrl
+    es_path = ROOT / "js" / "episodes-story.js"
+    if es_path.exists():
+        es_text = es_path.read_text(encoding="utf-8")
+        for vu in set(re.findall(r"videoUrl:\s*'([^']+)'", es_text)):
+            if not (ROOT / vu).exists():
+                missing.append(f"episodes-story.js -> {vu}")
+
     if missing:
         print("发现缺失引用:")
         for m in missing:
@@ -180,9 +188,10 @@ def check_references() -> None:
 def main() -> None:
     imgs = list_category("图片 assets/img/", ASSETS / "img", (".webp", ".png", ".jpg", ".jpeg"))
     vids = list_category("视频 assets/video/", ASSETS / "video", (".mp4",))
+    ep_vids = list_category("整集动画片 assets/video/episodes/", ASSETS / "video" / "episodes", (".mp4",)) if (ASSETS / "video" / "episodes").exists() else []
     voices = list_category("英文配音 assets/audio/voice/", ASSETS / "audio" / "voice", (".mp3",))
     sfx = list_category("游戏音效 assets/audio/sfx/", ASSETS / "audio" / "sfx", (".mp3",))
-    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 视频 {len(vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(vids) + len(voices) + len(sfx)} 个")
+    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(vids) + len(ep_vids) + len(voices) + len(sfx)} 个")
     check_references()
 
 

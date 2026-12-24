@@ -2,15 +2,15 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v21';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v24';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v21';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v21';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v21';
-import { getGemByStageId } from './episodes-story.js?v=v21';
+} from './analytics-manager.js?v=v24';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v24';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v24';
+import { getGemByStageId } from './episodes-story.js?v=v24';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 

@@ -13,44 +13,44 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v21';
+} from './config.js?v=v24';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v21';
+} from './curriculum-stages.js?v=v24';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v21';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v21';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v21';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v21';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v21';
-import { MathPadEngine } from './engine-math-pad.js?v=v21';
-import { HanziSealEngine } from './engine-hanzi.js?v=v21';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v21';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v21';
+} from './asset-manager.js?v=v24';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v24';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v24';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v24';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v24';
+import { MathPadEngine } from './engine-math-pad.js?v=v24';
+import { HanziSealEngine } from './engine-hanzi.js?v=v24';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v24';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v24';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v21';
-import { ParentDashboard } from './parent-dashboard.js?v=v21';
+} from './analytics-manager.js?v=v24';
+import { ParentDashboard } from './parent-dashboard.js?v=v24';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v21';
-import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v21';
-import { HeroBaseModal } from './hero-base-ui.js?v=v21';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v21';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v21';
-import { getGemByStageId } from './episodes-story.js?v=v21';
+} from './cloudbase-bridge.js?v=v24';
+import { BattleMinigameEngine, getWeaponById } from './engine-battle-minigame.js?v=v24';
+import { HeroBaseModal } from './hero-base-ui.js?v=v24';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v24';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v24';
+import { getGemByStageId } from './episodes-story.js?v=v24';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },

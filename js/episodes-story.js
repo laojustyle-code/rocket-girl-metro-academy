@@ -107,6 +107,8 @@ export const EPISODE_STORIES = {
     villainName: 'Weatherman',
     villainImg: 'assets/img/villain_weatherman.webp',
     villainVoice: 'en-US-ChristopherNeural',
+    videoUrl: 'assets/video/episodes/ep1_storm_sapphire.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep1_01',
@@ -223,6 +225,8 @@ export const EPISODE_STORIES = {
     villainName: 'Bonnie Bones',
     villainImg: 'assets/img/villain_bonnie.webp',
     villainVoice: 'en-GB-RyanNeural',
+    videoUrl: 'assets/video/episodes/ep2_amber_relic.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep2_01',
@@ -337,6 +341,8 @@ export const EPISODE_STORIES = {
     villainName: 'Dr. Odd',
     villainImg: 'assets/img/villain_drodd.webp',
     villainVoice: 'en-US-EricNeural',
+    videoUrl: 'assets/video/episodes/ep3_matrix_amethyst.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep3_01',
@@ -451,6 +457,8 @@ export const EPISODE_STORIES = {
     villainName: 'Thunderhawk',
     villainImg: 'assets/img/villain_thunderhawk.webp',
     villainVoice: 'en-AU-WilliamNeural',
+    videoUrl: 'assets/video/episodes/ep4_thunder_ruby.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep4_01',
@@ -566,6 +574,8 @@ export const EPISODE_STORIES = {
     villainName: 'Bubbles',
     villainImg: 'assets/img/villain_bubbles.webp',
     villainVoice: 'en-US-JennyNeural',
+    videoUrl: 'assets/video/episodes/ep5_prism_crystal.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep5_01',
@@ -680,6 +690,8 @@ export const EPISODE_STORIES = {
     villainName: 'Professor Ditto',
     villainImg: 'assets/img/villain_ditto.webp',
     villainVoice: 'en-US-EricNeural',
+    videoUrl: 'assets/video/episodes/ep6_mirage_emerald.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep6_01',
@@ -794,6 +806,8 @@ export const EPISODE_STORIES = {
     villainName: 'Freddie Freeze',
     villainImg: 'assets/img/villain_fog.webp',
     villainVoice: 'en-US-ChristopherNeural',
+    videoUrl: 'assets/video/episodes/ep7_aurora_diamond.mp4',
+    clipDurationSec: 8,
     beats: [
       {
         id: 'ep7_01',

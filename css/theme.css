@@ -3473,6 +3473,101 @@ body {
   box-shadow: 0 8px 28px rgba(0, 229, 255, 0.55);
 }
 
+/* Google Flow 真 3D 电影影院模式（全屏无裁切 + 紧凑外挂字幕不遮角色脸） */
+.cinema-stage.cinema-movie-mode {
+  background: #020612;
+}
+.cinema-movie-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+  z-index: 1;
+  cursor: pointer;
+}
+.cinema-movie-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 213, 79, 0.28), rgba(0, 229, 255, 0.25));
+  border: 1px solid rgba(255, 213, 79, 0.72);
+  color: #fff59d;
+  font-size: 0.76rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.cinema-topbar.movie-topbar {
+  background: linear-gradient(180deg, rgba(2, 6, 18, 0.86) 0%, rgba(2, 6, 18, 0.32) 72%, rgba(2, 6, 18, 0) 100%);
+  padding: 10px 18px 16px;
+}
+.cinema-subtitle-dock.movie-subtitle-dock {
+  background: linear-gradient(0deg, rgba(2, 6, 18, 0.88) 0%, rgba(2, 6, 18, 0.35) 68%, rgba(2, 6, 18, 0) 100%);
+  padding: 16px 18px 12px;
+}
+.movie-progress-bar {
+  height: 7px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.cinema-dialogue-card.movie-dialogue-card {
+  padding: 10px 18px;
+  background: rgba(5, 13, 32, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-width: 1.5px;
+}
+.cinema-dialogue-card.movie-dialogue-card .cinema-speaker-row {
+  margin-bottom: 4px;
+}
+.cinema-dialogue-card.movie-dialogue-card .cinema-text-en {
+  font-size: clamp(0.98rem, 1.9vw, 1.2rem);
+  line-height: 1.38;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.cinema-dialogue-card.movie-dialogue-card .cinema-text-cn {
+  margin-top: 3px;
+  font-size: 0.9rem;
+}
+.cinema-dialogue-card.subtitle-blind-compact {
+  padding: 6px 14px;
+  background: rgba(5, 13, 32, 0.45);
+  border-color: rgba(128, 216, 255, 0.25);
+}
+.cinema-dialogue-card.subtitle-blind-compact .cinema-speaker-row {
+  margin-bottom: 0;
+}
+.cinema-play-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: rgba(2, 7, 22, 0.56);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+}
+.cinema-big-play-btn {
+  padding: 18px 34px;
+  border-radius: 999px;
+  border: 2.5px solid #fff59d;
+  background: linear-gradient(135deg, #00e676, #00b0ff);
+  color: #031a1e;
+  font-size: 1.24rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 12px 38px rgba(0, 229, 255, 0.65);
+}
+.cinema-play-tip {
+  margin: 0;
+  color: #e1f5fe;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
 /* ============================================================================
    反派基地「🗺️ 走迷宫 · 攒 4 件神装」舞台 (#dungeon-map-overlay)
    ============================================================================ */

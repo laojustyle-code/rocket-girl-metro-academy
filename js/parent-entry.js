@@ -10,15 +10,15 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v21';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v21';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v21';
-import { ParentDashboard } from './parent-dashboard.js?v=v21';
+} from './config.js?v=v24';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v24';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v24';
+import { ParentDashboard } from './parent-dashboard.js?v=v24';
 import {
   syncStateToCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v21';
+} from './cloudbase-bridge.js?v=v24';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 

@@ -1,14 +1,14 @@
 // ============================================================================
-// engine-episode-cinema.js — 2 分钟 3D 动态英文故事剧场引擎
-// - 7 位反派各 1 集独立背景故事（无先后顺序依赖，对应夺回 7 颗大都会能量宝石）
-// - 3D 电影场景 Ken Burns 平滑推拉运镜 + 实时 Canvas 7 种灾变特效 + 3D 角色动态演戏
-// - 高燃剧情反转：Roxy 单挑遇险跌红血 → 亲口大喊呼唤 Haley → 3D Super Haley 从天而降接单！
-// - 支持纯英字幕 / 无字幕盲听 / 中英双语切换、单句复听、首播满 45 秒解锁跳过
+// engine-episode-cinema.js — 双模 3D 英文动画影院引擎（真 3D 电影模式 + 动态剧场兜底）
+// - 若当前集已配备 Google Flow / Veo 3.1 真 3D 动画电影（ep.videoUrl）：
+//     全屏 16:9 影院播放原声英文 3D 动画片 + 同步 12 镜外挂可切换字幕（纯英/双语/盲听）
+//     + 按幕精准重听（◀ / ↺ / ▶）+ 家长跳过解锁 + 结尾 Super Haley 互动出击
+// - 若该集尚未制作 Flow 真视频：自动无缝运行 3D 电影场景 + 7 种 Canvas 特效 + 多角色配音剧场
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v21';
-import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v21';
-import { playSfx, stopVoice } from './asset-manager.js?v=v21';
+import { ASSET_PATHS } from './config.js?v=v24';
+import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v24';
+import { playSfx, stopVoice } from './asset-manager.js?v=v24';
 
 export class EpisodeCinemaEngine {
   constructor({ overlayEl, getSettings, getProgress, onMarkWatched }) {
@@ -19,11 +19,13 @@ export class EpisodeCinemaEngine {
 
     this.active = false;
     this.paused = false;
-    this.subtitleMode = 'en'; // 'en' | 'off' | 'bi'
+    this.movieMode = false;
+    this.subtitleMode = 'en'; // 'en' | 'off'（仅纯英文或盲听隐藏，不显示中文翻译）
     this.beatIdx = 0;
     this.watchedSec = 0;
     this.playToken = 0;
     this.audio = null;
+    this.videoEl = null;
     this.advanceTimer = null;
     this.watchTickTimer = null;
     this.fxRafId = null;
@@ -32,7 +34,7 @@ export class EpisodeCinemaEngine {
   }
 
   /**
-   * 播放某一关的独立 2 分钟英文背景故事短片
+   * 播放某一关的独立 1.5–2 分钟英文背景故事动画片
    * @returns {Promise<{ finished: boolean }>}
    */
   play(stageId, { forceFullWatch = false } = {}) {
@@ -54,17 +56,25 @@ export class EpisodeCinemaEngine {
       this.stageId = stageId;
       this.settings = settings;
       this.alreadyWatched = alreadyWatched && !forceFullWatch;
+      this.movieMode = Boolean(ep.videoUrl);
+      this.clipDurationSec = Number(ep.clipDurationSec) || 8;
       this.active = true;
       this.paused = false;
       this.beatIdx = 0;
       this.watchedSec = 0;
       this.onFinishCb = resolve;
 
-      this.renderShell();
-      this.overlayEl.classList.remove('hidden');
-      this.startAmbientFxCanvas(gem.fxType);
-      this.startWatchTimer();
-      this.playBeat(0);
+      if (this.movieMode) {
+        this.renderMovieShell();
+        this.overlayEl.classList.remove('hidden');
+        this.startMoviePlayback();
+      } else {
+        this.renderFallbackShell();
+        this.overlayEl.classList.remove('hidden');
+        this.startAmbientFxCanvas(gem.fxType);
+        this.startWatchTimer();
+        this.playBeat(0);
+      }
     });
   }
 
@@ -76,18 +86,253 @@ export class EpisodeCinemaEngine {
     return 45;
   }
 
-  renderShell() {
+  // ==========================================================================
+  // 模式 A：Google Flow 真 3D 英文电影影院模式
+  // ==========================================================================
+  renderMovieShell() {
+    const ep = this.ep;
+    const gem = this.gem;
+    this.overlayEl.innerHTML = `
+      <div class="cinema-stage cinema-movie-mode">
+        <video
+          id="cinema-movie-video"
+          class="cinema-movie-video"
+          src="${ep.videoUrl}?v=v24"
+          poster="${gem.sceneImg}"
+          playsinline
+          webkit-playsinline
+          preload="auto"
+        ></video>
+
+        <!-- 浏览器拦截有声自动播放时的大号启动遮罩 -->
+        <div id="cinema-play-gate" class="cinema-play-gate hidden">
+          <button id="btn-cinema-start-movie" type="button" class="cinema-big-play-btn">
+            ▶ 点击播放 3D 英语动画片《${ep.titleCn}》
+          </button>
+          <p class="cinema-play-tip">原声美式英语 · 12 镜全 3D 动画电影 · 支持纯英字幕 / 盲听隐藏</p>
+        </div>
+
+        <!-- 顶部极简半透明悬浮控制条 -->
+        <header class="cinema-topbar movie-topbar">
+          <div class="cinema-ep-meta">
+            <span class="cinema-gem-badge" style="background:${gem.grad};">${gem.icon} ${gem.nameCn}</span>
+            <strong class="cinema-ep-title">🎬 ${ep.titleEn}</strong>
+            <span class="cinema-movie-pill">✨ 3D 动画电影</span>
+          </div>
+          <div class="cinema-top-controls">
+            <button id="btn-cinema-prev-line" type="button" class="cinema-ctrl-btn" title="回看上一幕">◀</button>
+            <button id="btn-cinema-replay-line" type="button" class="cinema-ctrl-btn" title="重听本幕英语">↺ 重听</button>
+            <button id="btn-cinema-next-line" type="button" class="cinema-ctrl-btn" title="跳到下一幕">▶</button>
+            <button id="btn-cinema-sub" type="button" class="cinema-ctrl-btn">字幕：英文</button>
+            <button id="btn-cinema-pause" type="button" class="cinema-ctrl-btn">⏸ 暂停</button>
+            <button id="btn-cinema-skip" type="button" class="cinema-ctrl-btn skip-btn" disabled>🎧 磨耳朵中...</button>
+          </div>
+        </header>
+
+        <!-- 底部电影级半透明外挂字幕条（不遮画面主视觉） -->
+        <footer class="cinema-subtitle-dock movie-subtitle-dock">
+          <div class="cinema-progress-bar movie-progress-bar" id="cinema-progress-track" title="点击跳转进度">
+            <div id="cinema-progress-fill" class="cinema-progress-fill" style="width:0%;"></div>
+          </div>
+          <div id="cinema-dialogue-card" class="cinema-dialogue-card movie-dialogue-card">
+            <div class="cinema-speaker-row">
+              <span id="cinema-speaker-pill" class="cinema-speaker-pill">🎩 MAYOR BLOOM</span>
+              <span id="cinema-beat-counter" class="cinema-beat-counter">第 1 / ${ep.beats.length} 幕 · 00:00 / 01:36</span>
+            </div>
+            <p id="cinema-text-en" class="cinema-text-en"></p>
+            <p id="cinema-text-cn" class="cinema-text-cn hidden"></p>
+            <div id="cinema-cta-row" class="cinema-cta-row hidden">
+              <button id="btn-cinema-enter-maze" type="button" class="tool-btn cinema-hero-cta">
+                🦸‍♂️ 我是 Super Haley！冲进迷宫攒 4 件神装救 Roxy！
+              </button>
+              <button id="btn-cinema-rewatch" type="button" class="tool-btn clear-btn" style="min-height:50px;">
+                🔁 再看一遍动画片
+              </button>
+            </div>
+          </div>
+        </footer>
+      </div>
+    `;
+
+    this.bindControls();
+    this.syncSkipButton();
+    this.updateSubtitleForBeat(0, 0, ep.beats.length * this.clipDurationSec);
+  }
+
+  startMoviePlayback() {
+    const video = document.getElementById('cinema-movie-video');
+    if (!video) {
+      this.switchToFallbackMode();
+      return;
+    }
+    this.videoEl = video;
+    stopVoice();
+
+    // 同步字幕与进度条
+    video.addEventListener('timeupdate', () => {
+      if (!this.active || !this.movieMode) return;
+      const t = video.currentTime || 0;
+      const dur = video.duration && Number.isFinite(video.duration)
+        ? video.duration
+        : this.ep.beats.length * this.clipDurationSec;
+      const idx = Math.min(this.ep.beats.length - 1, Math.max(0, Math.floor((t + 0.08) / this.clipDurationSec)));
+      this.beatIdx = idx;
+      this.updateSubtitleForBeat(idx, t, dur);
+
+      const pct = dur > 0 ? Math.min(100, (t / dur) * 100) : 0;
+      const progEl = document.getElementById('cinema-progress-fill');
+      if (progEl) progEl.style.width = `${pct.toFixed(1)}%`;
+
+      // 以视频真实播放进度和观看累计时间取较大值，保证磨耳朵计时准确
+      if (Math.floor(t) > this.watchedSec) {
+        this.watchedSec = Math.floor(t);
+        this.syncSkipButton();
+      }
+    });
+
+    video.addEventListener('ended', () => {
+      if (!this.active || !this.movieMode) return;
+      this.paused = true;
+      const pauseBtn = document.getElementById('btn-cinema-pause');
+      if (pauseBtn) pauseBtn.textContent = '▶ 重播';
+      this.watchedSec = Math.max(this.watchedSec, 96);
+      this.showEndCta();
+    });
+
+    video.addEventListener('error', () => {
+      if (!this.active || !this.movieMode) return;
+      console.warn('[EpisodeCinema] 视频加载失败，自动降级为 3D 动态故事剧场:', this.ep.videoUrl);
+      this.switchToFallbackMode();
+    });
+
+    // 点击视频画面本身切换暂停/继续
+    video.addEventListener('click', () => {
+      if (!this.active || !this.movieMode) return;
+      const gate = document.getElementById('cinema-play-gate');
+      if (gate && !gate.classList.contains('hidden')) return;
+      document.getElementById('btn-cinema-pause')?.click();
+    });
+
+    // 点击大号播放按钮
+    document.getElementById('btn-cinema-start-movie')?.addEventListener('click', () => {
+      document.getElementById('cinema-play-gate')?.classList.add('hidden');
+      this.paused = false;
+      const pauseBtn = document.getElementById('btn-cinema-pause');
+      if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
+      video.muted = false;
+      video.play().catch(() => {});
+    });
+
+    // 进度条点击跳转（已解锁或重看时随时可拖，或允许向前/回看）
+    document.getElementById('cinema-progress-track')?.addEventListener('click', (e) => {
+      if (!this.active || !this.movieMode || !video.duration) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      video.currentTime = ratio * video.duration;
+      document.getElementById('cinema-cta-row')?.classList.add('hidden');
+      if (video.paused) {
+        this.paused = false;
+        const pauseBtn = document.getElementById('btn-cinema-pause');
+        if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
+        video.play().catch(() => {});
+      }
+    });
+
+    this.startWatchTimer();
+
+    // 尝试有声直接开播（若浏览器安全策略拦截则显示大号启动按钮）
+    video.muted = false;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        if (!this.active || !this.movieMode) return;
+        this.paused = true;
+        const pauseBtn = document.getElementById('btn-cinema-pause');
+        if (pauseBtn) pauseBtn.textContent = '▶ 继续播放';
+        document.getElementById('cinema-play-gate')?.classList.remove('hidden');
+      });
+    }
+  }
+
+  switchToFallbackMode() {
+    this.stopMovieElement();
+    this.movieMode = false;
+    this.renderFallbackShell();
+    this.startAmbientFxCanvas(this.gem.fxType);
+    this.startWatchTimer();
+    this.playBeat(0);
+  }
+
+  formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  updateSubtitleForBeat(idx, curSec = 0, totalSec = 96) {
+    const beats = this.ep.beats;
+    const beat = beats[idx] || beats[0];
+    if (!beat) return;
+
+    const spEl = document.getElementById('cinema-speaker-pill');
+    if (spEl) {
+      spEl.textContent =
+        beat.speaker === 'haley'
+          ? '🦸‍♂️ SUPER HALEY'
+          : beat.speaker === 'roxy'
+          ? '🚀 ROCKET GIRL'
+          : beat.speaker === 'mayor'
+          ? '🎩 MAYOR BLOOM'
+          : `👾 ${beat.name.toUpperCase()}`;
+      spEl.className = `cinema-speaker-pill sp-${beat.speaker}`;
+    }
+
+    const cntEl = document.getElementById('cinema-beat-counter');
+    if (cntEl) {
+      cntEl.textContent = this.movieMode
+        ? `第 ${idx + 1} / ${beats.length} 幕 · ${this.formatTime(curSec)} / ${this.formatTime(totalSec)}`
+        : `${idx + 1} / ${beats.length}`;
+    }
+
+    const enEl = document.getElementById('cinema-text-en');
+    const cnEl = document.getElementById('cinema-text-cn');
+    if (enEl) enEl.textContent = beat.en;
+    if (cnEl) cnEl.textContent = beat.cn;
+    this.applySubtitleVisibility();
+  }
+
+  seekMovieToBeat(idx) {
+    if (!this.videoEl) return;
+    const clamped = Math.max(0, Math.min(this.ep.beats.length - 1, idx));
+    this.beatIdx = clamped;
+    this.videoEl.currentTime = clamped * this.clipDurationSec + 0.02;
+    this.paused = false;
+    const pauseBtn = document.getElementById('btn-cinema-pause');
+    if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
+    document.getElementById('cinema-play-gate')?.classList.add('hidden');
+    document.getElementById('cinema-cta-row')?.classList.add('hidden');
+    this.updateSubtitleForBeat(
+      clamped,
+      this.videoEl.currentTime,
+      this.videoEl.duration || this.ep.beats.length * this.clipDurationSec
+    );
+    this.videoEl.play().catch(() => {});
+  }
+
+  // ==========================================================================
+  // 模式 B：3D 动态场景 + 多角色配音剧场兜底模式（第 2–7 集）
+  // ==========================================================================
+  renderFallbackShell() {
     const ep = this.ep;
     const gem = this.gem;
     this.overlayEl.innerHTML = `
       <div class="cinema-stage">
-        <!-- 电影级 16:9 3D 背景 + Ken Burns 运镜 -->
         <div id="cinema-bg-img" class="cinema-bg-img" style="background-image:url('${gem.sceneImg}')"></div>
         <div class="cinema-vignette"></div>
         <canvas id="cinema-fx-canvas" class="cinema-fx-canvas"></canvas>
         <div id="cinema-red-alert" class="cinema-red-alert hidden"></div>
 
-        <!-- 顶部电影标题与磨耳朵控制栏 -->
         <header class="cinema-topbar">
           <div class="cinema-ep-meta">
             <span class="cinema-gem-badge" style="background:${gem.grad};">${gem.icon} ${gem.nameCn} · ${gem.nameEn}</span>
@@ -98,54 +343,41 @@ export class EpisodeCinemaEngine {
             <button id="btn-cinema-prev-line" type="button" class="cinema-ctrl-btn" title="回听上一句">◀</button>
             <button id="btn-cinema-replay-line" type="button" class="cinema-ctrl-btn">↺ 重听</button>
             <button id="btn-cinema-next-line" type="button" class="cinema-ctrl-btn" title="跳到下一句">▶</button>
-            <button id="btn-cinema-sub" type="button" class="cinema-ctrl-btn">字幕：纯英文</button>
+            <button id="btn-cinema-sub" type="button" class="cinema-ctrl-btn">字幕：英文</button>
             <button id="btn-cinema-pause" type="button" class="cinema-ctrl-btn">⏸ 暂停</button>
             <button id="btn-cinema-skip" type="button" class="cinema-ctrl-btn skip-btn" disabled>🎧 磨耳朵中...</button>
           </div>
         </header>
 
-        <!-- 中央动态 3D 角色演戏舞台 -->
         <div id="cinema-actors-layer" class="cinema-actors-layer">
-          <!-- 被盗能量宝石悬浮特效 -->
           <div id="cinema-gem-orb" class="cinema-gem-orb" style="--gem-color:${gem.color};--gem-glow:${gem.glow};">
             <span>${gem.icon}</span>
           </div>
-
-          <!-- 布鲁姆市长紧急连线窗口 -->
           <div id="cinema-mayor-pip" class="cinema-mayor-pip hidden">
             <img src="assets/img/mayor_call.webp" alt="Mayor Bloom" />
             <span>📡 MAYOR BLOOM</span>
           </div>
-
-          <!-- Rocket Girl (Roxy) -->
           <div id="cinema-actor-roxy" class="cinema-actor actor-roxy hidden">
             <img src="assets/img/rg_idle.webp" alt="Rocket Girl" />
             <div class="cinema-hp-mini"><div id="cinema-roxy-hp" class="cinema-hp-fill" style="width:100%;"></div></div>
             <span class="cinema-actor-tag">🚀 ROXY</span>
           </div>
-
-          <!-- Super Haley (3D 真人特征专属英雄！) -->
           <div id="cinema-actor-haley" class="cinema-actor actor-haley hidden">
             <img id="cinema-haley-img" src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
             <span class="cinema-actor-tag haley-tag">🦸‍♂️ SUPER HALEY</span>
           </div>
-
-          <!-- 当关独立 3D 反派 -->
           <div id="cinema-actor-villain" class="cinema-actor actor-villain hidden">
             <img src="${ep.villainImg}" alt="${ep.villainName}" />
             <span class="cinema-actor-tag villain-tag">👾 ${ep.villainName.toUpperCase()}</span>
           </div>
-
-          <!-- 激光交锋视觉光束 -->
           <div id="cinema-laser-clash" class="cinema-laser-clash hidden"></div>
         </div>
 
-        <!-- 底部电影字幕与角色台词框 -->
         <footer class="cinema-subtitle-dock">
           <div class="cinema-progress-bar">
             <div id="cinema-progress-fill" class="cinema-progress-fill" style="width:8%;"></div>
           </div>
-          <div class="cinema-dialogue-card">
+          <div id="cinema-dialogue-card" class="cinema-dialogue-card">
             <div class="cinema-speaker-row">
               <span id="cinema-speaker-pill" class="cinema-speaker-pill">MAYOR BLOOM</span>
               <span id="cinema-beat-counter" class="cinema-beat-counter">1 / ${ep.beats.length}</span>
@@ -173,20 +405,21 @@ export class EpisodeCinemaEngine {
     const subBtn = document.getElementById('btn-cinema-sub');
     subBtn?.addEventListener('click', () => {
       if (this.subtitleMode === 'en') {
-        this.subtitleMode = 'bi';
-        subBtn.textContent = '字幕：中英双语';
-      } else if (this.subtitleMode === 'bi') {
         this.subtitleMode = 'off';
         subBtn.textContent = '字幕：盲听隐藏';
       } else {
         this.subtitleMode = 'en';
-        subBtn.textContent = '字幕：纯英文';
+        subBtn.textContent = '字幕：英文';
       }
       this.applySubtitleVisibility();
     });
 
     document.getElementById('btn-cinema-prev-line')?.addEventListener('click', () => {
       if (!this.active) return;
+      if (this.movieMode) {
+        this.seekMovieToBeat(Math.max(0, this.beatIdx - 1));
+        return;
+      }
       this.paused = false;
       const pauseBtn = document.getElementById('btn-cinema-pause');
       if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
@@ -196,6 +429,15 @@ export class EpisodeCinemaEngine {
 
     document.getElementById('btn-cinema-next-line')?.addEventListener('click', () => {
       if (!this.active) return;
+      if (this.movieMode) {
+        if (this.beatIdx + 1 < this.ep.beats.length) {
+          this.seekMovieToBeat(this.beatIdx + 1);
+        } else if (this.videoEl) {
+          this.videoEl.pause();
+          this.showEndCta();
+        }
+        return;
+      }
       this.paused = false;
       const pauseBtn = document.getElementById('btn-cinema-pause');
       if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
@@ -208,6 +450,10 @@ export class EpisodeCinemaEngine {
 
     document.getElementById('btn-cinema-replay-line')?.addEventListener('click', () => {
       if (!this.active) return;
+      if (this.movieMode) {
+        this.seekMovieToBeat(this.beatIdx);
+        return;
+      }
       this.paused = false;
       const pauseBtn = document.getElementById('btn-cinema-pause');
       if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
@@ -217,6 +463,23 @@ export class EpisodeCinemaEngine {
     const pauseBtn = document.getElementById('btn-cinema-pause');
     pauseBtn?.addEventListener('click', () => {
       if (!this.active) return;
+      if (this.movieMode && this.videoEl) {
+        if (this.videoEl.ended) {
+          this.seekMovieToBeat(0);
+          return;
+        }
+        this.paused = !this.paused;
+        if (this.paused) {
+          pauseBtn.textContent = '▶ 继续播放';
+          this.videoEl.pause();
+        } else {
+          pauseBtn.textContent = '⏸ 暂停';
+          document.getElementById('cinema-play-gate')?.classList.add('hidden');
+          this.videoEl.play().catch(() => {});
+        }
+        return;
+      }
+
       this.paused = !this.paused;
       if (this.paused) {
         pauseBtn.textContent = '▶ 继续播放';
@@ -244,23 +507,29 @@ export class EpisodeCinemaEngine {
     document.getElementById('btn-cinema-rewatch')?.addEventListener('click', () => {
       document.getElementById('cinema-cta-row')?.classList.add('hidden');
       this.paused = false;
-      this.playBeat(0);
+      if (this.movieMode) {
+        this.seekMovieToBeat(0);
+      } else {
+        this.playBeat(0);
+      }
     });
   }
 
   applySubtitleVisibility() {
     const enEl = document.getElementById('cinema-text-en');
     const cnEl = document.getElementById('cinema-text-cn');
-    if (!enEl || !cnEl) return;
+    const cardEl = document.getElementById('cinema-dialogue-card');
+    if (!enEl) return;
+    if (cnEl) cnEl.classList.add('hidden');
+    const ctaShown = !document.getElementById('cinema-cta-row')?.classList.contains('hidden');
     if (this.subtitleMode === 'off') {
       enEl.classList.add('hidden');
-      cnEl.classList.add('hidden');
-    } else if (this.subtitleMode === 'en') {
-      enEl.classList.remove('hidden');
-      cnEl.classList.add('hidden');
+      if (cardEl && this.movieMode && !ctaShown) {
+        cardEl.classList.add('subtitle-blind-compact');
+      }
     } else {
       enEl.classList.remove('hidden');
-      cnEl.classList.remove('hidden');
+      cardEl?.classList.remove('subtitle-blind-compact');
     }
   }
 
@@ -305,7 +574,6 @@ export class EpisodeCinemaEngine {
     const alertEl = document.getElementById('cinema-red-alert');
     const bgEl = document.getElementById('cinema-bg-img');
 
-    // 切换不同镜头推拉感
     if (bgEl) {
       bgEl.className = `cinema-bg-img cam-${beat.action}`;
     }
@@ -382,7 +650,7 @@ export class EpisodeCinemaEngine {
   }
 
   playBeat(idx) {
-    if (!this.active) return;
+    if (!this.active || this.movieMode) return;
     const beats = this.ep.beats;
     if (idx >= beats.length) {
       this.showEndCta();
@@ -395,37 +663,15 @@ export class EpisodeCinemaEngine {
     const beat = beats[idx];
 
     this.applyStageChoreography(beat);
-
-    const spEl = document.getElementById('cinema-speaker-pill');
-    if (spEl) {
-      spEl.textContent =
-        beat.speaker === 'haley'
-          ? '🦸‍♂️ SUPER HALEY'
-          : beat.speaker === 'roxy'
-          ? '🚀 ROCKET GIRL'
-          : beat.speaker === 'mayor'
-          ? '🎩 MAYOR BLOOM'
-          : `👾 ${beat.name.toUpperCase()}`;
-      spEl.className = `cinema-speaker-pill sp-${beat.speaker}`;
-    }
-
-    const cntEl = document.getElementById('cinema-beat-counter');
-    if (cntEl) cntEl.textContent = `${idx + 1} / ${beats.length}`;
+    this.updateSubtitleForBeat(idx);
 
     const progEl = document.getElementById('cinema-progress-fill');
     if (progEl) progEl.style.width = `${Math.round(((idx + 1) / beats.length) * 100)}%`;
-
-    const enEl = document.getElementById('cinema-text-en');
-    const cnEl = document.getElementById('cinema-text-cn');
-    if (enEl) enEl.textContent = beat.en;
-    if (cnEl) cnEl.textContent = beat.cn;
-    this.applySubtitleVisibility();
 
     if (beat.sfx && ASSET_PATHS.sfx[beat.sfx] && this.settings.sfxEnabled !== false) {
       playSfx(ASSET_PATHS.sfx[beat.sfx], true);
     }
 
-    // 播放本句专属多角色英文配音（严格绑定 playToken 防止连续点重听/暂停串台）
     this.stopCurrentAudio();
     const audioPath = `assets/audio/episode/${beat.id}.mp3`;
     const scheduleNext = (delayMs = 950) => {
@@ -466,6 +712,7 @@ export class EpisodeCinemaEngine {
     if (this.onMarkWatched) this.onMarkWatched(this.stageId);
     this.alreadyWatched = true;
     this.syncSkipButton();
+    document.getElementById('cinema-dialogue-card')?.classList.remove('subtitle-blind-compact');
     document.getElementById('cinema-cta-row')?.classList.remove('hidden');
   }
 
@@ -551,6 +798,17 @@ export class EpisodeCinemaEngine {
     this.fxRafId = window.requestAnimationFrame(tick);
   }
 
+  stopMovieElement() {
+    if (this.videoEl) {
+      try {
+        this.videoEl.pause();
+        this.videoEl.removeAttribute('src');
+        this.videoEl.load();
+      } catch (_e) {}
+      this.videoEl = null;
+    }
+  }
+
   stopCurrentAudio() {
     if (this.audio) {
       try {
@@ -576,6 +834,7 @@ export class EpisodeCinemaEngine {
   stop() {
     this.active = false;
     this.paused = false;
+    this.movieMode = false;
     this.playToken += 1;
     this.onFinishCb = null;
     clearTimeout(this.advanceTimer);
@@ -584,6 +843,7 @@ export class EpisodeCinemaEngine {
       window.cancelAnimationFrame(this.fxRafId);
       this.fxRafId = null;
     }
+    this.stopMovieElement();
     this.stopCurrentAudio();
     if (this.overlayEl) {
       this.overlayEl.classList.add('hidden');
