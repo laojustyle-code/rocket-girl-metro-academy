@@ -10,23 +10,24 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v30';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v30';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v30';
-import { ParentDashboard } from './parent-dashboard.js?v=v30';
+} from './config.js?v=v31';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v31';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v31';
+import { ParentDashboard } from './parent-dashboard.js?v=v31';
 import {
-  syncStateToCloudBaseDetailed,
+  syncParentControlToCloudBase,
+  resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v30';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v30';
+} from './cloudbase-bridge.js?v=v31';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v31';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v30';
+} from './engine-fitness-break.js?v=v31';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -39,19 +40,28 @@ class StandaloneParentApp {
     this.pinInput = '';
     this.resetConfirmPending = false;
     this.pendingSyncPromise = null;
+    this.remotePollTimer = null;
+    this.lastLocalParentWriteAt = 0;
+    this.studentLastSeenAt = 0;
+    this.studentLastStage = '';
+    this.syncChannel = '';
 
     this.dashboard = new ParentDashboard({
       getSettings: () => this.settings,
+      getDeviceStatus: () => ({
+        isCloudConfigured: Boolean((this.settings.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim() && typeof window.cloudbase !== 'undefined'),
+        syncChannel: this.syncChannel,
+        studentLastSeenAt: this.studentLastSeenAt,
+        studentLastStage: this.studentLastStage
+      }),
       saveSettingsAndApply: async (patch) => {
         const stampedPatch = { ...patch, settingsUpdatedAt: Date.now() };
         this.settings = saveSettings({ ...this.settings, ...stampedPatch });
-        const syncTask = syncStateToCloudBaseDetailed({
-          settings: this.settings,
-          progress: this.progress,
-          analytics: this.analytics
-        });
+        this.lastLocalParentWriteAt = Date.now();
+        const syncTask = syncParentControlToCloudBase(this.settings);
         this.pendingSyncPromise = syncTask;
         const result = await syncTask;
+        if (result && result.channel) this.syncChannel = result.channel;
         if (this.pendingSyncPromise === syncTask) {
           this.pendingSyncPromise = null;
         }
@@ -83,18 +93,26 @@ class StandaloneParentApp {
 
   applyCloudDocSafely(cloudDoc) {
     if (!cloudDoc) return;
-    if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
-    if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
+    if (cloudDoc._syncChannel) this.syncChannel = cloudDoc._syncChannel;
+    if (typeof cloudDoc.studentLastSeenAt === 'number') this.studentLastSeenAt = cloudDoc.studentLastSeenAt;
+    if (typeof cloudDoc.studentLastStage === 'string') this.studentLastStage = cloudDoc.studentLastStage;
+
+    // 孩子学情与进度始终以云端为准（绝不拿手机端空本地反向覆盖云端！）
+    if (cloudDoc.progress && typeof cloudDoc.progress === 'object' && Object.keys(cloudDoc.progress).length > 0) {
+      this.progress = saveProgress(cloudDoc.progress);
+    }
+    if (cloudDoc.analytics && typeof cloudDoc.analytics === 'object' && Object.keys(cloudDoc.analytics).length > 0) {
+      this.analytics = saveAnalytics(cloudDoc.analytics);
+    }
 
     const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
-    const localTs = Number(this.settings.settingsUpdatedAt || 0);
-    if (localTs > 0 && cloudTs < localTs) {
-      // 本地刚刚修改过设置但云端仍是旧快照：保留本地设置并静默补推上云
-      this.pendingSyncPromise = syncStateToCloudBaseDetailed({
-        settings: this.settings,
-        progress: this.progress,
-        analytics: this.analytics
-      });
+    // 仅在本机刚点过保存 5 秒内防旧快照回滚；其余时候采信云端最新家长配置
+    if (
+      this.lastLocalParentWriteAt > 0 &&
+      Date.now() - this.lastLocalParentWriteAt < 5000 &&
+      cloudTs > 0 &&
+      cloudTs < this.lastLocalParentWriteAt
+    ) {
       return;
     }
 
@@ -112,7 +130,9 @@ class StandaloneParentApp {
     if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;
     if (typeof cloudDoc.missionDurationMin === 'number') patch.missionDurationMin = cloudDoc.missionDurationMin;
     if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
-    if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
+    if (Array.isArray(cloudDoc.missionTargetStageIds) && cloudDoc.missionTargetStageIds.length > 0) {
+      patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
+    }
     if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
     if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
     if (cloudDoc.fitnessBreakMode) patch.fitnessBreakMode = cloudDoc.fitnessBreakMode;
@@ -124,6 +144,24 @@ class StandaloneParentApp {
     if (Object.keys(patch).length > 0) {
       this.settings = saveSettings({ ...this.settings, ...patch });
     }
+  }
+
+  startRemoteMonitor() {
+    if (this.remotePollTimer) {
+      window.clearInterval(this.remotePollTimer);
+    }
+    this.remotePollTimer = window.setInterval(async () => {
+      if (document.hidden) return;
+      if (document.getElementById('parent-dashboard-screen')?.classList.contains('hidden')) return;
+      const cloudDoc = await pullStateFromCloudBase(this.settings);
+      if (!cloudDoc) return;
+      this.applyCloudDocSafely(cloudDoc);
+      if (this.dashboard.activeTab === 'launch') {
+        this.dashboard.renderPlayGateBanner();
+      } else if (this.dashboard.activeTab === 'overview') {
+        this.dashboard.renderOverviewTab();
+      }
+    }, 8000);
   }
 
   showToast(message, ms = 2600) {
@@ -248,8 +286,9 @@ class StandaloneParentApp {
     const banner = document.getElementById('standalone-cb-banner');
     if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
     this.fillSettingsForm();
-    // 默认直接打开第 1 选项卡「🚀 允许发射」，一进来干干净净只看开关与选关
+    // 默认直接打开第 1 选项卡「🚀 发射」，并启动 8 秒轻轮询同步孩子平板进度与在线状态
     await this.dashboard.open('launch');
+    this.startRemoteMonitor();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -394,6 +433,10 @@ class StandaloneParentApp {
     });
 
     document.getElementById('btn-standalone-lock')?.addEventListener('click', () => {
+      if (this.remotePollTimer) {
+        window.clearInterval(this.remotePollTimer);
+        this.remotePollTimer = null;
+      }
       window.sessionStorage.removeItem(SESSION_AUTH_KEY);
       this.pinInput = '';
       document.getElementById('parent-dashboard-screen')?.classList.add('hidden');
@@ -461,11 +504,9 @@ class StandaloneParentApp {
         patch.missionGrantedAt = Date.now();
       }
       this.settings = saveSettings(patch);
-      const syncRes = await syncStateToCloudBaseDetailed({
-        settings: this.settings,
-        progress: this.progress,
-        analytics: this.analytics
-      });
+      this.lastLocalParentWriteAt = Date.now();
+      const syncRes = await syncParentControlToCloudBase(this.settings);
+      if (syncRes && syncRes.channel) this.syncChannel = syncRes.channel;
       this.fillSettingsForm();
       this.dashboard.renderPlayGateBanner();
       const banner = document.getElementById('standalone-cb-banner');
@@ -492,7 +533,7 @@ class StandaloneParentApp {
       this.progress = resetAllProgress();
       this.analytics = resetAnalytics();
       this.resetConfirmPending = false;
-      this.pendingSyncPromise = syncStateToCloudBaseDetailed({
+      this.pendingSyncPromise = resetStudentProgressInCloudBase({
         settings: this.settings,
         progress: this.progress,
         analytics: this.analytics

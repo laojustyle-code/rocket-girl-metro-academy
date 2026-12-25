@@ -6,11 +6,11 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v30';
-import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v30';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v30';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v30';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v30';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml, cleanQuestDisplayTitle } from './asset-manager.js?v=v31';
+import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v31';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v31';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v31';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v31';
 
 export class ChineseQuestEngine {
   constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -168,9 +168,8 @@ export class ChineseQuestEngine {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div>
-          <span class="zone-pill gold">东方古诗密码 · 讯飞声波破冰评测（含童声容错）</span>
-          <div style="margin-top:4px;">${getSpeechModeBadgeHtml(this.getSettings())}</div>
-          <div class="quest-headline" style="margin-top:4px;">${q.title} <small style="color:#80d8ff;">(${q.author})</small></div>
+          <div style="margin-bottom:4px;">${getSpeechModeBadgeHtml(this.getSettings())}</div>
+          <div class="quest-headline is-primary-question">${cleanQuestDisplayTitle(q.title, false)} <small style="color:#80d8ff;font-size:0.95rem;">(${q.author})</small></div>
         </div>
         <div style="display:flex;gap:10px;">
           <button type="button" id="btn-poem-model" class="tool-btn">🔊 听标准范读</button>
@@ -293,17 +292,16 @@ export class ChineseQuestEngine {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
 
     this.stageEl.innerHTML = `
-      <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <div>
-          <span class="zone-pill gold">📖 中文看图说话 · 故事小主播训练</span>
-          <div class="quest-headline" style="margin-top:4px;">${q.title}</div>
-          <div class="quest-prompt-cn" style="font-size:0.9rem;color:#c2d6f8;">${q.promptCn}</div>
+      <div class="quest-card-panel story-header-compact">
+        <div style="min-width:0;flex:1;">
+          <div class="quest-headline is-sub-label" style="margin:0;">📖 ${cleanQuestDisplayTitle(q.title, false)}</div>
+          <div class="quest-prompt-cn is-hero-question story-main-q">${q.promptCn}</div>
         </div>
-        <button type="button" id="btn-story-sample" class="tool-btn">🔊 听老师示范讲故事</button>
+        <button type="button" id="btn-story-sample" class="tool-btn" style="flex-shrink:0;min-height:38px;">🔊 示范</button>
       </div>
       ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
 
-      <div class="quest-card-panel story-pic-layout">
+      <div class="quest-card-panel story-pic-layout story-compact-layout">
         <!-- 左侧：高清绘本彩色场景插画 + 故事提示提纲 -->
         <div style="display:flex;flex-direction:column;gap:10px;">
           <div class="story-illustration-frame">
@@ -635,8 +633,8 @@ export class ChineseQuestEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
-        <div class="quest-prompt-cn">${q.promptCn}</div>
+        <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
+        <div class="quest-prompt-cn is-hero-question">${q.promptCn}</div>
         ${intelHtml}
       </div>
 
@@ -728,8 +726,8 @@ export class ChineseQuestEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
-        <div class="quest-prompt-cn">${q.promptCn}</div>
+        <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
+        <div class="quest-prompt-cn is-hero-question">${q.promptCn}</div>
         ${intelHtml}
       </div>
 
@@ -801,8 +799,8 @@ export class ChineseQuestEngine {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
-        <div class="quest-prompt-cn" style="font-size:1.18rem;margin-top:6px;">${q.promptCn}</div>
+        <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
+        <div class="quest-prompt-cn is-hero-question" style="margin-top:6px;">${q.promptCn}</div>
         ${intelHtml}
       </div>
 

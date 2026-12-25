@@ -1,0 +1,10 @@
+{
+  "name": "rg-state-sync",
+  "version": "1.0.0",
+  "description": "Atomic cross-device family state sync between parent phone and student tablet (Rocket Girl Metro Academy)",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "@cloudbase/node-sdk": "^2.10.0"
+  }
+}

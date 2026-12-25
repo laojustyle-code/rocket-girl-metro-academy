@@ -7,7 +7,7 @@
 //   Stage 4: Statistical Table with Stylus "正" Tally Pad + Numeric Verification
 // ============================================================================
 
-import { renderItemSvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v30';
+import { renderItemSvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle } from './asset-manager.js?v=v31';
 
 export class DragTreeEngine {
   constructor({ stageEl, subNavEl, fx, getSettings, onStageAdvance, onMissionComplete, onWrongAttempt, onAutoSolve, onAutoMistake }) {
@@ -124,8 +124,8 @@ export class DragTreeEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">第 ${this.currentStage}/4 步 — ${stageCfg.criterionName}</div>
-        <div id="u5-live-tip" class="quest-prompt-cn" style="color:#80d8ff;font-size:0.92rem;">
+        <div class="quest-headline is-primary-question">第 ${this.currentStage}/4 步 — ${cleanQuestDisplayTitle(stageCfg.criterionName, false)}</div>
+        <div id="u5-live-tip" class="quest-sub-hint" style="margin-top:4px;">
           把下方物品卡片（还剩 ${unplaced.length} 个）<strong>拖进</strong>或<strong>点选后轻点</strong>对应的分类舱！
         </div>
       </div>
@@ -194,8 +194,8 @@ export class DragTreeEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="padding:10px 16px;">
-        <div class="quest-headline">第 3/4 步 — ${treeCfg.criterionName}</div>
-        <div id="u5-live-tip" class="quest-prompt-cn" style="margin:0;color:#b9f6ca;font-size:0.9rem;">
+        <div class="quest-headline is-primary-question">第 3/4 步 — ${cleanQuestDisplayTitle(treeCfg.criterionName, false)}</div>
+        <div id="u5-live-tip" class="quest-sub-hint" style="margin:4px 0 0;color:#b9f6ca;">
           先从总库拖到【第 1 层大类】，再继续分到【第 2 层细分舱】！
         </div>
       </div>

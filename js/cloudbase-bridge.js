@@ -1,13 +1,83 @@
 // ============================================================================
 // cloudbase-bridge.js — 腾讯云开发 CloudBase AI+（资源点免 Key 多模型）与
-// 云数据库跨设备同步适配层（本地开发自动静默降级，部署至 WorkBuddy 后即刻生效）
+// 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写，绝不互相覆盖）
 // ============================================================================
 
 let cbAppInstance = null;
 let cbAuthReady = false;
+let lastCloudBaseError = '';
+
+export const PARENT_CONTROL_KEYS = [
+  'playAllowed',
+  'gameFrozen',
+  'frozenAt',
+  'frozenNote',
+  'unlockedStages',
+  'missionTargetStageIds',
+  'replayApprovedStageId',
+  'missionAuthToken',
+  'missionOrderNote',
+  'missionDurationMin',
+  'missionGrantedAt',
+  'parentPin',
+  'minigameTrigger',
+  'cinemaSkipRule',
+  'fitnessBreakMode',
+  'fitnessDurationSec',
+  'fitnessEnabledIds'
+];
+
+export function getLastCloudBaseError() {
+  return lastCloudBaseError;
+}
 
 /**
- * 尝试初始化 CloudBase SDK（当部署到 WorkBuddy / CloudBase 并引入 @cloudbase/js-sdk 时自动启用）
+ * 提取允许写入云端的家长控制白名单字段（不含任何本地 API Key 或隐私密钥）
+ */
+export function extractParentControlFields(settings = {}) {
+  const defaultFitness = [
+    'dance_knee_lock',
+    'dance_squat_clap',
+    'dance_side_balance',
+    'dance_palm_lock',
+    'badminton_spin',
+    'badminton_lift',
+    'long_jump',
+    'sit_ups',
+    'rocket_jacks_eye'
+  ];
+  const unlocked = Array.isArray(settings.unlockedStages) && settings.unlockedStages.length > 0
+    ? settings.unlockedStages
+    : ['stage1'];
+  const target = Array.isArray(settings.missionTargetStageIds) && settings.missionTargetStageIds.length > 0
+    ? settings.missionTargetStageIds
+    : unlocked;
+
+  return {
+    playAllowed: Boolean(settings.playAllowed),
+    gameFrozen: Boolean(settings.gameFrozen),
+    frozenAt: Number(settings.frozenAt || 0),
+    frozenNote: String(settings.frozenNote || ''),
+    unlockedStages: unlocked,
+    missionTargetStageIds: target,
+    replayApprovedStageId: String(settings.replayApprovedStageId || ''),
+    missionAuthToken: String(settings.missionAuthToken || ''),
+    missionOrderNote: String(settings.missionOrderNote || ''),
+    missionDurationMin: Number(settings.missionDurationMin || 0),
+    missionGrantedAt: Number(settings.missionGrantedAt || 0),
+    parentPin: String(settings.parentPin || '9805'),
+    minigameTrigger: String(settings.minigameTrigger || 'mid_and_boss'),
+    cinemaSkipRule: String(settings.cinemaSkipRule || 'after_45s'),
+    fitnessBreakMode: String(settings.fitnessBreakMode || 'every_room'),
+    fitnessDurationSec: Number(settings.fitnessDurationSec || 18),
+    fitnessEnabledIds: Array.isArray(settings.fitnessEnabledIds) && settings.fitnessEnabledIds.length > 0
+      ? settings.fitnessEnabledIds
+      : defaultFitness
+  };
+}
+
+/**
+ * 尝试初始化 CloudBase SDK（兼容新版 signInAnonymously 与旧版 anonymousAuthProvider）
  */
 async function ensureCloudBaseApp(settings = {}) {
   const envId = (settings.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
@@ -20,15 +90,32 @@ async function ensureCloudBaseApp(settings = {}) {
     }
     if (!cbAuthReady && cbAppInstance.auth) {
       const auth = cbAppInstance.auth({ persistence: 'local' });
-      if (!auth.hasLoginState() && auth.signInAnonymously) {
-        await auth.signInAnonymously();
+      const hasState = typeof auth.hasLoginState === 'function' ? await auth.hasLoginState() : false;
+      if (!hasState) {
+        if (typeof auth.signInAnonymously === 'function') {
+          await auth.signInAnonymously();
+        } else if (typeof auth.anonymousAuthProvider === 'function') {
+          await auth.anonymousAuthProvider().signIn();
+        }
       }
       cbAuthReady = true;
     }
+    lastCloudBaseError = '';
     return cbAppInstance;
-  } catch (_err) {
+  } catch (err) {
+    cbAuthReady = false;
+    lastCloudBaseError = String((err && err.message) || err || 'CloudBase 初始化失败');
     return null;
   }
+}
+
+function getFamilyDocId(settings = {}) {
+  return (settings.cloudbaseFamilyId || 'default_family').trim() || 'default_family';
+}
+
+function readLocalEnvConfigured(settings = {}) {
+  const envId = (settings?.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
+  return Boolean(envId && typeof window.cloudbase !== 'undefined');
 }
 
 /**
@@ -100,92 +187,263 @@ export async function callCloudBaseTextAI({ systemPrompt, userPrompt, settings =
 }
 
 /**
- * 将做题进度、学情记录与关卡开关同步至 CloudBase 云数据库，返回详细结果供家长端展示实时回执
- * @returns {Promise<{ ok: boolean, mode: 'cloudbase' | 'local_only' | 'error', error: string }>}
+ * 家长端专用：仅原子更新白名单家长控制字段（发射/冻结/选关/限时/密码/运动）
+ * - 优先调用管理员权限云函数 rg-state-sync（彻底免疫跨设备匿名 UID 隔离）
+ * - 降级直连数据库时只 update 家长字段，绝不触碰或清空孩子平板的 progress/analytics
  */
-export async function syncStateToCloudBaseDetailed({ settings, progress, analytics }) {
-  const envId = (settings?.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
-  if (!envId || typeof window.cloudbase === 'undefined') {
-    return { ok: true, mode: 'local_only', error: '' };
+export async function syncParentControlToCloudBase(settings = {}) {
+  if (!readLocalEnvConfigured(settings)) {
+    return { ok: true, mode: 'local_only', channel: 'local', serverUpdatedAt: Date.now(), commandSeq: 0, error: '' };
   }
   const app = await ensureCloudBaseApp(settings);
-  if (!app || typeof app.database !== 'function') {
-    return { ok: false, mode: 'error', error: 'CloudBase 连接未就绪，请检查网络后重试' };
+  if (!app) {
+    return {
+      ok: false,
+      mode: 'error',
+      channel: 'unavailable',
+      serverUpdatedAt: 0,
+      commandSeq: 0,
+      error: lastCloudBaseError || 'CloudBase 连接未就绪，请检查网络后重试'
+    };
+  }
+  const docId = getFamilyDocId(settings);
+  const patch = extractParentControlFields(settings);
+
+  // 通道 1：管理员云函数 rg-state-sync（推荐，免疫跨匿名 UID 权限）
+  if (typeof app.callFunction === 'function') {
+    try {
+      const fnRes = await app.callFunction({
+        name: 'rg-state-sync',
+        data: { action: 'patch_parent', docId, patch }
+      });
+      const data = fnRes && fnRes.result ? fnRes.result : null;
+      if (data && data.ok) {
+        return {
+          ok: true,
+          mode: 'cloudbase',
+          channel: 'fn:rg-state-sync',
+          serverUpdatedAt: Number(data.serverUpdatedAt || Date.now()),
+          commandSeq: Number(data.commandSeq || 0),
+          error: ''
+        };
+      }
+    } catch (_err) {
+      // 云函数未部署时平滑降级直连 pgdoc / 云数据库
+    }
+  }
+
+  // 通道 2：直连数据库（仅 update 白名单家长字段，绝不传 progress/analytics）
+  if (typeof app.database !== 'function') {
+    return { ok: false, mode: 'error', channel: 'unavailable', serverUpdatedAt: 0, commandSeq: 0, error: '云数据库接口不可用' };
   }
   try {
     const db = app.database();
-    const docId = (settings.cloudbaseFamilyId || 'default_family').trim();
-    const payload = {
-      updatedAt: new Date().toISOString(),
-      settingsUpdatedAt: Number(settings.settingsUpdatedAt || Date.now()),
-      unlockedStages: settings.unlockedStages || [],
-      parentPin: settings.parentPin || '9805',
-      minigameTrigger: settings.minigameTrigger || 'mid_and_boss',
-      cinemaSkipRule: settings.cinemaSkipRule || 'after_45s',
-      fitnessBreakMode: settings.fitnessBreakMode || 'every_room',
-      fitnessDurationSec: Number(settings.fitnessDurationSec || 18),
-      fitnessEnabledIds: Array.isArray(settings.fitnessEnabledIds)
-        ? settings.fitnessEnabledIds
-        : [
-            'dance_knee_lock',
-            'dance_squat_clap',
-            'dance_side_balance',
-            'dance_palm_lock',
-            'badminton_spin',
-            'badminton_lift',
-            'long_jump',
-            'sit_ups',
-            'rocket_jacks_eye'
-          ],
-      playAllowed: Boolean(settings.playAllowed),
-      gameFrozen: Boolean(settings.gameFrozen),
-      frozenAt: Number(settings.frozenAt || 0),
-      frozenNote: String(settings.frozenNote || ''),
-      replayApprovedStageId: String(settings.replayApprovedStageId || ''),
-      missionAuthToken: String(settings.missionAuthToken || ''),
-      missionOrderNote: String(settings.missionOrderNote || ''),
-      missionDurationMin: Number(settings.missionDurationMin || 0),
-      missionGrantedAt: Number(settings.missionGrantedAt || 0),
-      missionTargetStageIds: Array.isArray(settings.missionTargetStageIds)
-        ? settings.missionTargetStageIds
-        : settings.unlockedStages || [],
-      progress,
-      analytics
-    };
     const col = db.collection('rg_academy_state');
+    const nowMs = Date.now();
+    const updatePayload = {
+      ...patch,
+      settingsUpdatedAt: nowMs,
+      updatedAt: new Date(nowMs).toISOString()
+    };
     const existing = await col.doc(docId).get();
     if (existing && existing.data && existing.data.length > 0) {
-      await col.doc(docId).update(payload);
+      await col.doc(docId).update(updatePayload);
     } else {
-      await col.doc(docId).set(payload);
+      await col.doc(docId).set({
+        ...updatePayload,
+        commandSeq: 1,
+        progress: {},
+        analytics: {}
+      });
     }
-    return { ok: true, mode: 'cloudbase', error: '' };
+    return {
+      ok: true,
+      mode: 'cloudbase',
+      channel: 'db_direct',
+      serverUpdatedAt: nowMs,
+      commandSeq: Number(((existing && existing.data && existing.data[0] && existing.data[0].commandSeq) || 0) + 1),
+      error: ''
+    };
   } catch (err) {
     return {
       ok: false,
       mode: 'error',
+      channel: 'db_direct',
+      serverUpdatedAt: 0,
+      commandSeq: 0,
       error: String((err && err.message) || err || '云端写入失败')
     };
   }
 }
 
 /**
- * 兼容旧调用签名：同步至 CloudBase 并返回是否真正写入云端
+ * 学生端专用：仅上报学习进度、学情统计与在线心跳
+ * - 严禁携带 playAllowed / gameFrozen / missionTargetStageIds / settingsUpdatedAt
+ * - 彻底杜绝学生平板覆盖家长手机刚刚下发的冻结/发射指令
  */
+export async function syncStudentProgressToCloudBase({ settings = {}, progress, analytics, currentStageId = '' }) {
+  if (!readLocalEnvConfigured(settings)) {
+    return { ok: true, mode: 'local_only', channel: 'local' };
+  }
+  const app = await ensureCloudBaseApp(settings);
+  if (!app) {
+    return { ok: false, mode: 'error', channel: 'unavailable', error: lastCloudBaseError };
+  }
+  const docId = getFamilyDocId(settings);
+
+  // 通道 1：管理员云函数 rg-state-sync
+  if (typeof app.callFunction === 'function') {
+    try {
+      const fnRes = await app.callFunction({
+        name: 'rg-state-sync',
+        data: {
+          action: 'patch_student',
+          docId,
+          progress,
+          analytics,
+          currentStageId: String(currentStageId || '')
+        }
+      });
+      const data = fnRes && fnRes.result ? fnRes.result : null;
+      if (data && data.ok) {
+        return { ok: true, mode: 'cloudbase', channel: 'fn:rg-state-sync' };
+      }
+    } catch (_err) {
+      // 平滑降级直连数据库
+    }
+  }
+
+  // 通道 2：直连数据库（仅 update progress/analytics/心跳）
+  if (typeof app.database !== 'function') {
+    return { ok: false, mode: 'error', channel: 'unavailable' };
+  }
+  try {
+    const db = app.database();
+    const col = db.collection('rg_academy_state');
+    const nowMs = Date.now();
+    const studentPatch = {
+      studentLastSeenAt: nowMs,
+      updatedAt: new Date(nowMs).toISOString()
+    };
+    if (progress && typeof progress === 'object') studentPatch.progress = progress;
+    if (analytics && typeof analytics === 'object') studentPatch.analytics = analytics;
+    if (currentStageId) studentPatch.studentLastStage = String(currentStageId);
+
+    const existing = await col.doc(docId).get();
+    if (existing && existing.data && existing.data.length > 0) {
+      await col.doc(docId).update(studentPatch);
+    } else {
+      await col.doc(docId).set({
+        playAllowed: false,
+        gameFrozen: false,
+        frozenAt: 0,
+        unlockedStages: ['stage1'],
+        missionTargetStageIds: ['stage1'],
+        settingsUpdatedAt: 0,
+        commandSeq: 0,
+        ...studentPatch,
+        progress: studentPatch.progress || {},
+        analytics: studentPatch.analytics || {}
+      });
+    }
+    return { ok: true, mode: 'cloudbase', channel: 'db_direct' };
+  } catch (err) {
+    return { ok: false, mode: 'error', channel: 'db_direct', error: String((err && err.message) || err) };
+  }
+}
+
+/**
+ * 家长端专用：重置孩子云端学情与进度（不影响家长开关/密码设置）
+ */
+export async function resetStudentProgressInCloudBase({ settings = {}, progress = {}, analytics = {} }) {
+  if (!readLocalEnvConfigured(settings)) {
+    return { ok: true, mode: 'local_only', channel: 'local' };
+  }
+  const app = await ensureCloudBaseApp(settings);
+  if (!app) return { ok: false, mode: 'error', channel: 'unavailable' };
+  const docId = getFamilyDocId(settings);
+
+  if (typeof app.callFunction === 'function') {
+    try {
+      const fnRes = await app.callFunction({
+        name: 'rg-state-sync',
+        data: { action: 'reset_student', docId, progress, analytics }
+      });
+      const data = fnRes && fnRes.result ? fnRes.result : null;
+      if (data && data.ok) {
+        return { ok: true, mode: 'cloudbase', channel: 'fn:rg-state-sync' };
+      }
+    } catch (_err) {}
+  }
+
+  if (typeof app.database !== 'function') return { ok: false, mode: 'error', channel: 'unavailable' };
+  try {
+    const db = app.database();
+    const col = db.collection('rg_academy_state');
+    const nowIso = new Date().toISOString();
+    const existing = await col.doc(docId).get();
+    if (existing && existing.data && existing.data.length > 0) {
+      await col.doc(docId).update({ progress, analytics, updatedAt: nowIso });
+    } else {
+      await col.doc(docId).set({ playAllowed: false, gameFrozen: false, progress, analytics, updatedAt: nowIso });
+    }
+    return { ok: true, mode: 'cloudbase', channel: 'db_direct' };
+  } catch (_err) {
+    return { ok: false, mode: 'error', channel: 'db_direct' };
+  }
+}
+
+/**
+ * 兼容旧调用签名：默认根据 parentOnly 分流，绝不双边全量互踩
+ */
+export async function syncStateToCloudBaseDetailed({ settings, progress, analytics, parentOnly = false }) {
+  if (parentOnly) {
+    return await syncParentControlToCloudBase(settings);
+  }
+  return await syncStudentProgressToCloudBase({ settings, progress, analytics });
+}
+
 export async function syncStateToCloudBase({ settings, progress, analytics }) {
-  const res = await syncStateToCloudBaseDetailed({ settings, progress, analytics });
+  const res = await syncStudentProgressToCloudBase({ settings, progress, analytics });
   return Boolean(res.ok && res.mode === 'cloudbase');
 }
 
-export async function pullStateFromCloudBase(settings) {
+/**
+ * 拉取云端最新家庭文档（优先走管理员云函数 rg-state-sync，降级直连数据库）
+ */
+export async function pullStateFromCloudBase(settings = {}) {
+  if (!readLocalEnvConfigured(settings)) return null;
   const app = await ensureCloudBaseApp(settings);
-  if (!app || typeof app.database !== 'function') return null;
+  if (!app) return null;
+  const docId = getFamilyDocId(settings);
+
+  // 通道 1：管理员云函数 rg-state-sync
+  if (typeof app.callFunction === 'function') {
+    try {
+      const fnRes = await app.callFunction({
+        name: 'rg-state-sync',
+        data: { action: 'pull', docId }
+      });
+      const data = fnRes && fnRes.result ? fnRes.result : null;
+      if (data && data.ok && data.doc && typeof data.doc === 'object') {
+        return {
+          ...data.doc,
+          _syncChannel: 'fn:rg-state-sync',
+          _serverTime: Number(data.serverTime || Date.now())
+        };
+      }
+    } catch (_err) {
+      // 平滑降级直连数据库
+    }
+  }
+
+  // 通道 2：直连数据库
+  if (typeof app.database !== 'function') return null;
   try {
     const db = app.database();
-    const docId = (settings.cloudbaseFamilyId || 'default_family').trim();
     const res = await db.collection('rg_academy_state').doc(docId).get();
     if (res && res.data && res.data.length > 0) {
-      return res.data[0];
+      return { ...res.data[0], _syncChannel: 'db_direct' };
     }
     return null;
   } catch (_err) {

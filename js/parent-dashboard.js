@@ -2,15 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v30';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v31';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v30';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v30';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v30';
-import { getGemByStageId } from './episodes-story.js?v=v30';
+} from './analytics-manager.js?v=v31';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v31';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v31';
+import { getGemByStageId } from './episodes-story.js?v=v31';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v31';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -25,6 +26,7 @@ function escapeHtml(str) {
 export class ParentDashboard {
   constructor({
     getSettings,
+    getDeviceStatus,
     saveSettingsAndApply,
     onQuickLaunchStudent,
     getProgress,
@@ -34,6 +36,7 @@ export class ParentDashboard {
     onToast
   }) {
     this.getSettings = getSettings;
+    this.getDeviceStatus = getDeviceStatus;
     this.saveSettingsAndApply = saveSettingsAndApply;
     this.onQuickLaunchStudent = onQuickLaunchStudent;
     this.getProgress = getProgress;
@@ -343,36 +346,48 @@ export class ParentDashboard {
         `;
       }).join('');
 
+      const dev = this.getDeviceStatus ? this.getDeviceStatus() : { isCloudConfigured: false, syncChannel: '', studentLastSeenAt: 0 };
+      const isTabletOnline = dev.studentLastSeenAt > 0 && Date.now() - dev.studentLastSeenAt <= 90000;
+      const deviceBannerHtml = dev.isCloudConfigured
+        ? `<div class="pl-device-line online">
+            <span>📱 手机远程遥控孩子平板 · ${dev.syncChannel === 'fn:rg-state-sync' ? '☁️ 原子云同步' : '☁️ 云端已连线'}</span>
+            <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${isTabletOnline ? '🟢 平板在线' : '⚪ 等待平板连线'}</span>
+          </div>`
+        : `<div class="pl-device-line local">
+            <span>💻 当前为单机本地模式（打开线上正式网址即可手机远程遥控平板）</span>
+          </div>`;
+
       const syncHtml =
         this.lastSyncState === 'syncing'
-          ? `<div class="pl-sync-line syncing">⏳ 正在同步到云端...</div>`
+          ? `<div class="pl-sync-line syncing">⏳ 正在推送指令到云端...</div>`
           : this.lastSyncState === 'cloud_ok'
           ? `<div class="pl-sync-line ok">${
               status.frozen
-                ? '☁️ 冻结指令已同步至云端 · 孩子平板 3–5 秒内自动冰封锁定'
-                : '☁️ 已云端同步 · 孩子平板 3 秒内自动生效'
+                ? '☁️ 冻结指令已送达云端 · 孩子平板 4 秒内自动冰封锁屏'
+                : '☁️ 指令已送达云端 · 孩子平板 4 秒内自动生效'
             }</div>`
           : this.lastSyncState === 'local_ok'
           ? `<div class="pl-sync-line local">${
               status.frozen
-                ? '💻 本机已立即冻结生效 · 孩子无法继续游玩'
-                : '💻 本机已生效（未接入跨设备云端）'
+                ? '💻 本机已立即冻结生效（跨设备请使用线上正式网址）'
+                : '💻 本机已生效（跨设备请使用线上正式网址）'
             }</div>`
           : this.lastSyncState === 'error'
           ? `<div class="pl-sync-line err">⚠️ 云端同步失败，本机已生效 <button type="button" id="btn-pg-retry-sync" class="pg-mini-btn">重试</button></div>`
-          : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑到第 4 页可改限时/运动视频）</div>`;
+          : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑第 4 页改限时/运动）</div>`;
 
       host.innerHTML = `
         <div class="pl-ultra-simple">
+          ${deviceBannerHtml}
           <div class="pl-status-pill ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}">
             <span class="lsh-dot ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}"></span>
             <span>${
               status.frozen
-                ? '❄️ 游戏已紧急冻结 · 孩子无法继续玩，点下方发射按钮即可解冻'
+                ? '❄️ 游戏已紧急冻结 · 孩子平板已锁定，点下方发射即可解冻'
                 : status.allowed
-                ? `已允许出发 · ${status.unlimited ? '手动关闭前有效' : `剩约 ${status.remainingMin} 分钟`}`
+                ? `已远程放行 · ${status.unlimited ? '手动冻结前有效' : `剩约 ${status.remainingMin} 分钟`}`
                 : status.expired
-                ? '时间已到 · 当前已自动锁定'
+                ? '时间已到 · 已自动锁定'
                 : '当前已锁定 · 选好关卡点击发射'
             }</span>
           </div>
@@ -382,7 +397,7 @@ export class ParentDashboard {
             ${stageCardsHtml}
           </div>
 
-          <div class="pl-section-label">第二步：一键批准发射 / 紧急冻结</div>
+          <div class="pl-section-label">第二步：远程发射 / 一键冻结孩子平板</div>
           <button
             type="button"
             id="btn-pl-fire-launch"
@@ -390,12 +405,12 @@ export class ParentDashboard {
           >
             ${
               status.frozen
-                ? `🔥 一键解冻并发射 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                ? `🔥 一键解冻并远程发射 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
                 : isSelectedCurrentlyOpen
-                ? `🦸‍♂️ 已放行【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)}】· 交给孩子出发 ▶`
+                ? `📡 已远程放行【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)}】· 再推一次指令给平板`
                 : selectedIsCleared
-                ? `👑 批准重开升级版 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
-                : `🚀 批准发射 · 夺回【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                ? `👑 远程批准升级版 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                : `🚀 远程批准发射 · 解锁平板【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
             }
           </button>
 
@@ -406,16 +421,17 @@ export class ParentDashboard {
           >
             ${
               status.frozen
-                ? '❄️ 游戏已紧急冻结中（再次点击强制刷新冻结指令）'
-                : '❄️ 一键冻结游戏（立刻锁定 · 孩子不能继续玩）'
+                ? '❄️ 游戏已紧急冻结中（再点一次刷新冻结指令）'
+                : '❄️ 一键冻结游戏（孩子平板几秒内立刻锁屏）'
             }
           </button>
 
           ${syncHtml}
+          <a href="index.html?role=student" class="pl-same-device-link">同机临时体验：切换本机学生端 →</a>
         </div>
       `;
 
-      const launchStage = async (stageId) => {
+      const launchStage = async (stageId, isRepush = false) => {
         const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
         const gObj = getGemByStageId(stObj.id);
         const stDoneCnt = (completedMap[stObj.id] || []).length;
@@ -434,9 +450,11 @@ export class ParentDashboard {
             missionDurationMin: draftDur,
             missionGrantedAt: Date.now()
           },
-          stCleared
-            ? `👑 已解冻并批准免门禁重开升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
-            : `🚀 已批准发射！开放【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+          isRepush
+            ? `☁️ 已再次通知孩子平板解锁【${gObj.icon} ${gObj.nameCn}】，4 秒内自动生效！`
+            : stCleared
+            ? `👑 已解冻并远程批准升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+            : `🚀 已远程批准发射！平板将解锁【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
         );
       };
 
@@ -448,12 +466,8 @@ export class ParentDashboard {
       });
 
       document.getElementById('btn-pl-fire-launch')?.addEventListener('click', async () => {
-        if (isSelectedCurrentlyOpen) {
-          if (this.onQuickLaunchStudent) await this.onQuickLaunchStudent();
-          else window.location.href = 'index.html?role=student';
-          return;
-        }
-        await launchStage(selectedObj.id);
+        // 家长手机端点击「已远程放行」只重推指令，绝不误把手机跳进学生端！
+        await launchStage(selectedObj.id, isSelectedCurrentlyOpen);
       });
 
       document.getElementById('btn-pl-freeze-game')?.addEventListener('click', async () => {
@@ -824,7 +838,7 @@ export class ParentDashboard {
             <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,46,85,0.12);border:1px solid rgba(255,46,85,0.34);font-size:0.82rem;">
               <div>
                 <span class="zone-pill">${w.stageTag}·${SUBJECT_CN[w.subject] || ''}</span>
-                <strong style="margin-left:6px;color:#fff;">${escapeHtml(w.quest.title || w.quest.char || w.quest.id)}</strong>
+                <strong style="margin-left:6px;color:#fff;">${escapeHtml(cleanQuestDisplayTitle(w.quest.title || w.quest.char || w.quest.id, w.subject === 'en'))}</strong>
                 <div style="color:#ffd180;margin-top:3px;">标准答案：${escapeHtml(w.stdAnswer.shortAnswer)}</div>
               </div>
               <div style="text-align:right;white-space:nowrap;color:#ff8a9d;font-weight:800;">
@@ -1033,7 +1047,7 @@ export class ParentDashboard {
           <tr>
             <td style="white-space:nowrap;"><strong>${item.stageTag}</strong><br/><small style="color:#90caf9;">${SUBJECT_CN[item.subject]} #${item.indexInStage}</small></td>
             <td>
-              <strong style="color:#fff;">${escapeHtml(item.quest.title || item.quest.char || item.quest.id)}</strong>
+              <strong style="color:#fff;">${escapeHtml(cleanQuestDisplayTitle(item.quest.title || item.quest.char || item.quest.id, item.subject === 'en'))}</strong>
               ${item.quest.challenge ? ' <span class="challenge-pill" style="font-size:0.65rem;padding:1px 6px;">进阶</span>' : ''}
               <div style="color:#90caf9;font-size:0.75rem;margin-top:2px;">${escapeHtml(item.quest.storyPrompt || item.quest.promptCn || item.quest.promptEn || '')}</div>
             </td>
@@ -1075,6 +1089,7 @@ export class ParentDashboard {
         <span style="font-size:0.8rem;color:#90caf9;">当前显示 <strong>${filtered.length}</strong> / ${this.catalogCache.length} 题</span>
       </div>
 
+      <div class="pp-table-swipe-tip">👈 手机端可左右滑动表格，查看标准答案、错题记录与耗时</div>
       <div class="parent-table-wrap">
         <table class="parent-detail-table">
           <thead>

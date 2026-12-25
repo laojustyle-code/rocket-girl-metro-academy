@@ -4,8 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v30';
-import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v30';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v31';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v31';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
@@ -32,6 +32,48 @@ export function isLikelyPalmTouch(e) {
     if (w > 34 || h > 34) return true;
   }
   return false;
+}
+
+/**
+ * 展示层题目标题清洗：剥离原 JSON 里给数学/语文加的英文代号前缀（绝不改动原题库 JSON）
+ * 例如："Regroup Laser 3: 整十数减两位数" -> "整十数减两位数"
+ *      "By Function (按用途分)" -> "按用途分"
+ */
+export function cleanQuestDisplayTitle(title = '', isEnglish = false) {
+  const raw = String(title || '').trim();
+  if (!raw || isEnglish) return raw;
+  // 处理 "By Function (按用途分)" 括号中文形态
+  const parenCn = raw.match(/^[A-Za-z0-9\s\-&/]+[(（]([^)）]*[\u4e00-\u9fa5][^)）]*)[)）]\s*$/);
+  if (parenCn && parenCn[1]) {
+    return parenCn[1].trim();
+  }
+  // 处理 "Regroup Laser 3: 整十数减两位数" 冒号前缀形态
+  const colonIdx = raw.search(/[:：]/);
+  if (colonIdx > 0) {
+    const prefix = raw.slice(0, colonIdx).trim();
+    const rest = raw.slice(colonIdx + 1).trim();
+    const prefixHasCn = /[\u4e00-\u9fa5]/.test(prefix);
+    const restHasCn = /[\u4e00-\u9fa5]/.test(rest);
+    if (!prefixHasCn && rest && restHasCn) {
+      return rest;
+    }
+    if (/^(Regroup Laser|Two-Step Stream|Price Scanner|Vault Sonic Seal|Reactor Grid|Energy Array|Shopping Counter|Chant|Matrix|Route|Skyway|Frost)/i.test(prefix) && rest) {
+      return rest;
+    }
+  }
+  return raw;
+}
+
+/**
+ * 数学题辅助小字过滤：屏蔽纯英文小提示（不含汉字），让二年级学生专注看中文题干与算式
+ */
+export function cleanMathSubNote(note = '') {
+  const raw = String(note || '').trim();
+  if (!raw) return '';
+  if (!/[\u4e00-\u9fa5]/.test(raw) && /[A-Za-z]{3,}/.test(raw)) {
+    return '';
+  }
+  return raw;
 }
 
 /**

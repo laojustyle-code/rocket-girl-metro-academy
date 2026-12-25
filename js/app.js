@@ -13,51 +13,52 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v30';
+} from './config.js?v=v31';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v30';
+} from './curriculum-stages.js?v=v31';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v30';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v30';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v30';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v30';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v30';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v30';
-import { HanziSealEngine } from './engine-hanzi.js?v=v30';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v30';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v30';
+} from './asset-manager.js?v=v31';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v31';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v31';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v31';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v31';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v31';
+import { HanziSealEngine } from './engine-hanzi.js?v=v31';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v31';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v31';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   recordWritingLog,
   formatStandardAnswer
-} from './analytics-manager.js?v=v30';
-import { ParentDashboard } from './parent-dashboard.js?v=v30';
+} from './analytics-manager.js?v=v31';
+import { ParentDashboard } from './parent-dashboard.js?v=v31';
 import {
-  syncStateToCloudBase,
-  syncStateToCloudBaseDetailed,
+  syncStudentProgressToCloudBase,
+  syncParentControlToCloudBase,
+  resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v30';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v30';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v30';
-import { HeroBaseModal } from './hero-base-ui.js?v=v30';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v30';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v30';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v30';
-import { getGemByStageId } from './episodes-story.js?v=v30';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v30';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v30';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v30';
+} from './cloudbase-bridge.js?v=v31';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v31';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v31';
+import { HeroBaseModal } from './hero-base-ui.js?v=v31';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v31';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v31';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v31';
+import { getGemByStageId } from './episodes-story.js?v=v31';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v31';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v31';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v31';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -104,6 +105,8 @@ class RocketGirlAcademyApp {
     this.questStartTs = 0;
     this.playGatePollTimer = null;
     this.activeWatchdogTimer = null;
+    this.lastLocalParentModalWriteAt = 0;
+    this.lastHeartbeatSentAt = 0;
     this.lastWrongDetail = '';
     this.resetConfirmPending = false;
     this.isAnimatingAttack = false;
@@ -134,7 +137,7 @@ class RocketGirlAcademyApp {
           this.progress.holidayGiftClaimed[giftKey] = true;
           this.progress.energy = (this.progress.energy || 0) + Number(holiday.giftEnergy || 50);
           saveProgress(this.progress);
-          syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
           const energyEl = document.getElementById('hud-total-energy');
           if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
           playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
@@ -187,7 +190,7 @@ class RocketGirlAcademyApp {
         if (!this.progress.watchedEpisodes.includes(stageId)) {
           this.progress.watchedEpisodes.push(stageId);
           saveProgress(this.progress);
-          syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
         }
       }
     });
@@ -251,7 +254,7 @@ class RocketGirlAcademyApp {
           polishedSentence: review.polishedSentence,
           source: review.source
         });
-        syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       },
       onToast: (m) => this.showToast(m)
     });
@@ -264,7 +267,7 @@ class RocketGirlAcademyApp {
         this.updateMapHudStats?.();
         const energyEl = document.getElementById('hud-total-energy');
         if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
-        syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       },
       onPracticeLaunch: (stageId = 'stage1', opts = {}) => {
         const stCfg = CURRICULUM_STAGES.find((s) => s.id === stageId) || CURRICULUM_STAGES[0];
@@ -377,14 +380,11 @@ class RocketGirlAcademyApp {
       saveSettingsAndApply: async (patch) => {
         const stampedPatch = { ...patch, settingsUpdatedAt: Date.now() };
         this.settings = saveSettings({ ...this.settings, ...stampedPatch });
+        this.lastLocalParentModalWriteAt = Date.now();
         if (!document.getElementById('map-view')?.classList.contains('hidden')) {
           this.renderMapView();
         }
-        return await syncStateToCloudBaseDetailed({
-          settings: this.settings,
-          progress: this.progress,
-          analytics: this.analytics
-        });
+        return await syncParentControlToCloudBase(this.settings);
       },
       onQuickLaunchStudent: () => {
         document.getElementById('parent-modal')?.classList.add('hidden');
@@ -413,17 +413,34 @@ class RocketGirlAcademyApp {
     await this.syncSettingsFromCloud();
 
     const params = new URLSearchParams(window.location.search || '');
-    if (params.get('role') === 'student') {
-      await this.enterStudentModeWithGate();
-    } else {
-      this.renderRoleSelectView();
-    }
+    const needHolidayEgg = Boolean(this.activeHoliday && this.holidayEgg.shouldAutoPlayToday(this.activeHoliday));
 
-    // 命中特殊节日（如今天圣诞 12.23–12.27）且今日首次打开，自动弹出 8 秒开屏彩蛋！
-    if (this.activeHoliday && this.holidayEgg.shouldAutoPlayToday(this.activeHoliday)) {
+    const proceedToLanding = async () => {
+      if (params.get('role') === 'student') {
+        await this.enterStudentModeWithGate();
+      } else {
+        this.renderRoleSelectView();
+      }
+    };
+
+    // 命中特殊节日且今日首次打开：先单独播完 8 秒彩蛋，再进入学生/市长任务（绝不双弹窗叠罗汉！）
+    if (needHolidayEgg) {
+      if (params.get('role') !== 'student') {
+        this.renderRoleSelectView();
+      }
       const gKey = this.holidayEgg.getGiftKey(this.activeHoliday);
       const claimed = Boolean(this.progress.holidayGiftClaimed && this.progress.holidayGiftClaimed[gKey]);
-      this.holidayEgg.play(this.activeHoliday, { manualReplay: false, giftAlreadyClaimed: claimed });
+      this.holidayEgg.play(this.activeHoliday, {
+        manualReplay: false,
+        giftAlreadyClaimed: claimed,
+        onClosed: () => {
+          if (params.get('role') === 'student') {
+            this.enterStudentModeWithGate();
+          }
+        }
+      });
+    } else {
+      await proceedToLanding();
     }
 
     // 后台预加载英语题库，保证起飞热身池（若家长开启）随时就绪
@@ -452,14 +469,13 @@ class RocketGirlAcademyApp {
     if (!cloudDoc) return false;
 
     const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
-    const localTs = Number(this.settings.settingsUpdatedAt || 0);
-    if (localTs > 0 && cloudTs < localTs) {
-      // 本地刚刚修改过设置（例如刚在家长端点击解锁），绝不用旧云端快照覆盖，并静默补推最新状态上云
-      syncStateToCloudBaseDetailed({
-        settings: this.settings,
-        progress: this.progress,
-        analytics: this.analytics
-      });
+    // 仅在同设备家长弹窗刚点保存的 5 秒内防回滚；其余所有情况（含第二设备手机远程指令）无条件以云端家长指令为唯一权威，彻底免疫手机/平板系统时间偏差！
+    if (
+      this.lastLocalParentModalWriteAt > 0 &&
+      Date.now() - this.lastLocalParentModalWriteAt < 5000 &&
+      cloudTs > 0 &&
+      cloudTs < this.lastLocalParentModalWriteAt
+    ) {
       return true;
     }
 
@@ -477,7 +493,9 @@ class RocketGirlAcademyApp {
     if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;
     if (typeof cloudDoc.missionDurationMin === 'number') patch.missionDurationMin = cloudDoc.missionDurationMin;
     if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
-    if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
+    if (Array.isArray(cloudDoc.missionTargetStageIds) && cloudDoc.missionTargetStageIds.length > 0) {
+      patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
+    }
     if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
     if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
     if (cloudDoc.fitnessBreakMode) patch.fitnessBreakMode = cloudDoc.fitnessBreakMode;
@@ -718,12 +736,16 @@ class RocketGirlAcademyApp {
     if (this.activeWatchdogTimer) {
       window.clearInterval(this.activeWatchdogTimer);
     }
-    // 游玩期间每 5 秒静默检查一次（支持家长手机远程秒冻/随时收队，或定时自动锁定）
+    // 游玩期间每 4 秒静默检查云端家长远程指令（秒冻、收队、切换今日关卡、下发新市长任务令）
     this.activeWatchdogTimer = window.setInterval(async () => {
       const inRoleHome = !document.getElementById('role-select-view')?.classList.contains('hidden');
       const inParentModal = !document.getElementById('parent-modal')?.classList.contains('hidden');
       const inLockOverlay = !document.getElementById('student-lock-overlay')?.classList.contains('hidden');
       if (inRoleHome || inParentModal || inLockOverlay) return;
+
+      const prevAssigned = getActiveAssignedStageId(this.settings);
+      const prevToken = String(this.settings.missionAuthToken || '');
+
       await this.syncSettingsFromCloud();
       const acc = evaluatePlayAccess(this.settings);
       if (!acc.allowed) {
@@ -735,8 +757,38 @@ class RocketGirlAcademyApp {
             : '🔒 家长已收队锁定发射井！'
         );
         this.showStudentLockScreen(acc.expired, true, acc.frozen);
+        return;
       }
-    }, 5000);
+
+      // 若家长手机远程切换了关卡或下发了新的任务令牌，实时响应！
+      const nextAssigned = getActiveAssignedStageId(this.settings);
+      const nextToken = String(this.settings.missionAuthToken || '');
+      if (prevAssigned !== nextAssigned || (nextToken && nextToken !== prevToken)) {
+        const inMapView = !document.getElementById('map-view')?.classList.contains('hidden');
+        const inWriting = !document.getElementById('writing-workshop-overlay')?.classList.contains('hidden');
+        const inHeroBase = !document.getElementById('hero-base-modal')?.classList.contains('hidden');
+        if (inMapView && !inWriting && !inHeroBase) {
+          this.renderMapView();
+          const seenKey = 'rg_seen_mission_token_v1';
+          if (nextToken && nextToken !== (window.localStorage.getItem(seenKey) || '')) {
+            window.localStorage.setItem(seenKey, nextToken);
+            this.showMayorDispatchCeremony(acc);
+          }
+        } else {
+          const stCfg = CURRICULUM_STAGES.find((st) => st.id === nextAssigned);
+          this.showToast(`📡 爸爸妈妈在手机端下发了新任务${stCfg ? `【${stCfg.title}】` : ''}，返回地图即可前往！`, 4200);
+        }
+      }
+
+      // 每 30 秒上报一次学生平板在线心跳，供家长手机显示「🟢 平板在线」
+      if (Date.now() - (this.lastHeartbeatSentAt || 0) >= 30000) {
+        this.lastHeartbeatSentAt = Date.now();
+        syncStudentProgressToCloudBase({
+          settings: this.settings,
+          currentStageId: this.currentStage?.id || ''
+        });
+      }
+    }, 4000);
   }
 
   bindPlayGateControls() {
@@ -1139,8 +1191,11 @@ class RocketGirlAcademyApp {
     this.fullStageQuestList = baseQuestList;
     this.activeDungeonRoom = null;
 
-    // 第一/二幕：播放本关独立 2 分钟 3D 英文故事剧（反派偷走宝石 → Roxy 遇险呼唤 Haley → Super Haley 降临！）
-    await this.episodeCinema.play(stageCfg.id);
+    // 第一/二幕：首次进入或零进度时播放专属 3D 英文故事剧；已看过且有做题进度直接进迷宫（顶栏仍可随时重看）
+    const alreadyWatched = Array.isArray(this.progress.watchedEpisodes) && this.progress.watchedEpisodes.includes(stageCfg.id);
+    if (!alreadyWatched || doneArr.length === 0) {
+      await this.episodeCinema.play(stageCfg.id);
+    }
 
     // 第三幕：打开反派基地「走迷宫 · 攒 4 件神装」地图，由 Super Haley 自由挑房间闯关！
     this.dungeonMap.open(stageCfg, baseQuestList);
@@ -1222,7 +1277,7 @@ class RocketGirlAcademyApp {
         this.progress.upgradedCompletedQuests[sId] = [];
       }
       saveProgress(this.progress);
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       this.showToast(`👑 总指挥官二周目通关！【${gem.nameCn}】已加冕皇冠徽章！`, 4800);
     } else if (!this.progress.clearedZones.includes(sId)) {
       this.progress.clearedZones.push(sId);
@@ -1242,7 +1297,7 @@ class RocketGirlAcademyApp {
         }
       }
       saveProgress(this.progress);
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       if (newlyUnlockedAllies.length > 0) {
         this.showToast(`🎉 通关喜报！免费解锁新客串超英：${newlyUnlockedAllies.join('、')}！`, 4800);
       }
@@ -2052,7 +2107,7 @@ class RocketGirlAcademyApp {
       }
       this.correctCombo += count;
       this.battleCharge += count;
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       this.renderSubjectTabs();
       this.updateCombatMeters();
       this.showFeedback(true, `⚡ 连对 ${count} 道数学题！超级激光眼一次性轰击反派！太阳能 +${count * 25}！`);
@@ -2195,7 +2250,7 @@ class RocketGirlAcademyApp {
 
       this.markQuestSolved(q.id);
       if (!this.inReplayGateMode) {
-        syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       }
       this.renderSubjectTabs();
       this.showFeedback(
@@ -2418,7 +2473,7 @@ class RocketGirlAcademyApp {
       this.progress.energy = (this.progress.energy || 0) + 40;
       this.fitnessBonusRage = Math.min(75, (this.fitnessBonusRage || 0) + 35);
       saveProgress(this.progress);
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
       this.showToast('⚡ 体能充能成功！+40 太阳能 & 下场 Boss 开局怒气 +35%！', 3400);
     }
     if (res && res.action === 'save_exit') {
@@ -2513,7 +2568,7 @@ class RocketGirlAcademyApp {
         if (res && res.bonusEnergy > 0) {
           this.progress.energy = (this.progress.energy || 0) + res.bonusEnergy;
           saveProgress(this.progress);
-          syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
           this.showToast(`⚡ 激战嘉奖 +${res.bonusEnergy} 太阳能量！可去“英雄基地”解锁新武器与机甲霸王龙！`);
         }
         resolve();
@@ -2877,11 +2932,8 @@ class RocketGirlAcademyApp {
         cinemaSkipRule: document.getElementById('cfg-cinema-skip')?.value || 'after_45s',
         enableTakeoff: document.getElementById('cfg-takeoff-enabled').checked
       });
-      const syncRes = await syncStateToCloudBaseDetailed({
-        settings: this.settings,
-        progress: this.progress,
-        analytics: this.analytics
-      });
+      this.lastLocalParentModalWriteAt = Date.now();
+      const syncRes = await syncParentControlToCloudBase(this.settings);
       document.getElementById('parent-modal')?.classList.add('hidden');
       this.showToast(
         syncRes.mode === 'error'
@@ -2911,6 +2963,7 @@ class RocketGirlAcademyApp {
       this.progress = resetAllProgress();
       this.analytics = resetAnalytics();
       this.resetConfirmPending = false;
+      resetStudentProgressInCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
       if (msg) msg.textContent = '✅ 全部学习进度与学情统计已重置！';
       this.parentDashboard.open('overview');
       this.renderMapView();

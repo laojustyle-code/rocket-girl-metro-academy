@@ -8,8 +8,8 @@
 //     4) Unit 7 Seasons Pairing & Unit 8 Fruit Plate Listening Orders
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v30';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v30';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v31';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v31';
 
 export class EnglishMiniEngine {
   constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -170,11 +170,11 @@ export class EnglishMiniEngine {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     return `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div>
-          <div class="quest-headline">${q.title}</div>
-          <div class="quest-prompt-en" style="margin:0;color:#fff;">${q.promptEn}</div>
+        <div style="min-width:0;flex:1;">
+          <div class="quest-headline is-sub-label">${q.title}</div>
+          <div class="quest-prompt-en is-hero-question" style="margin-top:4px;">${q.promptEn}</div>
         </div>
-        <button type="button" id="btn-en-listen" class="tool-btn">🔊 再听一遍</button>
+        <button type="button" id="btn-en-listen" class="tool-btn" style="flex-shrink:0;">🔊 再听一遍</button>
       </div>
       ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
     `;

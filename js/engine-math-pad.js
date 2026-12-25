@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v30';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v30';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v31';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v31';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -567,27 +567,28 @@ export class MathPadEngine {
 
   renderCalcPad(q) {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
+    const cleanTitle = cleanQuestDisplayTitle(q.title, false);
+    const cleanNote = cleanMathSubNote(q.note);
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="zone-pill gold">${q.category}</span>
           ${q.challenge ? '<span class="challenge-pill">🔥 思维进阶挑战</span>' : ''}
+          <span class="quest-headline is-sub-label" style="margin:0;">${cleanTitle}</span>
         </div>
-        <div class="quest-headline" style="margin-top:6px;">${q.title}</div>
         ${intelHtml}
         ${
           q.storyPrompt
-            ? `<div class="quest-prompt-cn" style="margin-top:6px;padding:10px 14px;border-radius:12px;background:rgba(255,213,79,0.12);border:1.5px solid rgba(255,213,79,0.45);font-size:1.08rem;line-height:1.5;color:#fffde7;">${q.storyPrompt}</div>`
+            ? `<div class="quest-prompt-cn is-hero-question" style="margin-top:8px;">${q.storyPrompt}</div>`
             : ''
         }
-        <div class="quest-prompt-en" style="margin-top:6px;">${q.note}</div>
+        ${cleanNote ? `<div class="quest-sub-hint" style="margin-top:6px;">💡 ${cleanNote}</div>` : ''}
       </div>
 
-      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:18px;">
+      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:16px;">
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-          <span style="font-size:${q.storyPrompt ? '1.65rem' : '2.1rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
+          <span style="font-size:${q.storyPrompt ? '1.85rem' : '2.35rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
           ${this.slotHtml('ans')}
-          <button type="button" id="btn-inline-scratch" class="tool-btn scratch-btn">✏️ 打开竖式草稿纸</button>
         </div>
         ${this.renderKeypadHtml(['ans'])}
       </div>
@@ -613,8 +614,8 @@ export class MathPadEngine {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title}</div>
-        <div class="quest-prompt-cn" style="margin-top:6px;">${q.promptCn}</div>
+        <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
+        <div class="quest-prompt-cn is-hero-question" style="margin-top:6px;">${q.promptCn}</div>
         ${intelHtml}
       </div>
 
@@ -707,8 +708,8 @@ export class MathPadEngine {
     const order = ['step1', 'ans'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">线段图两步应用题</div>
-        <div class="quest-prompt-cn">${q.storyCn}</div>
+        <div class="quest-headline is-primary-question">线段图两步应用题</div>
+        <div class="quest-prompt-cn is-hero-question" style="margin-top:6px;">${q.storyCn}</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:14px;">
@@ -733,7 +734,7 @@ export class MathPadEngine {
   renderConvertCompare(q) {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">${q.title.replace(/^Price Scanner \d+:\s*/, '价格扫描：')}</div>
+        <div class="quest-headline is-primary-question">${cleanQuestDisplayTitle(q.title, false)}</div>
         <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">先统一单位（1元 = 10角，1角 = 10分），再选择 &gt;、&lt; 或 = 比大小！</div>
       </div>
 
@@ -1087,7 +1088,7 @@ export class MathPadEngine {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div class="quest-headline">${q.title}</div>
+          <div class="quest-headline is-primary-question">${cleanQuestDisplayTitle(q.title, false)}</div>
           <span class="zone-pill gold">每行 · 每列 · 对角线之和 = ${q.magicSum}</span>
         </div>
         <div class="quest-prompt-cn" style="font-size:0.95rem;margin-top:4px;">${q.promptCn}</div>
@@ -1407,11 +1408,13 @@ export class MathPadEngine {
 
   renderBatchCardBody(item, idx) {
     const q = item.quest;
+    const cleanTitle = cleanQuestDisplayTitle(q.title || '', false);
+    const cleanNote = cleanMathSubNote(q.note || '');
     if (q.type === 'calc_pad') {
       return `
-        <div class="mbc-title">${q.title}</div>
+        <div class="mbc-title">${cleanTitle}</div>
         ${q.storyPrompt ? `<div class="mbc-story">${q.storyPrompt}</div>` : ''}
-        ${q.note ? `<div class="mbc-note">${q.note}</div>` : ''}
+        ${cleanNote ? `<div class="mbc-note">${cleanNote}</div>` : ''}
         <div class="mbc-expr-row">
           <span class="mbc-expr">${q.expression}</span>
           ${this.batchSlotHtml(item, idx, 'ans')}
@@ -1422,7 +1425,7 @@ export class MathPadEngine {
     if (q.type === 'matrix_fill') {
       const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
       return `
-        <div class="mbc-title">${q.title || '乘法矩阵填数'}</div>
+        <div class="mbc-title">${cleanTitle || '乘法矩阵填数'}</div>
         <table class="mbc-matrix-table">
           <thead>
             <tr>
@@ -1553,7 +1556,7 @@ export class MathPadEngine {
 
     if (q.type === 'convert_compare') {
       return `
-        <div class="mbc-title">${q.title.replace(/^Price Scanner \d+:\s*/, '价格扫描：')}</div>
+        <div class="mbc-title">${cleanQuestDisplayTitle(q.title || '', false)}</div>
         <div class="mbc-inline-ans">
           <span>① ${q.subQuestion.replace('( ? )', '')}</span>
           ${this.batchSlotHtml(item, idx, 'sub')}
@@ -1626,7 +1629,7 @@ export class MathPadEngine {
     if (q.type === 'magic_square') {
       const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
       return `
-        <div class="mbc-title">${q.title} · <span style="color:#ffd54f;">和=${q.magicSum}</span></div>
+        <div class="mbc-title">${cleanQuestDisplayTitle(q.title || '', false)} · <span style="color:#ffd54f;">和=${q.magicSum}</span></div>
         <div class="mbc-note">${q.promptCn}</div>
         <div class="mbc-ms-grid">
           ${q.grid
@@ -1646,7 +1649,7 @@ export class MathPadEngine {
       `;
     }
 
-    return `<div class="mbc-title">${q.title || '数学题'}</div>`;
+    return `<div class="mbc-title">${cleanQuestDisplayTitle(q.title || '', false) || '数学题'}</div>`;
   }
 
   renderBatch() {
@@ -1678,7 +1681,7 @@ export class MathPadEngine {
     this.stageEl.innerHTML = `
       <div class="math-batch-wrap">
         <div class="math-batch-banner">
-          <span>📐 本页连续作战：<strong>已完成 ${done} / ${total} 题</strong> · 本页全部答对后一次性发射超级激光眼！</span>
+          <span>📐 本页进度：<strong>${done} / ${total} 题</strong> · 全部填对自动发射激光</span>
         </div>
 
         <div class="math-batch-grid ${colsCls}">
@@ -1696,7 +1699,6 @@ export class MathPadEngine {
                 <button type="button" class="num-key-btn" data-b-num="DEL" style="min-width:58px;background:#5c1d31;">⌫</button>
                 <button type="button" class="num-key-btn" data-b-num="NEXT" style="min-width:86px;background:#0277bd;font-size:0.84rem;">下一空 ▶</button>
               </div>
-              <button type="button" id="btn-batch-scratch" class="tool-btn scratch-btn" style="min-height:42px;padding:6px 12px;font-size:0.82rem;">✏️ 草稿纸</button>
             </div>
           `
             : ''

@@ -167,9 +167,10 @@ export class HolidayEggPlayer {
     }
   }
 
-  play(holiday, { manualReplay = false, giftAlreadyClaimed = false } = {}) {
+  play(holiday, { manualReplay = false, giftAlreadyClaimed = false, onClosed = null } = {}) {
     if (!this.overlayEl || !holiday) return;
     this.stop();
+    this.onClosed = typeof onClosed === 'function' ? onClosed : null;
     this.activeHoliday = holiday;
     if (!manualReplay) this.markSeenToday(holiday);
 

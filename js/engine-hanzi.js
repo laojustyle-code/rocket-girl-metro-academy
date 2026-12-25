@@ -5,10 +5,10 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v30';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v30';
-import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v30';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v30';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v31';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v31';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v31';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v31';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {
@@ -61,40 +61,44 @@ export class HanziSealEngine {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <div>
-            <span class="zone-pill gold">汉字封印 · 高容错笔顺 / DeepSeek OCR 自由手写</span>
-            <div class="quest-headline" style="margin-top:4px;">
-              ${
-                this.mode === 'dictation'
-                  ? `默写挑战：${q.pinyin} · ${maskedWord}`
-                  : this.mode === 'ocr'
-                  ? `自由手写 OCR：“${q.char}” (${q.pinyin} · ${q.word})`
-                  : `笔顺描红：“${q.char}” (${q.pinyin} · ${q.word})`
-              }
-            </div>
+          <div class="quest-headline is-primary-question" style="margin:0;">
+            ${
+              this.mode === 'dictation'
+                ? `默写汉字：${q.pinyin} · ${maskedWord}`
+                : this.mode === 'ocr'
+                ? `自由手写：“${q.char}”（${q.pinyin} · ${q.word}）`
+                : this.mode === 'photo'
+                ? `写字本拍单字：“${q.char}”（${q.pinyin} · ${q.word}）`
+                : `书写汉字：“${q.char}”（${q.pinyin} · ${q.word}）`
+            }
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btn-hz-photo" class="tool-btn ${this.mode === 'photo' ? 'primary-fire-btn' : ''}">📸 写字本拍单字</button>
-            <button type="button" id="btn-hz-trace" class="tool-btn ${this.mode === 'trace' ? 'primary-fire-btn' : ''}">✍️ 笔顺描红</button>
-            <button type="button" id="btn-hz-dictate" class="tool-btn ${this.mode === 'dictation' ? 'primary-fire-btn' : ''}">🔒 默写封印</button>
-            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">🖊️ 屏幕手写OCR</button>
-            ${this.mode !== 'ocr' && this.mode !== 'photo' ? '<button type="button" id="btn-hz-anim" class="tool-btn">▶️ 演示笔顺</button>' : this.mode === 'ocr' ? '<button type="button" id="btn-hz-undo-stroke" class="tool-btn">↩ 撤回一笔</button>' : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btn-hz-photo" class="tool-btn ${this.mode === 'photo' ? 'primary-fire-btn' : ''}">📸 拍本子</button>
+            <button type="button" id="btn-hz-trace" class="tool-btn ${this.mode === 'trace' ? 'primary-fire-btn' : ''}">✍️ 描红</button>
+            <button type="button" id="btn-hz-dictate" class="tool-btn ${this.mode === 'dictation' ? 'primary-fire-btn' : ''}">🔒 默写</button>
+            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">🖊️ 手写OCR</button>
+            ${this.mode !== 'ocr' && this.mode !== 'photo' ? '<button type="button" id="btn-hz-anim" class="tool-btn">▶️ 演示</button>' : this.mode === 'ocr' ? '<button type="button" id="btn-hz-undo-stroke" class="tool-btn">↩ 撤回</button>' : ''}
             <button type="button" id="btn-hz-rewrite" class="tool-btn">🗑️ 重写</button>
           </div>
         </div>
       </div>
 
       <div class="quest-card-panel" style="display:grid;grid-template-columns:276px 1fr;gap:22px;align-items:center;">
-        <!-- 田字格书写区 -->
+        <!-- 田字格书写区（含离线/慢网楷体字模水印兜底，绝不空白！） -->
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
-          <div style="position:relative;width:256px;height:256px;background:#fffef8;border:4px solid #ef5350;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,0.45);">
+          <div style="position:relative;width:256px;height:256px;background:#fffef8;border:4px solid #ef5350;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,0.45);overflow:hidden;">
             <svg viewBox="0 0 256 256" width="256" height="256" style="position:absolute;inset:0;pointer-events:none;">
               <line x1="0" y1="128" x2="256" y2="128" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
               <line x1="128" y1="0" x2="128" y2="256" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
               <line x1="0" y1="0" x2="256" y2="256" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
               <line x1="256" y1="0" x2="0" y2="256" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
             </svg>
-            <div id="hanzi-writer-target" class="hanzi-target-box" style="position:relative;width:256px;height:256px;"></div>
+            ${
+              this.mode === 'trace'
+                ? `<div id="hanzi-watermark-fallback" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:184px;line-height:1;color:rgba(16,37,74,0.2);font-family:'KaiTi','STKaiti','Microsoft YaHei',serif;pointer-events:none;z-index:1;">${q.char}</div>`
+                : ''
+            }
+            <div id="hanzi-writer-target" class="hanzi-target-box" style="position:relative;width:256px;height:256px;z-index:2;"></div>
           </div>
 
           ${
@@ -317,6 +321,20 @@ export class HanziSealEngine {
     if (!target || !this.quest) return;
 
     if (typeof window.HanziWriter !== 'undefined') {
+      let settled = false;
+      const fallbackToOffline = () => {
+        if (settled || this.mode === 'ocr' || this.mode === 'photo') return;
+        settled = true;
+        this.writer = null;
+        this.mode = 'ocr';
+        const wm = document.getElementById('hanzi-watermark-fallback');
+        if (wm) wm.remove();
+        this.mountOcrFreehandCanvas();
+        if (statusEl) {
+          statusEl.textContent = '已自动切换为离线描红手写板（字模清晰），写完点识别或切「📸 拍本子」！';
+        }
+      };
+      const loadTimer = window.setTimeout(fallbackToOffline, 2500);
       try {
         this.writer = window.HanziWriter.create(target, this.quest.char, {
           width: 248,
@@ -330,12 +348,25 @@ export class HanziSealEngine {
           drawingWidth: 18,
           highlightColor: '#00bcd4',
           showHintAfterMisses: 2,
-          leniency: 1.55 // 显著提高平板电容笔儿童书写容错度（默认 1.0）
+          leniency: 1.55,
+          onLoadCharDataSuccess: () => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(loadTimer);
+            const wm = document.getElementById('hanzi-watermark-fallback');
+            if (wm) wm.remove();
+            this.startWriterQuiz();
+          },
+          onLoadCharDataError: () => {
+            window.clearTimeout(loadTimer);
+            fallbackToOffline();
+          }
         });
-        this.startWriterQuiz();
         return;
       } catch (_e) {
-        // 自动回退到自由手写模式
+        window.clearTimeout(loadTimer);
+        fallbackToOffline();
+        return;
       }
     }
 
