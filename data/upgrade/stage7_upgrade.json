@@ -1,0 +1,500 @@
+{
+  "stageId": "stage7",
+  "commanderTitle": "大都会总司令 · 终极危机侦探档案",
+  "gemUpgradeName": "皇冠极光钻石",
+  "missionBriefEn": "Supreme Commander Haley! Final battle at the Frozen Tower! Combine estimation, error auditing, space logic, English safety specs, and structured briefing to defeat Freddie Freeze forever!",
+  "missionBriefCn": "总司令 Haley，极光冰塔终极决战！综合运用审错官查 Bug、先估后算、空间建模、CLIL 英文安全协议与结构化复盘简报，赢下皇冠极光钻石！",
+  "warmupPool": [
+    {
+      "id": "up_s7_w1",
+      "upgradedFrom": "mc_u7_02",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 鸡兔同笼升级",
+      "cognitiveTag": "📐 假设法模型升级",
+      "title": "热身①：巡逻机甲与飞鸟数量破译",
+      "storyPrompt": "冰塔广场上停着 2 轮巡逻车和 4 轮装甲车，一共 10 辆车，数了数地上一共有 28 个轮子。请你用“假设全是 2 轮车”的方法算出里面有几辆【4 轮装甲车】？",
+      "expression": "4轮装甲车(辆) =",
+      "answer": 4,
+      "note": "先假设 10 辆全是 2 轮车只有 20 个轮子，少掉的轮子正是每辆 4 轮车少算的 2 个！",
+      "intelCard": {
+        "badge": "📐 假设模型蓝图 #W1",
+        "theme": "blueprint",
+        "lines": [
+          "总数：10 辆车   |   总轮数：28 个",
+          "2 轮巡逻车（2 轮/辆）   |   4 轮装甲车（4 轮/辆）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：全当 2 轮车算：10 × 2 = 20 个轮子。",
+          "第 2 步：实际比假设多了 28 - 20 = 8 个轮子；每把一辆 2 轮换成 4 轮多 2 个轮子，8 ÷ 2 = 4 辆！"
+        ]
+      },
+      "local_hint": "假设全 2 轮共 20 轮，差 28-20=8 轮，8 里有 4 个 2，所以 4 辆装甲车！"
+    },
+    {
+      "id": "up_s7_w2",
+      "upgradedFrom": "story_s7_hero_rescue",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "order_cards",
+      "cognitiveTag": "🧩 救援时间线与因果复盘",
+      "title": "热身②：按严格因果顺序归档救猫任务",
+      "promptCn": "请把火箭女孩救小猫的 4 条任务记录按【发现危机 → 风险评估 → 冷静救援 → 圆满闭环】重新排序：",
+      "intelCard": {
+        "badge": "📂 终极救援复盘卡 #W2",
+        "theme": "briefing",
+        "lines": ["优秀指挥官汇报永远遵循时间顺序 + 因果逻辑！"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先听到求助、发现小猫困在高树杈。",
+          "第 2 步：先观察风速和树枝承重，再飞上去轻抱救援，最后平安交还道谢。"
+        ]
+      },
+      "cards": [
+        { "id": "c1", "text": "公园响起求救声，一只小橘猫吓得缩在十米高的树杈上。" },
+        { "id": "c2", "text": "Roxy 观察树枝很细且风大，决定放慢速度从上方稳稳接近。" },
+        { "id": "c3", "text": "Roxy 轻声安抚小猫，小心翼翼地把它抱进怀里缓缓降落。" },
+        { "id": "c4", "text": "小主人接过平安的小猫连声道谢，大家一起欢呼庆祝。" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "local_hint": "顺序：发现受困 → 评估风速树枝 → 稳稳抱下 → 交还道谢！"
+    },
+    {
+      "id": "up_s7_w3",
+      "upgradedFrom": "ev_s7_fruit_riddle",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 多线索英文谜题推理",
+      "title": "热身③：Final Power-Core Riddle",
+      "promptEn": "Read all 3 clues carefully. Which fruit matches EVERY single clue?",
+      "ttsText": "Final riddle! Clue 1: I am NOT bright red. Clue 2: I wear spiky golden armor outside, yet I am juicy and yellow inside. Clue 3: Unlike berries, I am heavy and wear a leafy crown on top. Who am I?",
+      "intelCard": {
+        "badge": "📡 MULTI-CLUE RIDDLE FILE #W3",
+        "theme": "dossier",
+        "lines": [
+          "Clue 1: NOT bright red.",
+          "Clue 2: Spiky golden armor outside, juicy yellow inside.",
+          "Clue 3: Heavy, wears a leafy crown on top (unlike tiny berries)."
+        ],
+        "highlightKeywords": ["NOT bright red", "Spiky", "leafy crown", "unlike"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：Clue 1 排除了红色草莓；Clue 3 排除了小浆果蓝莓。",
+          "第 2 步：带刺金黄外壳 + 顶着绿叶皇冠（leafy crown）→ Pineapple（菠萝）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Strawberry" },
+        { "id": "b", "text": "Pineapple" },
+        { "id": "c", "text": "Blueberry" }
+      ],
+      "answer": "b",
+      "local_hint": "Spiky golden skin + juicy yellow inside + leafy crown = Pineapple!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s7_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 终极审错官",
+      "title": "审错官①：揪出冰封塔总账本的唯一错误",
+      "promptCn": "冰封塔系统汇总了 4 道期末核心验算题，只有 1 道算错了！用倒推或估算火眼金睛抓出来：",
+      "intelCard": {
+        "badge": "📂 期末总账本校验单 #01",
+        "theme": "log",
+        "lines": [
+          "条目 A：7 × 8 + 14 = 70",
+          "条目 B：81 - 29 = 62",
+          "条目 C：9 × 6 - 18 = 36",
+          "条目 D：37 + 46 = 83"
+        ],
+        "highlightKeywords": ["81 - 29"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：验算 B 项最快！用 62 + 29 = 91，不是 81，十位借 1 忘了减！",
+          "第 2 步：检查其他三项：56+14=70、54-18=36、37+46=83 全都正确！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "条目 A 有错" },
+        { "id": "b", "text": "条目 B 有错（81 - 29 个位借位后应为 52，不是 62！）" },
+        { "id": "c", "text": "条目 C 有错" },
+        { "id": "d", "text": "条目 D 有错" }
+      ],
+      "answer": "b",
+      "local_hint": "验算 62 + 29 = 91 ≠ 81！81 - 29 = 52！"
+    },
+    {
+      "id": "up_s7_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 条件充足性辨析",
+      "title": "逻辑辨析②：这道题能直接算出答案吗？",
+      "promptCn": "冰封怪发来一道“陷阱题”：“仓库里红电池有 24 块，蓝电池比黄电池多 8 块。请问一共有多少块电池？”总司令请你判断：",
+      "intelCard": {
+        "badge": "⚠️ 边界条件审查 #02",
+        "theme": "radar",
+        "lines": [
+          "已知 1：红电池 = 24 块",
+          "已知 2：蓝电池 = 黄电池 + 8 块",
+          "问题：红 + 蓝 + 黄 = ?"
+        ],
+        "highlightKeywords": ["黄电池 = ?"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：试着求总和——红电池知道了，那黄电池有几块呢？题里没说！",
+          "第 2 步：黄电池可以是 1 块、10 块或 50 块，所以答案根本不唯一——【条件不足】！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "能算，直接把 24 + 8 = 32 块！" },
+        { "id": "b", "text": "能算，答案一定是 56 块！" },
+        { "id": "c", "text": "不能算！缺少“黄电池（或蓝电池）具体有几块”的条件。" },
+        { "id": "d", "text": "红电池肯定和黄电池一样多。" }
+      ],
+      "answer": "c",
+      "local_hint": "千万别看到两个数字就乱加！没给黄电池数量，条件不足没法求总数！"
+    },
+    {
+      "id": "up_s7_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "逆向倒推还原",
+      "cognitiveTag": "📐 逆向流程图倒推",
+      "title": "逆向推理③：太阳电池原本有几节？",
+      "storyPrompt": "一箱极光电池，先取走了一半给 Haley 充能，接着 Roxy 又放回 4 节备用电池，最后冰封怪偷走 7 节，箱子里还剩 11 节。这箱电池【原来】一共有多少节？",
+      "expression": "原来电池(节) =",
+      "answer": 28,
+      "note": "从最后的 11 节倒着往回走：减变成加，加变成减，一半变成 ×2！",
+      "intelCard": {
+        "badge": "🔄 逆向流程图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "原来[?] ──取走一半──► [ ] ──放回4节──► [ ] ──偷走7节──► 剩 11 节",
+          "倒推箭头：11 ＋7 ──► 18 －4 ──► 14 ×2 ──► ?"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：倒退偷走 7 节：11 + 7 = 18 节；倒退放回 4 节：18 - 4 = 14 节。",
+          "第 2 步：倒退取走一半：14 × 2 = 28 节！"
+        ]
+      },
+      "local_hint": "倒推：(11 + 7 - 4) × 2 = 14 × 2 = 28 节！"
+    },
+    {
+      "id": "up_s7_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "先估后算 + 空间阵列",
+      "cognitiveTag": "🧹 冗余降噪与综合计算",
+      "title": "终极综合④：冰塔外围还剩几枚防御盾？",
+      "storyPrompt": "冰封塔周围排成 3 排防御盾，每排 9 枚，Haley 的热射线已经击碎了 12 枚；塔顶还挂着 16 面彩旗。请问塔周还剩多少枚完好的防御盾？",
+      "expression": "剩余防御盾 =",
+      "answer": 15,
+      "note": "剔除 16 面彩旗干扰，先算 3 × 9，再减 12！",
+      "intelCard": {
+        "badge": "🛡️ 冰塔防御监控单 #04",
+        "theme": "log",
+        "lines": [
+          "防御盾：3 排 × 每排 9 枚   |   已击碎：12 枚",
+          "🚫 塔顶彩旗：16 面（干扰项，勿用）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：忽略 16 面彩旗，防御盾总数 = 3 × 9 = 27 枚。",
+          "第 2 步：减去击碎的 12 枚：27 - 12 = 15 枚！"
+        ]
+      },
+      "local_hint": "3 × 9 = 27，27 - 12 = 15 枚！"
+    },
+    {
+      "id": "up_s7_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 古诗细节与心境推理",
+      "title": "侦探语文①：《江雪》中的老渔翁",
+      "promptCn": "读《江雪》“孤舟蓑笠翁，独钓寒江雪”。四周一个人影、一只飞鸟都没有，江面冷极了，可老渔翁依然独自垂钓。这说明他是一个怎样的人？",
+      "intelCard": {
+        "badge": "📜 古诗心境线索卡 #C1",
+        "theme": "briefing",
+        "lines": [
+          "环境词：“鸟飞绝”“人踪灭”“寒江雪”",
+          "人物词：“孤舟”“独钓”"
+        ],
+        "highlightKeywords": ["绝", "灭", "独钓"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：从“绝、灭、寒”看出天气极冷、空旷寂静。",
+          "第 2 步：这样严寒仍安静“独钓”，体现他顽强坚毅、内心宁静不随波逐流！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "内心安静坚定、不畏严寒孤独的顽强老人。" },
+        { "id": "b", "text": "他迷路了找不到回家的路。" },
+        { "id": "c", "text": "那天天气特别暖和，好多人在比赛钓鱼。" }
+      ],
+      "answer": "a",
+      "local_hint": "在“千山鸟飞绝、万径人踪灭”的严寒里仍“独钓”，可见他安静坚毅、不畏寒冷！"
+    },
+    {
+      "id": "up_s7_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "💭 跨文本主旨提炼",
+      "title": "侦探语文②：7 关大冒险教会我们什么？",
+      "promptCn": "回顾《坐井观天》《我要的是葫芦》《寒号鸟》三则故事，如果用一句话总结它们共同提醒我们的智慧，最贴切的是：",
+      "intelCard": {
+        "badge": "📚 三则寓言对照表 #C2",
+        "theme": "briefing",
+        "lines": [
+          "《坐井观天》：视野窄小，听不进小鸟的真话",
+          "《我要的是葫芦》：只盯眼前结果，无视叶子关联",
+          "《寒号鸟》：只图眼前偷懒，不做长远准备"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：三个主角都犯了同一个思维毛病——“眼光太短浅、不听别人合理提醒”。",
+          "第 2 步：所以共同启示是：要开阔眼界、看长远、善听好建议！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "看问题要开阔眼界、顾全联系和长远，虚心听取合理建议。" },
+        { "id": "b", "text": "冬天只要睡大觉就能变暖和。" },
+        { "id": "c", "text": "永远只盯着最小的一个角落就够了。" }
+      ],
+      "answer": "a",
+      "local_hint": "综合三则寓言：开阔眼界、注意联系、未雨绸缪、听取建议！"
+    },
+    {
+      "id": "up_s7_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "splice_sentence",
+      "cognitiveTag": "🧩 终极演说逻辑组装",
+      "title": "结构表达③：拼装总司令的结盟誓词",
+      "promptCn": "请用【只要……不仅……而且……】，把 4 块誓词拼成一句有力量的终极演说开场白：",
+      "intelCard": {
+        "badge": "🧩 演说骨架：条件 + 递进结果",
+        "theme": "briefing",
+        "lines": ["先提条件“只要我们……”，再用“不仅……而且……”层层递进！"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：找条件句“只要我们保持冷静与细心”。",
+          "第 2 步：先说“不仅能识破所有陷阱”，再递进“而且能守护大都会的和平！”"
+        ]
+      },
+      "blocks": [
+        { "id": "b1", "text": "只要我们保持冷静与细心，" },
+        { "id": "b2", "text": "不仅能识破反派的所有陷阱，" },
+        { "id": "b3", "text": "而且能用智慧与勇气" },
+        { "id": "b4", "text": "永远守护大都会的和平！" }
+      ],
+      "correctOrders": [["b1", "b2", "b3", "b4"]],
+      "local_hint": "顺序：只要……不仅……而且……永远守护和平！"
+    },
+    {
+      "id": "up_s7_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 语篇指代与科学阅读",
+      "title": "CLIL Final ①: How Penguins Stay Warm",
+      "promptEn": "Read the Arctic file. What does \"them\" refer to in sentence 2?",
+      "ttsText": "Emperor penguins survive freezing blizzards by huddling tightly in huge circles. The penguins on the outside take turns moving inside so the icy wind never freezes them.",
+      "intelCard": {
+        "badge": "📡 ARCTIC SURVIVAL FILE #E1",
+        "theme": "dossier",
+        "lines": [
+          "Emperor penguins survive freezing blizzards by huddling tightly in huge circles.",
+          "The penguins on the outside take turns moving inside so the icy wind never freezes them."
+        ],
+        "highlightKeywords": ["penguins on the outside", "take turns", "them"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看前半句谁轮流往圈里面走？正是站在外圈的企鹅（penguins on the outside）。",
+          "第 2 步：目的就是不让寒风冻伤它们（them）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The freezing blizzards" },
+        { "id": "b", "text": "The penguins taking turns on the outside" },
+        { "id": "c", "text": "The huge icebergs" }
+      ],
+      "answer": "b",
+      "local_hint": "Who moves inside so the wind won't freeze them? The outside penguins!"
+    },
+    {
+      "id": "up_s7_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 语篇评价与隐含主旨",
+      "title": "CLIL Final ②: Why Teamwork Beats Solo Power",
+      "promptEn": "What is the writer's MAIN message in this Metro HQ report?",
+      "ttsText": "Freddie Freeze has the strongest ice cannon in town. However, he always ignores advice and works alone. Meanwhile, Haley and Roxy listen to each other, double-check every clue, and win every mission.",
+      "intelCard": {
+        "badge": "📡 METRO HQ FINAL REPORT #E2",
+        "theme": "dossier",
+        "lines": [
+          "Freddie Freeze has the strongest ice cannon. However, he ignores advice and works alone.",
+          "Meanwhile, Haley and Roxy listen to each other, double-check every clue, and win."
+        ],
+        "highlightKeywords": ["However", "ignores advice", "Meanwhile", "double-check"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓转折对比词 However 和 Meanwhile（与此同时）。",
+          "第 2 步：对比两人差异——不是谁的武器更猛，而是“倾听合作+反复验算”战胜了孤傲！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Teamwork, listening, and careful double-checking defeat a stronger enemy who works alone." },
+        { "id": "b", "text": "Buying a bigger ice cannon is the only way to win." },
+        { "id": "c", "text": "Heroes should never talk to each other." }
+      ],
+      "answer": "a",
+      "local_hint": "Compare 'ignores advice/works alone' vs. 'listen/double-check/win'!"
+    },
+    {
+      "id": "up_s7_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 终极闭环① · 极光钻石英文安全规",
+      "title": "闭环①：破译极光钻石英文解冻指令",
+      "promptEn": "SUPREME FINAL MANUAL: Read carefully — how must Haley set the Solar Defrost Beam?",
+      "ttsText": "Defrost Protocol. Start with 42 solar units. Do NOT fire if the beam is under 60. Unless the tower is frozen solid, stop there; however, today it IS frozen solid, so add 4 groups of 7 units immediately!",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · SUPREME DEFROST MANUAL",
+        "theme": "dossier",
+        "lines": [
+          "Start with 42 solar units. Do NOT fire below 60.",
+          "Unless the tower is frozen solid, stop there.",
+          "However, today it IS frozen solid → ADD 4 groups of 7 units!"
+        ],
+        "highlightKeywords": ["Start with 42", "Do NOT fire below 60", "However", "ADD 4 groups of 7"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：今天的状态是 IS frozen solid（完全冰封），触发 However 后面的指令！",
+          "第 2 步：在 42 的基础上，加上 4 groups of 7（4 × 7）即可超过安全发射线 60！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Fire immediately with only 42 units" },
+        { "id": "b", "text": "Start at 42 and add 4×7 solar units to clear the 60 threshold" },
+        { "id": "c", "text": "Subtract 28 from 42" }
+      ],
+      "answer": "b",
+      "local_hint": "Since it IS frozen solid, compute 42 + (4 × 7)!"
+    },
+    {
+      "id": "up_s7_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "终极闭环② · 解冻能量发射",
+      "cognitiveTag": "🔗 终极闭环② · 太阳光束总功率",
+      "title": "闭环②：计算并输入终极解冻光束能量",
+      "storyPrompt": "接上题英文解冻指令：初始 42 格太阳能，加上 4 组（每组 7 格）增幅单位，请忽略门上结冰的“9”号温度读数。算出并输入最终解冻光束能量（确认 > 60！）：",
+      "expression": "解冻光束能量 =",
+      "answer": 70,
+      "note": "先算 4 × 7 = 28，再算 42 + 28！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 终极光束发射台",
+        "theme": "blueprint",
+        "lines": [
+          "☀️ 基础：42 格   ＋   增幅：4 × 7 格",
+          "✅ 发射门槛：≥ 60 格   🚫 温度表 9（干扰项）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：口诀四七二十八（28 格）。",
+          "第 2 步：42 + 28（凑十秒算：42+8=50，50+20=70！正好 ≥ 60 安全发射！）"
+        ]
+      },
+      "local_hint": "4 × 7 = 28，42 + 28 = 70 格！"
+    },
+    {
+      "id": "up_s7_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "metro_hero_cat",
+      "cognitiveTag": "🔗 终极闭环③ · 总司令凯旋简报",
+      "title": "闭环③：总司令发表大都会凯旋结案演说",
+      "promptCn": "🎉 恭喜！70 格极光解冻光束彻底融化冰封塔，皇冠极光钻石闪耀全城！请用完整因果与演说骨架向全市人民发表凯旋简报！",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 终极凯旋演讲模板",
+        "theme": "briefing",
+        "lines": [
+          "① 危机与发现：冰封怪冻住高塔并埋下账本漏洞与条件不足陷阱",
+          "② 团队破局：我们倒推验算、细读英文手册，算出 70 格安全解冻光束",
+          "③ 最终凯旋：融化冰封、赢回全部 7 颗皇冠宝石，守护大都会和平"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出包含“发现陷阱 → 团队破译算出 70 格 → 夺回极光钻石”的演说词。",
+          "第 2 步：挑 2 个高阶逻辑词，自信大声发表你的总司令凯旋演讲！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪一段终极凯旋简报最有总司令风范？",
+      "elementOptions": [
+        { "id": "a", "text": "起初冰封怪用陷阱冻住高塔，之所以我们能反败为胜，是因为冷静查错并按英文指令算出 70 格解冻能量；不仅救回了城市，而且赢回了皇冠极光钻石！" },
+        { "id": "b", "text": "我们拿 42 格直接发射就回家吃饭了。" },
+        { "id": "c", "text": "大都会下大雪真好玩，我忘记做简报了。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["起初", "之所以……是因为", "不仅……而且", "幸好", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【回顾危机】大都会市民大家好！起初冰封怪冻住了高塔，还设下了重重逻辑陷阱……",
+        "【智慧破局】之所以我们能够反败为胜，是因为我和 Roxy 齐心协力，查错验算、破译英文手册并算出 70 格解冻光束……",
+        "【凯旋展望】最终冰封融化、皇冠极光钻石闪耀天空！大都会永远和平！"
+      ],
+      "sampleStory": "大都会的市民大家好！起初冰封怪冻住了高塔并设下账本陷阱。之所以我们反败为胜，是因为我和 Roxy 冷静验算、读懂英文手册并精准调出 70 格解冻光束！不仅守护了全城，而且赢回了皇冠极光钻石！谢谢大家！",
+      "local_hint": "凯旋简报要完整包含“危机 → 验算与英文指令得 70 格 → 守护城市”！"
+    }
+  ]
+}

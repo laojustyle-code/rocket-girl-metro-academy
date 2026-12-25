@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v24';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v28';
 
 export async function fetchHeuristicHint({ quest, wrongAnswer, settings }) {
   const fallback =

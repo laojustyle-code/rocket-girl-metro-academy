@@ -5,10 +5,10 @@
 // - 标签 3：🔒 7 大反派激光监狱图鉴（通关抓捕解锁搞笑弱点档案）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v24';
-import { CURRICULUM_STAGES } from './curriculum-stages.js?v=v24';
-import { WEAPON_CATALOG, ALLY_CATALOG } from './engine-battle-minigame.js?v=v24';
-import { playSfx, playVoice } from './asset-manager.js?v=v24';
+import { ASSET_PATHS } from './config.js?v=v28';
+import { CURRICULUM_STAGES } from './curriculum-stages.js?v=v28';
+import { WEAPON_CATALOG, ALLY_CATALOG } from './engine-battle-minigame.js?v=v28';
+import { playSfx, playVoice } from './asset-manager.js?v=v28';
 
 const VILLAIN_PROFILES = {
   stage1: {
@@ -139,34 +139,48 @@ export class HeroBaseModal {
 
   renderAlliesHtml(prog) {
     const energy = prog.energy || 0;
+    const blindBoxOn = prog.allyBlindBox !== false;
     return `
-      <p class="hb-intro">做题攒满 5 格充能进入「20秒手操激战」后，怒气满格即可召唤已出战的 3D 客串英雄释放全屏合体终极必杀技！</p>
+      <div class="hb-blindbox-row" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(0,176,255,0.14);border:1.5px solid rgba(128,216,255,0.4);margin-bottom:12px;">
+        <span style="font-size:0.86rem;color:#e1f5fe;">
+          <strong>🎲 随机超英盲盒轮换：</strong>每场激战限 1 次王牌召唤，自动轮换不重样！通关夺宝石还可<strong>免费解锁</strong>新英雄！
+        </span>
+        <button id="btn-hb-blindbox" type="button" class="tool-btn ${blindBoxOn ? 'primary-fire-btn' : 'clear-btn'}" style="min-height:38px;padding:5px 14px;font-size:0.84rem;">
+          ${blindBoxOn ? '🎲 盲盒轮换：开' : '🎯 固定指定：开'}
+        </button>
+      </div>
       <div class="hb-grid-2">
         ${ALLY_CATALOG.map((ally) => {
           const unlocked = prog.unlockedAllies.includes(ally.id);
           const equipped = prog.equippedAlly === ally.id;
           const canBuy = energy >= ally.cost;
+          const unlockTip = ally.unlockClearedCount > 0 ? `打通 ${ally.unlockClearedCount} 关免费送` : '初始免费';
           return `
             <div class="hb-item-card ${equipped ? 'equipped' : ''}">
               <div class="hb-sprite-stage" style="background:radial-gradient(circle at 50% 60%, ${ally.beamMain}33, rgba(7,15,40,0.92));">
                 <img src="${ally.asset}" alt="${ally.name}" class="hb-ally-img ${unlocked ? '' : 'locked-silhouette'}" />
-                ${equipped ? '<span class="hb-equipped-tag">✅ 当前出战中</span>' : ''}
+                ${equipped ? '<span class="hb-equipped-tag">✅ 指定出战中</span>' : ''}
               </div>
               <div class="hb-item-info">
                 <div class="hb-item-head">
-                  <h3>${ally.name}</h3>
-                  <span class="zone-pill">${ally.enName}</span>
+                  <h3>${ally.icon || '🌟'} ${ally.name}</h3>
+                  <span class="zone-pill">${unlockTip}</span>
                 </div>
-                <div class="hb-ult-line">⚡ 终极必杀：<strong>${ally.ultCn}</strong> (${ally.ultTitle})</div>
+                <div class="hb-ult-line">⚡ 专属大招：<strong>${ally.ultCn}</strong></div>
                 <p class="hb-item-desc">${ally.desc}</p>
-                <div class="hb-item-actions">
+                <div class="hb-item-actions" style="display:flex;gap:8px;">
                   ${
                     unlocked
-                      ? equipped
-                        ? `<button type="button" class="tool-btn" disabled style="width:100%;opacity:0.85;">🌟 已设为主力助战英雄</button>`
-                        : `<button type="button" class="tool-btn primary-fire-btn" data-equip-ally="${ally.id}" style="width:100%;">🚀 切换为出战搭档</button>`
+                      ? `
+                        <button type="button" class="tool-btn ${equipped ? '' : 'primary-fire-btn'}" data-equip-ally="${ally.id}" style="flex:1;" ${equipped ? 'disabled' : ''}>
+                          ${equipped ? '🌟 已设为主力' : '🚀 设为指定搭档'}
+                        </button>
+                        <button type="button" class="tool-btn hb-boss-trial-btn" data-preview-ally="${ally.id}" style="flex:1;">
+                          🎬 满怒试放大招
+                        </button>
+                      `
                       : `<button type="button" class="tool-btn ${canBuy ? 'primary-fire-btn' : ''}" data-buy-ally="${ally.id}" ${canBuy ? '' : 'disabled'} style="width:100%;">
-                          ${canBuy ? `⚡ 花费 ${ally.cost} 能量立即解锁！` : `🔒 还差 ${ally.cost - energy} 能量解锁（多做题赢能量！）`}
+                          ${canBuy ? `⚡ 花 ${ally.cost} 能量提前解锁` : `🔒 ${unlockTip}（或攒 ${ally.cost - energy} 能量）`}
                         </button>`
                   }
                 </div>
@@ -242,6 +256,9 @@ export class HeroBaseModal {
                 <div class="hb-prison-sub">${prof.cnName} · 战力 ${prof.power}</div>
                 <div class="hb-prison-skill">招牌招式：${prof.skill}</div>
                 <div class="hb-prison-weak">${captured ? `💡 弱点档案：${prof.weakness}` : '🔐 打通本关后解锁机密弱点档案！'}</div>
+                <button type="button" class="tool-btn hb-boss-trial-btn" data-practice-stage="${st.id}" style="width:100%;min-height:38px;margin-top:6px;font-size:0.82rem;">
+                  ⚔️ 15秒Boss机制试玩
+                </button>
               </div>
             </div>
           `;
@@ -254,13 +271,46 @@ export class HeroBaseModal {
     this.modalEl.querySelector('#btn-hb-close')?.addEventListener('click', () => this.close());
     this.modalEl.querySelector('#btn-hb-practice')?.addEventListener('click', () => {
       this.close();
-      if (this.onPracticeLaunch) this.onPracticeLaunch();
+      if (this.onPracticeLaunch) this.onPracticeLaunch('stage1');
+    });
+
+    this.modalEl.querySelectorAll('[data-practice-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-practice-stage') || 'stage1';
+        this.close();
+        if (this.onPracticeLaunch) this.onPracticeLaunch(sid);
+      });
     });
 
     this.modalEl.querySelectorAll('[data-hb-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.activeTab = btn.getAttribute('data-hb-tab');
         this.render();
+      });
+    });
+
+    this.modalEl.querySelector('#btn-hb-blindbox')?.addEventListener('click', () => {
+      const prog = this.ensureProgressFields(this.getProgress());
+      prog.allyBlindBox = prog.allyBlindBox === false;
+      this.saveProgressAndSync(prog);
+      playSfx(ASSET_PATHS.sfx.snap, true);
+      if (this.onToast) {
+        this.onToast(
+          prog.allyBlindBox
+            ? '🎲 已开启随机超英盲盒轮换！每次大招自动空降不同英雄！'
+            : '🎯 已切换为固定出战模式，将召唤你指定的搭档！'
+        );
+      }
+      this.render();
+    });
+
+    this.modalEl.querySelectorAll('[data-preview-ally]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const allyId = btn.getAttribute('data-preview-ally');
+        this.close();
+        if (this.onPracticeLaunch) {
+          this.onPracticeLaunch('stage1', { previewAllyId: allyId, startFullRage: true });
+        }
       });
     });
 

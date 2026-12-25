@@ -6,9 +6,10 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v24';
-import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v24';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v24';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v28';
+import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v28';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v28';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v28';
 
 export class ChineseQuestEngine {
   constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -36,6 +37,7 @@ export class ChineseQuestEngine {
     this.storyStatusText = '';
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
+    this.scaffoldOpen = false;
   }
 
   destroy() {
@@ -96,6 +98,7 @@ export class ChineseQuestEngine {
     this.storyDone = false;
     this.storyPraise = '';
     this.storyStatusText = '';
+    this.scaffoldOpen = false;
     this.render();
   }
 
@@ -272,6 +275,7 @@ export class ChineseQuestEngine {
     const minWords = q.minWords || 2;
     const wordsReady = this.storyPickedWords.length >= minWords;
     const readyToTell = elemOk && wordsReady;
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
@@ -282,6 +286,7 @@ export class ChineseQuestEngine {
         </div>
         <button type="button" id="btn-story-sample" class="tool-btn">🔊 听老师示范讲故事</button>
       </div>
+      ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
 
       <div class="quest-card-panel story-pic-layout">
         <!-- 左侧：高清绘本彩色场景插画 + 故事提示提纲 -->
@@ -373,6 +378,15 @@ export class ChineseQuestEngine {
     document.getElementById('btn-story-sample')?.addEventListener('click', () => {
       playVoice(null, q.sampleStory, 'zh-CN', this.getSettings().sfxEnabled);
     });
+
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
 
     this.stageEl.querySelectorAll('[data-story-elem]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -474,11 +488,13 @@ export class ChineseQuestEngine {
   renderOrderCards(q) {
     const pool = this.shuffledPool(q.cards).filter((c) => !this.orderedIds.includes(c.id));
     const cardMap = new Map(q.cards.map((c) => [c.id, c]));
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn">${q.promptCn}</div>
+        ${intelHtml}
       </div>
 
       <!-- Target Sequence Slots -->
@@ -540,6 +556,15 @@ export class ChineseQuestEngine {
       });
     });
 
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
+
     this.stageEl.querySelectorAll('[data-remove-order]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const cid = btn.getAttribute('data-remove-order');
@@ -556,11 +581,13 @@ export class ChineseQuestEngine {
   renderSpliceSentence(q) {
     const blockMap = new Map(q.blocks.map((b) => [b.id, b]));
     const pool = this.shuffledPool(q.blocks).filter((b) => !this.orderedIds.includes(b.id));
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn">${q.promptCn}</div>
+        ${intelHtml}
       </div>
 
       <div class="quest-card-panel">
@@ -605,6 +632,15 @@ export class ChineseQuestEngine {
       });
     });
 
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
+
     this.stageEl.querySelectorAll('[data-unpick-block]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-unpick-block');
@@ -619,10 +655,12 @@ export class ChineseQuestEngine {
   // 4. High-Contrast Choice Cards
   // --------------------------------------------------------------------------
   renderChoiceCard(q) {
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div class="quest-headline">${q.title.replace(/^[A-Za-z0-9\s·\-]+:\s*/, '')}</div>
         <div class="quest-prompt-cn" style="font-size:1.18rem;margin-top:6px;">${q.promptCn}</div>
+        ${intelHtml}
       </div>
 
       <div class="quest-card-panel">
@@ -639,6 +677,15 @@ export class ChineseQuestEngine {
         </div>
       </div>
     `;
+
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
 
     this.stageEl.querySelectorAll('[data-cn-choice]').forEach((btn) => {
       btn.addEventListener('click', () => {

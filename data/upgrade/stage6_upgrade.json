@@ -1,0 +1,501 @@
+{
+  "stageId": "stage6",
+  "commanderTitle": "幻方与密码总架构师 · 危机侦探档案",
+  "gemUpgradeName": "皇冠幻影翡翠石",
+  "missionBriefEn": "Commander Haley! Professor Ditto forged fake magic squares and scrambled the Five Senses scanner! Spot swapped tiles, balance scales, trace 'instead/as a result', and break his mirror vault!",
+  "missionBriefCn": "总指挥官 Haley，镜像教授伪造了三阶幻方并篡改了五感探测手册！请用天平代换、幻方审错与英文科学推理破除镜像密室！",
+  "warmupPool": [
+    {
+      "id": "up_s6_w1",
+      "upgradedFrom": "mc_u6_02",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 天平代换升级",
+      "cognitiveTag": "📐 方程前驱代换",
+      "title": "热身①：双重天平破译密码符号",
+      "storyPrompt": "镜像金库密码锁给出三条等式：★ + ★ + ★ = 21，★ × ▲ = 28，▲ + ● = 12。请你一步步代换破译出【● × 3】等于多少？",
+      "expression": "● × 3 =",
+      "answer": 24,
+      "note": "从第一条算出 ★，再代入第二条算 ▲，最后算出 ●！",
+      "intelCard": {
+        "badge": "⚖️ 镜像天平密码锁 #W1",
+        "theme": "blueprint",
+        "lines": [
+          "线索 1：★ + ★ + ★ = 21",
+          "线索 2：★ × ▲ = 28",
+          "线索 3：▲ + ● = 12   → 求：● × 3 = ?"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：三个一样的 ★ 加起来是 21（三七二十一），所以 ★ = 7。",
+          "第 2 步：7 × ▲ = 28 → ▲ = 4；代入 4 + ● = 12 → ● = 8，最后算 8 × 3！"
+        ]
+      },
+      "local_hint": "★=7 → ▲=4 → ●=8 → ●×3 = 8×3 = 24！"
+    },
+    {
+      "id": "up_s6_w2",
+      "upgradedFrom": "story_s6_snowman",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 脚印与气温表推理",
+      "title": "热身②：雪地脚印为什么停在松树下？",
+      "promptCn": "结合雪地院子里的 3 条多模态线索，推断两个小朋友堆完雪人后，为什么急忙跑回屋里拿出一把松果？",
+      "intelCard": {
+        "badge": "📂 雪地院子观察记录 #W2",
+        "theme": "briefing",
+        "lines": [
+          "🌡️ 温度计：-4℃，北风呼呼吹",
+          "🐾 雪地细节：松树下有一串极小的爪印，旁边掉着几个空松果壳",
+          "🐿️ 画面线索：树洞口探出一只缩成一团、发抖的小松鼠"
+        ],
+        "highlightKeywords": ["-4℃", "空松果壳", "缩成一团"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：零下 4℃ 加上“空松果壳”，说明小松鼠储粮吃光又很冷。",
+          "第 2 步：小朋友看见它发抖，跑回屋拿松果是出于善良关心、帮它度过寒冬！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "气温零下且松果壳空了，他们发现小松鼠又冷又饿，特意拿食物去帮助它。" },
+        { "id": "b", "text": "他们想用松果把小松鼠赶出树洞。" },
+        { "id": "c", "text": "天气太热了，松果快要化掉了。" }
+      ],
+      "answer": "a",
+      "local_hint": "结合温度 -4℃、空松果壳和小松鼠缩成一团发抖来推断动机！"
+    },
+    {
+      "id": "up_s6_w3",
+      "upgradedFrom": "ev_s6_senses_adj",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 语篇路标 instead / as a result",
+      "title": "热身③：How Bats Hunt in the Dark",
+      "promptEn": "Read the Five-Senses science card. How do bats find insects in pitch-black caves?",
+      "ttsText": "Inside dark caves, bats cannot rely on their eyes. Instead, they send out tiny squeaks and listen to the echoes. As a result, their ears help them picture every flying bug.",
+      "intelCard": {
+        "badge": "📡 CLIL SENSORY SCIENCE #W3",
+        "theme": "dossier",
+        "lines": [
+          "Inside dark caves, bats cannot rely on their eyes.",
+          "Instead, they send out tiny squeaks and listen to the echoes.",
+          "As a result, their ears help them picture every flying bug."
+        ],
+        "highlightKeywords": ["cannot rely on", "Instead", "echoes", "As a result"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看见 Instead（取而代之），蝙蝠不用眼睛，改为发出叫声听回声（echoes）。",
+          "第 2 步：看见 As a result（结果），它们的耳朵帮它们精准定位飞虫！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "By using giant flashlights on their wings" },
+        { "id": "b", "text": "By making tiny sounds and listening to the echoes with their ears" },
+        { "id": "c", "text": "By tasting the cave walls with their tongues" }
+      ],
+      "answer": "b",
+      "local_hint": "Follow 'Instead, they listen to the echoes' -> ears detect flying bugs!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s6_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 幻方审错官",
+      "title": "审错官①：揪出三阶幻方里的伪造数字",
+      "promptCn": "镜像教授发来一个三阶幻方，声称“每行每列对角线之和都是 15”，但里面其实藏了 1 处错误！请找出来：",
+      "intelCard": {
+        "badge": "🔢 待检三阶幻方（目标和 = 15）",
+        "theme": "log",
+        "lines": [
+          "第 1 行： 8   1   6   （8+1+6 = 15）",
+          "第 2 行： 3   5   7   （3+5+7 = 15）",
+          "第 3 行： 4   9   1   （4+9+1 = ?）"
+        ],
+        "highlightKeywords": ["4   9   1"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：逐行加一遍！第 3 行 4 + 9 + 1 = 14，少了 1！",
+          "第 2 步：再查右下角那一列 6 + 7 + 1 = 14，把 1 改成 2 就全部变 15 啦！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "幻方完全正确，没有错误。" },
+        { "id": "b", "text": "第 1 行 8 错了，应该改成 9。" },
+        { "id": "c", "text": "右下角的 1 错了！应改成 2（第 3 行和第 3 列都差 1）！" },
+        { "id": "d", "text": "正中间的 5 错了，应该改成 6。" }
+      ],
+      "answer": "c",
+      "local_hint": "检查第 3 行：4+9+1=14，少 1；右下角应该是 2！"
+    },
+    {
+      "id": "up_s6_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 周期余数快筛",
+      "title": "规律快筛②：第 26 盏彩灯是什么颜色？",
+      "promptCn": "镜像广场的彩灯严格按【红、黄、蓝、绿、紫】5 盏一组循环！不用一直画下去，用“5 的倍数”一秒推断第 26 盏的颜色：",
+      "intelCard": {
+        "badge": "💡 彩灯周期：5 盏一组",
+        "theme": "radar",
+        "lines": [
+          "组内顺序：第1红 · 第2黄 · 第3蓝 · 第4绿 · 第5紫",
+          "提示：25 正好是 5 的整倍数（5 组刚好排完！）"
+        ],
+        "highlightKeywords": ["5 盏一组", "25"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：前 25 盏刚好排满 5 整组，第 25 盏是每组最后一盏（紫色）。",
+          "第 2 步：那么紧接着的第 26 盏，就是第 6 组的第 1 盏——红色！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "红色（25 整除后第 26 盏是新一组第 1 盏）" },
+        { "id": "b", "text": "黄色" },
+        { "id": "c", "text": "绿色" },
+        { "id": "d", "text": "紫色" }
+      ],
+      "answer": "a",
+      "local_hint": "25 是 5 组的终点（紫色），第 26 盏重新从第 1 盏（红色）开始！"
+    },
+    {
+      "id": "up_s6_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "锯木头空间建模",
+      "cognitiveTag": "📐 锯段模型升级",
+      "title": "空间建模③：锯成 5 段能量棒要休息吗？",
+      "storyPrompt": "工程师要把一根能量柱锯成 5 段。每锯一次需要 3 分钟，每锯完一次（最后一次锯完无需休息）要给锯片冷却 1 分钟。全部锯成 5 段一共需要多少分钟？",
+      "expression": "总耗时(分钟) =",
+      "answer": 15,
+      "note": "先算一共要锯几次（5-1=4 次），冷却只在中间休息（4-1=3 次）！",
+      "intelCard": {
+        "badge": "📐 锯段冷却时间轴 #03",
+        "theme": "blueprint",
+        "lines": [
+          "锯 4 次：锯(3) → 休(1) → 锯(3) → 休(1) → 锯(3) → 休(1) → 锯(3) 完工！"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：锯 5 段只要锯 5 - 1 = 4 次，锯的时间 = 4 × 3 = 12 分钟。",
+          "第 2 步：第 4 次锯完已经完工不需要冷却！所以只冷却 3 次 = 3 分钟，总计 12 + 3 = 15 分钟！"
+        ]
+      },
+      "local_hint": "4 次锯(4×3=12) + 3 次中间冷却(3×1=3) = 15 分钟！"
+    },
+    {
+      "id": "up_s6_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "图形代换与降噪",
+      "cognitiveTag": "🧹 冗余条件排除",
+      "title": "等量代换④：去掉无关装饰算重量",
+      "storyPrompt": "天平提示：1 个金方块 = 2 个银圆球，1 个银圆球重 5 克；天平旁边放着一把 20 厘米长的尺子。求 3 个金方块一共重多少克？",
+      "expression": "总重量(克) =",
+      "answer": 30,
+      "note": "尺子长度 20 厘米是干扰信息，先求 1 个金方块多重！",
+      "intelCard": {
+        "badge": "⚖️ 镜像天平记录（含干扰）",
+        "theme": "log",
+        "lines": [
+          "🟨 1 金方块 = ⚪⚪（2 银圆球）   ⚪ 1 银圆球 = 5 克",
+          "🚫 旁边尺子：20 厘米（长度干扰项，勿用）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先算 1 个金方块多重：2 × 5 = 10 克。",
+          "第 2 步：3 个金方块就是 3 × 10 = 30 克！"
+        ]
+      },
+      "local_hint": "1 个金方块 = 10 克，3 个就是 30 克！"
+    },
+    {
+      "id": "up_s6_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 古诗夸张手法思辨",
+      "title": "侦探语文①：《夜宿山寺》为什么不敢大声说话？",
+      "promptCn": "读诗句“危楼高百尺，手可摘星辰。不敢高声语，恐惊天上人。”诗人真的相信楼顶能碰到神仙吗？他这么写的真正用意是：",
+      "intelCard": {
+        "badge": "📜 古诗夸张解码卡 #C1",
+        "theme": "briefing",
+        "lines": [
+          "关键线索：“高百尺”“手可摘星辰”“恐惊天上人”",
+          "写作手法：极度夸张（故意说得非常神奇）"
+        ],
+        "highlightKeywords": ["手可摘星辰", "恐惊天上人"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：这并不是科幻事实，而是诗人的文学夸张。",
+          "第 2 步：用“怕吵醒天上神仙”的想象，让人瞬间感受到山寺高楼实在太高了！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "用奇妙夸张的想象，突出山寺高楼高耸入云、壮观极了。" },
+        { "id": "b", "text": "诗人那天嗓子疼发不出声音。" },
+        { "id": "c", "text": "星星当时真的掉在楼顶的屋檐上。" }
+      ],
+      "answer": "a",
+      "local_hint": "古诗常用大胆夸张来突出“高耸入云”的震撼感觉！"
+    },
+    {
+      "id": "up_s6_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "💭 人物品质推断",
+      "title": "侦探语文②：雪孩子救小白兔的选择",
+      "promptCn": "《雪孩子》明知冲进火海自己会融化变成水汽，却依然毫不犹豫救出小白兔。从中能推断出雪孩子最可贵的品质是什么？",
+      "intelCard": {
+        "badge": "📖 人物选择分析卡 #C2",
+        "theme": "briefing",
+        "lines": [
+          "已知风险：雪遇火 → 必融化",
+          "最终行动：义无反顾冲入浓烟 → 抱出小白兔 → 自己化作白云"
+        ],
+        "highlightKeywords": ["必融化", "义无反顾"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：把“明知危险代价”与“毅然行动”对比来看。",
+          "第 2 步：不怕牺牲、舍己救人，正是雪孩子最闪光的品质！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "它以为火堆里很凉快。" },
+        { "id": "b", "text": "勇敢善良、宁愿牺牲自己也要保护好朋友。" },
+        { "id": "c", "text": "它想变成一朵白云去旅行。" }
+      ],
+      "answer": "b",
+      "local_hint": "明知遇火会融化仍去救朋友 = 勇敢善良、舍己救人！"
+    },
+    {
+      "id": "up_s6_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "splice_sentence",
+      "cognitiveTag": "🧩 转折逻辑骨架组装",
+      "title": "结构表达③：用“表面上……实际上……”揭穿镜像陷阱",
+      "promptCn": "请用高阶思辨句式【表面上……实际上……】，一针见血拆穿镜像教授的伪造幻方：",
+      "intelCard": {
+        "badge": "🧩 思辨骨架：戳穿假象 → 揭示真相",
+        "theme": "briefing",
+        "lines": ["“表面上【看起来的样子】，实际上【隐藏的真相】。”"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：前半句放假象（表面上每行都像是十五）。",
+          "第 2 步：后半句放真相（实际上右下角数字少了一，总和只有十四）。"
+        ]
+      },
+      "blocks": [
+        { "id": "b1", "text": "这道幻方表面上" },
+        { "id": "b2", "text": "每行都像凑齐了十五，" },
+        { "id": "b3", "text": "实际上右下角被偷改了一，" },
+        { "id": "b4", "text": "导致第三行加起来只有十四。" }
+      ],
+      "correctOrders": [["b1", "b2", "b3", "b4"]],
+      "local_hint": "按“表面上 → 假象 → 实际上 → 真相结果”排序！"
+    },
+    {
+      "id": "up_s6_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 语篇指代追踪",
+      "title": "CLIL Mirrors ①: How a Periscope Sees Over Walls",
+      "promptEn": "Read the optical card. What does \"they\" refer to in sentence 2?",
+      "ttsText": "A periscope hides two tilted mirrors inside a long tube. They bounce light down from the top window straight to your eyes.",
+      "intelCard": {
+        "badge": "📡 OPTICAL GADGET FILE #E1",
+        "theme": "dossier",
+        "lines": [
+          "A periscope hides two tilted mirrors inside a long tube.",
+          "They bounce light down from the top window straight to your eyes."
+        ],
+        "highlightKeywords": ["two tilted mirrors", "They", "bounce light"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：They 是复数代词，且后面的动作是 bounce light（反射光线）。",
+          "第 2 步：前文能反射光线的复数物体就是 two tilted mirrors（两面斜放的镜子）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Your eyes" },
+        { "id": "b", "text": "The two tilted mirrors" },
+        { "id": "c", "text": "The long tube" }
+      ],
+      "answer": "b",
+      "local_hint": "What bounces light inside a periscope? The two tilted mirrors!"
+    },
+    {
+      "id": "up_s6_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 言外之意与反思评价",
+      "title": "CLIL Senses ②: Why Touch Warns Us Fast",
+      "promptEn": "Read the sensory alert. What can you infer if a person wears thick metal gloves while testing a kettle?",
+      "ttsText": "Your fingertips quickly feel heat and warn your brain to pull back. However, thick gloves block that sense, so you might not notice a super hot kettle right away.",
+      "intelCard": {
+        "badge": "📡 SENSORY ALERT CARD #E2",
+        "theme": "dossier",
+        "lines": [
+          "Your fingertips quickly feel heat and warn your brain to pull back.",
+          "However, thick gloves block that sense, so you might not notice a super hot kettle right away."
+        ],
+        "highlightKeywords": ["However", "block that sense", "might not notice"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看转折后 block that sense（挡住了触觉感知）。",
+          "第 2 步：所以戴厚手套反而可能没及时发现水壶烫得危险！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "They will feel the hot water ten times faster." },
+        { "id": "b", "text": "They might miss the heat warning because thick gloves block the sense of touch." },
+        { "id": "c", "text": "The kettle will instantly freeze." }
+      ],
+      "answer": "b",
+      "local_hint": "'block that sense' means you might not notice the heat right away!"
+    },
+    {
+      "id": "up_s6_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文幻方解锁规",
+      "title": "闭环①：破译镜像翡翠金库英文协议",
+      "promptEn": "VAULT LOCK MANUAL: Which operation unlocks the emerald mirror door?",
+      "ttsText": "Mirror Vault Rule. Every row must equal 15. One fake mirror shows 9 + 4 + 1 = 15, which is wrong! Double the correct missing number, then multiply by 9 to get the final lock code.",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · MIRROR VAULT PROTOCOL",
+        "theme": "dossier",
+        "lines": [
+          "Fake row detected: 9 + 4 + [1] (wrong — sum is 14, not 15!).",
+          "Final lock code = (correct missing number × 2) × 9."
+        ],
+        "highlightKeywords": ["wrong", "correct missing number", "× 2", "× 9"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：先找正确的缺失数字：9 + 4 + ? = 15 → 缺的是 2！",
+          "第 2 步：看规则词 Double（乘 2），再 multiply by 9（乘 9）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Use the fake number 1 and just add 9" },
+        { "id": "b", "text": "Find the missing number (2), double it, then multiply by 9" },
+        { "id": "c", "text": "Subtract 15 from 9" }
+      ],
+      "answer": "b",
+      "local_hint": "Missing number = 2 -> double it (4) -> multiply by 9!"
+    },
+    {
+      "id": "up_s6_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 密码锁解算",
+      "cognitiveTag": "🔗 跨学科闭环② · 密码精准计算",
+      "title": "闭环②：输入镜像翡翠金库最终密码",
+      "storyPrompt": "接上题英文协议：正确补齐幻方【9 + 4 + ? = 15】的缺失数字，先乘 2（翻倍），再乘 9（忽略门锁上的“777”装饰灯），请问最终密码是多少？",
+      "expression": "金库密码 =",
+      "answer": 36,
+      "note": "先求缺失数 15-9-4=2，再算 2×2×9！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 翡翠金库键盘",
+        "theme": "blueprint",
+        "lines": [
+          "幻方缺失数：15 - (9 + 4) = ?",
+          "公式：缺失数 × 2 × 9   🚫 装饰灯 777（干扰项）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：9 + 4 = 13，还差 2 到 15（缺失数 = 2）。",
+          "第 2 步：翻倍 2 × 2 = 4，再算四九三十六（4 × 9 = 36）！"
+        ]
+      },
+      "local_hint": "缺失数是 2，2×2=4，4×9 = 36！"
+    },
+    {
+      "id": "up_s6_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "snow_child_help",
+      "cognitiveTag": "🔗 跨学科闭环③ · 架构师复盘简报",
+      "title": "闭环③：提交镜像广场破局简报",
+      "promptCn": "镜像门咔嗒打开，皇冠翡翠石光芒四射！请把查出伪造幻方、读懂英文协议、算出 36 号密码的过程清晰汇报给布鲁姆市长！",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 幻方架构师报告",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：镜像教授在三阶幻方右下角把 2 偷改成 1",
+          "② 关键证据：验算发现 9+4+1=14≠15，破译英文协议“缺失数翻倍再乘 9”",
+          "③ 行动结果：输入密码 36 开启金库，夺回皇冠幻影翡翠石"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出含“表面上……实际上……”且说清 36 密码来源的简报。",
+          "第 2 步：挑 2 个高阶逻辑词完成口头归档！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪份复盘简报最准确严密？",
+      "elementOptions": [
+        { "id": "a", "text": "幻方表面上像每行十五，实际上右下角被偷改为一；我们补回二并按英文协议翻倍再乘九算出 36，最终成功开启金库夺回翡翠石。" },
+        { "id": "b", "text": "我和小松鼠堆了个雪人就回来了。" },
+        { "id": "c", "text": "门锁上的装饰灯 777 真漂亮。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["表面上……实际上", "之所以……是因为", "幸好", "精准验算", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【查出伪造】市长您好！镜像教授的幻方表面上整齐，实际上右下角把 2 改成了 1……",
+        "【密码破解】我们补回正确数字 2，按英文规则翻倍乘 9 算出密码 36……",
+        "【顺利结案】最终翡翠金库顺利打开，镜像阴谋彻底破产！"
+      ],
+      "sampleStory": "市长您好！镜像教授的幻方表面上凑齐了十五，实际上右下角被偷改成一。我们验算补回二，又按英文协议翻倍再乘九算出 36 号密码，最终成功开启金库夺回皇冠幻影翡翠石！",
+      "local_hint": "简报要说清“识破假幻方 + 补回 2 算出 36 + 夺回翡翠石”！"
+    }
+  ]
+}

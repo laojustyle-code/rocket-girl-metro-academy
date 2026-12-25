@@ -4,34 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071022" />
+  <link rel="manifest" href="manifest.json?v=v28" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v24" />
+  <link rel="stylesheet" href="css/theme.css?v=v28" />
   <style>
-    /* 彻底解除移动端/PC端垂直滚动锁死，单滚动容器原生顺滑滑动 */
-    html.parent-scroll-page {
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      height: auto !important;
-      min-height: 100%;
-      overscroll-behavior-y: auto !important;
-      -webkit-overflow-scrolling: touch !important;
-      touch-action: pan-y !important;
-      background: #071022;
-    }
+    html.parent-scroll-page,
     html.parent-scroll-page body {
-      overflow: visible !important;
-      height: auto !important;
-      min-height: 100dvh;
-      overscroll-behavior-y: auto !important;
-      touch-action: pan-y !important;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
       background: radial-gradient(circle at 20% 10%, #142c5c 0%, #071022 72%);
-      padding-bottom: env(safe-area-inset-bottom, 24px);
-    }
-    .parent-standalone-wrap {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 14px 14px 86px 14px;
+      color: #eef4ff;
     }
     .parent-login-screen {
       min-height: 100dvh;
@@ -39,154 +25,218 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
+      overflow-y: auto;
     }
-    .parent-top-banner {
+    /* 登录后采用极简 5 页水平 scroll-snap 滑动壳 */
+    .parent-pager-shell {
+      height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 10%, #142c5c 0%, #071022 72%);
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .pp-header {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 14px 16px;
-      border-radius: 16px;
-      background: linear-gradient(155deg, rgba(16, 36, 74, 0.94), rgba(9, 20, 44, 0.96));
-      border: 1.5px solid rgba(41, 182, 246, 0.45);
-      margin-bottom: 12px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-    }
-    .parent-top-banner h1 {
-      font-size: 1.16rem;
-      color: #ffffff;
-      margin-top: 2px;
-    }
-    .parent-top-banner p {
-      font-size: 0.78rem;
-      color: #9ec5f8;
-      margin-top: 3px;
-    }
-    .parent-top-actions {
-      display: flex;
       gap: 8px;
-      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: rgba(9, 20, 44, 0.96);
+      border-bottom: 1px solid rgba(128, 216, 255, 0.22);
     }
-    .parent-top-actions .tool-btn {
-      min-height: 38px;
-      padding: 6px 12px;
-      font-size: 0.82rem;
+    .pp-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
     }
-    .parent-main-shell {
-      background: linear-gradient(165deg, rgba(14, 30, 62, 0.94), rgba(8, 17, 38, 0.97));
-      border: 1.5px solid rgba(128, 216, 255, 0.34);
-      border-radius: 18px;
-      padding: 14px 16px 20px;
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    .pp-brand strong {
+      font-size: 0.98rem;
+      color: #fff;
+      white-space: nowrap;
     }
-    .parent-tabs-sticky {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(11, 24, 52, 0.96);
-      backdrop-filter: blur(8px);
-      margin: -14px -16px 16px;
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(128, 216, 255, 0.25);
-      border-radius: 18px 18px 0 0;
+    .pp-brand small {
+      font-size: 0.72rem;
+      color: #9ec5f8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pp-head-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pp-head-actions .tool-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      border-radius: 9px;
+    }
+    .pp-nav-row {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      background: rgba(11, 24, 52, 0.95);
+      border-bottom: 1px solid rgba(128, 216, 255, 0.22);
+    }
+    .pp-arrow-btn {
+      flex: 0 0 28px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(128, 216, 255, 0.35);
+      background: rgba(25, 52, 108, 0.75);
+      color: #e1f5fe;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pp-arrow-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
     }
     .parent-tabs-bar {
+      flex: 1;
       display: flex;
-      gap: 8px;
+      flex-wrap: nowrap !important;
+      gap: 5px;
       overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
-      margin-bottom: 0;
-      padding-bottom: 0;
-      border-bottom: none;
-      flex-wrap: nowrap;
+      margin: 0;
+      padding: 0;
+      border: none;
     }
     .parent-tabs-bar::-webkit-scrollbar {
       display: none;
     }
     .parent-tab-btn {
-      flex: 0 0 auto;
+      flex: 1 0 auto;
       white-space: nowrap;
-      padding: 10px 15px !important;
-      font-size: 0.9rem !important;
-      border-radius: 12px !important;
+      padding: 6px 10px !important;
+      font-size: 0.8rem !important;
+      border-radius: 9px !important;
+      min-height: 32px !important;
+      justify-content: center !important;
     }
-    .parent-tab-btn.tab-launch-highlight:not(.active) {
-      border-color: rgba(0, 230, 118, 0.55) !important;
-      color: #b9f6ca !important;
-    }
-
-    /* 手机/平板端右下角轻量上下滚动快捷悬浮按钮 */
-    .mobile-scroll-fab {
-      position: fixed;
-      right: 14px;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-      z-index: 60;
+    .parent-pager-track {
+      flex: 1;
+      min-height: 0;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
-    .scroll-fab-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(128, 216, 255, 0.65);
-      background: rgba(11, 28, 66, 0.88);
-      color: #e1f5fe;
-      font-size: 1.12rem;
-      font-weight: 900;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-      cursor: pointer;
+    .parent-pager-track::-webkit-scrollbar {
+      display: none;
+    }
+    .parent-pager-page {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 12px 14px 28px;
+      box-sizing: border-box;
+    }
+    .parent-pager-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .pp-dots-bar {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      backdrop-filter: blur(6px);
+      gap: 8px;
+      padding: 6px 10px 8px;
+      background: rgba(8, 17, 38, 0.96);
+      border-top: 1px solid rgba(128, 216, 255, 0.16);
     }
-    .scroll-fab-btn:active {
-      transform: scale(0.92);
-      background: rgba(0, 176, 255, 0.5);
+    .pp-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: rgba(144, 202, 249, 0.32);
+      cursor: pointer;
+      transition: width 0.2s ease, background 0.2s ease;
     }
-
+    .pp-dot.active {
+      width: 22px;
+      background: #00e676;
+      box-shadow: 0 0 8px rgba(0, 230, 118, 0.6);
+    }
+    .pp-swipe-tip {
+      margin-left: 8px;
+      font-size: 0.72rem;
+      color: #80b3ea;
+    }
+    .pp-page-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .pp-page-toolbar h2 {
+      margin: 0;
+      font-size: 1rem;
+      color: #fff;
+    }
     @media (max-width: 760px) {
-      .parent-standalone-wrap {
-        padding: 10px 10px 92px 10px;
-      }
-      .parent-top-banner {
-        padding: 12px 14px;
-      }
-      .parent-top-banner h1 {
-        font-size: 1.05rem;
-      }
-      .parent-main-shell {
-        padding: 12px 12px 18px;
-      }
-      .parent-tabs-sticky {
-        margin: -12px -12px 14px;
-        padding: 10px 10px;
-      }
-      /* 手机端 5 个选项卡整齐排成 2 行网格，一眼全部看见，彻底告别半字截断 */
-      .parent-tabs-bar {
-        display: grid !important;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 6px !important;
-        overflow-x: visible !important;
-      }
+      .pp-brand small { display: none; }
       .parent-tab-btn {
+        font-size: 0.72rem !important;
+        padding: 5px 4px !important;
+        white-space: nowrap !important;
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+      }
+      .parent-pager-page {
+        padding: 10px 10px 24px;
+      }
+      .parent-pager-inner,
+      .settings-panel,
+      .field-row,
+      .field-row select,
+      .field-row input {
+        min-width: 0 !important;
+        max-width: 100% !important;
         width: 100% !important;
-        padding: 8px 4px !important;
-        font-size: 0.78rem !important;
-        justify-content: center !important;
-        text-align: center !important;
+        box-sizing: border-box !important;
+      }
+      .field-row.checkbox-row input {
+        width: auto !important;
       }
       .parent-subj-grid,
       .parent-grid {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
       }
       .parent-table-wrap {
         max-height: 62vh;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
       }
       .parent-detail-table {
         min-width: 680px;
@@ -197,13 +247,13 @@
 <body>
   <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
-  <!-- 视图 A：家长独立密码登录屏（默认密码 9805，学生端免密码） -->
+  <!-- 视图 A：家长独立密码登录屏（默认密码 9805） -->
   <section id="parent-login-screen" class="parent-login-screen">
     <div class="pin-gate-card" style="width:min(420px, 94vw);">
       <span class="zone-pill gold">🔐 火箭女孩大都会学院 · 家长端</span>
       <h1 style="font-size:1.35rem;color:#ffffff;">请输入家长端密码</h1>
       <p id="standalone-pin-msg" style="font-size:0.84rem;color:#90caf9;">
-        登录后可一键批准发射与指定今日关卡、查看学情报告与 177 题标准答案
+        第 1 屏极简选关发射 · 左滑查看学情、运动示范视频与设置
       </p>
       <div id="standalone-pin-dots" class="pin-dots-row"></div>
       <div class="pin-pad-grid">
@@ -227,176 +277,259 @@
     </div>
   </section>
 
-  <!-- 视图 B：极简 5 选项卡家长端主控台（每页只干一件事） -->
-  <main id="parent-dashboard-screen" class="parent-standalone-wrap hidden">
-    <header class="parent-top-banner">
-      <div>
-        <span class="zone-pill gold">🛡️ 家长端控制台</span>
-        <h1>火箭女孩大都会学院</h1>
-        <p id="standalone-cb-banner">CloudBase 全栈云端同步已就绪</p>
+  <!-- 视图 B：极简 5 页水平滑动家长端 -->
+  <main id="parent-dashboard-screen" class="parent-pager-shell hidden">
+    <header class="pp-header">
+      <div class="pp-brand">
+        <strong>🛡️ 家长端</strong>
+        <small id="standalone-cb-banner">CloudBase 云同步就绪</small>
       </div>
-      <div class="parent-top-actions">
-        <button id="btn-standalone-refresh" class="tool-btn" type="button">🔄 刷新</button>
-        <a href="index.html?role=student" class="tool-btn" style="text-decoration:none;">🚀 去学生端</a>
-        <a href="index.html" class="tool-btn" style="text-decoration:none;">🏠 首页</a>
-        <button id="btn-standalone-lock" class="tool-btn clear-btn" type="button">🔒 锁定退出</button>
+      <div class="pp-head-actions">
+        <button id="btn-fs-parent" class="tool-btn" type="button" data-fullscreen-toggle>⛶ 全屏</button>
+        <button id="btn-standalone-lock" class="tool-btn clear-btn" type="button">🔒 退出</button>
       </div>
     </header>
 
-    <section class="parent-main-shell">
-      <div class="parent-tabs-sticky">
-        <nav class="parent-tabs-bar" aria-label="家长端功能切换">
-          <button type="button" class="parent-tab-btn tab-launch-highlight active" data-parent-tab="launch">🚀 允许发射</button>
-          <button type="button" class="parent-tab-btn" data-parent-tab="overview">📊 学情概览</button>
-          <button type="button" class="parent-tab-btn" data-parent-tab="details">📝 逐题答案</button>
-          <button type="button" class="parent-tab-btn" data-parent-tab="basic">🎮 玩法与密码</button>
-          <button type="button" class="parent-tab-btn" data-parent-tab="advanced">☁️ 高级接口</button>
-        </nav>
-      </div>
-
-      <!-- 选项卡 1：允许发射与指定今日唯一关卡（默认首页，极简清晰） -->
-      <section id="parent-pane-launch"></section>
-
-      <!-- 选项卡 2：学情概览与 AI 诊断 -->
-      <section id="parent-pane-overview" class="hidden"></section>
-
-      <!-- 选项卡 3：177 题逐题明细与标准答案 -->
-      <section id="parent-pane-details" class="hidden"></section>
-
-      <!-- 选项卡 4：常用玩法、语音宽容度与家长密码（极简日常配置） -->
-      <section id="parent-pane-basic" class="hidden">
-        <div class="parent-grid">
-          <div class="settings-panel">
-            <h3>🔐 家长密码与游戏节奏</h3>
-            <p class="settings-note">常用日常开关都在这里，改完点底部蓝色「保存设置」即刻同步到孩子平板。</p>
-            <label class="field-row">
-              <span>家长端登录密码（初始 9805，建议 4–8 位数字）</span>
-              <input id="sp-parent-pin" type="password" placeholder="9805" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>🎮 20秒手操激战与光之巨人召唤频率</span>
-              <select id="sp-minigame-trigger">
-                <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
-                <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
-                <option value="boss_only">仅在每关打败大 Boss 时触发</option>
-                <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
-              </select>
-            </label>
-            <label class="field-row">
-              <span>🎬 2 分钟英文动画片磨耳朵跳过规则</span>
-              <select id="sp-cinema-skip">
-                <option value="after_45s">首看满 45 秒后可跳过（默认推荐 · 保证磨耳朵）</option>
-                <option value="must_watch">首次必须完整看完本集故事剧</option>
-                <option value="always">随时可直接跳过动画进迷宫</option>
-              </select>
-            </label>
-            <label class="field-row checkbox-row">
-              <input id="sp-takeoff-enabled" type="checkbox" />
-              <span>进关前额外弹出 2 道英语起飞热身（默认关闭）</span>
-            </label>
-          </div>
-
-          <div class="settings-panel">
-            <h3>🎙️ 朗读与背诵宽容度调节</h3>
-            <p class="settings-note">已针对二年级童声优化，若觉得打分偏严可以适当调低过关线或调高容错分。</p>
-            <label class="field-row">
-              <span>朗读过关分数线（当前：<strong id="sp-pass-val">70</strong> / 100 分）</span>
-              <input id="sp-xf-pass" type="range" min="50" max="95" step="1" value="70" />
-            </label>
-            <label class="field-row">
-              <span>儿童语音容错补偿（当前：<strong id="sp-tol-val">8</strong> 分）</span>
-              <input id="sp-xf-tol" type="range" min="0" max="15" step="1" value="8" />
-            </label>
-            <label class="field-row">
-              <span>语音评测模式</span>
-              <select id="sp-mock-speech">
-                <option value="auto_smart">智能模式（线上自动真机讯飞评测 · 推荐）</option>
-                <option value="live_only">强制真实讯飞录音（无代理/密钥自动回退）</option>
-                <option value="auto_high">仅模拟高分（86–96分 · 无麦演示）</option>
-                <option value="auto_low">仅模拟低分（55–64分 · 重试测试）</option>
-              </select>
-            </label>
-            <div style="margin-top:10px;">
-              <button id="btn-sp-save-basic" class="tool-btn primary-fire-btn" type="button" style="width:100%;min-height:48px;">
-                💾 保存玩法与密码设置
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 选项卡 5：高级接口与数据重置（低频技术配置收纳区） -->
-      <section id="parent-pane-advanced" class="hidden">
-        <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(0,230,118,0.45);background:rgba(0,230,118,0.08);">
-          <h3>✅ 线上云端全栈链路说明</h3>
-          <p class="settings-note" id="sp-cb-status" style="color:#b9f6ca;font-size:0.88rem;">
-            线上已通过 CloudBase 匿名登录自动打通讯飞语音评测与 DeepSeek 官方 OCR 云函数，家长端无需填写任何密钥即可直接使用。以下配置仅用于本机调试或覆盖默认模型。
-          </p>
-        </div>
-
-        <div class="parent-grid">
-          <div class="settings-panel">
-            <h3>☁️ CloudBase AI+（学情诊断模型）</h3>
-            <label class="field-row">
-              <span>CloudBase 环境 ID（线上自动注入，一般留空）</span>
-              <input id="sp-cb-envid" type="text" placeholder="线上自动识别，留空即可" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>CloudBase AI+ 首选模型（直扣资源点）</span>
-              <select id="sp-cb-model">
-                <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
-                <option value="hy4">腾讯混元 hy4（深度分析）</option>
-                <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
-                <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
-              </select>
-            </label>
-            <label class="field-row">
-              <span>AI 代理路径（可选，留空自动走 CloudBase SDK）</span>
-              <input id="sp-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
-            </label>
-          </div>
-
-          <div class="settings-panel">
-            <h3>🔧 本地备用密钥（线上免填，仅离线调试用）</h3>
-            <label class="field-row">
-              <span>讯飞云函数 HTTP 代理（留空自动直调 rg-xunfei-auth）</span>
-              <input id="sp-xf-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>讯飞 AppID / APIKey / APISecret（本机备用）</span>
-              <input id="sp-xf-appid" type="text" placeholder="AppID（线上留空）" autocomplete="off" />
-              <input id="sp-xf-apikey" type="password" placeholder="APIKey（线上留空）" autocomplete="off" style="margin-top:6px;" />
-              <input id="sp-xf-apisecret" type="password" placeholder="APISecret（线上留空）" autocomplete="off" style="margin-top:6px;" />
-            </label>
-            <label class="field-row">
-              <span>OCR 云函数 HTTP 代理（留空自动直调 rg-ocr-proxy）</span>
-              <input id="sp-ocr-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
-            </label>
-            <label class="field-row">
-              <span>自定义 OpenAI 兼容备用密钥（可选）</span>
-              <input id="sp-ds-apikey" type="password" placeholder="sk-...（线上留空）" autocomplete="off" />
-              <input id="sp-ds-baseurl" type="text" value="https://api.deepseek.com" style="margin-top:6px;" />
-              <input id="sp-ds-model" type="text" value="deepseek-chat" style="margin-top:6px;" />
-              <input id="sp-ds-ocr-model" type="text" placeholder="OCR 模型名（线上留空）" autocomplete="off" style="margin-top:6px;" />
-              <input id="sp-ds-ocr-baseurl" type="text" placeholder="OCR Base URL（线上留空）" autocomplete="off" style="margin-top:6px;" />
-            </label>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-              <button id="btn-sp-save" class="tool-btn primary-fire-btn" type="button" style="flex:1;">💾 保存全部高级设置</button>
-              <button id="btn-sp-reset" class="tool-btn danger-btn" type="button">🗑️ 重置学习记录</button>
-            </div>
-            <span id="sp-reset-msg" class="reset-msg"></span>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <!-- 手机端右下角快捷上下翻页悬浮按钮 -->
-    <div class="mobile-scroll-fab" aria-label="快捷上下滚动">
-      <button id="btn-scroll-up" type="button" class="scroll-fab-btn" title="向上翻页">▲</button>
-      <button id="btn-scroll-down" type="button" class="scroll-fab-btn" title="向下翻页">▼</button>
+    <div class="pp-nav-row">
+      <button id="btn-pp-prev" type="button" class="pp-arrow-btn" aria-label="上一页">‹</button>
+      <nav class="parent-tabs-bar" aria-label="家长端滑动分页">
+        <button type="button" class="parent-tab-btn active" data-parent-tab="launch" data-page-idx="0">🚀 发射</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="overview" data-page-idx="1">📊 学情</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="details" data-page-idx="2">📝 答案</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="basic" data-page-idx="3">🏃 运动</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="advanced" data-page-idx="4">☁️ 高级</button>
+      </nav>
+      <button id="btn-pp-next" type="button" class="pp-arrow-btn" aria-label="下一页">›</button>
     </div>
+
+    <div id="parent-pager-track" class="parent-pager-track">
+      <!-- 第 1 页：绝对极简，一屏只放【选关】+【超大发射按钮】 -->
+      <section class="parent-pager-page" data-page-idx="0">
+        <div class="parent-pager-inner pp-launch-inner">
+          <div id="parent-pane-launch"></div>
+        </div>
+      </section>
+
+      <!-- 第 2 页：学情概览 & AI 诊断 -->
+      <section class="parent-pager-page" data-page-idx="1">
+        <div class="parent-pager-inner">
+          <div class="pp-page-toolbar">
+            <h2>📊 学情总览与掌握分析</h2>
+            <button id="btn-standalone-refresh" class="tool-btn" type="button" style="min-height:36px;padding:4px 12px;font-size:0.82rem;">🔄 刷新最新学情</button>
+          </div>
+          <div id="parent-pane-overview"></div>
+        </div>
+      </section>
+
+      <!-- 第 3 页：177 题逐题答案 -->
+      <section class="parent-pager-page" data-page-idx="2">
+        <div class="parent-pager-inner">
+          <div class="pp-page-toolbar">
+            <h2>📝 177 题逐题作答明细与标准答案</h2>
+          </div>
+          <div id="parent-pane-details"></div>
+        </div>
+      </section>
+
+      <!-- 第 4 页：超英体能充能站 + 限时夸奖 + 密码与玩法 -->
+      <section class="parent-pager-page" data-page-idx="3">
+        <div class="parent-pager-inner">
+          <div id="parent-pane-basic">
+            <div class="pp-page-toolbar">
+              <h2>🏃 体能充能 · 限时表扬 · 密码与玩法</h2>
+            </div>
+
+            <!-- 卡片 1：超英体能 & 护眼充能站（含本机示范视频管理） -->
+            <div class="settings-panel" style="margin-bottom:14px;">
+              <h3>⚡ 超英体能 &amp; 护眼充能站（街舞 / 羽毛球 / 校运会）</h3>
+              <p class="settings-note">示范视频仅保存在当前平板/手机浏览器本地（不上传云端、不进代码库），随时可导入/替换老师本周示范视频。</p>
+              <div class="parent-grid" style="margin-bottom:10px;">
+                <label class="field-row">
+                  <span>运动充能触发频率</span>
+                  <select id="sp-fitness-mode">
+                    <option value="every_room">每通关 1 间混搭短房触发 1 次（推荐 · 多动多护眼）</option>
+                    <option value="every_2_rooms">每通关 2 间（中场休息时）触发 1 次</option>
+                    <option value="off">暂时关闭体能充能自动弹出（仍可手动点开）</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>孩子独自体感防偷懒有效运动时长</span>
+                  <select id="sp-fitness-sec">
+                    <option value="18">18 秒（单动作跟跳 4–5 遍 · 推荐）</option>
+                    <option value="15">15 秒（轻量热身）</option>
+                    <option value="25">25 秒（标准充能）</option>
+                    <option value="35">35 秒（加强暴汗）</option>
+                  </select>
+                </label>
+              </div>
+              <div id="sp-fitness-list" class="sp-fitness-list"></div>
+            </div>
+
+            <!-- 卡片 2：限时防沉迷 & 市长表扬语（从第 1 屏迁出，保持首页极简） -->
+            <div class="parent-grid" style="margin-bottom:14px;">
+              <div class="settings-panel">
+                <h3>⏱️ 限时防沉迷与市长夸奖语</h3>
+                <label class="field-row">
+                  <span>本次允许游玩时长</span>
+                  <select id="sp-mission-duration">
+                    <option value="0">不限时长（手动点击锁定）</option>
+                    <option value="20">限时 20 分钟（到点自动锁屏）</option>
+                    <option value="30">限时 30 分钟（到点自动锁屏）</option>
+                    <option value="45">限时 45 分钟（到点自动锁屏）</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>布鲁姆市长来电表扬语</span>
+                  <input id="sp-order-note" type="text" placeholder="输入给孩子的夸奖..." />
+                </label>
+                <div class="pg-quick-chips" style="margin-top:6px;">
+                  <button type="button" class="pg-chip-btn" data-sp-preset="学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！">✅ 作业全完成</button>
+                  <button type="button" class="pg-chip-btn" data-sp-preset="今天写字工整、效率超高！布鲁姆市长特批你和光之巨人联合出动！">⭐ 写字超认真</button>
+                  <button type="button" class="pg-chip-btn" data-sp-preset="家庭任务和学校作业双双满分！大都会警报拉响，火箭女孩立即起飞！">🔥 速度又快又好</button>
+                </div>
+              </div>
+
+              <!-- 卡片 3：密码与游戏节奏 -->
+              <div class="settings-panel">
+                <h3>🔐 家长密码、游戏节奏与语音宽容度</h3>
+                <label class="field-row">
+                  <span>家长端登录密码（初始 9805，4–8 位数字）</span>
+                  <input id="sp-parent-pin" type="password" placeholder="9805" autocomplete="off" />
+                </label>
+                <label class="field-row">
+                  <span>🎮 手操 Boss 激战频率</span>
+                  <select id="sp-minigame-trigger">
+                    <option value="mid_and_boss">上下半场各 1 次（中场 20s + 终极 Boss 30s · 推荐）</option>
+                    <option value="every_5">每答对 5 题触发 20 秒激战（高频奖励）</option>
+                    <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
+                    <option value="boss_only">仅在每关打败大 Boss 时触发</option>
+                    <option value="off">暂时关闭手操小游戏</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>🎬 英文动画片跳过规则</span>
+                  <select id="sp-cinema-skip">
+                    <option value="after_45s">首看满 45 秒后可跳过（推荐）</option>
+                    <option value="must_watch">首次必须完整看完</option>
+                    <option value="always">随时可直接跳过</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>朗读过关线（<strong id="sp-pass-val">70</strong>/100） &amp; 容错补偿（<strong id="sp-tol-val">8</strong>）</span>
+                  <input id="sp-xf-pass" type="range" min="50" max="95" step="1" value="70" />
+                  <input id="sp-xf-tol" type="range" min="0" max="15" step="1" value="8" style="margin-top:4px;" />
+                </label>
+                <label class="field-row">
+                  <span>语音评测模式</span>
+                  <select id="sp-mock-speech">
+                    <option value="auto_smart">智能模式（线上自动真机讯飞评测 · 推荐）</option>
+                    <option value="live_only">强制真实讯飞录音</option>
+                    <option value="auto_high">仅模拟高分（86–96分）</option>
+                    <option value="auto_low">仅模拟低分（55–64分）</option>
+                  </select>
+                </label>
+                <label class="field-row checkbox-row">
+                  <input id="sp-takeoff-enabled" type="checkbox" />
+                  <span>进关前额外弹出 2 道英语起飞热身（默认关闭）</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="btn-sp-save-basic" class="tool-btn primary-fire-btn" type="button" style="width:100%;min-height:48px;">
+              💾 保存全部运动、限时与玩法设置
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 5 页：高级接口、快捷入口与数据重置 -->
+      <section class="parent-pager-page" data-page-idx="4">
+        <div class="parent-pager-inner">
+          <div id="parent-pane-advanced">
+            <div class="pp-page-toolbar">
+              <h2>☁️ 高级接口与快捷跳转</h2>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="index.html?role=student" class="tool-btn" style="text-decoration:none;min-height:36px;padding:4px 12px;font-size:0.82rem;">🚀 去学生端</a>
+                <a href="index.html" class="tool-btn" style="text-decoration:none;min-height:36px;padding:4px 12px;font-size:0.82rem;">🏠 返回首页</a>
+              </div>
+            </div>
+
+            <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(0,230,118,0.45);background:rgba(0,230,118,0.08);">
+              <h3>✅ 线上云端全栈链路说明</h3>
+              <p class="settings-note" id="sp-cb-status" style="color:#b9f6ca;font-size:0.88rem;">
+                线上已通过 CloudBase 匿名登录自动打通讯飞语音评测与 DeepSeek 官方 OCR 云函数，家长端无需填写任何密钥即可直接使用。以下配置仅用于本机调试或覆盖默认模型。
+              </p>
+            </div>
+
+            <div class="parent-grid">
+              <div class="settings-panel">
+                <h3>☁️ CloudBase AI+（学情诊断模型）</h3>
+                <label class="field-row">
+                  <span>CloudBase 环境 ID（线上自动注入，一般留空）</span>
+                  <input id="sp-cb-envid" type="text" placeholder="线上自动识别，留空即可" autocomplete="off" />
+                </label>
+                <label class="field-row">
+                  <span>CloudBase AI+ 首选模型</span>
+                  <select id="sp-cb-model">
+                    <option value="hy4-flash">腾讯混元 hy4-flash（极速省点 · 推荐）</option>
+                    <option value="hy4">腾讯混元 hy4（深度分析）</option>
+                    <option value="deepseek-v4.1-flash">DeepSeek Flash（CloudBase 内置）</option>
+                    <option value="glm-4-flash">智谱 GLM Flash（CloudBase 内置）</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>AI 代理路径（可选，留空自动走 CloudBase SDK）</span>
+                  <input id="sp-cb-endpoint" type="text" placeholder="留空自动走原生 CloudBase SDK" autocomplete="off" />
+                </label>
+              </div>
+
+              <div class="settings-panel">
+                <h3>🔧 本地备用密钥（线上免填）</h3>
+                <label class="field-row">
+                  <span>讯飞云函数 HTTP 代理</span>
+                  <input id="sp-xf-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
+                </label>
+                <label class="field-row">
+                  <span>讯飞 AppID / APIKey / APISecret</span>
+                  <input id="sp-xf-appid" type="text" placeholder="AppID（线上留空）" autocomplete="off" />
+                  <input id="sp-xf-apikey" type="password" placeholder="APIKey（线上留空）" autocomplete="off" style="margin-top:6px;" />
+                  <input id="sp-xf-apisecret" type="password" placeholder="APISecret（线上留空）" autocomplete="off" style="margin-top:6px;" />
+                </label>
+                <label class="field-row">
+                  <span>OCR 云函数 HTTP 代理</span>
+                  <input id="sp-ocr-proxy" type="text" placeholder="线上留空自动调用云函数" autocomplete="off" />
+                </label>
+                <label class="field-row">
+                  <span>自定义 OpenAI 兼容备用密钥（可选）</span>
+                  <input id="sp-ds-apikey" type="password" placeholder="sk-...（线上留空）" autocomplete="off" />
+                  <input id="sp-ds-baseurl" type="text" value="https://api.deepseek.com" style="margin-top:6px;" />
+                  <input id="sp-ds-model" type="text" value="deepseek-chat" style="margin-top:6px;" />
+                  <input id="sp-ds-ocr-model" type="text" placeholder="OCR 模型名（线上留空）" autocomplete="off" style="margin-top:6px;" />
+                  <input id="sp-ds-ocr-baseurl" type="text" placeholder="OCR Base URL（线上留空）" autocomplete="off" style="margin-top:6px;" />
+                </label>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+                  <button id="btn-sp-save" class="tool-btn primary-fire-btn" type="button" style="flex:1;">💾 保存全部高级设置</button>
+                  <button id="btn-sp-reset" class="tool-btn danger-btn" type="button">🗑️ 重置学习记录</button>
+                </div>
+                <span id="sp-reset-msg" class="reset-msg"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 底部圆点分页指示器 -->
+    <footer class="pp-dots-bar" aria-label="页码指示器">
+      <button type="button" class="pp-dot active" data-pp-dot="0" aria-label="第1页 发射"></button>
+      <button type="button" class="pp-dot" data-pp-dot="1" aria-label="第2页 学情"></button>
+      <button type="button" class="pp-dot" data-pp-dot="2" aria-label="第3页 答案"></button>
+      <button type="button" class="pp-dot" data-pp-dot="3" aria-label="第4页 运动与玩法"></button>
+      <button type="button" class="pp-dot" data-pp-dot="4" aria-label="第5页 高级"></button>
+      <span id="pp-page-label" class="pp-swipe-tip">1 / 5 · 左右滑动切页</span>
+    </footer>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v24"></script>
+  <script type="module" src="js/parent-entry.js?v=v28"></script>
 </body>
 </html>

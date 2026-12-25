@@ -1,0 +1,18 @@
+{
+  "name": "火箭女孩：大都会宝石保卫战",
+  "short_name": "火箭女孩学院",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071022",
+  "theme_color": "#071022",
+  "icons": [
+    {
+      "src": "assets/img/rg_idle.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

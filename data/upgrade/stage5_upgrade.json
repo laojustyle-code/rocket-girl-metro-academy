@@ -1,0 +1,505 @@
+{
+  "stageId": "stage5",
+  "commanderTitle": "物流分类与统计总师 · 危机侦探档案",
+  "gemUpgradeName": "皇冠棱镜水晶石",
+  "missionBriefEn": "Commander Haley! Bubbles scrambled the tally logs and fresh-berry cold labels! Audit overlap counts, spot bad categories, decode 'unless' English rules, and pop the final bubble!",
+  "missionBriefCn": "总指挥官 Haley，泡泡怪把物流中心的正字统计和浆果标签全搅乱了！请用重叠集合思维与逻辑路标词逐层破案！",
+  "warmupPool": [
+    {
+      "id": "up_s5_w1",
+      "upgradedFrom": "mc_u5_02",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 韦恩重叠升级",
+      "cognitiveTag": "📐 集合重叠去重",
+      "title": "热身①：两项徽章都拿到的有几人？",
+      "storyPrompt": "二（1）班一共有 32 名同学参加了“分类挑战营”，每人至少会一种技能：会正字统计的有 22 人，会分类画树的有 18 人。请问两项技能都会的有多少人？",
+      "expression": "两项都会(人) =",
+      "answer": 8,
+      "note": "想想两个圆圈叠在一起：22 + 18 比总人数 32 多出来的正是被重复数了两次的中间部分！",
+      "intelCard": {
+        "badge": "📐 韦恩集合重叠图 #W1",
+        "theme": "blueprint",
+        "lines": [
+          "总人数（至少会一项）：32 人",
+          "会正字统计：22 人   |   会画分类树：18 人",
+          "求中间重叠区域：两项都会 = ?"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先把两圈直接相加：22 + 18 = 40 人。",
+          "第 2 步：班里明明只有 32 人，多出的 40 - 32 = 8 人就是中间被算了两次的两项全能选手！"
+        ]
+      },
+      "local_hint": "重叠人数 = (22 + 18) - 32 = 40 - 32 = 8 人！"
+    },
+    {
+      "id": "up_s5_w2",
+      "upgradedFrom": "story_s5_fog_bridge",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 广播与路标交叉决策",
+      "title": "热身②：大雾上学路该走哪座桥？",
+      "promptCn": "综合晨雾广播与石桥现场公告，推断小朋友今天早上最安全的上学路线是哪一条？",
+      "intelCard": {
+        "badge": "📂 晨雾多模态安全公告 #W2",
+        "theme": "briefing",
+        "lines": [
+          "📻 早间广播：7:30 前能见度极低，7:50 太阳升起后大雾会迅速散开",
+          "🚧 东木桥公告：木板湿滑正在检修，禁止通行",
+          "🌉 西石桥公告：装有防滑护栏和闪烁黄灯，全天安全开放"
+        ],
+        "highlightKeywords": ["禁止通行", "防滑护栏", "7:50"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：东木桥标着“禁止通行”，必须立刻排除。",
+          "第 2 步：综合“西石桥安全开放”+“雾中黄灯提醒”，走西石桥且慢行最安全！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "直接从东木桥冲过去最快。" },
+        { "id": "b", "text": "避开检修的东木桥，等能见度改善后穿亮色衣服走有护栏的西石桥。" },
+        { "id": "c", "text": "在大雾里不看信号灯横穿马路。" }
+      ],
+      "answer": "b",
+      "local_hint": "把广播时间、东木桥禁止通行、西石桥防滑黄灯三条证据合并判断！"
+    },
+    {
+      "id": "up_s5_w3",
+      "upgradedFrom": "ev_s5_berry_fruits",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 条件路标 unless",
+      "title": "热身③：Berry Storage Rule",
+      "promptEn": "Read the berry box label. When should you wash fresh blueberries?",
+      "ttsText": "Do NOT wash fresh blueberries early, unless you plan to eat them right away. If you store wet berries in the fridge, they will spoil fast.",
+      "intelCard": {
+        "badge": "📡 FRESH BERRY LABEL #W3",
+        "theme": "dossier",
+        "lines": [
+          "Do NOT wash fresh blueberries early, unless you plan to eat them right away.",
+          "If you store wet berries in the fridge, they will spoil fast."
+        ],
+        "highlightKeywords": ["Do NOT wash", "unless", "spoil fast"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：锁定条件路标 unless（除非）。只有“打算马上吃”这个情况才提前洗！",
+          "第 2 步：不马上吃就洗的话，wet berries 放冰箱会很快变质（spoil fast）。"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Three days before eating them" },
+        { "id": "b", "text": "Only right before you plan to eat them" },
+        { "id": "c", "text": "Never wash them at all" }
+      ],
+      "answer": "b",
+      "local_hint": "Read 'unless you plan to eat them right away' — wash only right before eating!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s5_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 审错官查正字账单",
+      "title": "审错官①：揪出对不上总数的统计表",
+      "promptCn": "物流中心一共整理了【30 件】包裹，下面是机器汇总的“正”字统计表（一个“正”= 5 笔），请你当审错官找出哪里出了 Bug：",
+      "intelCard": {
+        "badge": "📋 “正”字包裹汇总单（总数应为 30）",
+        "theme": "log",
+        "lines": [
+          "📦 书本类：正正（10 件）",
+          "🧸 玩具类：正正一（11 件）",
+          "🍎 水果类：正一（6 件）",
+          "汇总栏写着：合计 = 30 件"
+        ],
+        "highlightKeywords": ["合计 = 30"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：把三类的实际件数加起来：10 + 11 + 6 = 27 件。",
+          "第 2 步：27 和总件数 30 对不上！说明漏登记了 30 - 27 = 3 件包裹！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "完全没问题，三类加起来正好 30 件。" },
+        { "id": "b", "text": "有 Bug！三类相加只有 27 件，漏统计了 3 件包裹。" },
+        { "id": "c", "text": "多统计了 5 件包裹。" },
+        { "id": "d", "text": "“正”字一笔代表 2 件。" }
+      ],
+      "answer": "b",
+      "local_hint": "10 + 11 + 6 = 27，比 30 少了 3 件！"
+    },
+    {
+      "id": "up_s5_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 分类标准一致性",
+      "title": "思维辨析②：哪种分法犯了“双重标准”错？",
+      "promptCn": "要把一堆物品【一次性不重不漏】分类，每次必须只按同一个标准！下面哪位机器人的分法出错了：",
+      "intelCard": {
+        "badge": "🧩 分类逻辑审查单 #02",
+        "theme": "radar",
+        "lines": [
+          "机器人 A：按颜色分（红色、蓝色、黄色）",
+          "机器人 B：按用途分（文具、玩具、食品）",
+          "机器人 C：分成“苹果、红色物品、圆形物品”",
+          "机器人 D：按有无电池分（电动、手动）"
+        ],
+        "highlightKeywords": ["红色物品", "圆形物品"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：拿一个“红苹果”试试看——按机器人 C 的分法，它该放哪一组？",
+          "第 2 步：它既是苹果、又是红色、还是圆形！三个筐都能放，标准全撞车啦！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "机器人 A" },
+        { "id": "b", "text": "机器人 B" },
+        { "id": "c", "text": "机器人 C（混用了种类、颜色、形状三个标准，红苹果没法唯一归类！）" },
+        { "id": "d", "text": "机器人 D" }
+      ],
+      "answer": "c",
+      "local_hint": "分类标准必须唯一，不能同时把“颜色”“形状”“种类”混在一起分！"
+    },
+    {
+      "id": "up_s5_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "集合容斥推理",
+      "cognitiveTag": "📐 两圈重叠计算",
+      "title": "集合推理③：至少选一门兴趣班的人数",
+      "storyPrompt": "超英社团统计：报名街舞班的有 19 人，报名羽毛球班的有 16 人，其中两个班都报名的有 7 人。请问至少报名了其中一个班的同学一共多少人？",
+      "expression": "实际总人数 =",
+      "answer": 28,
+      "note": "两个班都报的人被加了两次，别忘了减去 1 次重复！",
+      "intelCard": {
+        "badge": "📐 社团报名韦恩图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "🕺 街舞：19 人   |   🏸 羽毛球：16 人",
+          "⭐ 双报重叠：7 人（被多加了 1 次）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先合并 19 + 16 = 35。",
+          "第 2 步：双报的 7 人算了两次，减掉一次：35 - 7 = 28 人！"
+        ]
+      },
+      "local_hint": "19 + 16 - 7 = 28 人！"
+    },
+    {
+      "id": "up_s5_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "两层分类树降噪",
+      "cognitiveTag": "🧹 分类树追踪",
+      "title": "信息降噪④：求【红色三角形】有多少枚？",
+      "storyPrompt": "大都会徽章盒里共有 40 枚徽章：先按颜色分，红色 24 枚、蓝色 16 枚；在红色徽章里，圆形有 15 枚，剩下全是三角形；蓝色里有 9 枚圆形。请问【红色三角形】徽章有多少枚？",
+      "expression": "红色三角形 =",
+      "answer": 9,
+      "note": "蓝色徽章的数据完全不用看，只需顺着“红色”分支往下找！",
+      "intelCard": {
+        "badge": "🌳 两层分类树 #04",
+        "theme": "log",
+        "lines": [
+          "红色分支（24 枚） → 圆形 15 枚 ＋ 三角形 ？枚",
+          "蓝色分支（16 枚） → 圆形 9 枚（干扰支线，勿用）"
+        ],
+        "highlightKeywords": ["红色分支", "24 枚", "圆形 15 枚"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：直接锁定红色分支，蓝色 16 枚和 9 枚全部屏蔽。",
+          "第 2 步：红色总共 24 枚，减去红色圆形 15 枚：24 - 15 = 9 枚！"
+        ]
+      },
+      "local_hint": "只看红色支线：24 - 15 = 9 枚！"
+    },
+    {
+      "id": "up_s5_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 比喻与动作拟人推断",
+      "title": "侦探语文①：《雾在哪里》中的雾像个怎样的孩子？",
+      "promptCn": "读原文片段：“我要把大海藏起来。于是，他把大海藏了起来。无论是海水、船只，还是蓝色的远方，都看不见了。”作者把雾写成一个什么性格的孩子？",
+      "intelCard": {
+        "badge": "📖 课文细读证据卡 #C1",
+        "theme": "briefing",
+        "lines": [
+          "证据 1：“我要把大海藏起来！”（自言自语像做游戏）",
+          "证据 2：“无论……还是……都看不见了”（把万物全藏进白纱里）"
+        ],
+        "highlightKeywords": ["藏起来", "无论……还是……"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：谁最喜欢玩“藏起来捉迷藏”？当然是淘气、顽皮又爱玩的小孩！",
+          "第 2 步：他没有毁坏大海和船只，只是把它们“藏”了一会儿。"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "凶狠可怕的怪兽" },
+        { "id": "b", "text": "淘气、爱玩捉迷藏的顽皮孩子" },
+        { "id": "c", "text": "只爱睡觉的懒惰孩子" }
+      ],
+      "answer": "b",
+      "local_hint": "抓住“藏起来”这个童趣动作，雾像淘气爱玩捉迷藏的孩子！"
+    },
+    {
+      "id": "up_s5_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "💭 气象播报受众推理",
+      "title": "侦探语文②：哪条提醒最适合大雾早高峰？",
+      "promptCn": "你当《大都会气象小主播》，今天早晨能见度不到 50 米，但中午就会转晴。下面哪句播报既准确又贴心？",
+      "intelCard": {
+        "badge": "📻 早间气象实况表 #C2",
+        "theme": "briefing",
+        "lines": [
+          "07:00–09:00：浓雾，能见度 < 50 米",
+          "12:00 以后：晴朗温暖，18℃"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：好播报要同时覆盖“早间雾天安全”和“中午转晴变化”。",
+          "第 2 步：提醒穿亮色衣服慢行，中午不必穿太厚，信息最完整！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "今天全天都在下大暴雪，大家快穿上最厚的羽绒服！" },
+        { "id": "b", "text": "早间有浓雾能见度低，请穿亮色衣服慢行过马路；中午转晴变暖，可方便增减衣物。" },
+        { "id": "c", "text": "今天天气还行吧，没什么好说的。" }
+      ],
+      "answer": "b",
+      "local_hint": "准确播报 = 早间浓雾安全提示 + 中午转晴变化！"
+    },
+    {
+      "id": "up_s5_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "splice_sentence",
+      "cognitiveTag": "🧩 高阶条件句组装",
+      "title": "结构表达③：用“无论……还是……都……”说清分类法则",
+      "promptCn": "请把下面 4 个词块拼成一条严密的物流分类总法则：",
+      "intelCard": {
+        "badge": "🧩 关联词骨架：无论……还是……都……",
+        "theme": "briefing",
+        "lines": ["说明一条规矩“在所有情况下都必须遵守”！"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先找“无论”后面跟第一种情况（按颜色分类）。",
+          "第 2 步：接着“还是”跟第二种情况（按形状分类），最后“都”下结论！"
+        ]
+      },
+      "blocks": [
+        { "id": "b1", "text": "无论是按颜色分类，" },
+        { "id": "b2", "text": "还是按形状分类，" },
+        { "id": "b3", "text": "每一次整理" },
+        { "id": "b4", "text": "都必须保持同一标准。" }
+      ],
+      "correctOrders": [["b1", "b2", "b3", "b4"]],
+      "local_hint": "顺序：无论……还是……每一次整理……都……！"
+    },
+    {
+      "id": "up_s5_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 语篇指代追踪",
+      "title": "CLIL Nature ①: Why Soap Bubbles Pop",
+      "promptEn": "Read the bubble science card. What does \"it\" mean in the last sentence?",
+      "ttsText": "A soap bubble has a super thin wall of water and soap. When dry air or a sharp finger touches the wall, it breaks in a flash.",
+      "intelCard": {
+        "badge": "📡 BUBBLE SCIENCE CARD #E1",
+        "theme": "dossier",
+        "lines": [
+          "A soap bubble has a super thin wall of water and soap.",
+          "When dry air or a sharp finger touches the wall, it breaks in a flash."
+        ],
+        "highlightKeywords": ["the wall", "it", "breaks in a flash"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：谁被碰了一下就瞬间破掉（breaks in a flash）？",
+          "第 2 步：紧挨着前文的名词是 the wall（泡泡那层薄薄的水膜墙）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The dry air" },
+        { "id": "b", "text": "The sharp finger" },
+        { "id": "c", "text": "The thin bubble wall" }
+      ],
+      "answer": "c",
+      "local_hint": "What breaks when a finger touches the wall? The thin wall!"
+    },
+    {
+      "id": "up_s5_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 对比推断与主旨",
+      "title": "CLIL Food ②: Avocado vs. Watermelon",
+      "promptEn": "What is the key difference between a watermelon and an avocado according to the chart?",
+      "ttsText": "Watermelons are full of sweet water and keep you cool in summer. In contrast, avocados carry very little sugar, but they are packed with healthy fats that help your brain grow.",
+      "intelCard": {
+        "badge": "📡 FRUIT NUTRITION CHART #E2",
+        "theme": "dossier",
+        "lines": [
+          "Watermelons: full of sweet water, cool you down in summer.",
+          "In contrast, avocados: very little sugar, packed with healthy fats for the brain."
+        ],
+        "highlightKeywords": ["In contrast", "little sugar", "healthy fats"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓对比路标词 In contrast（相反、形成对比）。",
+          "第 2 步：西瓜多甜水，而牛油果糖很少但有健康脂肪益脑！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Watermelons have sweet water, while avocados have little sugar and healthy fats." },
+        { "id": "b", "text": "Avocados are made mostly of icy juice." },
+        { "id": "c", "text": "Both fruits taste super salty." }
+      ],
+      "answer": "a",
+      "local_hint": "Look after 'In contrast': little sugar + healthy fats vs. sweet water!"
+    },
+    {
+      "id": "up_s5_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文分拣指令",
+      "title": "闭环①：破译浆果仓库英文分拣指令",
+      "promptEn": "SORTING PROTOCOL: If a berry box has a green sticker, where does it go — and which count gets subtracted?",
+      "ttsText": "Bubble Hub Rule. Sort 30 boxes by color first: 18 Red boxes and 12 Green boxes. Do NOT count the 5 empty crates. Unless the Green boxes are marked ripe, remove 4 unripe Green boxes from delivery!",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · BUBBLE HUB SORTING RULE",
+        "theme": "dossier",
+        "lines": [
+          "Total berry boxes: 18 Red + 12 Green (ignore 5 empty crates).",
+          "Unless Green boxes are marked ripe, remove 4 unripe Green boxes!",
+          "Status Today: NOT marked ripe!"
+        ],
+        "highlightKeywords": ["ignore 5 empty", "Unless", "remove 4", "NOT marked ripe"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：状态是 NOT marked ripe（未标成熟），所以触发 remove 4 unripe Green boxes！",
+          "第 2 步：而且记得 ignore 5 empty crates（忽略 5 个空筐）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Keep all 12 Green boxes and add 5 empty crates" },
+        { "id": "b", "text": "Remove 4 unripe Green boxes and ignore the 5 empty crates" },
+        { "id": "c", "text": "Throw away all 18 Red boxes" }
+      ],
+      "answer": "b",
+      "local_hint": "Since they are NOT marked ripe, remove 4 unripe Green boxes and ignore empty crates!"
+    },
+    {
+      "id": "up_s5_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 分拣核验",
+      "cognitiveTag": "🔗 跨学科闭环② · 合格总数计算",
+      "title": "闭环②：计算今日最终可发出多少盒浆果？",
+      "storyPrompt": "按刚才破译的英文分拣规则：红盒 18 盒、绿盒 12 盒，移走 4 盒未成熟的绿盒（忽略 5 个空筐）。最终今天可以发出的合格浆果盒一共有多少盒？",
+      "expression": "可发出总数(盒) =",
+      "answer": 26,
+      "note": "先算合格绿盒 12 - 4 = 8 盒，再加 18 盒红盒（或 30 - 4）！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 发货闸门控制台",
+        "theme": "blueprint",
+        "lines": [
+          "🔴 红盒（全部合格）：18 盒",
+          "🟢 绿盒：12 - 4（移除未熟）= 8 盒   🚫 空筐 5 个（忽略）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：合格绿盒 = 12 - 4 = 8 盒。",
+          "第 2 步：加上红盒 18 盒：18 + 8 = 26 盒！"
+        ]
+      },
+      "local_hint": "18 + (12 - 4) = 18 + 8 = 26 盒！"
+    },
+    {
+      "id": "up_s5_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "morning_fog_school",
+      "cognitiveTag": "🔗 跨学科闭环③ · 物流总师简报",
+      "title": "闭环③：提交物流分类与质检简报",
+      "promptCn": "干得漂亮！你查清了正字账单 Bug、按英文规则剔除 4 盒未熟绿果，精准放出 26 盒合格浆果。请提交结构化简报！",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 物流总师复盘框架",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：泡泡怪打乱分类标准并混入空筐与未熟果盒",
+          "② 关键证据：查清“双重标准”Bug，破译英文 unless 分拣规则",
+          "③ 行动结果：剔除 4 盒未熟果、忽略空筐，发出 26 盒合格果夺回水晶"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出说清“统一标准 + 破译英文规则 + 26 盒发货”的完整简报。",
+          "第 2 步：选 2 个逻辑词大声汇报结案！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪份物流总师简报最清晰严密？",
+      "elementOptions": [
+        { "id": "a", "text": "无论是查正字账单还是分浆果，都必须保持同一标准；我们按英文规则剔除 4 盒未熟果并忽略空筐，最终准时发出 26 盒合格果夺回棱镜水晶石。" },
+        { "id": "b", "text": "晨雾散开了，我看见了 5 个空筐。" },
+        { "id": "c", "text": "我们把红盒子和空筐全部一起发走了。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["无论是……还是……都", "起初", "幸好", "精准筛查", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【异常排查】起初泡泡怪混用分类标准，还偷偷塞进未熟绿果和空筐……",
+        "【规则执行】我们按英文分拣指令移除 4 盒未熟果，最终准确发出 26 盒合格浆果……",
+        "【结论归档】无论是统计还是质检，都必须严守统一标准，棱镜水晶成功归位！"
+      ],
+      "sampleStory": "市长您好！起初泡泡怪混用分类标准并塞入空筐与未熟果。无论是统计还是分拣，我们都坚持同一标准；按英文规则移除 4 盒未熟果并忽略空筐后，最终发出 26 盒合格果夺回皇冠棱镜水晶石！",
+      "local_hint": "简报需囊括“统一标准 + 移除 4 盒未熟果 + 发出 26 盒”！"
+    }
+  ]
+}

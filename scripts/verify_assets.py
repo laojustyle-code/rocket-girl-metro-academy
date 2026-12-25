@@ -100,6 +100,20 @@ def check_references() -> None:
             if not (ROOT / vu).exists():
                 missing.append(f"episodes-story.js -> {vu}")
 
+    # 检查 engine-fitness-break.js 内置街舞示范 video 与 engine-holiday-egg.js 节日彩蛋 video
+    fb_path = ROOT / "js" / "engine-fitness-break.js"
+    if fb_path.exists():
+        fb_text = fb_path.read_text(encoding="utf-8")
+        for bu in set(re.findall(r"builtinDemoUrl:\s*'([^']+)'", fb_text)):
+            if not (ROOT / bu).exists():
+                missing.append(f"engine-fitness-break.js -> {bu}")
+    he_path = ROOT / "js" / "engine-holiday-egg.js"
+    if he_path.exists():
+        he_text = he_path.read_text(encoding="utf-8")
+        for hu in set(re.findall(r"videoUrl:\s*'([^']+)'", he_text)):
+            if hu and not (ROOT / hu).exists():
+                missing.append(f"engine-holiday-egg.js -> {hu}")
+
     if missing:
         print("发现缺失引用:")
         for m in missing:
@@ -173,6 +187,35 @@ def check_references() -> None:
         if cf_files:
             print(f"  [PASS] 全部 {len(cf_files)} 个 CloudBase 云函数语法校验通过！")
 
+    # 校验独立二周目高阶题库 data/upgrade/stage1..7_upgrade.json
+    up_dir = ROOT / "data" / "upgrade"
+    if up_dir.exists():
+        up_files = sorted(up_dir.glob("stage*_upgrade.json"))
+        if len(up_files) != 7:
+            print(f"  [FAIL] data/upgrade 应包含 7 份升级题库，实际 {len(up_files)} 份")
+            raise SystemExit(1)
+        up_ids = set()
+        up_total = 0
+        for uf in up_files:
+            ud = json.loads(uf.read_text(encoding="utf-8"))
+            wp = ud.get("warmupPool") or []
+            qs = ud.get("quests") or []
+            caps = [q for q in qs if q.get("capstone")]
+            if len(wp) != 3 or len(qs) != 12 or len(caps) != 3:
+                print(f"  [FAIL] {uf.name} 题量异常: warmup={len(wp)} quests={len(qs)} capstone={len(caps)}")
+                raise SystemExit(1)
+            for q in wp + qs:
+                qid = q.get("id")
+                if not qid or qid in up_ids:
+                    print(f"  [FAIL] {uf.name} 重复/缺失 ID: {qid}")
+                    raise SystemExit(1)
+                up_ids.add(qid)
+                if not q.get("intelCard") or not q.get("scaffold") or not q.get("cognitiveTag"):
+                    print(f"  [FAIL] {uf.name} 题目缺少认知升级必填字段: {qid}")
+                    raise SystemExit(1)
+                up_total += 1
+        print(f"  [PASS] 独立二周目高阶题库校验通过：{len(up_files)} 份 JSON / 共 {up_total} 题（含每关 3 热身 + 3 闭环）！")
+
     # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
     ver_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]
@@ -189,9 +232,11 @@ def main() -> None:
     imgs = list_category("图片 assets/img/", ASSETS / "img", (".webp", ".png", ".jpg", ".jpeg"))
     vids = list_category("视频 assets/video/", ASSETS / "video", (".mp4",))
     ep_vids = list_category("整集动画片 assets/video/episodes/", ASSETS / "video" / "episodes", (".mp4",)) if (ASSETS / "video" / "episodes").exists() else []
+    fit_vids = list_category("街舞示范 assets/video/fitness/", ASSETS / "video" / "fitness", (".mp4",)) if (ASSETS / "video" / "fitness").exists() else []
+    hol_vids = list_category("节日彩蛋 assets/video/holidays/", ASSETS / "video" / "holidays", (".mp4",)) if (ASSETS / "video" / "holidays").exists() else []
     voices = list_category("英文配音 assets/audio/voice/", ASSETS / "audio" / "voice", (".mp3",))
     sfx = list_category("游戏音效 assets/audio/sfx/", ASSETS / "audio" / "sfx", (".mp3",))
-    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(vids) + len(ep_vids) + len(voices) + len(sfx)} 个")
+    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 街舞示范 {len(fit_vids)} 个 | 节日彩蛋 {len(hol_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(vids) + len(ep_vids) + len(fit_vids) + len(hol_vids) + len(voices) + len(sfx)} 个")
     check_references()
 
 

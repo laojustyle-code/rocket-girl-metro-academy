@@ -8,7 +8,8 @@
 //     4) Unit 7 Seasons Pairing & Unit 8 Fruit Plate Listening Orders
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v24';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v28';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v28';
 
 export class EnglishMiniEngine {
   constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -38,6 +39,7 @@ export class EnglishMiniEngine {
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
     this.selectedDragId = null;
+    this.scaffoldOpen = false;
   }
 
   destroy() {
@@ -117,6 +119,7 @@ export class EnglishMiniEngine {
     this.iseResult = null;
     this.voiceAttempts = 0;
     this.solvedTriggered = false;
+    this.scaffoldOpen = false;
 
     this.render();
     this.playQuestAudio();
@@ -164,6 +167,7 @@ export class EnglishMiniEngine {
   }
 
   audioHeaderHtml(q) {
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     return `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
@@ -172,11 +176,20 @@ export class EnglishMiniEngine {
         </div>
         <button type="button" id="btn-en-listen" class="tool-btn">🔊 再听一遍</button>
       </div>
+      ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
     `;
   }
 
   bindListenBtn() {
     document.getElementById('btn-en-listen')?.addEventListener('click', () => this.playQuestAudio());
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
   }
 
   // --------------------------------------------------------------------------

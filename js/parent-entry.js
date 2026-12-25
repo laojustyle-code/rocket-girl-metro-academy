@@ -10,15 +10,23 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v24';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v24';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v24';
-import { ParentDashboard } from './parent-dashboard.js?v=v24';
+} from './config.js?v=v28';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v28';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v28';
+import { ParentDashboard } from './parent-dashboard.js?v=v28';
 import {
-  syncStateToCloudBase,
+  syncStateToCloudBaseDetailed,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v24';
+} from './cloudbase-bridge.js?v=v28';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v28';
+import {
+  FITNESS_EXERCISES,
+  DEFAULT_FITNESS_IDS,
+  saveFitnessDemoVideo,
+  deleteFitnessDemoVideo,
+  listSavedFitnessDemoMeta
+} from './engine-fitness-break.js?v=v28';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -30,12 +38,28 @@ class StandaloneParentApp {
     this.sourceCache = {};
     this.pinInput = '';
     this.resetConfirmPending = false;
+    this.pendingSyncPromise = null;
 
     this.dashboard = new ParentDashboard({
       getSettings: () => this.settings,
-      saveSettingsAndApply: (patch) => {
-        this.settings = saveSettings({ ...this.settings, ...patch });
-        syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      saveSettingsAndApply: async (patch) => {
+        const stampedPatch = { ...patch, settingsUpdatedAt: Date.now() };
+        this.settings = saveSettings({ ...this.settings, ...stampedPatch });
+        const syncTask = syncStateToCloudBaseDetailed({
+          settings: this.settings,
+          progress: this.progress,
+          analytics: this.analytics
+        });
+        this.pendingSyncPromise = syncTask;
+        const result = await syncTask;
+        if (this.pendingSyncPromise === syncTask) {
+          this.pendingSyncPromise = null;
+        }
+        return result;
+      },
+      onQuickLaunchStudent: async () => {
+        await this.waitPendingSync();
+        window.location.href = 'index.html?role=student';
       },
       getProgress: () => this.progress,
       getAnalytics: () => this.analytics,
@@ -43,6 +67,60 @@ class StandaloneParentApp {
       getSourceCache: () => this.sourceCache,
       onToast: (m) => this.showToast(m)
     });
+  }
+
+  async waitPendingSync(maxMs = 2500) {
+    if (!this.pendingSyncPromise) return;
+    try {
+      await Promise.race([
+        this.pendingSyncPromise,
+        new Promise((resolve) => window.setTimeout(resolve, maxMs))
+      ]);
+    } catch (_err) {
+      // 超时不阻塞跳转，本地 localStorage 已落盘
+    }
+  }
+
+  applyCloudDocSafely(cloudDoc) {
+    if (!cloudDoc) return;
+    if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
+    if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
+
+    const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
+    const localTs = Number(this.settings.settingsUpdatedAt || 0);
+    if (localTs > 0 && cloudTs < localTs) {
+      // 本地刚刚修改过设置但云端仍是旧快照：保留本地设置并静默补推上云
+      this.pendingSyncPromise = syncStateToCloudBaseDetailed({
+        settings: this.settings,
+        progress: this.progress,
+        analytics: this.analytics
+      });
+      return;
+    }
+
+    const patch = {};
+    if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
+      patch.unlockedStages = cloudDoc.unlockedStages;
+    }
+    if (cloudDoc.parentPin) patch.parentPin = cloudDoc.parentPin;
+    if (typeof cloudDoc.playAllowed === 'boolean') patch.playAllowed = cloudDoc.playAllowed;
+    if (typeof cloudDoc.replayApprovedStageId === 'string') patch.replayApprovedStageId = cloudDoc.replayApprovedStageId;
+    if (typeof cloudDoc.missionAuthToken === 'string') patch.missionAuthToken = cloudDoc.missionAuthToken;
+    if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;
+    if (typeof cloudDoc.missionDurationMin === 'number') patch.missionDurationMin = cloudDoc.missionDurationMin;
+    if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
+    if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
+    if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
+    if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
+    if (cloudDoc.fitnessBreakMode) patch.fitnessBreakMode = cloudDoc.fitnessBreakMode;
+    if (typeof cloudDoc.fitnessDurationSec === 'number') patch.fitnessDurationSec = cloudDoc.fitnessDurationSec;
+    if (Array.isArray(cloudDoc.fitnessEnabledIds) && cloudDoc.fitnessEnabledIds.length > 0) {
+      patch.fitnessEnabledIds = cloudDoc.fitnessEnabledIds;
+    }
+    if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
+    if (Object.keys(patch).length > 0) {
+      this.settings = saveSettings({ ...this.settings, ...patch });
+    }
   }
 
   showToast(message, ms = 2600) {
@@ -74,28 +152,21 @@ class StandaloneParentApp {
   }
 
   async init() {
-    // 若已配置 CloudBase，尝试拉取云端最新学情和进度
+    initFullscreenSystem({ onToast: (m) => this.showToast(m, 4200) });
+
+    // 拦截顶栏/登录页“去学生端”跳转链接，确保挂起的云同步写入完成后再跳转，防止旧云快照踢回锁屏
+    document.querySelectorAll('a[href="index.html?role=student"]').forEach((link) => {
+      link.addEventListener('click', async (e) => {
+        if (!this.pendingSyncPromise) return;
+        e.preventDefault();
+        await this.waitPendingSync();
+        window.location.href = 'index.html?role=student';
+      });
+    });
+
+    // 若已绑定 CloudBase，拉取云端最新学情和进度（受 settingsUpdatedAt 防回滚保护）
     const cloudDoc = await pullStateFromCloudBase(this.settings);
-    if (cloudDoc) {
-      if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
-      if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
-      const patch = {};
-      if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
-        patch.unlockedStages = cloudDoc.unlockedStages;
-      }
-      if (cloudDoc.parentPin) patch.parentPin = cloudDoc.parentPin;
-      if (typeof cloudDoc.playAllowed === 'boolean') patch.playAllowed = cloudDoc.playAllowed;
-      if (typeof cloudDoc.missionAuthToken === 'string') patch.missionAuthToken = cloudDoc.missionAuthToken;
-      if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;
-      if (typeof cloudDoc.missionDurationMin === 'number') patch.missionDurationMin = cloudDoc.missionDurationMin;
-      if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
-      if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
-      if (cloudDoc.minigameTrigger) patch.minigameTrigger = cloudDoc.minigameTrigger;
-      if (cloudDoc.cinemaSkipRule) patch.cinemaSkipRule = cloudDoc.cinemaSkipRule;
-      if (Object.keys(patch).length > 0) {
-        this.settings = saveSettings({ ...this.settings, ...patch });
-      }
-    }
+    this.applyCloudDocSafely(cloudDoc);
 
     this.bindPinLogin();
     this.dashboard.bindTabs();
@@ -202,8 +273,15 @@ class StandaloneParentApp {
     setVal('sp-ds-model', s.dsModel || 'deepseek-chat');
     setVal('sp-ds-ocr-model', s.dsOcrModel || '');
     setVal('sp-ds-ocr-baseurl', s.dsOcrBaseUrl || '');
-    setVal('sp-minigame-trigger', s.minigameTrigger || 'every_5');
+    setVal('sp-minigame-trigger', s.minigameTrigger || 'mid_and_boss');
     setVal('sp-cinema-skip', s.cinemaSkipRule || 'after_45s');
+    setVal('sp-fitness-mode', s.fitnessBreakMode || 'every_room');
+    setVal('sp-fitness-sec', String(s.fitnessDurationSec || 18));
+    setVal('sp-mission-duration', String(s.missionDurationMin || 0));
+    setVal(
+      'sp-order-note',
+      s.missionOrderNote || '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！'
+    );
 
     const pv = document.getElementById('sp-pass-val');
     if (pv) pv.textContent = String(s.passScore ?? 70);
@@ -213,6 +291,83 @@ class StandaloneParentApp {
     if (cbStatus) cbStatus.textContent = getCloudBaseStatusText(s);
     const tk = document.getElementById('sp-takeoff-enabled');
     if (tk) tk.checked = Boolean(s.enableTakeoff);
+
+    this.renderFitnessSettingsList();
+  }
+
+  async renderFitnessSettingsList() {
+    const host = document.getElementById('sp-fitness-list');
+    if (!host) return;
+    const savedList = await listSavedFitnessDemoMeta();
+    const savedMap = new Map(savedList.map((r) => [r.id, r]));
+    const enabled = Array.isArray(this.settings.fitnessEnabledIds) && this.settings.fitnessEnabledIds.length > 0
+      ? this.settings.fitnessEnabledIds
+      : DEFAULT_FITNESS_IDS;
+
+    host.innerHTML = FITNESS_EXERCISES.map((ex) => {
+      const checked = enabled.includes(ex.id) ? 'checked' : '';
+      const meta = savedMap.get(ex.id);
+      const sizeStr = meta
+        ? meta.size >= 1024 * 1024
+          ? `${(meta.size / (1024 * 1024)).toFixed(1)} MB`
+          : `${Math.max(1, Math.round(meta.size / 1024))} KB`
+        : '';
+      return `
+        <div class="sp-fitness-row">
+          <label class="sp-fit-check">
+            <input type="checkbox" data-fit-enable="${ex.id}" ${checked} />
+            <span class="sp-fit-ico">${ex.icon}</span>
+            <div class="sp-fit-meta">
+              <strong>${ex.name}</strong>
+              <small>${ex.category} · ${ex.targetBadge}</small>
+            </div>
+          </label>
+          <div class="sp-fit-video-ctrl">
+            ${
+              meta
+                ? `<span class="sp-fit-vid-tag ok">已导本机 (${sizeStr})</span>`
+                : ex.builtinDemoUrl
+                ? `<span class="sp-fit-vid-tag ok">✨ 已内置 Super Haley 3D 示范</span>`
+                : `<span class="sp-fit-vid-tag">未导示范</span>`
+            }
+            <label class="sp-fit-btn">
+              📹 ${meta ? '替换' : ex.builtinDemoUrl ? '自定义替换' : '导入'}
+              <input type="file" accept="video/*" data-fit-upload="${ex.id}" hidden />
+            </label>
+            ${
+              meta
+                ? `<button type="button" class="sp-fit-btn danger" data-fit-del="${ex.id}">删</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    host.querySelectorAll('[data-fit-upload]').forEach((inp) => {
+      inp.addEventListener('change', async (e) => {
+        const id = inp.getAttribute('data-fit-upload');
+        const file = e.target.files && e.target.files[0];
+        if (!id || !file) return;
+        try {
+          await saveFitnessDemoVideo(id, file, file.name);
+          this.showToast(`✅ 已保存示范视频「${file.name}」到本机！`);
+          this.renderFitnessSettingsList();
+        } catch (err) {
+          this.showToast(`⚠️ 保存失败：${String(err?.message || err)}`);
+        }
+      });
+    });
+
+    host.querySelectorAll('[data-fit-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-fit-del');
+        if (!id) return;
+        await deleteFitnessDemoVideo(id);
+        this.showToast('🗑️ 已删除本机示范视频');
+        this.renderFitnessSettingsList();
+      });
+    });
   }
 
   bindDashboardControls() {
@@ -230,23 +385,7 @@ class StandaloneParentApp {
       this.progress = loadProgress();
       this.analytics = loadAnalytics();
       const cloudDoc = await pullStateFromCloudBase(this.settings);
-      if (cloudDoc) {
-        if (cloudDoc.progress) this.progress = saveProgress(cloudDoc.progress);
-        if (cloudDoc.analytics) this.analytics = saveAnalytics(cloudDoc.analytics);
-        const patch = {};
-        if (typeof cloudDoc.playAllowed === 'boolean') patch.playAllowed = cloudDoc.playAllowed;
-        if (typeof cloudDoc.missionAuthToken === 'string') patch.missionAuthToken = cloudDoc.missionAuthToken;
-        if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;
-        if (typeof cloudDoc.missionDurationMin === 'number') patch.missionDurationMin = cloudDoc.missionDurationMin;
-        if (typeof cloudDoc.missionGrantedAt === 'number') patch.missionGrantedAt = cloudDoc.missionGrantedAt;
-        if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
-          patch.unlockedStages = cloudDoc.unlockedStages;
-        }
-        if (Array.isArray(cloudDoc.missionTargetStageIds)) patch.missionTargetStageIds = cloudDoc.missionTargetStageIds;
-        if (Object.keys(patch).length > 0) {
-          this.settings = saveSettings({ ...this.settings, ...patch });
-        }
-      }
+      this.applyCloudDocSafely(cloudDoc);
       await this.dashboard.open(this.dashboard.activeTab);
       this.showToast('✅ 已刷新最新做题学情数据！');
     });
@@ -266,14 +405,29 @@ class StandaloneParentApp {
       window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: 'smooth' });
     });
 
-    const handleSaveAllSettings = () => {
+    document.querySelectorAll('[data-sp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById('sp-order-note');
+        if (inp) inp.value = btn.getAttribute('data-sp-preset') || '';
+      });
+    });
+
+    const handleSaveAllSettings = async () => {
       const nextPin = (document.getElementById('sp-parent-pin')?.value || '').trim();
       if (nextPin && !/^\d{4,8}$/.test(nextPin)) {
         this.showToast('⚠️ 家长密码请设置为 4–8 位纯数字哦！');
         return;
       }
-      this.settings = saveSettings({
+      const checkedFitIds = Array.from(document.querySelectorAll('[data-fit-enable]:checked'))
+        .map((el) => el.getAttribute('data-fit-enable'))
+        .filter(Boolean);
+      const nextDur = parseInt(document.getElementById('sp-mission-duration')?.value || '0', 10) || 0;
+      const nextNote =
+        (document.getElementById('sp-order-note')?.value || '').trim() ||
+        '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
+      const patch = {
         ...this.settings,
+        settingsUpdatedAt: Date.now(),
         parentPin: nextPin || this.settings.parentPin || '9805',
         cloudbaseEnvId: (document.getElementById('sp-cb-envid')?.value || '').trim(),
         cloudbaseAiModel: document.getElementById('sp-cb-model')?.value || 'hy4-flash',
@@ -291,15 +445,35 @@ class StandaloneParentApp {
         dsModel: (document.getElementById('sp-ds-model')?.value || '').trim() || 'deepseek-chat',
         dsOcrModel: (document.getElementById('sp-ds-ocr-model')?.value || '').trim(),
         dsOcrBaseUrl: (document.getElementById('sp-ds-ocr-baseurl')?.value || '').trim(),
-        minigameTrigger: document.getElementById('sp-minigame-trigger')?.value || 'every_5',
+        minigameTrigger: document.getElementById('sp-minigame-trigger')?.value || 'mid_and_boss',
         cinemaSkipRule: document.getElementById('sp-cinema-skip')?.value || 'after_45s',
+        fitnessBreakMode: document.getElementById('sp-fitness-mode')?.value || 'every_room',
+        fitnessDurationSec: parseInt(document.getElementById('sp-fitness-sec')?.value || '18', 10) || 18,
+        fitnessEnabledIds: checkedFitIds.length > 0 ? checkedFitIds : DEFAULT_FITNESS_IDS,
+        missionDurationMin: nextDur,
+        missionOrderNote: nextNote,
         enableTakeoff: Boolean(document.getElementById('sp-takeoff-enabled')?.checked)
+      };
+      if (patch.playAllowed && patch.missionDurationMin !== this.settings.missionDurationMin) {
+        patch.missionGrantedAt = Date.now();
+      }
+      this.settings = saveSettings(patch);
+      const syncRes = await syncStateToCloudBaseDetailed({
+        settings: this.settings,
+        progress: this.progress,
+        analytics: this.analytics
       });
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
       this.fillSettingsForm();
+      this.dashboard.renderPlayGateBanner();
       const banner = document.getElementById('standalone-cb-banner');
       if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
-      this.showToast('✅ 设置已保存并同步到云端！');
+      this.showToast(
+        syncRes.mode === 'error'
+          ? `⚠️ 已保存到本机，但云端同步失败：${syncRes.error}`
+          : syncRes.mode === 'cloudbase'
+          ? '☁️ 设置已保存并同步至云端！'
+          : '✅ 设置已保存到本机！'
+      );
     };
 
     document.getElementById('btn-sp-save')?.addEventListener('click', handleSaveAllSettings);
@@ -315,7 +489,11 @@ class StandaloneParentApp {
       this.progress = resetAllProgress();
       this.analytics = resetAnalytics();
       this.resetConfirmPending = false;
-      syncStateToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      this.pendingSyncPromise = syncStateToCloudBaseDetailed({
+        settings: this.settings,
+        progress: this.progress,
+        analytics: this.analytics
+      });
       if (msg) msg.textContent = '✅ 全部进度与学情统计已清空！';
       this.dashboard.open('overview');
     });

@@ -33,6 +33,10 @@ export const ASSET_PATHS = {
     villain_ditto: 'villain_ditto',
     hero_ultra_light: 'hero_ultra_light',
     hero_mecha_rex: 'hero_mecha_rex',
+    hero_wukong: 'hero_wukong',
+    hero_nezha: 'hero_nezha',
+    hero_prime_bot: 'hero_prime_bot',
+    hero_blaze_ultra: 'hero_blaze_ultra',
     hero_haley_idle: 'hero_haley_idle',
     hero_haley_fly: 'hero_haley_fly',
     ep_scene_stage1: 'ep_scene_stage1',
@@ -64,6 +68,10 @@ export const ASSET_PATHS = {
     rgVictory: 'rg_victory.mp3',
     ultraSummon: 'ultra_summon.mp3',
     mechaSummon: 'mecha_summon.mp3',
+    wukongSummon: 'wukong_summon.mp3',
+    nezhaSummon: 'nezha_summon.mp3',
+    primeSummon: 'prime_summon.mp3',
+    blazeSummon: 'blaze_summon.mp3',
     rgMinigameGo: 'rg_minigame_go.mp3',
     rgCombo3: 'rg_combo_3.mp3',
     rgCombo5: 'rg_combo_5.mp3',
@@ -354,13 +362,28 @@ export const DEFAULT_SETTINGS = {
   mockSpeechMode: 'auto_smart',
   enableTakeoff: false,
   sfxEnabled: true,
-  minigameTrigger: 'every_5', // 'every_5' | 'every_3' | 'boss_only' | 'off'
+  minigameTrigger: 'mid_and_boss', // 'mid_and_boss' | 'every_5' | 'every_3' | 'boss_only' | 'off'
   cinemaSkipRule: 'after_45s', // 'after_45s' | 'must_watch' | 'always'
+  fitnessBreakMode: 'every_room', // 'every_room' | 'every_2_rooms' | 'off'
+  fitnessDurationSec: 18, // 独自体感有效运动秒数：15 | 18 | 25 | 35
+  fitnessEnabledIds: [
+    'dance_knee_lock',
+    'dance_squat_clap',
+    'dance_side_balance',
+    'dance_palm_lock',
+    'badminton_spin',
+    'badminton_lift',
+    'long_jump',
+    'sit_ups',
+    'rocket_jacks_eye'
+  ],
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
+  replayApprovedStageId: '', // 家长重新选派已通关关卡时赋予的二周目免门禁通行证
   missionAuthToken: '',
   missionOrderNote: '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！',
   missionDurationMin: 0, // 0 = 手动关闭前一直允许；>0 = 限时分钟数
   missionGrantedAt: 0,
+  settingsUpdatedAt: 0,
   missionTargetStageIds: ['stage1'], // 家长本次任务唯一指定的开放关卡（严格单关）
   unlockedStages: ['stage1']
 };
@@ -407,16 +430,36 @@ export const DEFAULT_PROGRESS = {
   takeoffUnlockedSession: {},
   unlockedWeapons: ['red_heat'],
   equippedWeapon: 'red_heat',
-  unlockedAllies: ['ultra_nova'],
-  equippedAlly: 'ultra_nova'
+  unlockedAllies: ['ultra_nova', 'wukong'],
+  equippedAlly: 'wukong',
+  allyBlindBox: true,
+  stageMasteryCount: {},
+  upgradedCompletedQuests: {},
+  holidayGiftClaimed: {}
 };
+
+function expandLegacyFitnessIds(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return [...DEFAULT_SETTINGS.fitnessEnabledIds];
+  const out = [];
+  for (const id of ids) {
+    if (id === 'street_dance') {
+      out.push('dance_knee_lock', 'dance_squat_clap', 'dance_side_balance', 'dance_palm_lock');
+    } else if (id) {
+      out.push(id);
+    }
+  }
+  const uniq = [...new Set(out)];
+  return uniq.length > 0 ? uniq : [...DEFAULT_SETTINGS.fitnessEnabledIds];
+}
 
 export function loadSettings() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.SETTINGS);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    const merged = { ...DEFAULT_SETTINGS, ...parsed };
+    merged.fitnessEnabledIds = expandLegacyFitnessIds(merged.fitnessEnabledIds);
+    return merged;
   } catch (_err) {
     return { ...DEFAULT_SETTINGS };
   }
@@ -440,7 +483,10 @@ export function loadProgress() {
     return {
       ...structuredCloneSafe(DEFAULT_PROGRESS),
       ...parsed,
-      completedQuests: parsed.completedQuests || {}
+      completedQuests: parsed.completedQuests || {},
+      stageMasteryCount: parsed.stageMasteryCount || {},
+      upgradedCompletedQuests: parsed.upgradedCompletedQuests || {},
+      holidayGiftClaimed: parsed.holidayGiftClaimed || {}
     };
   } catch (_err) {
     return structuredCloneSafe(DEFAULT_PROGRESS);

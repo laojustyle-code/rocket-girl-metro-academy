@@ -7,10 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
+  <link rel="manifest" href="manifest.json?v=v28" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v24" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v24" />
+  <link rel="stylesheet" href="css/theme.css?v=v28" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v28" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -31,6 +32,8 @@
   <section id="role-select-view" class="view-screen role-select-screen active">
     <div id="role-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="role-bg-vignette" aria-hidden="true"></div>
+    <button id="btn-holiday-egg-role" type="button" class="hud-btn holiday-egg-chip hidden">🎄 圣诞彩蛋</button>
+    <button id="btn-fs-role" type="button" class="hud-btn fs-floating-btn" data-fullscreen-toggle data-fs-enter="⛶ 一键全屏" data-fs-exit="🗗 退出全屏">⛶ 一键全屏</button>
 
     <div class="role-select-shell">
       <header class="role-hero-header">
@@ -100,12 +103,14 @@
         <button id="btn-hero-base" class="hud-btn hero-base-cta" type="button" title="武器研发室、光之巨人/机甲霸王龙召唤、7大反派激光监狱">
           ⚔️ 英雄基地
         </button>
+        <button id="btn-holiday-egg-map" class="hud-btn holiday-egg-chip hidden" type="button">🎄 圣诞彩蛋</button>
         <button id="btn-map-intro-voice" class="hud-btn" type="button">
           🔊 市长播报
         </button>
         <button id="btn-sound-toggle" class="hud-btn" type="button">
           🔔 音效：开
         </button>
+        <button id="btn-fs-map" class="hud-btn" type="button" data-fullscreen-toggle>⛶ 全屏</button>
         <button id="btn-switch-role" class="hud-btn" type="button" title="返回首页选择学生或家长身份">
           👤 切换身份
         </button>
@@ -154,6 +159,7 @@
         <button id="btn-back-maze" class="hud-mini-btn" type="button" title="返回当前反派基地迷宫地图">🧭 迷宫</button>
         <button id="btn-back-map" class="hud-mini-btn" type="button" title="返回大都会地图">🗺️ 地图</button>
         <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="重播语音">🔊 重播</button>
+        <button id="btn-fs-combat" class="hud-mini-btn" type="button" data-fullscreen-toggle>⛶ 全屏</button>
 
         <div class="hero-hp-pod">
           <div class="fighter-meter-head">
@@ -519,7 +525,8 @@
           <label class="field-row">
             <span>🎮 20秒手操激战与光之巨人召唤频率</span>
             <select id="cfg-minigame-trigger">
-              <option value="every_5">每答对 5 题触发 20 秒激战（默认推荐 · 劳逸结合）</option>
+              <option value="mid_and_boss">上下半场各 1 次（中场 20s + 终极 Boss 30s · 推荐）</option>
+              <option value="every_5">每答对 5 题触发 20 秒激战（高频奖励）</option>
               <option value="every_3">每答对 3 题触发 20 秒激战（高激励模式）</option>
               <option value="boss_only">仅在每关打败大 Boss 时触发</option>
               <option value="off">暂时关闭手操小游戏（纯做题模式）</option>
@@ -608,7 +615,7 @@
       <h2 id="lock-title" class="lock-title">先完成学校与家长任务，发射井即刻解锁！</h2>
       <p class="lock-en-line">"Hold on, Rocket Girl! Finish your school homework and parent tasks first, then ask your parents to send the launch order!"</p>
       <p id="lock-cn-desc" class="lock-cn-desc">
-        完成今天的学习任务后，请爸爸妈妈进入家长后台点击<strong>「🚀 允许游戏并下达市长任务」</strong>，布鲁姆市长就会立刻发来紧急行动指令哦！
+        完成今天的学习任务后，请爸爸妈妈进入家长后台点击<strong>「🚀 一键解锁出发」</strong>，布鲁姆市长就会立刻发来紧急行动指令哦！
       </p>
       <div class="lock-actions-row">
         <button id="btn-lock-check" type="button" class="tool-btn primary-fire-btn lock-btn-big">
@@ -672,6 +679,15 @@
   <!-- 浮层 10：反派基地走迷宫与 4 件实战神装装配舞台 -->
   <div id="dungeon-map-overlay" class="dungeon-map-overlay hidden" role="dialog" aria-modal="true" aria-label="反派基地迷宫与神装收集"></div>
 
-  <script type="module" src="js/app.js?v=v24"></script>
+  <!-- 浮层 11：⚡ 超英体能 & 护眼充能站（街舞/羽毛球/校运会/开合跳护眼 + 双模式验收） -->
+  <div id="fitness-break-overlay" class="fitness-break-overlay hidden" role="dialog" aria-modal="true" aria-label="超英体能与护眼充能站"></div>
+
+  <!-- 浮层 12：👑 已通关关卡重开「双通道门禁」（家长同意 / 自主破关热身） -->
+  <div id="replay-gate-overlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="已通关关卡重开门禁"></div>
+
+  <!-- 浮层 13：🎄 特殊节日 8 秒开屏彩蛋 -->
+  <div id="holiday-egg-overlay" class="holiday-egg-overlay hidden" role="dialog" aria-modal="true" aria-label="节日开屏彩蛋"></div>
+
+  <script type="module" src="js/app.js?v=v28"></script>
 </body>
 </html>

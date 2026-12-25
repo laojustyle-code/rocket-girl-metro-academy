@@ -1,0 +1,514 @@
+{
+  "stageId": "stage2",
+  "commanderTitle": "购物街反诈审计官 · 危机侦探档案",
+  "gemUpgradeName": "皇冠琥珀遗迹宝石",
+  "missionBriefEn": "Commander Haley! Bonnie Bones scrambled receipts and transport rules across Shopping Street! Audit fake bills, estimate budgets, read eco-transport specs, and lock down the vault!",
+  "missionBriefCn": "总指挥官 Haley，海盗邦妮篡改了购物街账单与交通规则！请查出假账 Bug、先估预算、读懂英文交通规范，完成关底跨学科反击！",
+  "warmupPool": [
+    {
+      "id": "up_s2_w1",
+      "upgradedFrom": "mc_u2_03",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 满减降噪升级",
+      "cognitiveTag": "🧹 满减规则与降噪",
+      "title": "热身①：海盗集市满减精算",
+      "storyPrompt": "商店公告：正价商品满 40 元立减 8 元！Haley 买了一个 24 元的望远镜和一个 19 元的指南针（都是正价商品），路过时还看了一眼没买的 15 元海盗帽。结账实际应付多少元？",
+      "expression": "实际应付(元) =",
+      "answer": 35,
+      "note": "剔除“没买的 15 元海盗帽”，先算总价是否满 40，再减 8 元！",
+      "intelCard": {
+        "badge": "🧾 满减收银规则卡 #W1",
+        "theme": "log",
+        "lines": [
+          "🏷️ 活动：满 40 元立减 8 元",
+          "🛒 已购：望远镜 24 元 + 指南针 19 元",
+          "👀 仅看未买：海盗帽 15 元（勿计入）"
+        ],
+        "highlightKeywords": ["满 40 元立减 8 元", "仅看未买"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先把 15 元海盗帽划掉，只算真正购买的 24 + 19 = 43 元。",
+          "第 2 步：43 元达到了“满 40 元”条件，再算 43 - 8！"
+        ]
+      },
+      "local_hint": "先算 24 + 19 = 43 元（满 40 了），再减 8 元得 35 元！"
+    },
+    {
+      "id": "up_s2_w2",
+      "upgradedFrom": "story_s2_leaves",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 动机与情绪转折",
+      "title": "热身②：银杏叶小桥背后的心思",
+      "promptCn": "阅读上方公园小路上的多模态细节，推断小男孩为什么挑了一片“宽大又干燥的银杏叶”而不是漂亮的细长柳叶去搭桥？",
+      "intelCard": {
+        "badge": "📂 公园落叶现场线索 #W2",
+        "theme": "briefing",
+        "lines": [
+          "💧 现场水洼：宽约 6 厘米，中间有点深",
+          "🐜 小蚂蚁状态：背着面包屑排长队，走到水边急得打转",
+          "🍂 小男孩动作：先拿起细柳叶比了比又放下，最后挑了最大最平的银杏叶搭在水洼上"
+        ],
+        "highlightKeywords": ["比了比又放下", "最大最平", "背着面包屑"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：注意小男孩“比了比又放下”的对比动作，说明他在动脑筋测试承重和宽度。",
+          "第 2 步：小蚂蚁背着面包屑需要平稳宽敞的桥面，所以选又宽又平的银杏叶最安全！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "因为他最讨厌绿色的柳叶。" },
+        { "id": "b", "text": "他观察到蚂蚁背着食物且水洼有宽度，特意挑宽大平稳的银杏叶当安全小桥。" },
+        { "id": "c", "text": "他想把水洼盖起来不让蚂蚁喝水。" }
+      ],
+      "answer": "b",
+      "local_hint": "把“比了比又放下”和“背着面包屑需要平稳过河”联系起来！"
+    },
+    {
+      "id": "up_s2_w3",
+      "upgradedFrom": "ev_s2_transport",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 语篇路标 however",
+      "title": "热身③：Smart City Transport Choice",
+      "promptEn": "Read the Metro Transport Guide. Which vehicle should Haley take to cross the busy market street fast without pollution?",
+      "ttsText": "A monster truck looks super strong. However, it is too wide for Shopping Street and makes black smoke. An electric tram glides quietly on clean rails instead.",
+      "intelCard": {
+        "badge": "📡 METRO TRANSPORT GUIDE #W3",
+        "theme": "dossier",
+        "lines": [
+          "A monster truck looks super strong. However, it is too wide for Shopping Street and makes black smoke.",
+          "An electric tram glides quietly on clean rails instead."
+        ],
+        "highlightKeywords": ["However", "black smoke", "instead", "clean rails"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看见 However（然而）就知道大卡车虽然强壮但有缺点（太宽、冒黑烟）。",
+          "第 2 步：看见 instead（取而代之）后面的 electric tram 才是环保又畅通的选择！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The monster truck" },
+        { "id": "b", "text": "The electric tram" },
+        { "id": "c", "text": "A smoky diesel bus" }
+      ],
+      "answer": "b",
+      "local_hint": "Follow 'However' (problem) and 'instead' (the clean solution: electric tram)!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s2_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 审错官查假账",
+      "title": "审错官①：揪出海盗错算的元角分",
+      "promptCn": "海盗邦妮篡改了购物街 4 条价格换算牌，其中有 1 条明显换算错了！请你火眼金睛找出来：",
+      "intelCard": {
+        "badge": "🧾 购物街元角分审核表 #01",
+        "theme": "log",
+        "lines": [
+          "价签 A：3 元 5 角 = 35 角",
+          "价签 B：6 元 8 分 = 68 角",
+          "价签 C：50 角 = 5 元",
+          "价签 D：1 元 - 4 角 = 6 角"
+        ],
+        "highlightKeywords": ["分", "角"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：紧盯单位！1 元 = 10 角，1 角 = 10 分。",
+          "第 2 步：仔细看价签 B 写的是“6 元 8 分”还是“6 元 8 角”？68 角其实是 6 元 8 角，比 6 元 8 分贵多啦！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "价签 A 有错" },
+        { "id": "b", "text": "价签 B 有错（6 元 8 分远不到 68 角，68 角是 6 元 8 角！）" },
+        { "id": "c", "text": "价签 C 有错" },
+        { "id": "d", "text": "价签 D 有错" }
+      ],
+      "answer": "b",
+      "local_hint": "盯紧单位“分”和“角”：68 角 = 6 元 8 角，而不是 6 元 8 分！"
+    },
+    {
+      "id": "up_s2_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 先估后算快筛",
+      "title": "预算预警②：哪组购物清单肯定超支？",
+      "promptCn": "Haley 钱包里正好只有【50 元】！不用逐个精算，用“高位估算”立刻挑出哪组清单一定会超支买不起：",
+      "intelCard": {
+        "badge": "👛 钱包上限：50 元",
+        "theme": "radar",
+        "lines": [
+          "清单 A：18 元 + 21 元",
+          "清单 B：29 元 + 26 元",
+          "清单 C：15 元 + 29 元",
+          "清单 D：24 元 + 23 元"
+        ],
+        "highlightKeywords": ["50 元", "超支"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：把两个数都往整十估，29 接近 30，26 比 25 还大！",
+          "第 2 步：清单 B 光十位 20+20=40，个位 9+6=15，肯定超过 50 元啦！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "清单 A（18 + 21）" },
+        { "id": "b", "text": "清单 B（29 + 26，合起来五十多元一定超过 50 元）" },
+        { "id": "c", "text": "清单 C（15 + 29）" },
+        { "id": "d", "text": "清单 D（24 + 23）" }
+      ],
+      "answer": "b",
+      "local_hint": "29 和 26 都大于 25，两个比 25 大的数相加必然大于 50！"
+    },
+    {
+      "id": "up_s2_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "等量代换建模",
+      "cognitiveTag": "📐 天平等量代换",
+      "title": "空间代换③：古董商店等值换算",
+      "storyPrompt": "购物街天平换算：1 个金属罗盘的价格正好等于 3 本探险笔记，而 1 本探险笔记售价 4 元。买 1 个金属罗盘再加 2 本探险笔记，一共需要多少元？",
+      "expression": "总价(元) =",
+      "answer": 20,
+      "note": "把 1 个罗盘换成 3 本笔记，看看一共相当于买了几本笔记！",
+      "intelCard": {
+        "badge": "⚖️ 价格天平蓝图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "🧭 1 个罗盘 ＝ 📓📓📓（3 本笔记）",
+          "📓 1 本笔记 ＝ 4 元",
+          "🛒 要买：🧭 × 1 ＋ 📓 × 2"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：方法一，先算 1 个罗盘 = 3×4 = 12 元，2 本笔记 = 2×4 = 8 元，相加。",
+          "第 2 步：方法二（更巧！），把罗盘换成 3 本笔记，总共就是 3+2=5 本笔记，5×4=20 元！"
+        ]
+      },
+      "local_hint": "1 个罗盘 = 3×4 = 12 元，加上 2 本笔记 8 元，一共 20 元！"
+    },
+    {
+      "id": "up_s2_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "冗余信息降噪",
+      "cognitiveTag": "🧹 剔除干扰价签",
+      "title": "信息降噪④：特价书包找零",
+      "storyPrompt": "一款超英书包原价 48 元，今天特价只卖 36 元；旁边货架摆着 12 支钢笔。乐乐带了一张 50 元纸币，只买这个特价书包，收银员应找回多少元？",
+      "expression": "应找回(元) =",
+      "answer": 14,
+      "note": "小心原价 48 元和旁边的 12 支钢笔都是干扰信息哦！",
+      "intelCard": {
+        "badge": "🏷️ 货架信息牌（含干扰）",
+        "theme": "log",
+        "lines": [
+          "🎒 书包：原价 48 元（已划掉） → 今日特价 36 元",
+          "🖋️ 旁边货架：钢笔 12 支（未购买）",
+          "💵 付款：50 元纸币 1 张"
+        ],
+        "highlightKeywords": ["今日特价 36 元", "未购买"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：划掉无效的“原价 48 元”和“12 支钢笔”。",
+          "第 2 步：只需用付出的 50 元减去今日特价 36 元即可！"
+        ]
+      },
+      "local_hint": "只需要算 50 - 36 = 14 元，原价 48 和 12 支钢笔都不用！"
+    },
+    {
+      "id": "up_s2_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 多模态线索破案",
+      "title": "侦探语文①：玩具店谁动了货架？",
+      "promptCn": "综合上方玩具店 3 条监控碎片信息，判断货架上的积木为什么会散落一地？",
+      "intelCard": {
+        "badge": "📂 玩具店多模态档案 #C1",
+        "theme": "briefing",
+        "lines": [
+          "🕒 10:05 门铃记录：大门一直紧锁，没有顾客进店",
+          "🐾 地板细节：积木旁留着几串小小的毛茸茸脚印，通向半开的通风窗",
+          "🐟 柜台便签：“刚买的小鱼干放在积木盒顶上了”"
+        ],
+        "highlightKeywords": ["大门一直紧锁", "毛茸茸脚印", "小鱼干"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：大门紧锁排除了顾客进店。",
+          "第 2 步：把“毛茸茸脚印 + 半开通风窗 + 积木盒顶上的小鱼干”连起来，立刻锁定嫌疑人！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "淘气的顾客偷偷跑进店里推倒了积木。" },
+        { "id": "b", "text": "一只馋嘴的小猫从通风窗钻进来想吃积木盒上的小鱼干，不小心碰倒了积木。" },
+        { "id": "c", "text": "店里发生了大地震。" }
+      ],
+      "answer": "b",
+      "local_hint": "结合“门紧锁”“毛茸茸脚印”和“积木盒顶的小鱼干”三条证据推断！"
+    },
+    {
+      "id": "up_s2_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🔎 部首规律思辨",
+      "title": "侦探语文②：用形声字规律破解生僻词",
+      "promptCn": "古董地图上出现了三个不认识的字【镈、桦、鲤】，不查字典只凭部首偏旁推理，下面哪项分类最科学？",
+      "intelCard": {
+        "badge": "📜 形声字偏旁密码卡 #C2",
+        "theme": "briefing",
+        "lines": [
+          "线索字 1：镈（部首：钅）",
+          "线索字 2：桦（部首：木）",
+          "线索字 3：鲤（部首：鱼）"
+        ],
+        "highlightKeywords": ["钅", "木", "鱼"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：形声字规律是“形旁表意思”——钅与金属有关，木与树木有关，鱼与水产鱼类有关。",
+          "第 2 步：一一对照三个选项就能秒杀！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "镈是金属乐器，桦是一种树木，鲤是一种鱼类。" },
+        { "id": "b", "text": "镈是一种鱼，桦是金属工具，鲤是一种大树。" },
+        { "id": "c", "text": "三个字都和天气变化有关。" }
+      ],
+      "answer": "a",
+      "local_hint": "按形旁表意：钅→金属，木→树木，鱼→鱼类！"
+    },
+    {
+      "id": "up_s2_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "order_cards",
+      "cognitiveTag": "🧩 因果顺序建构",
+      "title": "结构表达③：整理退换故障玩具的完整步骤",
+      "promptCn": "按“发现问题 → 核对凭证 → 礼貌沟通 → 顺利解决”的逻辑顺序排好 4 张事件卡：",
+      "intelCard": {
+        "badge": "📋 现实问题解决事件链",
+        "theme": "briefing",
+        "lines": [
+          "好表达像搭积木：先说起因问题，再拿证据凭证，再行动沟通，最后说结果！"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：找出最先发生的异常（买回家发现轮子卡住）。",
+          "第 2 步：带凭证找店员说明，最后才换回完好的新玩具。"
+        ]
+      },
+      "cards": [
+        { "id": "c1", "text": "回家打开包装，发现遥控车的左轮卡住了。" },
+        { "id": "c2", "text": "找出购物小票并把赛车和配件装回原盒。" },
+        { "id": "c3", "text": "回到玩具店，礼貌地向阿姨出示小票并说明故障。" },
+        { "id": "c4", "text": "阿姨检查后马上帮忙换了一辆跑得飞快的新赛车。" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "local_hint": "按“发现故障 → 备好小票 → 礼貌沟通 → 换到新车”排序！"
+    },
+    {
+      "id": "up_s2_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 CLIL 指代链追踪",
+      "title": "CLIL Safety ①: Helmet Rule Check",
+      "promptEn": "Read the cycling safety sign. What does \"it\" refer to in the last sentence?",
+      "ttsText": "Always buckle your bicycle helmet before riding on the park lane. If a strap is loose, tighten it right away so the helmet stays safe.",
+      "intelCard": {
+        "badge": "📡 PARK CYCLING SAFETY CARD #E1",
+        "theme": "dossier",
+        "lines": [
+          "Always buckle your bicycle helmet before riding on the park lane.",
+          "If a strap is loose, tighten it right away so the helmet stays safe."
+        ],
+        "highlightKeywords": ["a strap", "loose", "tighten it"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看动词搭配 tighten（拉紧、系紧）和前文的 loose（松了）。",
+          "第 2 步：什么东西松了就要拉紧？就是 a strap（安全带/绑带）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The park lane" },
+        { "id": "b", "text": "The loose strap" },
+        { "id": "c", "text": "The bicycle wheel" }
+      ],
+      "answer": "b",
+      "local_hint": "Match 'loose' with 'tighten it' — you tighten the loose strap!"
+    },
+    {
+      "id": "up_s2_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 主旨归纳与推断",
+      "title": "CLIL Main Idea ②: Why Bicycles Win Downtown",
+      "promptEn": "What is the MAIN idea of this short Metro City notice?",
+      "ttsText": "Downtown streets are crowded at 5 PM. Cars wait in long lines, while bikes glide smoothly through the green lane and arrive ten minutes earlier.",
+      "intelCard": {
+        "badge": "📡 METRO TRAFFIC NOTICE #E2",
+        "theme": "dossier",
+        "lines": [
+          "Downtown streets are crowded at 5 PM.",
+          "Cars wait in long lines, while bikes glide smoothly through the green lane and arrive ten minutes earlier."
+        ],
+        "highlightKeywords": ["crowded", "while", "arrive ten minutes earlier"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓对比连词 while（而、相比之下），一边是汽车排长队，一边是自行车早到 10 分钟。",
+          "第 2 步：主旨总结的是“高峰期骑自行车比开车更快更顺畅”！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Bicycles are faster and smoother than cars during busy downtown hours." },
+        { "id": "b", "text": "All cars in Metro City are painted green." },
+        { "id": "c", "text": "Nobody goes downtown at 5 PM." }
+      ],
+      "answer": "a",
+      "local_hint": "Compare cars waiting in lines vs. bikes gliding smoothly and arriving earlier!"
+    },
+    {
+      "id": "up_s2_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文票务规则",
+      "title": "闭环①：破译博物馆密室英文票务单",
+      "promptEn": "VAULT TICKET RULES: Haley needs 2 tickets plus vault insurance. According to the English notice, which discount actually applies?",
+      "ttsText": "Museum Vault Notice. Each ticket costs 15 Yuan. Half-price coupons do NOT work today. Instead, buy 2 tickets together to save 6 Yuan! Plus, every visit needs an 8 Yuan vault fee.",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · MUSEUM VAULT TICKET SPEC",
+        "theme": "dossier",
+        "lines": [
+          "Each ticket: 15 Yuan. Half-price coupons do NOT work today.",
+          "Instead, buy 2 tickets together to save 6 Yuan!",
+          "Mandatory extra: +8 Yuan vault insurance fee."
+        ],
+        "highlightKeywords": ["do NOT work", "Instead", "save 6 Yuan", "+8 Yuan"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：注意大写的 NOT——半价券今天失效！",
+          "第 2 步：看 Instead 后面的真优惠：买 2 张共减 6 元，且别漏掉最后必须加的 8 元保险费！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Use the half-price coupon and pay no extra fee" },
+        { "id": "b", "text": "Buy 2 tickets (15+15), subtract 6 Yuan discount, and add 8 Yuan vault fee" },
+        { "id": "c", "text": "Pay 15 Yuan once and enter for free" }
+      ],
+      "answer": "b",
+      "local_hint": "Half-price does NOT work; read 'Instead, save 6 Yuan' + '8 Yuan vault fee'!"
+    },
+    {
+      "id": "up_s2_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 密室结算",
+      "cognitiveTag": "🔗 跨学科闭环② · 精准结算解锁",
+      "title": "闭环②：算出金库通行总费用",
+      "storyPrompt": "按刚才破译的英文票务规则：每张票 15 元，买 2 张立减 6 元，再加上 8 元必缴保险费（忽略门口标价 99 元的假海盗皇冠）。一共需要投入多少元硬币解锁金库门？",
+      "expression": "通行总费用(元) =",
+      "answer": 32,
+      "note": "先算两张票 15+15=30，立减 6 元后再加 8 元！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 金库投币面板",
+        "theme": "blueprint",
+        "lines": [
+          "🎫 票价：15 元 × 2 张   🎉 满2张立减：-6 元",
+          "🛡️ 必缴保险费：+8 元   🚫 假皇冠标价：99 元（干扰项）"
+        ],
+        "highlightKeywords": ["15 元 × 2", "-6 元", "+8 元"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：两张票原价 15 + 15 = 30 元，减 6 元变成 24 元。",
+          "第 2 步：再加上 8 元保险费：24 + 8 = 32 元！"
+        ]
+      },
+      "local_hint": "15 + 15 = 30，30 - 6 = 24，24 + 8 = 32 元！"
+    },
+    {
+      "id": "up_s2_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "autumn_leaves",
+      "cognitiveTag": "🔗 跨学科闭环③ · 审计官复盘简报",
+      "title": "闭环③：提交购物街反诈行动简报",
+      "promptCn": "干得漂亮！你拆穿了海盗假账单并精准支付 32 元打开金库拿回琥珀宝石。请用结构化简报向市长汇报本次行动！",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 反诈审计复盘框架",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：海盗邦妮篡改元角分价签并设置无效半价券陷阱",
+          "② 关键证据：查出 6元8分≠68角，读懂英文票务单“买2减6再加8元”",
+          "③ 行动结果：精准支付 32 元打开金库，夺回皇冠琥珀宝石"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出包含“识破陷阱 → 依据规则精算 32 元 → 成功夺回宝石”的简报。",
+          "第 2 步：选 2 个逻辑词，像专业审计官一样大声口头汇报！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪份战术简报最准确完整？",
+      "elementOptions": [
+        { "id": "a", "text": "表面上看海盗贴了半价券，实际上那是失效陷阱；我们识破假账并按英文规则算出 32 元，最终顺利打开金库夺回琥珀宝石。" },
+        { "id": "b", "text": "我在购物街买了一顶 99 元的皇冠然后回家了。" },
+        { "id": "c", "text": "秋天落叶很漂亮，海盗帮我们打了半价。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["表面上……实际上", "之所以……是因为", "先……再……最后", "幸好", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【异常发现】市长好！海盗邦妮表面上给了半价券，实际上篡改了元角分价签……",
+        "【破局过程】之所以没花冤枉钱，是因为我们读懂了英文规则，算出 32 元真实通行费……",
+        "【任务结案】最终金库顺利开启，皇冠琥珀宝石安全归位！"
+      ],
+      "sampleStory": "布鲁姆市长您好！海盗邦妮表面上贴出半价券，实际上那是失效陷阱，还篡改了元角分标价。之所以我们顺利破案，是因为先查清假账，再按英文规则算出 32 元通行费，最终成功打开金库夺回琥珀宝石！",
+      "local_hint": "简报要说清“识破失效半价券 + 算出 32 元 + 夺回宝石”完整因果！"
+    }
+  ]
+}

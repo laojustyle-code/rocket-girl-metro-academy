@@ -217,6 +217,13 @@ export function formatStandardAnswer(quest) {
         explanation: hint || '面向北方时左西右东，转身时顺时针右转、逆时针左转。'
       };
     }
+    case 'logic_choice': {
+      const opt = (q.options || []).find((o) => o.id === q.answer);
+      return {
+        shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : q.answer}`,
+        explanation: hint || '结合档案证据与脚手架步骤推理排除干扰项。'
+      };
+    }
     case 'hanzi_write':
       return {
         shortAnswer: `汉字“${q.char}”（${q.pinyin} · ${q.word}，部首：${q.radical}）`,

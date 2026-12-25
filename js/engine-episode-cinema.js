@@ -6,9 +6,10 @@
 // - 若该集尚未制作 Flow 真视频：自动无缝运行 3D 电影场景 + 7 种 Canvas 特效 + 多角色配音剧场
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v24';
-import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v24';
-import { playSfx, stopVoice } from './asset-manager.js?v=v24';
+import { ASSET_PATHS } from './config.js?v=v28';
+import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v28';
+import { playSfx, stopVoice } from './asset-manager.js?v=v28';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v28';
 
 export class EpisodeCinemaEngine {
   constructor({ overlayEl, getSettings, getProgress, onMarkWatched }) {
@@ -97,7 +98,7 @@ export class EpisodeCinemaEngine {
         <video
           id="cinema-movie-video"
           class="cinema-movie-video"
-          src="${ep.videoUrl}?v=v24"
+          src="${ep.videoUrl}?v=v28"
           poster="${gem.sceneImg}"
           playsinline
           webkit-playsinline
@@ -125,6 +126,7 @@ export class EpisodeCinemaEngine {
             <button id="btn-cinema-next-line" type="button" class="cinema-ctrl-btn" title="跳到下一幕">▶</button>
             <button id="btn-cinema-sub" type="button" class="cinema-ctrl-btn">字幕：英文</button>
             <button id="btn-cinema-pause" type="button" class="cinema-ctrl-btn">⏸ 暂停</button>
+            <button type="button" class="cinema-ctrl-btn" data-fullscreen-toggle>⛶ 全屏</button>
             <button id="btn-cinema-skip" type="button" class="cinema-ctrl-btn skip-btn" disabled>🎧 磨耳朵中...</button>
           </div>
         </header>
@@ -155,6 +157,7 @@ export class EpisodeCinemaEngine {
     `;
 
     this.bindControls();
+    syncAllFullscreenButtons();
     this.syncSkipButton();
     this.updateSubtitleForBeat(0, 0, ep.beats.length * this.clipDurationSec);
   }
@@ -345,6 +348,7 @@ export class EpisodeCinemaEngine {
             <button id="btn-cinema-next-line" type="button" class="cinema-ctrl-btn" title="跳到下一句">▶</button>
             <button id="btn-cinema-sub" type="button" class="cinema-ctrl-btn">字幕：英文</button>
             <button id="btn-cinema-pause" type="button" class="cinema-ctrl-btn">⏸ 暂停</button>
+            <button type="button" class="cinema-ctrl-btn" data-fullscreen-toggle>⛶ 全屏</button>
             <button id="btn-cinema-skip" type="button" class="cinema-ctrl-btn skip-btn" disabled>🎧 磨耳朵中...</button>
           </div>
         </header>
@@ -398,6 +402,7 @@ export class EpisodeCinemaEngine {
     `;
 
     this.bindControls();
+    syncAllFullscreenButtons();
     this.syncSkipButton();
   }
 

@@ -1,0 +1,514 @@
+{
+  "stageId": "stage1",
+  "commanderTitle": "风暴气象总指挥官 · 危机侦探档案",
+  "gemUpgradeName": "皇冠风暴蓝宝石",
+  "missionBriefEn": "Commander Haley! Weatherman hid logic bugs inside the Storm Tower! Audit broken logs, estimate before calculating, decode secret English manuals, and file your tactical report!",
+  "missionBriefCn": "总指挥官 Haley，气象怪在风暴塔里藏了隐蔽逻辑陷阱！请当审错官查账、先估后算、破译英文机密手册，并完成关底跨学科闭环反击！",
+  "warmupPool": [
+    {
+      "id": "up_s1_w1",
+      "upgradedFrom": "mc_u1_02",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 数学审错升级",
+      "cognitiveTag": "🔍 逆向审错官",
+      "title": "热身①：双重看错的故障减法",
+      "storyPrompt": "气象站的维修机器人做一道减法题，不小心把被减数个位上的 3 看成了 8，又把减数 28 看成了 23，结果算出来的差是 55。请你逆向找出这道题正确的差应该是多少？",
+      "expression": "正确的差 =",
+      "answer": 45,
+      "note": "先算出看错后的被减数，再还原正确的被减数与减数！",
+      "intelCard": {
+        "badge": "📂 故障计算日志 #W1",
+        "theme": "log",
+        "lines": [
+          "错算记录：[错被减数] - 23 = 55",
+          "故障1：被减数个位的 3 被误读成 8（多加了 5）",
+          "故障2：减数 28 被误读成 23（少减了 5）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：由【错被减数 - 23 = 55】倒推，错被减数 = 55 + 23 = 78。",
+          "第 2 步：把个位 8 还原成 3，得到正确被减数是 73，再算 73 - 28（或 55 减去多算的 5+5）！"
+        ]
+      },
+      "local_hint": "先倒推错被减数是 55+23=78，把个位 8 改回 3 是 73，再算 73-28！"
+    },
+    {
+      "id": "up_s1_w2",
+      "upgradedFrom": "story_s1_pond",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 多模态线索推理",
+      "title": "热身②：池塘异常水位破案",
+      "promptCn": "结合上方池塘巡逻记录的 3 条线索，推断青蛙妈妈为什么带着小蝌蚪集体跳上最高的大荷叶？",
+      "intelCard": {
+        "badge": "📂 池塘多模态线索档案 #W2",
+        "theme": "briefing",
+        "lines": [
+          "⏰ 08:00 监测牌：池塘水位正常，水温 18℃",
+          "⏰ 08:30 异常警报：水位突然下降 30 厘米，东侧排水阀周围结出一圈蓝色冰渣",
+          "🐸 现场画面：青蛙妈妈神色紧张，急忙招呼小蝌蚪避开东侧，爬上远离排水口的高荷叶"
+        ],
+        "highlightKeywords": ["水位突然下降", "蓝色冰渣", "远离排水口"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先别只看青蛙，把时间牌（08:00→08:30）和异常细节（冰渣+排水阀）连起来看。",
+          "第 2 步：水位骤降加上东侧有冰渣，说明有人破坏了阀门，青蛙是在紧急避险！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "荷叶上正在举办音乐会，青蛙们抢着去看热闹。" },
+        { "id": "b", "text": "气象怪冻裂了东侧排水阀导致水位骤降，青蛙担心危险才紧急躲到高荷叶上。" },
+        { "id": "c", "text": "池塘里水太多淹没了荷叶，青蛙只好跳上去晒太阳。" }
+      ],
+      "answer": "b",
+      "local_hint": "把“水位突然下降”和“东侧排水阀结蓝色冰渣”两条证据串成因果链！"
+    },
+    {
+      "id": "up_s1_w3",
+      "upgradedFrom": "ev_s1_room",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 语篇指代链追踪",
+      "title": "热身③：Bedroom Briefing Reference Check",
+      "promptEn": "Read the secret room note above. What does the word \"them\" refer to?",
+      "ttsText": "Roxy put her spare battery on the top shelf and hid two weather maps under the bed. Keep them dry, or the ink will fade, she told Haley.",
+      "intelCard": {
+        "badge": "📡 SECRET ROOM DOSSIER #W3",
+        "theme": "dossier",
+        "lines": [
+          "Roxy put her spare battery on the top shelf and hid two weather maps under the bed.",
+          "\"Keep them dry, or the ink will fade,\" she told Haley."
+        ],
+        "highlightKeywords": ["two weather maps", "them", "ink"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看代词单复数——them 是复数（不止一个），前文只有一个电池，却有两张地图。",
+          "第 2 步：再看后半句线索 ink will fade（墨水会褪色），只有纸质地图才有墨水！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The spare battery on the top shelf" },
+        { "id": "b", "text": "The two weather maps under the bed" },
+        { "id": "c", "text": "The bed and the wooden shelf" }
+      ],
+      "answer": "b",
+      "local_hint": "Notice 'them' is plural and 'ink will fade' gives a second clue about paper maps!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s1_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 审错官查Bug",
+      "title": "审错官任务①：揪出气象站故障算式",
+      "promptCn": "风暴塔电脑打印了 4 条能量检修算式，其中有 1 条因为“忘记退位”算错了！请你当审错官把它揪出来：",
+      "intelCard": {
+        "badge": "📂 气象站能量校验单 #01",
+        "theme": "log",
+        "lines": [
+          "日志 A：64 - 27 = 47",
+          "日志 B：38 + 45 = 83",
+          "日志 C：90 - 36 = 54",
+          "日志 D：52 - 19 = 33"
+        ],
+        "highlightKeywords": ["忘记退位"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：用“倒推加法”验算最快！把结果和减数加回去，看是不是等于被减数。",
+          "第 2 步：试试算 47 + 27 = ？十位 4+2=6，个位 7+7=14，合起来是 74，不是 64！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "日志 A 有错（64 - 27 个位借位后十位忘了减 1，应为 37）" },
+        { "id": "b", "text": "日志 B 有错（38 + 45 进位错了）" },
+        { "id": "c", "text": "日志 C 有错（90 - 36 退位错了）" },
+        { "id": "d", "text": "日志 D 有错（52 - 19 减错了）" }
+      ],
+      "answer": "a",
+      "local_hint": "检查 64 - 27：个位 4 不够减 7，十位 6 借走 1 后只剩 5，5 - 2 = 3！"
+    },
+    {
+      "id": "up_s1_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 先估后算快筛",
+      "title": "数感快筛②：哪台发电舱肯定不达标？",
+      "promptCn": "启动晴空护盾必须【超过 80 格】电力！不用列竖式硬算，用“首位估算”一秒筛出哪组发电舱肯定达不到 80：",
+      "intelCard": {
+        "badge": "⚡ 护盾功率阈值：必须 > 80",
+        "theme": "radar",
+        "lines": [
+          "A 舱：46 + 38",
+          "B 舱：32 + 41",
+          "C 舱：54 + 29",
+          "D 舱：95 - 12"
+        ],
+        "highlightKeywords": ["超过 80"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先只看十位相加！32 + 41 十位是 30+40=70，个位 2+1=3 根本不会进位。",
+          "第 2 步：而 46+38、54+29 都个位进位轻松超过 80，95-12 也是 80 多！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "A 舱（46 + 38）" },
+        { "id": "b", "text": "B 舱（32 + 41，十位加完才 70 且个位不进位，肯定不到 80）" },
+        { "id": "c", "text": "C 舱（54 + 29）" },
+        { "id": "d", "text": "D 舱（95 - 12）" }
+      ],
+      "answer": "b",
+      "local_hint": "先看十位再看个位能不能进位：32+41 个位 2+1=3 不进位，总共只有七十几！"
+    },
+    {
+      "id": "up_s1_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "空间数形建模",
+      "cognitiveTag": "📐 移多补少蓝图",
+      "title": "空间平衡③：两排天线一样多",
+      "storyPrompt": "风暴塔顶甲排有 46 根晴空天线，乙排有 28 根晴空天线。总指挥官要从甲排搬走多少根到乙排，两排天线数量就会正好相等？",
+      "expression": "需搬走天线数 =",
+      "answer": 9,
+      "note": "在脑海画出两条长短不一的线段：把多出来的那一段平均分成两半！",
+      "intelCard": {
+        "badge": "📐 天线平衡蓝图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "甲排：████████████████（46 根）",
+          "乙排：██████████（28 根）",
+          "目标：从甲移到乙，使两排完全对齐相等"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先算甲排比乙排多出多少根：46 - 28 = 18（根）。",
+          "第 2 步：只要把多出的 18 根分成两半，拿一半给乙排，两排就一样长了。"
+        ]
+      },
+      "local_hint": "先算相差 46 - 28 = 18 根，再把 18 平分成两份，移动一半即可！"
+    },
+    {
+      "id": "up_s1_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "冗余信息降噪",
+      "cognitiveTag": "🧹 冗余信息降噪",
+      "title": "信息降噪④：筛选真正的电池备件",
+      "storyPrompt": "维修仓库里放着 35 块蓝电池、27 块红电池，还有 14 把坏雨伞和 8 顶雨帽。修复晴空雷达一共消耗了 19 块电池（蓝红通用）。修完后仓库里还剩多少块电池？",
+      "expression": "剩余电池块数 =",
+      "answer": 43,
+      "note": "先划掉无关干扰数字，再只针对“电池”列式计算！",
+      "intelCard": {
+        "badge": "📦 仓库盘点清单（含干扰项）",
+        "theme": "log",
+        "lines": [
+          "⚡ 蓝电池：35 块   ⚡ 红电池：27 块",
+          "☂️ 坏雨伞：14 把   🧢 雨帽：8 顶",
+          "🔧 本次维修消耗电池：19 块"
+        ],
+        "highlightKeywords": ["蓝电池", "红电池", "消耗电池"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：问题只问“还剩多少块电池”，所以 14 把雨伞和 8 顶雨帽都是干扰项，果断划掉！",
+          "第 2 步：先把蓝红电池加起来 35 + 27 = 62，再减去用掉的 19 块。"
+        ]
+      },
+      "local_hint": "剔除雨伞和雨帽的干扰，只算电池总数 35 + 27 = 62，再减 19！"
+    },
+    {
+      "id": "up_s1_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 多模态线索推理",
+      "title": "侦探语文①：办公室地板为何有水？",
+      "promptCn": "综合阅读上方 3 条现场线索，判断气象站办公室地板湿漉漉的最合理原因是什么？",
+      "intelCard": {
+        "badge": "📂 气象站办公室现场线索 #C1",
+        "theme": "briefing",
+        "lines": [
+          "🪟 窗户状态：窗锁从里面打开，窗台上有雨水斜打进来的痕迹",
+          "📝 桌面便签：“7:15 晴天，我上天台修风速仪，马上回来！”",
+          "🔒 财物核对：屋里仪器和钥匙一样都没少，8:00 突降大风阵雨"
+        ],
+        "highlightKeywords": ["从里面打开", "7:15 晴天", "8:00 突降大风阵雨"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：看时间线——7:15 出门时还是晴天，8:00 才突然下大风阵雨。",
+          "第 2 步：窗锁是从里面开的，而且没丢东西，说明不是小偷闯入，而是忘了关窗！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "气象怪从窗外撬锁闯进了办公室搞破坏。" },
+        { "id": "b", "text": "工作人员晴天出门忘了关窗，8:00 突降大风阵雨把雨水吹进了屋里。" },
+        { "id": "c", "text": "办公室里的花盆自己打翻了。" }
+      ],
+      "answer": "b",
+      "local_hint": "把 7:15 晴天出门、窗锁内开、8:00 阵雨三条信息按时间串起来！"
+    },
+    {
+      "id": "up_s1_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "💭 人物动机与情绪推断",
+      "title": "侦探语文②：听懂小水珠的言外之意",
+      "promptCn": "读读小水珠在台风夜留下的日记片段，推断小水珠心里最真实的想法是什么？",
+      "intelCard": {
+        "badge": "📖 小水珠的日记节选 #C2",
+        "theme": "briefing",
+        "lines": [
+          "“刚才冷风一吹，我身不由己变成硬邦邦的冰雹，砸歪了好几株刚发芽的小树苗。”",
+          "“我低着头不敢看它们，真盼着明早太阳快点出来，让我重新化作温柔的露珠滋润树根。”"
+        ],
+        "highlightKeywords": ["身不由己", "低着头不敢看", "滋润树根"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：抓住动作微表情——“低着头不敢看”表达的是内疚与不好意思。",
+          "第 2 步：再看愿望——“盼着化作温柔的露珠滋润树根”，说明它想弥补过失帮助大家。"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "小水珠非常骄傲，觉得当冰雹威力很大。" },
+        { "id": "b", "text": "小水珠很讨厌太阳，只想永远当冰雹。" },
+        { "id": "c", "text": "小水珠既愧疚又无奈，渴望变回温柔的水珠去弥补并帮助小树苗。" }
+      ],
+      "answer": "c",
+      "local_hint": "从“身不由己”“低着头”和“滋润树根”三处细节去体会人物内心！"
+    },
+    {
+      "id": "up_s1_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "splice_sentence",
+      "cognitiveTag": "🧩 高阶因果骨架组装",
+      "title": "结构表达③：组装完整危机事件链",
+      "promptCn": "请用高阶叙事连接词【起初……突然……幸好……最终……】，把风暴塔救援经过拼成一段条理严密的汇报：",
+      "intelCard": {
+        "badge": "🧩 叙事骨架：起因 → 转折 → 救援 → 结果",
+        "theme": "briefing",
+        "lines": [
+          "高阶汇报不堆砌辞藻，而要按“起初 → 突然 → 幸好 → 最终”四拍说清因果！"
+        ],
+        "highlightKeywords": ["起初", "突然", "幸好", "最终"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：找表示最初平静状态的“起初……”。",
+          "第 2 步：接着是危机爆发“突然……”，转机“幸好……”，最后收尾“最终……”。"
+        ]
+      },
+      "blocks": [
+        { "id": "b1", "text": "起初大都会天空万里无云，" },
+        { "id": "b2", "text": "突然气象怪放出乌云遮住太阳，" },
+        { "id": "b3", "text": "幸好哈利及时修复了晴空雷达，" },
+        { "id": "b4", "text": "最终整座城市重新迎来了阳光。" }
+      ],
+      "correctOrders": [["b1", "b2", "b3", "b4"]],
+      "local_hint": "按“起初 → 突然 → 幸好 → 最终”四个逻辑路标依次拼装！"
+    },
+    {
+      "id": "up_s1_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 CLIL 指代链追踪",
+      "title": "CLIL Science ①: How an Anemometer Works",
+      "promptEn": "Read the weather science card above. What does \"they\" mean in the second sentence?",
+      "ttsText": "An anemometer has three tiny cups that spin in the wind. When a storm gets stronger, they spin faster and send a warning signal to Metro HQ.",
+      "intelCard": {
+        "badge": "📡 CLIL WEATHER TOOL FILE #E1",
+        "theme": "dossier",
+        "lines": [
+          "An anemometer has three tiny cups that spin in the wind.",
+          "When a storm gets stronger, they spin faster and send a warning signal to Metro HQ."
+        ],
+        "highlightKeywords": ["three tiny cups", "they", "spin faster"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看动作线索——第二句说 they spin faster（它们转得更快）。",
+          "第 2 步：回第一句看是谁在 spin（旋转）？正是 three tiny cups！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The storm clouds in the sky" },
+        { "id": "b", "text": "The three tiny cups on the anemometer" },
+        { "id": "c", "text": "The warning signals at Metro HQ" }
+      ],
+      "answer": "b",
+      "local_hint": "Look back at sentence 1: what object is described as 'spin in the wind'?"
+    },
+    {
+      "id": "up_s1_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 语篇路标与言外之意",
+      "title": "CLIL Inference ②: The Painted Storm Cloud",
+      "promptEn": "Read the radar report carefully. Why did Weatherman paint his storm cloud bright white?",
+      "ttsText": "Weatherman painted his dark storm cloud bright white so it would look like a gentle summer cloud. However, Roxy's radar still detected icy lightning hiding inside.",
+      "intelCard": {
+        "badge": "📡 METRO RADAR INTEL #E2",
+        "theme": "dossier",
+        "lines": [
+          "Weatherman painted his dark storm cloud bright white so it would look like a gentle summer cloud.",
+          "However, Roxy's radar still detected icy lightning hiding inside."
+        ],
+        "highlightKeywords": ["so it would look like", "However", "hiding inside"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓目的连接词 so it would look like（为了让它看起来像……）。",
+          "第 2 步：再看转折词 However（然而）后面说里面藏着闪电，说明他是故意伪装骗人的！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "He wanted to bring a warm and sunny day to Metro City." },
+        { "id": "b", "text": "He ran out of dark gray paint at his lab." },
+        { "id": "c", "text": "He wanted to disguise the dangerous storm and trick everyone." }
+      ],
+      "answer": "c",
+      "local_hint": "Look at 'so it would look like a gentle cloud' + 'However, icy lightning hiding inside'!"
+    },
+    {
+      "id": "up_s1_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文规则破译",
+      "title": "闭环①：破译晴空护盾英文操作规范",
+      "promptEn": "BOSS GATE MANUAL: Today is RED-ALERT! Follow the English rules carefully — how must Haley compute the shield power?",
+      "ttsText": "Shield Manual. Rule 1: Never set power above 90. Rule 2: Add Red Core 48 and Blue Core 36, unless there is a red alert. Today is red alert, so subtract 15 from the sum instead!",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · STORM SHIELD MANUAL",
+        "theme": "dossier",
+        "lines": [
+          "Rule 1: Never set shield power above 90.",
+          "Rule 2: Add Red Core (48) and Blue Core (36), unless there is a RED-ALERT.",
+          "Status Today: RED-ALERT! Instead of stopping at the sum, subtract 15 from the sum!"
+        ],
+        "highlightKeywords": ["unless", "RED-ALERT", "Instead", "subtract 15"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：锁定条件路标词 unless（除非）和替代词 Instead（相反/改为）。",
+          "第 2 步：今天正好是 RED-ALERT，所以先算 48 + 36 的和，再减去 15！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Just add 48 + 36 and stop there" },
+        { "id": "b", "text": "Add 48 + 36 first, then subtract 15" },
+        { "id": "c", "text": "Set the shield power straight to 99" }
+      ],
+      "answer": "b",
+      "local_hint": "Check the signal words 'unless' and 'Instead, subtract 15 from the sum'!"
+    },
+    {
+      "id": "up_s1_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 调配护盾参数",
+      "cognitiveTag": "🔗 跨学科闭环② · 数学精准调参",
+      "title": "闭环②：输入红色预警护盾能量值",
+      "storyPrompt": "根据刚才破译的英文手册：红核 48 格与蓝核 36 格相加，因今日红色预警需再减去 15 格（请忽略面板上停用的 22 号旧刻度）。请算出并输入最终护盾能量值，同时核对它有没有超过 90！",
+      "expression": "最终护盾值 =",
+      "answer": 69,
+      "note": "先算 48 + 36，再减 15，最后检查结果是否 ≤ 90！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 护盾参数控制台",
+        "theme": "blueprint",
+        "lines": [
+          "🔴 红核：48 格   🔵 蓝核：36 格   ⚠️ 红色预警扣减：-15 格",
+          "🚫 已停用旧刻度：22（干扰项，勿用）   ✅ 安全红线：≤ 90"
+        ],
+        "highlightKeywords": ["48", "36", "-15", "≤ 90"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先估算 48 + 36 ≈ 84，再减 15 大约是六十几，一定安全小于 90！",
+          "第 2 步：精算 48 + 36 = 84，再算 84 - 15（退位减：14-5=9，7-1=6）。"
+        ]
+      },
+      "local_hint": "48 + 36 = 84，再算 84 - 15 = 69（忽略停用的 22）！"
+    },
+    {
+      "id": "up_s1_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "pond_tadpoles",
+      "cognitiveTag": "🔗 跨学科闭环③ · 情报官战术简报",
+      "title": "闭环③：总指挥官提交风暴塔复盘简报",
+      "promptCn": "最后一步！你已破译英文手册并把护盾精准调至 69 格驱散了黑云。请用“异常现象 → 关键证据 → 原因推断 → 行动结果”的结构向布鲁姆市长口头归档！",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 情报官结构简报模板",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：气象怪用假白云藏闪电、冻裂池塘阀门",
+          "② 关键证据：雷达发现隐蔽冰渣与红色预警英文手册",
+          "③ 行动结果：精准调出 69 格护盾击退风暴，池塘恢复安全"
+        ],
+        "highlightKeywords": ["异常现象", "关键证据", "行动结果"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先选出把“现象 + 证据 + 行动”串成完整因果链的简报。",
+          "第 2 步：挑 2 个高阶逻辑词，对着麦克风像真正的总指挥官一样大声汇报！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 选出逻辑最严密的总指挥官战术简报：",
+      "elementOptions": [
+        { "id": "a", "text": "起初风暴塔出现异常假白云，之所以没上当是因为雷达查到红色预警手册，我们算出 69 格能量，最终成功守护了大都会与池塘。" },
+        { "id": "b", "text": "今天天气很好，我看到一只青蛙，然后打赢了。" },
+        { "id": "c", "text": "气象怪把云涂成白色非常好看，所以我们把护盾调到了 99 格。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["起初", "之所以……是因为", "表面上……实际上", "幸好", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【异常现象】市长您好！起初气象怪表面上放出白云，实际上里面藏着闪电……",
+        "【证据与行动】之所以我们能识破陷阱，是因为雷达破译了英文手册，并算出 69 格护盾能量……",
+        "【闭环结论】幸好及时启动护盾，最终风暴塔与池塘全部恢复安全！"
+      ],
+      "sampleStory": "布鲁姆市长您好！起初气象怪表面上放出温柔白云，实际上暗藏闪电并冻裂了阀门。之所以我们能快速破局，是因为破译了红色预警英文手册，精准算出 69 格安全护盾。幸好行动及时，最终大都会重现阳光！",
+      "local_hint": "结构化简报要把“现象、证据、69格行动、最终结果”全部说清！"
+    }
+  ]
+}

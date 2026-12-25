@@ -3,16 +3,30 @@
 // Shockwave Sparks & H.264 MP4 Cutscene Director Player
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v24';
-import { playSfx } from './asset-manager.js?v=v24';
+import { ASSET_PATHS } from './config.js?v=v28';
+import { playSfx } from './asset-manager.js?v=v28';
 
 const missingVideoCache = new Set();
+
+/**
+ * 7 大反派平时做题答对受击的专属溅射特效（低成本高辨识度，每关受击完全不同）
+ */
+export const VILLAIN_HIT_FX = {
+  stage1: { icon: '⚡', colors: ['#00e5ff', '#ffd54f', '#ffffff'], gravity: 0.04, label: 'ZAP ARC' },
+  stage2: { icon: '🦴', colors: ['#fff8e1', '#ce93d8', '#ffd54f'], gravity: 0.14, label: 'BONE SHATTER' },
+  stage3: { icon: '🎲', colors: ['#ea80fc', '#ffd740', '#ff5252'], gravity: 0.08, label: 'CUBE BURST' },
+  stage4: { icon: '🪶', colors: ['#ffab40', '#ff3d00', '#ffe082'], gravity: 0.05, label: 'FEATHER BLAST' },
+  stage5: { icon: '🫧', colors: ['#80d8ff', '#ff80ab', '#e0f7fa'], gravity: -0.09, label: 'BUBBLE POP' },
+  stage6: { icon: '🪞', colors: ['#69f0ae', '#00e5ff', '#b388ff'], gravity: 0.02, label: 'MIRROR GLITCH' },
+  stage7: { icon: '❄️', colors: ['#e0f7fa', '#80deea', '#29b6f6'], gravity: 0.11, label: 'ICE CRACK' }
+};
 
 export class LaserFxEngine {
   constructor() {
     this.trailCanvas = document.getElementById('laser-trail-canvas');
     this.ctx = this.trailCanvas ? this.trailCanvas.getContext('2d') : null;
     this.particles = [];
+    this.hitIcons = []; // 7 大反派专属受击溅射图标粒子
     this.shockwaves = [];
     this.trailPoints = [];
     this.tractorBeam = null;
@@ -124,11 +138,49 @@ export class LaserFxEngine {
   }
 
   /**
-   * 翻倍时长电影级双眼热射线激光动画（实时追踪 Roxy 飞行双眼坐标 + 4 波持续冲击波 + 支持武器换色/闪电/彩虹）
+   * 发射对应反派的专属受击图标粒子（电弧/骨头/魔方/铁羽/彩泡/镜片/冰晶）
    */
-  fireDualEyeLaser(heroEl, villainEl, durationMs = 1600, weaponStyle = null) {
+  burstVillainHitIcons(x, y, stageId = 'stage1', count = 8) {
+    const fx = VILLAIN_HIT_FX[stageId] || VILLAIN_HIT_FX.stage1;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const spd = 2.6 + Math.random() * 5.8;
+      this.hitIcons.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 26,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (fx.gravity < 0 ? 1.8 : 1.0),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.22,
+        size: 18 + Math.random() * 12,
+        icon: fx.icon,
+        color: fx.colors[i % fx.colors.length],
+        gravity: fx.gravity,
+        life: 1.0
+      });
+    }
+    for (let j = 0; j < count * 2; j++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2.0 + Math.random() * 6.5;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.8,
+        size: 2.5 + Math.random() * 3.8,
+        color: fx.colors[j % fx.colors.length],
+        life: 1.0
+      });
+    }
+  }
+
+  /**
+   * 翻倍时长电影级双眼热射线激光动画（实时追踪 Roxy 飞行双眼坐标 + 4 波冲击波 + 7 反派专属受击特效）
+   */
+  fireDualEyeLaser(heroEl, villainEl, durationMs = 1600, weaponStyle = null, stageId = 'stage1') {
     return new Promise((resolve) => {
       const { leftEye, rightEye, target } = this.computeEyeAnchors(heroEl, villainEl);
+      const hitTheme = VILLAIN_HIT_FX[stageId] || VILLAIN_HIT_FX.stage1;
 
       const startTs = performance.now();
       this.eyeLaserBeam = {
@@ -139,22 +191,26 @@ export class LaserFxEngine {
         target,
         startTs,
         duration: durationMs,
-        weaponStyle
+        weaponStyle,
+        stageId,
+        hitTheme
       };
 
-      const fireImpactWave = (maxR, color, sparkCount) => {
+      const fireImpactWave = (maxR, color, sparkCount, iconCount = 6) => {
         const cur = this.computeEyeAnchors(heroEl, villainEl).target;
         this.shockwaves.push({ x: cur.x, y: cur.y, radius: 12, maxRadius: maxR, life: 1.0, color });
         if (sparkCount > 0) this.burstSparks(cur.x, cur.y, sparkCount);
+        if (iconCount > 0) this.burstVillainHitIcons(cur.x, cur.y, stageId, iconCount);
       };
 
-      const c1 = (weaponStyle && weaponStyle.outerColor) || '#ff2e55';
-      const c2 = (weaponStyle && weaponStyle.midColor) || '#ffd54f';
-      // 4 波渐强冲击波环 + 持续灼热火花雨，完美撑满翻倍激光时长
-      fireImpactWave(145, c1, 30);
-      window.setTimeout(() => fireImpactWave(185, c2, 42), Math.round(durationMs * 0.16));
-      window.setTimeout(() => fireImpactWave(165, c1, 36), Math.round(durationMs * 0.45));
-      window.setTimeout(() => fireImpactWave(210, '#18ffff', 48), Math.round(durationMs * 0.74));
+      const c1 = hitTheme.colors[0] || (weaponStyle && weaponStyle.outerColor) || '#ff2e55';
+      const c2 = hitTheme.colors[1] || (weaponStyle && weaponStyle.midColor) || '#ffd54f';
+      const c3 = hitTheme.colors[2] || '#18ffff';
+      // 4 波渐强冲击波环 + 对应反派专属受击图标雨
+      fireImpactWave(145, c1, 22, 6);
+      window.setTimeout(() => fireImpactWave(185, c2, 30, 8), Math.round(durationMs * 0.18));
+      window.setTimeout(() => fireImpactWave(165, c1, 26, 7), Math.round(durationMs * 0.48));
+      window.setTimeout(() => fireImpactWave(210, c3, 36, 9), Math.round(durationMs * 0.74));
 
       window.setTimeout(() => {
         this.eyeLaserBeam = null;
@@ -307,6 +363,32 @@ export class LaserFxEngine {
     // Active Rocket Girl Dual-Eye Heat Vision Beam
     if (this.eyeLaserBeam) {
       this.drawDualEyeLaser(ctx, this.eyeLaserBeam, now);
+    }
+
+    // 7 大反派专属受击溅射图标（电弧/骨头/魔方/铁羽/彩泡/镜片/冰渣）
+    for (let i = this.hitIcons.length - 1; i >= 0; i--) {
+      const hi = this.hitIcons[i];
+      hi.x += hi.vx;
+      hi.y += hi.vy;
+      hi.vy += hi.gravity;
+      hi.vx *= 0.985;
+      hi.rot += hi.vrot;
+      hi.life -= 0.018;
+      if (hi.life <= 0) {
+        this.hitIcons.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, hi.life * 1.15));
+      ctx.translate(hi.x, hi.y);
+      ctx.rotate(hi.rot);
+      ctx.shadowColor = hi.color;
+      ctx.shadowBlur = 12;
+      ctx.font = `${Math.round(hi.size)}px "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hi.icon, 0, 0);
+      ctx.restore();
     }
 
     // Expanding Impact Shockwave Rings

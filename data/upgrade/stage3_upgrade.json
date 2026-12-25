@@ -1,0 +1,510 @@
+{
+  "stageId": "stage3",
+  "commanderTitle": "电力矩阵逻辑总师 · 危机侦探档案",
+  "gemUpgradeName": "皇冠矩阵紫晶石",
+  "missionBriefEn": "Commander Haley! Dr. Odd planted tricky multiplication bugs and deep-sea code puzzles! Catch formula errors, build array blueprints, decode ocean CLIL files, and overload his shield!",
+  "missionBriefCn": "总指挥官 Haley，奇博士在发电厂埋下了乘加 Bug 与深海加密手册！请用数形阵列、先估后算与语篇追踪逐个击破！",
+  "warmupPool": [
+    {
+      "id": "up_s3_w1",
+      "upgradedFrom": "mc_u3_06",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 阵列乘加升级",
+      "cognitiveTag": "📐 空间阵列推理",
+      "title": "热身①：未装满的电池矩阵箱",
+      "storyPrompt": "奇博士的电池盒每排有 6 格，已经装满了 4 整排，第 5 排里只放了 3 颗电池；箱子外面的实验桌上还散放着 8 颗备用电池。实验室里一共有多少颗电池？",
+      "expression": "电池总数 =",
+      "answer": 35,
+      "note": "画一幅“4 整排 × 6 颗 + 零头 3 颗 + 桌外 8 颗”的空间草图！",
+      "intelCard": {
+        "badge": "📐 电池阵列扫描图 #W1",
+        "theme": "blueprint",
+        "lines": [
+          "满格部分：4 整排 × 每排 6 颗",
+          "未满第 5 排：+ 3 颗",
+          "箱外桌面备用：+ 8 颗"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先算箱内 4 整排：4 × 6 = 24 颗。",
+          "第 2 步：把第 5 排的 3 颗和桌上的 8 颗合起来加：24 + 3 + 8 = 35 颗！"
+        ]
+      },
+      "local_hint": "先算 4 × 6 = 24，再加箱内剩余 3 颗和桌外 8 颗：24 + 3 + 8 = 35！"
+    },
+    {
+      "id": "up_s3_w2",
+      "upgradedFrom": "story_s3_waterfall",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 路牌与环境交叉推理",
+      "title": "热身②：观景台为什么拉起彩虹提醒牌？",
+      "promptCn": "结合登山路牌和天气仪表的 3 条信息，推断游客站在观景台为什么同时看到了彩虹又感觉脸颊凉丝丝的？",
+      "intelCard": {
+        "badge": "📂 瀑布观景台多模态记录 #W2",
+        "theme": "briefing",
+        "lines": [
+          "☀️ 天气站：晴朗无雨，太阳从西南方向斜照过来",
+          "🌊 瀑布水流：从百米悬崖高速冲下，底部溅起漫天细密水雾",
+          "🚧 提示牌：“靠近栏杆水雾较重，请护好相机镜头”"
+        ],
+        "highlightKeywords": ["晴朗无雨", "漫天细密水雾", "斜照"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先排除“正在下大雨”——天气站写着晴朗无雨。",
+          "第 2 步：阳光照在瀑布溅起的细密水雾上，既让人脸凉丝丝，又折射出了彩虹！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "山顶正在下暴风雨，所以游客被淋湿了。" },
+        { "id": "b", "text": "虽然天晴无雨，但瀑布飞流溅起细密水雾吹到脸上，阳光照在水雾上形成了彩虹。" },
+        { "id": "c", "text": "有人在观景台上用油漆画了一道彩虹。" }
+      ],
+      "answer": "b",
+      "local_hint": "把“晴朗无雨”“瀑布溅起水雾”“阳光斜照”三条线索合在一起看！"
+    },
+    {
+      "id": "up_s3_w3",
+      "upgradedFrom": "ev_s3_nature",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 深海 CLIL 指代链",
+      "title": "热身③：Glowing Deep-Sea Lanterns",
+      "promptEn": "Read this deep-sea science brief. What does \"they\" refer to in sentence 2?",
+      "ttsText": "Down in the dark ocean, anglerfish carry tiny glowing lights near their mouths. They use the soft glow to attract hungry little fish in the pitch-black water.",
+      "intelCard": {
+        "badge": "📡 DEEP OCEAN SCIENCE FILE #W3",
+        "theme": "dossier",
+        "lines": [
+          "Down in the dark ocean, anglerfish carry tiny glowing lights near their mouths.",
+          "They use the soft glow to attract hungry little fish in the pitch-black water."
+        ],
+        "highlightKeywords": ["anglerfish", "They", "use the soft glow"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看动词 use the soft glow（利用微弱光芒）——灯光本身不会“利用光芒”。",
+          "第 2 步：谁拥有并利用这束光去吸引小鱼？是前文的主语 anglerfish（鮟鱇鱼）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The hungry little fish" },
+        { "id": "b", "text": "The anglerfish" },
+        { "id": "c", "text": "The tiny glowing lights" }
+      ],
+      "answer": "b",
+      "local_hint": "Who uses the glowing light to catch food? The anglerfish!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s3_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 审错官查口诀Bug",
+      "title": "审错官①：找出奇博士算错的乘减合并",
+      "promptCn": "奇博士把 4 条乘加/乘减算式合并成了乘法口诀，但其中有 1 条口诀背错啦！请你立刻找出来：",
+      "intelCard": {
+        "badge": "📂 发电厂乘加审计单 #01",
+        "theme": "log",
+        "lines": [
+          "式子 A：6 × 7 + 6 = 6 × 8 = 48",
+          "式子 B：5 × 8 - 5 = 5 × 7 = 35",
+          "式子 C：4 × 9 - 4 = 4 × 8 = 36",
+          "式子 D：3 × 6 + 3 = 3 × 7 = 21"
+        ],
+        "highlightKeywords": ["4 × 8"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：先检查每条“几个几合并”对不对（都对！）。",
+          "第 2 步：再逐一背最后一句乘法口诀：四八三十二，不是三十六！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "式子 A 有错" },
+        { "id": "b", "text": "式子 B 有错" },
+        { "id": "c", "text": "式子 C 有错（4 × 8 应该等于 32，写成了 36！）" },
+        { "id": "d", "text": "式子 D 有错" }
+      ],
+      "answer": "c",
+      "local_hint": "默背口诀：四八三十二（32），四九才是三十六（36）！"
+    },
+    {
+      "id": "up_s3_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 先估后算快筛",
+      "title": "功率快筛②：哪台发电机不够 45 瓦？",
+      "promptCn": "打开矩阵主闸需要【至少 45 瓦】电力！快速用口诀量级筛出哪台电机肯定带不动主闸：",
+      "intelCard": {
+        "badge": "⚡ 主闸最低需求：≥ 45 瓦",
+        "theme": "radar",
+        "lines": [
+          "A 电机：8 × 6",
+          "B 电机：9 × 6",
+          "C 电机：5 × 7",
+          "D 电机：7 × 7"
+        ],
+        "highlightKeywords": ["≥ 45 瓦"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：用 5 的口诀做参照标尺：5 × 9 才是 45！",
+          "第 2 步：所以 5 × 7 肯定远远小于 45（只有 35）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "A 电机（8 × 6）" },
+        { "id": "b", "text": "B 电机（9 × 6）" },
+        { "id": "c", "text": "C 电机（5 × 7 = 35，远不到 45 瓦）" },
+        { "id": "d", "text": "D 电机（7 × 7）" }
+      ],
+      "answer": "c",
+      "local_hint": "五九才四十五，五七三十五肯定小于 45！"
+    },
+    {
+      "id": "up_s3_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "空间植树间隔建模",
+      "cognitiveTag": "📐 空间间隔模型",
+      "title": "空间推理③：激光柱总长是多少米？",
+      "storyPrompt": "奇博士沿着直走廊摆了 8 台激光柱，相邻两台之间正好相隔 5 米。从第 1 台激光柱走到第 8 台激光柱，一共走了多少米？（画点连线数清间隔！）",
+      "expression": "走廊总长(米) =",
+      "answer": 35,
+      "note": "注意：8 台柱子中间不是 8 个间隔，而是 8 - 1 = 7 个间隔！",
+      "intelCard": {
+        "badge": "📐 走廊间隔蓝图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "●——●——●——●——●——●——●——●（共 8 台）",
+          "每段间距：5 米   |   间隔段数 = 台数 - 1"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：伸出手指或看蓝图数线段：第 1 台到第 8 台之间共有 8 - 1 = 7 段。",
+          "第 2 步：每段 5 米，7 × 5 = 35 米！"
+        ]
+      },
+      "local_hint": "8 台之间有 7 个间隔，7 × 5 = 35 米！"
+    },
+    {
+      "id": "up_s3_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "冗余信息降噪",
+      "cognitiveTag": "🧹 冗余信息降噪",
+      "title": "信息降噪④：还在发光的矩阵灯",
+      "storyPrompt": "矩阵大厅天花板装了 4 排照明灯，每排 7 盏，其中 3 盏被奇博士弄灭了；墙上还贴着 12 张警告贴纸和 6 个备用开关。现在依然亮着的灯有多少盏？",
+      "expression": "亮着的灯(盏) =",
+      "answer": 25,
+      "note": "先剔除贴纸与备用开关，再算亮灯数！",
+      "intelCard": {
+        "badge": "💡 大厅照明清单（含干扰）",
+        "theme": "log",
+        "lines": [
+          "💡 照明灯：4 排 × 每排 7 盏   ❌ 熄灭：3 盏",
+          "🚫 贴纸 12 张、备用开关 6 个（均非灯具）"
+        ],
+        "highlightKeywords": ["4 排 × 每排 7 盏", "熄灭：3 盏"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：贴纸和开关都不是灯，全部划掉！",
+          "第 2 步：先算灯总数 4 × 7 = 28 盏，再减去灭掉的 3 盏。"
+        ]
+      },
+      "local_hint": "4 × 7 = 28 盏，减去灭掉的 3 盏，还剩 25 盏！"
+    },
+    {
+      "id": "up_s3_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 古诗意境与线索推理",
+      "title": "侦探语文①：读懂诗里的空间视角",
+      "promptCn": "对比《登鹳雀楼》“欲穷千里目，更上一层楼”与《望庐山瀑布》“遥看瀑布挂前川”，两句诗里诗人看风景的位置有什么共同秘密？",
+      "intelCard": {
+        "badge": "📜 古诗视角对比档案 #C1",
+        "theme": "briefing",
+        "lines": [
+          "句①：欲穷千里目，更上一层楼（爬到更高的楼层俯瞰远方）",
+          "句②：遥看瀑布挂前川（退到远处眺望，整条瀑布像挂在山前的白布）"
+        ],
+        "highlightKeywords": ["更上一层楼", "遥看"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：如果贴在瀑布脚下能看到“挂”字的全景吗？不能！必须“遥看”。",
+          "第 2 步：两句诗都说明：站得更高或拉开距离，视野才会更开阔，看清全貌！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "只有站得更高或拉开距离远望，才能把壮阔风景的全貌看得更清楚。" },
+        { "id": "b", "text": "两位诗人都是在黑夜里闭着眼睛想象的。" },
+        { "id": "c", "text": "爬楼和看瀑布都必须在冬天才能看到。" }
+      ],
+      "answer": "a",
+      "local_hint": "抓住“更上一层楼”和“遥看”——都在讲视角高度与距离决定视野全貌！"
+    },
+    {
+      "id": "up_s3_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "💭 多音字语境推理",
+      "title": "侦探语文②：根据语境推理“好”和“都”的读音",
+      "promptCn": "情报卡片写着：“这群热爱科学的孩子都（①）非常好（②）奇，他们来到首都（③）科技馆做实验。”根据意思推断三个读音全对的是哪一项？",
+      "intelCard": {
+        "badge": "🎙️ 语音密码校验卡 #C2",
+        "theme": "briefing",
+        "lines": [
+          "① 孩子【都】——表示“全部”",
+          "② 【好】奇——表示“喜爱、对新事物有兴趣”",
+          "③ 首【都】——表示“大城市、国都”"
+        ],
+        "highlightKeywords": ["全部", "喜爱", "大城市"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：表示“全部”读 dōu，表示“城市/国都”读 dū。",
+          "第 2 步：“好奇”意思是喜爱探究，所以读第四声 hào！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "① dōu  ② hào  ③ dū" },
+        { "id": "b", "text": "① dū  ② hǎo  ③ dōu" },
+        { "id": "c", "text": "① dōu  ② hǎo  ③ dōu" }
+      ],
+      "answer": "a",
+      "local_hint": "全部→dōu，喜爱探究（好奇）→hào，首都→dū！"
+    },
+    {
+      "id": "up_s3_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "splice_sentence",
+      "cognitiveTag": "🧩 高阶因果句组装",
+      "title": "结构表达③：用“之所以……是因为……”解释故障",
+      "promptCn": "请用高阶因果骨架【之所以……是因为……】，清晰说明发电厂为什么突然停电：",
+      "intelCard": {
+        "badge": "🧩 因果倒装逻辑：先说结果，再揭原因",
+        "theme": "briefing",
+        "lines": [
+          "结构公式：之所以【发生某结果】，是因为【真正原因】。"
+        ],
+        "highlightKeywords": ["之所以", "是因为"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：“之所以”后面放已经看到的结果（发电厂矩阵突然断电）。",
+          "第 2 步：“是因为”后面放查出的根本原因（奇博士拔掉了偶数号接口）。"
+        ]
+      },
+      "blocks": [
+        { "id": "b1", "text": "发电厂的矩阵大厅" },
+        { "id": "b2", "text": "之所以突然陷入一片漆黑，" },
+        { "id": "b3", "text": "是因为奇博士偷偷拔掉了" },
+        { "id": "b4", "text": "全部偶数编号的能量插头。" }
+      ],
+      "correctOrders": [["b1", "b2", "b3", "b4"]],
+      "local_hint": "先主语“发电厂的矩阵大厅”，再“之所以……是因为……”！"
+    },
+    {
+      "id": "up_s3_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 语篇指代追踪",
+      "title": "CLIL Sky ①: Why Stars Twinkle",
+      "promptEn": "Read the space card. What does \"it\" stand for in the second sentence?",
+      "ttsText": "Starlight travels a very long way across space. When it passes through Earth's moving air, the light bends slightly and makes stars twinkle.",
+      "intelCard": {
+        "badge": "📡 SPACE OBSERVATORY CARD #E1",
+        "theme": "dossier",
+        "lines": [
+          "Starlight travels a very long way across space.",
+          "When it passes through Earth's moving air, the light bends slightly and makes stars twinkle."
+        ],
+        "highlightKeywords": ["Starlight", "it", "the light bends"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看紧接的后半句 the light bends（光线发生弯曲）。",
+          "第 2 步：对应第一句开头正在穿越太空的主角——Starlight（星光）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Earth's moving air" },
+        { "id": "b", "text": "Starlight" },
+        { "id": "c", "text": "A shiny telescope" }
+      ],
+      "answer": "b",
+      "local_hint": "'it passes through air' -> 'the light bends' -> Starlight!"
+    },
+    {
+      "id": "up_s3_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 因果路标 as a result",
+      "title": "CLIL Ocean ②: The Octopuses' Clever Trick",
+      "promptEn": "Read the ocean note. What happens AS A RESULT of the octopus spraying ink?",
+      "ttsText": "When a shark gets close, an octopus squirts a dark cloud of ink into the water. As a result, the shark cannot see clearly and the octopus zooms away safely.",
+      "intelCard": {
+        "badge": "📡 MARINE BIOLOGY FILE #E2",
+        "theme": "dossier",
+        "lines": [
+          "When a shark gets close, an octopus squirts a dark cloud of ink into the water.",
+          "As a result, the shark cannot see clearly and the octopus zooms away safely."
+        ],
+        "highlightKeywords": ["squirts a dark cloud", "As a result", "zooms away safely"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：锁定因果路标词 As a result（结果是/因此）。",
+          "第 2 步：直接读取它后面的结果：鲨鱼看不清，章鱼趁机安全逃走！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The water turns into ice." },
+        { "id": "b", "text": "The shark loses sight for a moment and the octopus escapes safely." },
+        { "id": "c", "text": "The octopus invites the shark to lunch." }
+      ],
+      "answer": "b",
+      "local_hint": "Look right after 'As a result': the shark cannot see and the octopus escapes!"
+    },
+    {
+      "id": "up_s3_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文反应堆协议",
+      "title": "闭环①：破译奇博士反应堆安全协议",
+      "promptEn": "REACTOR MANUAL: Odd-Alert is ON! Follow the English protocol — how many battery packs stay connected, and what bonus is added?",
+      "ttsText": "Reactor Protocol. Normally all 6 packs run at 8 watts each. However, during Odd-Alert, unplug 1 pack and add a 9-watt backup capacitor instead.",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · REACTOR PROTOCOL",
+        "theme": "dossier",
+        "lines": [
+          "Normal mode: 6 battery packs × 8 watts each.",
+          "However, during ODD-ALERT: unplug 1 pack, then add a 9-watt backup capacitor."
+        ],
+        "highlightKeywords": ["However", "unplug 1 pack", "add a 9-watt"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓住转折词 However！原本 6 组，拔掉（unplug）1 组后只剩 5 组。",
+          "第 2 步：别忘了后面还有 add a 9-watt（再加 9 瓦备用电容）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Run all 6 packs and subtract 9 watts" },
+        { "id": "b", "text": "Keep 5 packs running (8 watts each) and add 9 watts" },
+        { "id": "c", "text": "Turn off every pack immediately" }
+      ],
+      "answer": "b",
+      "local_hint": "6 packs minus 1 unplugged = 5 packs, then + 9 watts!"
+    },
+    {
+      "id": "up_s3_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 反应堆调频",
+      "cognitiveTag": "🔗 跨学科闭环② · 乘加精准调频",
+      "title": "闭环②：计算奇数警报反应堆总功率",
+      "storyPrompt": "接上题英文协议：原本 6 组电池（每组 8 瓦），奇数警报下断开 1 组，再外加 1 个 9 瓦备用电容（忽略机箱上的 100 号序列编号）。请问总输出功率是多少瓦？",
+      "expression": "总输出功率(瓦) =",
+      "answer": 49,
+      "note": "先算留下的组数 6 - 1 = 5 组，再算 5 × 8 + 9！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 功率控制台",
+        "theme": "blueprint",
+        "lines": [
+          "🔋 运行电池组：6 - 1 = 5 组（每组 8 瓦）",
+          "⚡ 备用电容：+ 9 瓦   🚫 序列号 100（干扰项）"
+        ],
+        "highlightKeywords": ["5 组", "每组 8 瓦", "+ 9 瓦"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：5 组乘每组 8 瓦，口诀五八四十（40 瓦）。",
+          "第 2 步：加上 9 瓦备用电容，40 + 9 = 49 瓦！"
+        ]
+      },
+      "local_hint": "留下 5 组：5 × 8 = 40，再加上 9 瓦等于 49 瓦！"
+    },
+    {
+      "id": "up_s3_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "mountain_waterfall",
+      "cognitiveTag": "🔗 跨学科闭环③ · 总师复盘简报",
+      "title": "闭环③：提交发电厂矩阵修复报告",
+      "promptCn": "太酷啦！你精准调出 49 瓦奇数能量冲破奇博士护盾，拿回紫晶石！请按结构化逻辑向布鲁姆市长做战后汇报：",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 矩阵总师战后报告",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：奇博士制造乘加 Bug 并触发奇数警报锁死反应堆",
+          "② 关键证据：查出 4×8≠36，破译英文协议“断开 1 组并加 9 瓦”",
+          "③ 行动结果：精准调出 49 瓦能量击退反派，发电厂恢复光明"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出包含“发现警报 → 按协议算得 49 瓦 → 恢复供电”的完整简报。",
+          "第 2 步：挑 2 个高阶连接词，大声完成总师口头归档！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪一份发电厂战后报告逻辑最严密？",
+      "elementOptions": [
+        { "id": "a", "text": "起初奇博士用奇数警报锁死反应堆，幸好我们破译英文协议并精准调出 49 瓦功率，最终成功击退反派夺回矩阵紫晶石。" },
+        { "id": "b", "text": "我和爸爸去爬山看了大瀑布，忘记了发电厂的事。" },
+        { "id": "c", "text": "我们直接把 100 号编号输进电脑就过关了。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["起初", "之所以……是因为", "幸好", "精准调配", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【异常危机】起初奇博士在矩阵里埋了乘加漏洞，还拉响了奇数警报……",
+        "【破局思路】之所以我们没有乱连电池，是因为读懂英文协议后算出 5×8+9=49 瓦……",
+        "【最终战果】幸好反应堆恢复正常，最终大都会重新亮起灯光！"
+      ],
+      "sampleStory": "市长您好！起初奇博士在发电厂埋下乘加故障并触发奇数警报。之所以我们快速破局，是因为读懂了英文安全协议，断开 1 组再加 9 瓦电容，精准调配出 49 瓦能量，最终夺回紫晶石让城市重见光明！",
+      "local_hint": "完整简报要讲清“奇数警报 → 英文协议算出 49 瓦 → 夺回紫晶石”！"
+    }
+  ]
+}

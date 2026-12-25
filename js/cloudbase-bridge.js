@@ -100,21 +100,45 @@ export async function callCloudBaseTextAI({ systemPrompt, userPrompt, settings =
 }
 
 /**
- * 可选：将做题进度、学情记录与关卡开关同步至 CloudBase 云数据库（供孩子平板 ↔ 家人手机跨设备共享）
+ * 将做题进度、学情记录与关卡开关同步至 CloudBase 云数据库，返回详细结果供家长端展示实时回执
+ * @returns {Promise<{ ok: boolean, mode: 'cloudbase' | 'local_only' | 'error', error: string }>}
  */
-export async function syncStateToCloudBase({ settings, progress, analytics }) {
+export async function syncStateToCloudBaseDetailed({ settings, progress, analytics }) {
+  const envId = (settings?.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
+  if (!envId || typeof window.cloudbase === 'undefined') {
+    return { ok: true, mode: 'local_only', error: '' };
+  }
   const app = await ensureCloudBaseApp(settings);
-  if (!app || typeof app.database !== 'function') return false;
+  if (!app || typeof app.database !== 'function') {
+    return { ok: false, mode: 'error', error: 'CloudBase 连接未就绪，请检查网络后重试' };
+  }
   try {
     const db = app.database();
     const docId = (settings.cloudbaseFamilyId || 'default_family').trim();
     const payload = {
       updatedAt: new Date().toISOString(),
+      settingsUpdatedAt: Number(settings.settingsUpdatedAt || Date.now()),
       unlockedStages: settings.unlockedStages || [],
       parentPin: settings.parentPin || '9805',
-      minigameTrigger: settings.minigameTrigger || 'every_5',
+      minigameTrigger: settings.minigameTrigger || 'mid_and_boss',
       cinemaSkipRule: settings.cinemaSkipRule || 'after_45s',
+      fitnessBreakMode: settings.fitnessBreakMode || 'every_room',
+      fitnessDurationSec: Number(settings.fitnessDurationSec || 18),
+      fitnessEnabledIds: Array.isArray(settings.fitnessEnabledIds)
+        ? settings.fitnessEnabledIds
+        : [
+            'dance_knee_lock',
+            'dance_squat_clap',
+            'dance_side_balance',
+            'dance_palm_lock',
+            'badminton_spin',
+            'badminton_lift',
+            'long_jump',
+            'sit_ups',
+            'rocket_jacks_eye'
+          ],
       playAllowed: Boolean(settings.playAllowed),
+      replayApprovedStageId: String(settings.replayApprovedStageId || ''),
       missionAuthToken: String(settings.missionAuthToken || ''),
       missionOrderNote: String(settings.missionOrderNote || ''),
       missionDurationMin: Number(settings.missionDurationMin || 0),
@@ -132,10 +156,22 @@ export async function syncStateToCloudBase({ settings, progress, analytics }) {
     } else {
       await col.doc(docId).set(payload);
     }
-    return true;
-  } catch (_err) {
-    return false;
+    return { ok: true, mode: 'cloudbase', error: '' };
+  } catch (err) {
+    return {
+      ok: false,
+      mode: 'error',
+      error: String((err && err.message) || err || '云端写入失败')
+    };
   }
+}
+
+/**
+ * 兼容旧调用签名：同步至 CloudBase 并返回是否真正写入云端
+ */
+export async function syncStateToCloudBase({ settings, progress, analytics }) {
+  const res = await syncStateToCloudBaseDetailed({ settings, progress, analytics });
+  return Boolean(res.ok && res.mode === 'cloudbase');
 }
 
 export async function pullStateFromCloudBase(settings) {

@@ -1,0 +1,506 @@
+{
+  "stageId": "stage4",
+  "commanderTitle": "天空航道空间指挥官 · 危机侦探档案",
+  "gemUpgradeName": "皇冠雷霆红宝石",
+  "missionBriefEn": "Commander Haley! Thunderhawk jammed the compass grid and fruit cargo flights! Solve array coordinates, check directional bugs, read cold-chain fruit manuals, and clear the skyway!",
+  "missionBriefCn": "总指挥官 Haley，雷鹰怪扰乱了大都会方位网格与热带果航！请用空间坐标、审错推理和英文冷链手册夺回天空航道！",
+  "warmupPool": [
+    {
+      "id": "up_s4_w1",
+      "upgradedFrom": "mc_u4_02",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "二周目热身 · 方阵坐标升级",
+      "cognitiveTag": "📐 空间方阵双约束",
+      "title": "热身①：加上自己算飞行护卫方阵",
+      "storyPrompt": "天空护卫队排成一个长方形飞行方阵！指挥机 Haley 的正北面有 3 架、正南面有 3 架，正西面有 2 架、正东面有 4 架。这个飞行方阵一共有多少架飞机？",
+      "expression": "方阵飞机总数 =",
+      "answer": 49,
+      "note": "别忘了把中间的指挥机 Haley 自己也算进南北列数和东西行数里哦！",
+      "intelCard": {
+        "badge": "📐 雷达方阵俯视图 #W1",
+        "theme": "blueprint",
+        "lines": [
+          "南北方向：北 3 架 + Haley(1) + 南 3 架",
+          "东西方向：西 2 架 + Haley(1) + 东 4 架"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：南北一列一共有 3 + 1 + 3 = 7 架（有 7 行）。",
+          "第 2 步：东西一行一共有 2 + 1 + 4 = 7 架（每行 7 架），再算 7 × 7！"
+        ]
+      },
+      "local_hint": "行数 = 3+1+3 = 7，列数 = 2+1+4 = 7，总数 = 7 × 7 = 49 架！"
+    },
+    {
+      "id": "up_s4_w2",
+      "upgradedFrom": "story_s4_frog_sky",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 视角反转与寓言思辨",
+      "title": "热身②：青蛙与小鸟争论背后的真正原因",
+      "promptCn": "读完《坐井观天》观察档案，从“观察条件不同”的角度分析，小青蛙为什么一直坚信天只有井口那么大？",
+      "intelCard": {
+        "badge": "📂 寓言认知视角档案 #W2",
+        "theme": "briefing",
+        "lines": [
+          "📍 小青蛙位置：深井底部，四周被高高的井壁挡住视线",
+          "📍 小鸟位置：高空自由飞行，飞了一百多里",
+          "💬 青蛙心理：它真的亲眼看到了“圆圆一小片天”，以为那就是全部"
+        ],
+        "highlightKeywords": ["深井底部", "井壁挡住", "飞了一百多里"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：小青蛙并没有故意说谎，它是根据自己看到的那一小块画面下结论。",
+          "第 2 步：之所以得出错误结论，是因为站得太低、井壁遮挡，视野被限制住了！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "它被井壁遮住了视线，却错把局部看到的当成了整个世界。" },
+        { "id": "b", "text": "小青蛙故意想骗小鸟掉进井里。" },
+        { "id": "c", "text": "天空在夏天真的会缩小成井口那么大。" }
+      ],
+      "answer": "a",
+      "local_hint": "关键在于“站得低、被遮挡，把局部当成全部”！"
+    },
+    {
+      "id": "up_s4_w3",
+      "upgradedFrom": "ev_s4_tropical_fruits",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 非虚构物流规则推理",
+      "title": "热身③：Tropical Fruit Cold-Chain Rule",
+      "promptEn": "Read the cargo label carefully. What happens if mangoes are packed inside a freezing icebox?",
+      "ttsText": "Ripe mangoes and papayas come from warm tropical farms. Keep them cool at 12 degrees. However, if you freeze them below zero, they turn dark and mushy instead of staying sweet.",
+      "intelCard": {
+        "badge": "📡 CARGO COLD-CHAIN LABEL #W3",
+        "theme": "dossier",
+        "lines": [
+          "Ripe mangoes and papayas come from warm tropical farms. Keep them cool at 12 degrees.",
+          "However, if you freeze them below zero, they turn dark and mushy instead of staying sweet."
+        ],
+        "highlightKeywords": ["However", "freeze them below zero", "dark and mushy"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：找到转折条件 However, if you freeze them below zero（如果冻到零下）。",
+          "第 2 步：看结果词 turn dark and mushy（变黑变烂），这里的 them 和 they 都指热带水果芒果和木瓜！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "They grow twice as big." },
+        { "id": "b", "text": "They turn dark and mushy instead of staying sweet." },
+        { "id": "c", "text": "They stay super crunchy forever." }
+      ],
+      "answer": "b",
+      "local_hint": "Follow 'if you freeze them below zero, they turn dark and mushy'!"
+    }
+  ],
+  "quests": [
+    {
+      "id": "up_s4_m1",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "🔍 审错官查方向Bug",
+      "title": "审错官①：揪出错误的方位导航指令",
+      "promptCn": "雷鹰怪篡改了 4 条航道罗盘记录，其中有 1 条左右方向搞反了！请你立刻查出来：",
+      "intelCard": {
+        "badge": "🧭 航道罗盘校验日志 #01",
+        "theme": "log",
+        "lines": [
+          "记录 A：面向北站立，右手边是东",
+          "记录 B：面向南站立，右手边是西",
+          "记录 C：面向东站立，左手边是北",
+          "记录 D：面向西站立，左手边是北"
+        ],
+        "highlightKeywords": ["左手边", "面向西"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：在脑海画出十字罗盘（上北下南、左西右东）。",
+          "第 2 步：面向西（左边）时，伸出左手指向下面——下面应该是南，不是北！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "记录 A 有错" },
+        { "id": "b", "text": "记录 B 有错" },
+        { "id": "c", "text": "记录 C 有错" },
+        { "id": "d", "text": "记录 D 有错（面向西时，左手边是南、右手边才是北！）" }
+      ],
+      "answer": "d",
+      "local_hint": "面向西站立时，前面是西、后面是东、左手是南、右手是北！"
+    },
+    {
+      "id": "up_s4_m2",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "logic_choice",
+      "cognitiveTag": "⚡ 路线距离估算快筛",
+      "title": "航程快筛②：哪条救援航线最近？",
+      "promptCn": "雷鹰怪正在袭击学校，Haley 必须走【总路程不超过 60 米】的最短航线赶过去！快速估算哪条航线符合要求：",
+      "intelCard": {
+        "badge": "🗺️ 飞行距离估算表（上限 ≤ 60米）",
+        "theme": "radar",
+        "lines": [
+          "航线 A：向东 32 米 + 向北 35 米",
+          "航线 B：向东 24 米 + 向北 28 米",
+          "航线 C：向西 38 米 + 向南 29 米",
+          "航线 D：向南 41 米 + 向东 26 米"
+        ],
+        "highlightKeywords": ["不超过 60 米"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：A、C、D 十位加起来都已经是 60（或 60 以上）加上个位肯定超 60！",
+          "第 2 步：只有航线 B 十位 20+20=40，个位 4+8=12，总共五十多米一定 ≤ 60！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "航线 A（32 + 35）" },
+        { "id": "b", "text": "航线 B（24 + 28 = 52 米，轻松在 60 米内）" },
+        { "id": "c", "text": "航线 C（38 + 29）" },
+        { "id": "d", "text": "航线 D（41 + 26）" }
+      ],
+      "answer": "b",
+      "local_hint": "比较十位估算：只有 24+28 没超过 60！"
+    },
+    {
+      "id": "up_s4_m3",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "空间网格路径计数",
+      "cognitiveTag": "📐 坐标位移推理",
+      "title": "坐标推理③：无人机最终离起点几格？",
+      "storyPrompt": "侦察无人机从大都会广场出发：先向东飞了 6 格，又向北飞了 5 格，接着向西飞了 6 格，最后向南飞了 2 格。请问无人机现在距离起点广场还有几格？",
+      "expression": "距起点(格) =",
+      "answer": 3,
+      "note": "东西方向抵消了（东 6 西 6），再看南北方向还剩几格！",
+      "intelCard": {
+        "badge": "📐 航迹坐标抵消图 #03",
+        "theme": "blueprint",
+        "lines": [
+          "东西线：东 6 格 ↔ 西 6 格（刚好回到原经线！）",
+          "南北线：北 5 格 ↔ 南 2 格"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：向东 6 格再向西 6 格，左右完全抵消归零！",
+          "第 2 步：向北 5 格再退回向南 2 格，就在起点的正北面 5 - 2 = 3 格处！"
+        ]
+      },
+      "local_hint": "东 6 与西 6 抵消；北 5 减南 2 等于 3 格！"
+    },
+    {
+      "id": "up_s4_m4",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "category": "冗余信息降噪",
+      "cognitiveTag": "🧹 剔除无关航站数据",
+      "title": "信息降噪④：校园东楼有多少间教室？",
+      "storyPrompt": "学校东教学楼共有 4 层，每层有 6 间教室；西教学楼有 3 层，操场南边停着 8 辆校车。请问【东教学楼】一共比 15 间教室多出几间？",
+      "expression": "多出的教室 =",
+      "answer": 9,
+      "note": "西教学楼和 8 辆校车都是干扰条件，只算东教学楼！",
+      "intelCard": {
+        "badge": "🏫 校园平面图清单（含干扰）",
+        "theme": "log",
+        "lines": [
+          "🏢 东教学楼：4 层 × 每层 6 间",
+          "🚫 西教学楼 3 层、南边校车 8 辆（干扰项）"
+        ],
+        "highlightKeywords": ["东教学楼", "4 层", "6 间"]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：只保留东教学楼：4 × 6 = 24 间教室。",
+          "第 2 步：再求比 15 间多几间：24 - 15 = 9 间！"
+        ]
+      },
+      "local_hint": "先算东楼总数 4 × 6 = 24，再算 24 - 15 = 9 间！"
+    },
+    {
+      "id": "up_s4_c1",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🕵️ 反问句与语气潜台词",
+      "title": "侦探语文①：读懂句子背后的真正态度",
+      "promptCn": "寒号鸟冻得直打哆嗦，喜鹊叹着气对它说：“当初天气暖和的时候，我难道没有劝过你快点做窝吗？”喜鹊这句话真正的意思是：",
+      "intelCard": {
+        "badge": "💬 对话潜台词分析卡 #C1",
+        "theme": "briefing",
+        "lines": [
+          "原话：“当初天气暖和的时候，我难道没有劝过你快点做窝吗？”",
+          "线索词：难道……吗？（反问句）+ 叹着气"
+        ],
+        "highlightKeywords": ["难道", "叹着气"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：反问句“难道没有……吗”其实就是在强调“肯定有！”",
+          "第 2 步：加上“叹着气”，说明喜鹊既无奈又真心惋惜它不听劝告。"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "喜鹊真的忘记自己有没有劝过寒号鸟了。" },
+        { "id": "b", "text": "喜鹊强调自己当初明明劝过，替寒号鸟不听劝而感到惋惜无奈。" },
+        { "id": "c", "text": "喜鹊觉得天气暖和不适合做窝。" }
+      ],
+      "answer": "b",
+      "local_hint": "“难道没有劝过吗”= 我当初明明劝过你！再结合“叹着气”体会情绪。"
+    },
+    {
+      "id": "up_s4_c2",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "choice_card",
+      "cognitiveTag": "🔎 寓言道理迁移",
+      "title": "侦探语文②：《我要的是葫芦》哪里出了因果断裂？",
+      "promptCn": "种葫芦的人眼里只盯着小葫芦，不听邻居劝告去治叶子上的蚜虫。从因果链角度看，他犯了什么核心错误？",
+      "intelCard": {
+        "badge": "🌱 植物生长因果链 #C2",
+        "theme": "briefing",
+        "lines": [
+          "环节 1：叶子负责制造养分 → 输送给葫芦",
+          "环节 2：蚜虫咬坏叶子 → 养分中断",
+          "错误思维：“我只要葫芦，叶子长虫管它干什么！”"
+        ],
+        "highlightKeywords": ["输送给葫芦", "养分中断"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：看事物之间是不是孤立的？不是！叶子和小葫芦紧紧相连。",
+          "第 2 步：他切断了因果联系，以为只要结果（葫芦）不用管条件（叶子）。"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "忽略了事物之间的紧密联系，光看结果不顾根本原因。" },
+        { "id": "b", "text": "他给葫芦浇了太多冷水。" },
+        { "id": "c", "text": "他没有给葫芦涂上颜色。" }
+      ],
+      "answer": "a",
+      "local_hint": "叶子给葫芦提供养分，只盯结果忽视事物联系就会失败！"
+    },
+    {
+      "id": "up_s4_c3",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "order_cards",
+      "cognitiveTag": "🧩 航线救援因果排序",
+      "title": "结构表达③：理清“先规划再行动”的汇报链",
+      "promptCn": "请把下面 4 张天空救援卡按【发现险情 → 查明方向 → 排除干扰 → 平安送达】排好顺序：",
+      "intelCard": {
+        "badge": "📋 救援逻辑链排序",
+        "theme": "briefing",
+        "lines": ["按因果推进排好每一步，确保听众一眼看懂你的决策理由！"]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：先有热带果箱求救信号（发现险情）。",
+          "第 2 步：看指南针定航向、避开雷雨云，最后安全落地交付。"
+        ]
+      },
+      "cards": [
+        { "id": "c1", "text": "接到校园求助：热带水果冷链飞艇在空中迷航了。" },
+        { "id": "c2", "text": "立刻查看东南西北雷达图，锁定学校在广场正北方。" },
+        { "id": "c3", "text": "绕开西侧雷鹰怪的乌云，沿最短的 52 米航线护航。" },
+        { "id": "c4", "text": "水果飞艇稳稳降落在学校东门，水果个个新鲜完好。" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "local_hint": "顺序：迷航求助 → 查雷达定方向 → 绕云护航 → 稳稳降落！"
+    },
+    {
+      "id": "up_s4_e1",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "📡 CLIL 指代链追踪",
+      "title": "CLIL Geography ①: Why Compasses Point North",
+      "promptEn": "Read the science note. What does \"it\" refer to in sentence 2?",
+      "ttsText": "Inside a compass, a thin metal needle floats freely. Because Earth works like a giant magnet, it always pulls the red tip of the needle toward North.",
+      "intelCard": {
+        "badge": "📡 SCIENCE COMPASS FILE #E1",
+        "theme": "dossier",
+        "lines": [
+          "Inside a compass, a thin metal needle floats freely.",
+          "Because Earth works like a giant magnet, it always pulls the red tip of the needle toward North."
+        ],
+        "highlightKeywords": ["Earth", "it", "pulls the red tip"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：看句意：it pulls the red tip of the needle（它把指针红端拉向北方）。",
+          "第 2 步：不可能是指针拉自己！正是前面那个 giant magnet —— Earth（地球）！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "The red tip" },
+        { "id": "b", "text": "Earth (acting like a giant magnet)" },
+        { "id": "c", "text": "The plastic compass box" }
+      ],
+      "answer": "b",
+      "local_hint": "What pulls the needle toward North? Earth!"
+    },
+    {
+      "id": "up_s4_e2",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "cognitiveTag": "🧭 季节推断与反义",
+      "title": "CLIL Seasons ②: Packing for the Mountain Camp",
+      "promptEn": "Read the camp message. Why should Haley pack a light jacket even on a sunny afternoon?",
+      "ttsText": "In spring, the afternoon feels warm by the lake. However, after sunset, cold mountain wind sweeps south and the temperature drops quickly.",
+      "intelCard": {
+        "badge": "📡 SPRING CAMP FORECAST #E2",
+        "theme": "dossier",
+        "lines": [
+          "In spring, the afternoon feels warm by the lake.",
+          "However, after sunset, cold mountain wind sweeps south and the temperature drops quickly."
+        ],
+        "highlightKeywords": ["However", "after sunset", "temperature drops quickly"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：抓转折词 However（然而）和时间变化 after sunset（日落后）。",
+          "第 2 步：后半句说 cold wind 且温度骤降，所以需要带外套保暖！"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Because the lake freezes every afternoon." },
+        { "id": "b", "text": "Because cold wind arrives and the temperature drops fast after sunset." },
+        { "id": "c", "text": "Because jackets help campers swim faster." }
+      ],
+      "answer": "b",
+      "local_hint": "Read after 'However': after sunset, cold wind blows and temperature drops quickly!"
+    },
+    {
+      "id": "up_s4_e3",
+      "_subject": "en",
+      "_engine": "english",
+      "type": "choice_en",
+      "capstone": true,
+      "cognitiveTag": "🔗 跨学科闭环① · 英文果仓指令",
+      "title": "闭环①：破译天空果仓英文装货规范",
+      "promptEn": "CARGO SPEC: How many boxes of mangoes and kiwis must Haley load onto the East Wing?",
+      "ttsText": "Sky Cargo Manual. Pack 4 rows of mangoes with 5 boxes in each row. Do NOT put kiwi boxes on the roof. Instead, add 2 extra stacks of kiwis inside with 6 boxes in each stack.",
+      "intelCard": {
+        "badge": "🔗 STEP 1/3 · SKY CARGO SPEC",
+        "theme": "dossier",
+        "lines": [
+          "Mangoes: 4 rows × 5 boxes each.",
+          "Do NOT put kiwi boxes on the roof.",
+          "Instead, add 2 stacks of kiwis inside (6 boxes each)."
+        ],
+        "highlightKeywords": ["4 rows × 5", "Do NOT", "Instead", "2 stacks", "6 boxes"]
+      },
+      "scaffold": {
+        "tool": "📡 语篇路标仪",
+        "steps": [
+          "第 1 步：找芒果数量：4 rows × 5 boxes。",
+          "第 2 步：找 Instead 后面的奇异果数量：2 stacks × 6 boxes（都要放机舱里面！）"
+        ]
+      },
+      "options": [
+        { "id": "a", "text": "Mangoes on the roof only, zero kiwis" },
+        { "id": "b", "text": "4×5 boxes of mangoes plus 2×6 boxes of kiwis inside" },
+        { "id": "c", "text": "4+5 mangoes and 2+6 kiwis" }
+      ],
+      "answer": "b",
+      "local_hint": "Read both numbers with multiplication: '4 rows × 5' and '2 stacks × 6'!"
+    },
+    {
+      "id": "up_s4_m5",
+      "_subject": "math",
+      "_engine": "math_pad",
+      "type": "calc_pad",
+      "capstone": true,
+      "category": "跨学科闭环② · 果箱配载",
+      "cognitiveTag": "🔗 跨学科闭环② · 空间配载计算",
+      "title": "闭环②：计算航艇总果箱数",
+      "storyPrompt": "按刚才的英文装货规范：4 排芒果（每排 5 箱）加上 2 垛奇异果（每垛 6 箱），忽略门外标着“88”的跑道编号牌。机舱里一共要装多少箱热带水果？",
+      "expression": "总果箱数 =",
+      "answer": 32,
+      "note": "先分别算 4×5 与 2×6，再相加！",
+      "intelCard": {
+        "badge": "🔗 STEP 2/3 · 配载平衡控制台",
+        "theme": "blueprint",
+        "lines": [
+          "🥭 芒果：4 排 × 5 箱 = ?   🥝 奇异果：2 垛 × 6 箱 = ?",
+          "🚫 跑道编号牌 88（干扰项）"
+        ]
+      },
+      "scaffold": {
+        "tool": "📐 全息蓝图",
+        "steps": [
+          "第 1 步：芒果 = 4 × 5 = 20 箱。",
+          "第 2 步：奇异果 = 2 × 6 = 12 箱，合起来 20 + 12 = 32 箱！"
+        ]
+      },
+      "local_hint": "20 + 12 = 32 箱！"
+    },
+    {
+      "id": "up_s4_c4",
+      "_subject": "cn",
+      "_engine": "chinese",
+      "type": "story_picture",
+      "capstone": true,
+      "sceneKey": "frog_jumps_out",
+      "cognitiveTag": "🔗 跨学科闭环③ · 航道指挥简报",
+      "title": "闭环③：提交天空果航安全复盘简报",
+      "promptCn": "完美起飞！你避开雷鹰怪、按英文冷链规则配载 32 箱水果安全抵达！请用结构化逻辑向布鲁姆市长归档：",
+      "intelCard": {
+        "badge": "🔗 STEP 3/3 · 天空指挥复盘模板",
+        "theme": "briefing",
+        "lines": [
+          "① 异常现象：雷鹰怪扰乱罗盘，果仓冷链面临超温风险",
+          "② 关键证据：纠正“面向西左手是北”的错误，读懂英文装货规范",
+          "③ 行动结果：精准配载 32 箱热带水果安全送达，夺回雷霆红宝石"
+        ]
+      },
+      "scaffold": {
+        "tool": "🔍 侦探扫描仪",
+        "steps": [
+          "第 1 步：选出包含“纠错方向 → 配载 32 箱 → 成功夺回宝石”的简报。",
+          "第 2 步：选 2 个逻辑词大声口头汇报！"
+        ]
+      },
+      "elementQuestion": "第 1 步 · 哪份航道简报逻辑最完整清晰？",
+      "elementOptions": [
+        { "id": "a", "text": "起初罗盘方向被人篡改，幸好我们纠出错误航向并按英文冷链规范精准装运 32 箱水果，最终避开风暴夺回皇冠雷霆红宝石。" },
+        { "id": "b", "text": "我喜欢吃芒果，天空真蓝啊。" },
+        { "id": "c", "text": "我们把水果全部冻成零下然后放到飞艇顶上了。" }
+      ],
+      "elementAnswer": "a",
+      "wordBank": ["起初", "幸好", "之所以……是因为", "不仅……而且", "最终"],
+      "minWords": 2,
+      "storyStarters": [
+        "【危机发生】起初雷鹰怪扰乱罗盘并干扰果仓航线……",
+        "【冷静破局】之所以没有迷航，是因为我们纠正了方向错误，并按英文规则装好 32 箱水果……",
+        "【圆满结案】最终水果新鲜送达，皇冠雷霆红宝石成功归位！"
+      ],
+      "sampleStory": "市长您好！起初雷鹰怪篡改了罗盘记录，企图破坏水果航线。之所以我们能顺利突围，是因为纠正了方位 Bug 并按英文手册配载好 32 箱水果，最终避开风暴夺回皇冠雷霆红宝石！",
+      "local_hint": "要把“纠正方位 + 按英文装 32 箱 + 夺回宝石”完整说清！"
+    }
+  ]
+}

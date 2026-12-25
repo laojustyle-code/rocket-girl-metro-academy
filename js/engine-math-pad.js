@@ -7,7 +7,22 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v24';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v28';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v28';
+
+/**
+ * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
+ * - 二周目高阶题 / intelCard / logic_choice / dual_pay / route_trace: 1（独占宽敞大屏）
+ * - calc_pad 且无 storyPrompt: 3（纯口算/竖式/找规律，一页 3 题高效连刷）
+ * - 其余 math_pad 题型: 2（矩阵/口诀/点阵/线段图/进阶文字题，一页左右 2 题清晰不挤）
+ */
+export function getMathQuestBatchLimit(q) {
+  if (!q || q._engine !== 'math_pad') return 1;
+  if (q._isUpgrade || q.intelCard || q.type === 'logic_choice') return 1;
+  if (q.type === 'dual_pay' || q.type === 'route_trace') return 1;
+  if (q.type === 'calc_pad' && !q.storyPrompt) return 3;
+  return 2;
+}
 
 export class MathPadEngine {
   constructor({ stageEl, fx, getSettings, onAutoSolve, onAutoMistake }) {
@@ -30,6 +45,15 @@ export class MathPadEngine {
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
     this.overwriteFocusedOnNextDigit = false;
+    this.scaffoldOpen = false;
+
+    // 多题同页批量模式状态
+    this.batchMode = false;
+    this.batchItems = [];
+    this.activeBatchIdx = 0;
+    this.batchCallbacks = null;
+    this.batchMistakeTimers = {};
+    this.batchCompleteTimer = null;
 
     this.initScratchpad();
   }
@@ -39,6 +63,15 @@ export class MathPadEngine {
       clearTimeout(this.autoCheckTimer);
       this.autoCheckTimer = null;
     }
+    if (this.batchCompleteTimer) {
+      clearTimeout(this.batchCompleteTimer);
+      this.batchCompleteTimer = null;
+    }
+    Object.values(this.batchMistakeTimers || {}).forEach((t) => clearTimeout(t));
+    this.batchMistakeTimers = {};
+    this.batchMode = false;
+    this.batchItems = [];
+    this.batchCallbacks = null;
     this.solvedTriggered = false;
   }
 
@@ -155,6 +188,7 @@ export class MathPadEngine {
     this.routeSteps = [];
     this.solvedTriggered = false;
     this.overwriteFocusedOnNextDigit = false;
+    this.scaffoldOpen = false;
 
     // Initialize default focus slot per quest type
     if ((quest.type === 'matrix_fill' || quest.type === 'magic_square') && quest.blanks.length > 0) {
@@ -189,6 +223,9 @@ export class MathPadEngine {
         break;
       case 'calc_pad':
         this.renderCalcPad(q);
+        break;
+      case 'logic_choice':
+        this.renderLogicChoice(q);
         break;
       case 'segment_diagram':
         this.renderSegmentDiagram(q);
@@ -345,7 +382,7 @@ export class MathPadEngine {
     if (q.type === 'route_trace') {
       return this.routeSteps.length >= q.expectedPath.length;
     }
-    if (q.type === 'facing_compass') {
+    if (q.type === 'facing_compass' || q.type === 'logic_choice') {
       return Boolean(this.choiceValue);
     }
     return false;
@@ -529,6 +566,7 @@ export class MathPadEngine {
   }
 
   renderCalcPad(q) {
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -536,6 +574,7 @@ export class MathPadEngine {
           ${q.challenge ? '<span class="challenge-pill">🔥 思维进阶挑战</span>' : ''}
         </div>
         <div class="quest-headline" style="margin-top:6px;">${q.title}</div>
+        ${intelHtml}
         ${
           q.storyPrompt
             ? `<div class="quest-prompt-cn" style="margin-top:6px;padding:10px 14px;border-radius:12px;background:rgba(255,213,79,0.12);border:1.5px solid rgba(255,213,79,0.45);font-size:1.08rem;line-height:1.5;color:#fffde7;">${q.storyPrompt}</div>`
@@ -554,11 +593,63 @@ export class MathPadEngine {
       </div>
     `;
 
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
+
     const inlineScratch = document.getElementById('btn-inline-scratch');
     if (inlineScratch) {
       inlineScratch.addEventListener('click', () => this.toggleScratchpad());
     }
     this.bindSlotsAndKeypad(['ans']);
+  }
+
+  renderLogicChoice(q) {
+    const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel">
+        <div class="quest-headline">${q.title}</div>
+        <div class="quest-prompt-cn" style="margin-top:6px;">${q.promptCn}</div>
+        ${intelHtml}
+      </div>
+
+      <div class="quest-card-panel">
+        <div class="choice-list">
+          ${(q.options || [])
+            .map(
+              (opt) => `
+              <button type="button" class="choice-option-btn ${this.choiceValue === opt.id ? 'selected' : ''}" data-logic-choice="${opt.id}">
+                <span class="zone-pill ${this.choiceValue === opt.id ? 'gold' : ''}">${String(opt.id).toUpperCase()}</span>
+                <span>${opt.text}</span>
+              </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    bindScaffoldToggle(
+      this.stageEl,
+      () => {
+        this.scaffoldOpen = !this.scaffoldOpen;
+        this.render();
+      },
+      () => this.getSettings().sfxEnabled
+    );
+
+    this.stageEl.querySelectorAll('[data-logic-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.choiceValue = btn.getAttribute('data-logic-choice');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        this.scheduleAutoEvaluate(true);
+      });
+    });
   }
 
   renderSegmentDiagram(q) {
@@ -1181,6 +1272,17 @@ export class MathPadEngine {
       };
     }
 
+    if (q.type === 'logic_choice') {
+      if (this.choiceValue === q.answer) {
+        return { ok: true, message: '⚡ 总指挥官推理精准！逻辑陷阱已破解！' };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `picked=${this.choiceValue || 'none'}`,
+        message: '再仔细对照档案里的线索，或点开「📐 全息蓝图」理清步骤哦！'
+      };
+    }
+
     if (q.type === 'magic_square') {
       for (const b of q.blanks) {
         const val = parseInt(this.slots[`cell_${b.r}_${b.c}`], 10);
@@ -1196,5 +1298,677 @@ export class MathPadEngine {
     }
 
     return { ok: false, message: '请检查答案再试一次！' };
+  }
+
+  // ==========================================================================
+  // 多题同页紧凑批量模式（2–3 题并排，做完一整组再统一发射一次激光眼动画！）
+  // ==========================================================================
+  getSlotOrderForQuest(q) {
+    if (!q) return [];
+    if ((q.type === 'matrix_fill' || q.type === 'magic_square') && Array.isArray(q.blanks)) {
+      return q.blanks.map((b) => `cell_${b.r}_${b.c}`);
+    }
+    if (q.type === 'chant_equations') {
+      return ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'];
+    }
+    if (q.type === 'dot_array' || q.type === 'calc_pad') return ['ans'];
+    if (q.type === 'segment_diagram') return ['step1', 'ans'];
+    if (q.type === 'convert_compare') return ['sub'];
+    if (q.type === 'enough_change') return ['total', 'diff'];
+    return [];
+  }
+
+  getExpectedSlotLengthFor(q, slotId) {
+    if (!q || !slotId) return 1;
+    if (q.type === 'matrix_fill' || q.type === 'magic_square') {
+      const b = (q.blanks || []).find((x) => `cell_${x.r}_${x.c}` === slotId);
+      return b ? String(b.answer).length : 1;
+    }
+    if (q.type === 'chant_equations') {
+      return slotId.endsWith('_p') ? String(q.product).length : 1;
+    }
+    if (q.type === 'dot_array') return String(q.answerNumber).length;
+    if (q.type === 'calc_pad') return String(q.answer).length;
+    if (q.type === 'segment_diagram') {
+      return slotId === 'step1' ? String(q.step1Answer).length : String(q.answer).length;
+    }
+    if (q.type === 'convert_compare') return String(q.subAnswer).length;
+    if (q.type === 'enough_change') {
+      return slotId === 'total' ? String(q.totalAnswer).length : String(q.diffAnswer).length;
+    }
+    return 1;
+  }
+
+  isBatchItemReadyForMistake(item) {
+    const q = item.quest;
+    const slotDone = (sid) => (item.slots[sid] || '').length >= this.getExpectedSlotLengthFor(q, sid);
+    if (q.type === 'matrix_fill' || q.type === 'magic_square') {
+      return q.blanks.every((b) => slotDone(`cell_${b.r}_${b.c}`));
+    }
+    if (q.type === 'chant_equations') {
+      return ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'].every(slotDone);
+    }
+    if (q.type === 'dot_array') return Boolean(item.choiceValue) && slotDone('ans');
+    if (q.type === 'calc_pad') return slotDone('ans');
+    if (q.type === 'segment_diagram') return slotDone('step1') && slotDone('ans');
+    if (q.type === 'convert_compare') return slotDone('sub') && Boolean(item.operatorValue);
+    if (q.type === 'enough_change') return slotDone('total') && Boolean(item.choiceValue) && slotDone('diff');
+    if (q.type === 'facing_compass') return Boolean(item.choiceValue);
+    return false;
+  }
+
+  validateBatchItem(item) {
+    const prevQuest = this.quest;
+    const prevSlots = this.slots;
+    const prevChoice = this.choiceValue;
+    const prevOp = this.operatorValue;
+    this.quest = item.quest;
+    this.slots = item.slots;
+    this.choiceValue = item.choiceValue;
+    this.operatorValue = item.operatorValue;
+    const res = this.validate();
+    this.quest = prevQuest;
+    this.slots = prevSlots;
+    this.choiceValue = prevChoice;
+    this.operatorValue = prevOp;
+    return res;
+  }
+
+  loadBatch(quests, { solvedIds = new Set(), onItemSolve, onBatchComplete, onItemMistake } = {}) {
+    this.destroy();
+    this.batchMode = true;
+    this.batchCallbacks = { onItemSolve, onBatchComplete, onItemMistake };
+    this.batchItems = quests.map((q) => {
+      const order = this.getSlotOrderForQuest(q);
+      const isAlreadyDone = solvedIds && solvedIds.has ? solvedIds.has(q.id) : false;
+      return {
+        quest: q,
+        slotOrder: order,
+        slots: {},
+        focusedSlot: order[0] || null,
+        choiceValue: null,
+        operatorValue: null,
+        solved: false,
+        alreadySolved: isAlreadyDone,
+        justWrong: false,
+        overwriteOnNext: false
+      };
+    });
+    const firstWithSlots = this.batchItems.findIndex((it) => it.slotOrder.length > 0);
+    this.activeBatchIdx = firstWithSlots >= 0 ? firstWithSlots : 0;
+    this.renderBatch();
+  }
+
+  batchSlotHtml(item, itemIdx, slotId) {
+    const val = item.slots[slotId] ?? '';
+    const isFocused = !item.solved && this.activeBatchIdx === itemIdx && item.focusedSlot === slotId;
+    return `<button type="button" class="math-input-slot math-batch-slot ${isFocused ? 'focused' : ''}" data-b-idx="${itemIdx}" data-b-slot="${slotId}" ${item.solved ? 'disabled' : ''}>${val === '' ? '?' : val}</button>`;
+  }
+
+  renderBatchCardBody(item, idx) {
+    const q = item.quest;
+    if (q.type === 'calc_pad') {
+      return `
+        <div class="mbc-title">${q.title}</div>
+        ${q.storyPrompt ? `<div class="mbc-story">${q.storyPrompt}</div>` : ''}
+        ${q.note ? `<div class="mbc-note">${q.note}</div>` : ''}
+        <div class="mbc-expr-row">
+          <span class="mbc-expr">${q.expression}</span>
+          ${this.batchSlotHtml(item, idx, 'ans')}
+        </div>
+      `;
+    }
+
+    if (q.type === 'matrix_fill') {
+      const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
+      return `
+        <div class="mbc-title">${q.title || '乘法矩阵填数'}</div>
+        <table class="mbc-matrix-table">
+          <thead>
+            <tr>
+              <th class="mx-op">×</th>
+              ${q.cols.map((c) => `<th>${c}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${q.rows
+              .map(
+                (rVal, rIdx) => `
+                <tr>
+                  <th>${rVal}</th>
+                  ${q.cols
+                    .map((cVal, cIdx) => {
+                      const key = `${rIdx}_${cIdx}`;
+                      if (blankMap.has(key)) {
+                        return `<td>${this.batchSlotHtml(item, idx, `cell_${rIdx}_${cIdx}`)}</td>`;
+                      }
+                      return `<td class="mx-given">${rVal * cVal}</td>`;
+                    })
+                    .join('')}
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    if (q.type === 'chant_equations') {
+      return `
+        <div class="mbc-title">一句口诀两道算式</div>
+        <div class="mbc-chant-pill">口诀：${q.chant}</div>
+        <div class="mbc-eq-stack">
+          <div class="mbc-eq-line">
+            <span class="mbc-mini-tag">1</span>
+            ${this.batchSlotHtml(item, idx, 'eq1_a')} × ${this.batchSlotHtml(item, idx, 'eq1_b')} = ${this.batchSlotHtml(item, idx, 'eq1_p')}
+          </div>
+          <div class="mbc-eq-line">
+            <span class="mbc-mini-tag">2</span>
+            ${this.batchSlotHtml(item, idx, 'eq2_a')} × ${this.batchSlotHtml(item, idx, 'eq2_b')} = ${this.batchSlotHtml(item, idx, 'eq2_p')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (q.type === 'dot_array') {
+      const dots = [];
+      const totalRows = q.extra > 0 ? q.groups + 1 : q.groups;
+      const svgH = totalRows * 28 + 14;
+      const svgW = q.perGroup * 30 + 24;
+      for (let r = 0; r < q.groups; r++) {
+        for (let c = 0; c < q.perGroup; c++) {
+          dots.push(`<circle cx="${18 + c * 28}" cy="${16 + r * 26}" r="9" fill="#18ffff" stroke="#fff" stroke-width="1.5"/>`);
+        }
+      }
+      if (q.extra > 0) {
+        for (let c = 0; c < q.extra; c++) {
+          dots.push(`<circle cx="${18 + c * 28}" cy="${16 + q.groups * 26}" r="9" fill="#ffd54f" stroke="#fff" stroke-width="1.5"/>`);
+        }
+      }
+      return `
+        <div class="mbc-title">点阵图看图列式</div>
+        <div class="mbc-note">${q.questionText}</div>
+        <div class="mbc-dot-row">
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="mbc-dot-svg">${dots.join('')}</svg>
+          <div class="mbc-dot-controls">
+            <div class="mbc-opts-wrap">
+              ${q.options
+                .map(
+                  (opt) =>
+                    `<button type="button" class="choice-option-btn mbc-opt-btn ${item.choiceValue === opt.id ? 'selected' : ''}" data-b-idx="${idx}" data-b-opt="${opt.id}" ${item.solved ? 'disabled' : ''}>${opt.label}</button>`
+                )
+                .join('')}
+            </div>
+            <div class="mbc-inline-ans">
+              <span>总数 =</span>
+              ${this.batchSlotHtml(item, idx, 'ans')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (q.type === 'segment_diagram') {
+      const d = q.diagram;
+      let svgHtml = '';
+      if (d.mode === 'compare_sum') {
+        const wA = d.barA.widthPct * 3.1;
+        const wB = d.barB.widthPct * 3.1;
+        svgHtml = `
+          <svg viewBox="0 0 460 120" class="mbc-seg-svg">
+            <text x="10" y="34" fill="#fff" font-size="13" font-weight="800">${d.barA.label}</text>
+            <rect x="64" y="19" width="${wA}" height="20" rx="5" fill="${d.barA.color}"/>
+            <text x="${64 + wA / 2}" y="34" text-anchor="middle" fill="#061226" font-size="12" font-weight="900">${d.barA.valText}</text>
+            <text x="10" y="76" fill="#fff" font-size="13" font-weight="800">${d.barB.label}</text>
+            <rect x="64" y="61" width="${wB}" height="20" rx="5" fill="${d.barB.color}"/>
+            <text x="${64 + wB / 2}" y="76" text-anchor="middle" fill="#fff" font-size="12" font-weight="900">${d.barB.valText}</text>
+            <text x="${64 + (wA + wB) / 2}" y="106" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">← ${d.barB.diffText} →</text>
+            <text x="390" y="56" fill="#18ffff" font-size="12" font-weight="900">${d.totalLabel}</text>
+          </svg>`;
+      } else if (d.mode === 'whole_parts') {
+        let curX = 20;
+        const segs = d.parts
+          .map((p) => {
+            const w = p.widthPct * 3.8;
+            const el = `<rect x="${curX}" y="44" width="${w}" height="24" fill="${p.color}" stroke="#09152e" stroke-width="1.5"/><text x="${curX + w / 2}" y="60" text-anchor="middle" fill="#081226" font-size="11" font-weight="900">${p.label}</text>`;
+            curX += w;
+            return el;
+          })
+          .join('');
+        svgHtml = `<svg viewBox="0 0 440 90" class="mbc-seg-svg"><text x="220" y="24" text-anchor="middle" fill="#ffd54f" font-size="13" font-weight="900">${d.totalText}</text>${segs}</svg>`;
+      } else {
+        svgHtml = `<svg viewBox="0 0 440 82" class="mbc-seg-svg"><line x1="40" y1="42" x2="400" y2="42" stroke="#18ffff" stroke-width="5"/><circle cx="70" cy="42" r="8" fill="#ff2e55"/><circle cx="370" cy="42" r="8" fill="#ff2e55"/><text x="70" y="24" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">第${d.startPage}页</text><text x="370" y="24" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">第${d.endPage}页</text><text x="220" y="70" text-anchor="middle" fill="#b9f6ca" font-size="11" font-weight="800">头尾都算：结束 - 开始 + 1</text></svg>`;
+      }
+      return `
+        <div class="mbc-title">线段图两步应用题</div>
+        <div class="mbc-story">${q.storyCn}</div>
+        ${svgHtml}
+        <div class="mbc-step-rows">
+          <div class="mbc-inline-ans"><span>${q.step1Label}</span>${this.batchSlotHtml(item, idx, 'step1')}</div>
+          <div class="mbc-inline-ans gold"><span>${q.step2Label}</span>${this.batchSlotHtml(item, idx, 'ans')}</div>
+        </div>
+      `;
+    }
+
+    if (q.type === 'convert_compare') {
+      return `
+        <div class="mbc-title">${q.title.replace(/^Price Scanner \d+:\s*/, '价格扫描：')}</div>
+        <div class="mbc-inline-ans">
+          <span>① ${q.subQuestion.replace('( ? )', '')}</span>
+          ${this.batchSlotHtml(item, idx, 'sub')}
+        </div>
+        <div class="mbc-cmp-row">
+          <span>${q.leftText}</span>
+          <span class="mbc-op-box">${item.operatorValue || '○'}</span>
+          <span>${q.rightText}</span>
+        </div>
+        <div class="mbc-opts-wrap">
+          ${['>', '<', '=']
+            .map(
+              (op) =>
+                `<button type="button" class="tool-btn mbc-op-btn ${item.operatorValue === op ? 'primary-fire-btn' : ''}" data-b-idx="${idx}" data-b-op="${op}" ${item.solved ? 'disabled' : ''}>${op}</button>`
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    if (q.type === 'enough_change') {
+      return `
+        <div class="mbc-title">购物结账与找零</div>
+        <div class="mbc-shop-row">
+          ${q.items.map((it) => `<span class="mbc-shop-chip">${it.name} <strong>${it.priceText}</strong></span>`).join('')}
+          <span class="mbc-shop-wallet">👛 ${q.walletText}</span>
+        </div>
+        <div class="mbc-step-rows">
+          <div class="mbc-inline-ans"><span>1. ${q.totalLabel}</span>${this.batchSlotHtml(item, idx, 'total')}</div>
+          <div class="mbc-inline-ans">
+            <span>2. 够吗？</span>
+            <button type="button" class="tool-btn mbc-mini-btn ${item.choiceValue === 'yes' ? 'primary-fire-btn' : ''}" data-b-idx="${idx}" data-b-enough="yes" ${item.solved ? 'disabled' : ''}>✅ 够</button>
+            <button type="button" class="tool-btn mbc-mini-btn ${item.choiceValue === 'no' ? 'primary-fire-btn' : ''}" data-b-idx="${idx}" data-b-enough="no" ${item.solved ? 'disabled' : ''}>❌ 不够</button>
+          </div>
+          <div class="mbc-inline-ans"><span>3. ${q.diffLabel}</span>${this.batchSlotHtml(item, idx, 'diff')}</div>
+        </div>
+      `;
+    }
+
+    if (q.type === 'facing_compass') {
+      const rotMap = { N: 0, E: 90, S: 180, W: 270 };
+      const deg = rotMap[q.facing] ?? 0;
+      return `
+        <div class="mbc-title">面向方向左右判断</div>
+        <div class="mbc-story">${q.scenarioCn}</div>
+        <div class="mbc-compass-row">
+          <svg viewBox="0 0 120 120" width="96" height="96">
+            <circle cx="60" cy="60" r="48" fill="#0b1a38" stroke="#29b6f6" stroke-width="2"/>
+            <text x="60" y="22" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">北</text>
+            <text x="60" y="106" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">南</text>
+            <text x="18" y="64" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">西</text>
+            <text x="102" y="64" text-anchor="middle" fill="#ffd54f" font-size="12" font-weight="900">东</text>
+            <g transform="translate(60,60) rotate(${deg})">
+              <polygon points="0,-28 10,8 -10,8" fill="#ff2e55" stroke="#fff" stroke-width="1.5"/>
+              <circle cx="0" cy="4" r="6" fill="#18ffff"/>
+            </g>
+          </svg>
+          <div class="mbc-choice-col">
+            ${q.options
+              .map(
+                (opt) =>
+                  `<button type="button" class="choice-option-btn mbc-opt-btn ${item.choiceValue === opt.id ? 'selected' : ''}" data-b-idx="${idx}" data-b-facing="${opt.id}" ${item.solved ? 'disabled' : ''}>${opt.id}. ${opt.label}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (q.type === 'magic_square') {
+      const blankMap = new Map(q.blanks.map((b) => [`${b.r}_${b.c}`, b.answer]));
+      return `
+        <div class="mbc-title">${q.title} · <span style="color:#ffd54f;">和=${q.magicSum}</span></div>
+        <div class="mbc-note">${q.promptCn}</div>
+        <div class="mbc-ms-grid">
+          ${q.grid
+            .map((row, rIdx) =>
+              row
+                .map((val, cIdx) => {
+                  const key = `${rIdx}_${cIdx}`;
+                  if (blankMap.has(key)) {
+                    return `<div class="mbc-ms-cell blank">${this.batchSlotHtml(item, idx, `cell_${rIdx}_${cIdx}`)}</div>`;
+                  }
+                  return `<div class="mbc-ms-cell">${val}</div>`;
+                })
+                .join('')
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    return `<div class="mbc-title">${q.title || '数学题'}</div>`;
+  }
+
+  renderBatch() {
+    if (!this.batchMode) return;
+    const total = this.batchItems.length;
+    const done = this.batchItems.filter((it) => it.solved).length;
+    const hasUnsolvedKeypad = this.batchItems.some((it) => !it.solved && it.slotOrder.length > 0);
+    const colsCls = total >= 3 ? 'cols-3' : 'cols-2';
+
+    const cardsHtml = this.batchItems
+      .map((item, idx) => {
+        const isActive = !item.solved && this.activeBatchIdx === idx;
+        const badge = item.solved ? '✅ 答对' : item.justWrong ? '❌ 再想想' : isActive ? '✏️ 作答中' : '⏳ 待填';
+        return `
+          <article class="math-batch-card ${isActive ? 'is-active-card' : ''} ${item.solved ? 'is-solved-card' : ''} ${item.justWrong ? 'is-wrong-card' : ''}" data-b-card="${idx}">
+            <div class="mbc-head">
+              <span class="mbc-idx-pill">第 ${idx + 1} 题</span>
+              ${item.quest.challenge ? '<span class="mbc-adv-tag">进阶</span>' : ''}
+              <span class="mbc-state-pill ${item.solved ? 'ok' : item.justWrong ? 'err' : ''}">${badge}</span>
+            </div>
+            <div class="mbc-body">
+              ${this.renderBatchCardBody(item, idx)}
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    this.stageEl.innerHTML = `
+      <div class="math-batch-wrap">
+        <div class="math-batch-banner">
+          <span>📐 本页连续作战：<strong>已完成 ${done} / ${total} 题</strong> · 本页全部答对后一次性发射超级激光眼！</span>
+        </div>
+
+        <div class="math-batch-grid ${colsCls}">
+          ${cardsHtml}
+        </div>
+
+        ${
+          hasUnsolvedKeypad
+            ? `
+            <div class="math-batch-keypad-bar">
+              <div class="num-keypad math-batch-keypad">
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+                  .map((n) => `<button type="button" class="num-key-btn" data-b-num="${n}">${n}</button>`)
+                  .join('')}
+                <button type="button" class="num-key-btn" data-b-num="DEL" style="min-width:58px;background:#5c1d31;">⌫</button>
+                <button type="button" class="num-key-btn" data-b-num="NEXT" style="min-width:86px;background:#0277bd;font-size:0.84rem;">下一空 ▶</button>
+              </div>
+              <button type="button" id="btn-batch-scratch" class="tool-btn scratch-btn" style="min-height:42px;padding:6px 12px;font-size:0.82rem;">✏️ 草稿纸</button>
+            </div>
+          `
+            : ''
+        }
+      </div>
+    `;
+
+    this.bindBatchEvents();
+  }
+
+  focusNextBatchSlot(fromIdx, afterSlot = null) {
+    const total = this.batchItems.length;
+    // 1. 先尝试当前题卡的下一个未填满空格
+    const cur = this.batchItems[fromIdx];
+    if (cur && !cur.solved && cur.slotOrder.length > 1) {
+      const nextEmpty = cur.slotOrder.find(
+        (sid) => sid !== afterSlot && (cur.slots[sid] || '').length < this.getExpectedSlotLengthFor(cur.quest, sid)
+      );
+      if (nextEmpty) {
+        this.activeBatchIdx = fromIdx;
+        cur.focusedSlot = nextEmpty;
+        cur.overwriteOnNext = Boolean(cur.slots[nextEmpty]);
+        return true;
+      }
+    }
+    // 2. 否则自动跳到本页下一道尚未完成且有空格的题卡
+    for (let offset = 1; offset <= total; offset++) {
+      const i = (fromIdx + offset) % total;
+      const cand = this.batchItems[i];
+      if (!cand.solved && cand.slotOrder.length > 0) {
+        const targetSlot =
+          cand.slotOrder.find((sid) => (cand.slots[sid] || '').length < this.getExpectedSlotLengthFor(cand.quest, sid)) ||
+          cand.slotOrder[0];
+        this.activeBatchIdx = i;
+        cand.focusedSlot = targetSlot;
+        cand.overwriteOnNext = Boolean(cand.slots[targetSlot]);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  evaluateBatchItemAfterChange(idx, isInstantChoice = false, skipMistake = false) {
+    const item = this.batchItems[idx];
+    if (!item || item.solved) return;
+    if (this.batchMistakeTimers[idx]) {
+      clearTimeout(this.batchMistakeTimers[idx]);
+      delete this.batchMistakeTimers[idx];
+    }
+
+    const res = this.validateBatchItem(item);
+    if (res.ok) {
+      item.solved = true;
+      item.justWrong = false;
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      if (this.batchCallbacks?.onItemSolve) {
+        this.batchCallbacks.onItemSolve(item.quest);
+      }
+
+      const allSolved = this.batchItems.every((it) => it.solved);
+      if (allSolved) {
+        this.renderBatch();
+        const solvedList = this.batchItems.map((it) => it.quest);
+        this.batchCompleteTimer = window.setTimeout(() => {
+          this.batchCompleteTimer = null;
+          if (this.batchCallbacks?.onBatchComplete) {
+            this.batchCallbacks.onBatchComplete(solvedList);
+          }
+        }, 380);
+      } else {
+        this.focusNextBatchSlot(idx);
+        this.renderBatch();
+      }
+      return;
+    }
+
+    if (!skipMistake && this.isBatchItemReadyForMistake(item)) {
+      const delay = isInstantChoice ? 340 : 720;
+      this.batchMistakeTimers[idx] = window.setTimeout(() => {
+        delete this.batchMistakeTimers[idx];
+        if (!this.batchMode || item.solved) return;
+        const latest = this.validateBatchItem(item);
+        if (!latest.ok && this.isBatchItemReadyForMistake(item)) {
+          item.justWrong = true;
+          this.renderBatch();
+          if (this.batchCallbacks?.onItemMistake) {
+            this.batchCallbacks.onItemMistake({ ...latest, questObj: item.quest });
+          }
+        }
+      }, delay);
+    }
+  }
+
+  bindBatchEvents() {
+    this.stageEl.querySelectorAll('[data-b-card]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const idx = parseInt(card.getAttribute('data-b-card'), 10);
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        if (!item.focusedSlot && item.slotOrder.length > 0) {
+          item.focusedSlot = item.slotOrder[0];
+        }
+        this.renderBatch();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-b-idx'), 10);
+        const sid = btn.getAttribute('data-b-slot');
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        item.focusedSlot = sid;
+        item.overwriteOnNext = Boolean(item.slots[sid]);
+        item.justWrong = false;
+        this.renderBatch();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-b-idx'), 10);
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        item.choiceValue = btn.getAttribute('data-b-opt');
+        item.justWrong = false;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.renderBatch();
+        this.evaluateBatchItemAfterChange(idx, false);
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-op]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-b-idx'), 10);
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        item.operatorValue = btn.getAttribute('data-b-op');
+        item.justWrong = false;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.renderBatch();
+        this.evaluateBatchItemAfterChange(idx, false);
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-enough]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-b-idx'), 10);
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        item.choiceValue = btn.getAttribute('data-b-enough');
+        item.justWrong = false;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.renderBatch();
+        this.evaluateBatchItemAfterChange(idx, false);
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-facing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-b-idx'), 10);
+        const item = this.batchItems[idx];
+        if (!item || item.solved) return;
+        this.activeBatchIdx = idx;
+        item.choiceValue = btn.getAttribute('data-b-facing');
+        item.justWrong = false;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.renderBatch();
+        this.evaluateBatchItemAfterChange(idx, true);
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-b-num]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-b-num');
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        let item = this.batchItems[this.activeBatchIdx];
+        if (!item || item.solved || !item.focusedSlot) {
+          this.focusNextBatchSlot(this.activeBatchIdx);
+          item = this.batchItems[this.activeBatchIdx];
+        }
+        if (!item || item.solved) return;
+
+        if (key === 'NEXT') {
+          this.focusNextBatchSlot(this.activeBatchIdx, item.focusedSlot);
+          this.renderBatch();
+          return;
+        }
+        const sid = item.focusedSlot;
+        const cur = item.slots[sid] || '';
+        item.justWrong = false;
+        if (key === 'DEL') {
+          item.overwriteOnNext = false;
+          item.slots[sid] = cur.slice(0, -1);
+          this.renderBatch();
+          this.evaluateBatchItemAfterChange(this.activeBatchIdx, false, true);
+          return;
+        }
+
+        const base = item.overwriteOnNext ? '' : cur;
+        item.overwriteOnNext = false;
+        if (base.length < 3) {
+          const nextVal = base === '0' ? key : base + key;
+          item.slots[sid] = nextVal;
+          const expLen = this.getExpectedSlotLengthFor(item.quest, sid);
+          const beforeIdx = this.activeBatchIdx;
+          if (item.slotOrder.length > 1 && expLen > 0 && nextVal.length >= expLen) {
+            const nextInCard = item.slotOrder.find(
+              (x) => x !== sid && (item.slots[x] || '').length < this.getExpectedSlotLengthFor(item.quest, x)
+            );
+            if (nextInCard) {
+              item.focusedSlot = nextInCard;
+              item.overwriteOnNext = Boolean(item.slots[nextInCard]);
+            }
+          }
+          this.renderBatch();
+          this.evaluateBatchItemAfterChange(beforeIdx, false, false);
+        }
+      });
+    });
+
+    document.getElementById('btn-batch-scratch')?.addEventListener('click', () => {
+      this.toggleScratchpad();
+    });
+  }
+
+  validateBatch() {
+    if (!this.batchMode) return this.validate();
+    let firstError = null;
+    let firstErrIdx = -1;
+    for (let i = 0; i < this.batchItems.length; i++) {
+      const item = this.batchItems[i];
+      if (item.solved) continue;
+      const res = this.validateBatchItem(item);
+      if (res.ok) {
+        item.solved = true;
+        item.justWrong = false;
+        if (this.batchCallbacks?.onItemSolve) {
+          this.batchCallbacks.onItemSolve(item.quest);
+        }
+      } else if (!firstError) {
+        firstError = { ...res, questObj: item.quest };
+        firstErrIdx = i;
+        item.justWrong = true;
+      }
+    }
+
+    if (!firstError) {
+      this.renderBatch();
+      return {
+        ok: true,
+        isBatch: true,
+        solvedQuests: this.batchItems.map((it) => it.quest),
+        message: `⚡ 本页 ${this.batchItems.length} 道数学题全部答对！超级激光眼连发！`
+      };
+    }
+
+    if (firstErrIdx >= 0) {
+      this.activeBatchIdx = firstErrIdx;
+    }
+    this.renderBatch();
+    return {
+      ok: false,
+      questObj: firstError.questObj,
+      wrongAnswer: firstError.wrongAnswer,
+      message: `第 ${firstErrIdx + 1} 题：${firstError.message}`
+    };
   }
 }

@@ -2,15 +2,15 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v24';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v28';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v24';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v24';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v24';
-import { getGemByStageId } from './episodes-story.js?v=v24';
+} from './analytics-manager.js?v=v28';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v28';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v28';
+import { getGemByStageId } from './episodes-story.js?v=v28';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -26,6 +26,7 @@ export class ParentDashboard {
   constructor({
     getSettings,
     saveSettingsAndApply,
+    onQuickLaunchStudent,
     getProgress,
     getAnalytics,
     fetchAllSources,
@@ -34,6 +35,7 @@ export class ParentDashboard {
   }) {
     this.getSettings = getSettings;
     this.saveSettingsAndApply = saveSettingsAndApply;
+    this.onQuickLaunchStudent = onQuickLaunchStudent;
     this.getProgress = getProgress;
     this.getAnalytics = getAnalytics;
     this.fetchAllSources = fetchAllSources;
@@ -48,26 +50,131 @@ export class ParentDashboard {
     this.aiReportText = '';
     this.aiLoading = false;
     this.catalogCache = [];
+    this.lastSyncState = 'idle'; // 'idle' | 'syncing' | 'cloud_ok' | 'local_ok' | 'error'
+    this.lastSyncError = '';
+    this.selectedStageId = '';
+    this.pagerOrder = ['launch', 'overview', 'details', 'basic', 'advanced'];
+    this.pagerScrollTimer = null;
+  }
+
+  getPagerTrack() {
+    return document.getElementById('parent-pager-track');
+  }
+
+  scrollToTab(tabName, smooth = true) {
+    const track = this.getPagerTrack();
+    if (!track) return;
+    const idx = this.pagerOrder.indexOf(tabName);
+    if (idx < 0) return;
+    const targetLeft = idx * track.clientWidth;
+    track.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  updatePagerIndicators() {
+    const idx = Math.max(0, this.pagerOrder.indexOf(this.activeTab));
+    const total = this.pagerOrder.length;
+    document.querySelectorAll('[data-pp-dot]').forEach((dot) => {
+      dot.classList.toggle('active', Number(dot.getAttribute('data-pp-dot')) === idx);
+    });
+    const label = document.getElementById('pp-page-label');
+    if (label) label.textContent = `${idx + 1} / ${total} · 左右滑动切页`;
+    const prevBtn = document.getElementById('btn-pp-prev');
+    const nextBtn = document.getElementById('btn-pp-next');
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (nextBtn) nextBtn.disabled = idx >= total - 1;
+  }
+
+  activateTab(tabName, { fromScroll = false, smooth = true } = {}) {
+    if (!tabName) return;
+    this.activeTab = tabName;
+    this.syncTabUI({ skipScroll: fromScroll, smooth });
+    if (this.activeTab === 'launch') this.renderPlayGateBanner();
+    else if (this.activeTab === 'overview') this.renderOverviewTab();
+    else if (this.activeTab === 'details') this.renderDetailsTab();
+    else if (this.activeTab === 'stages') this.renderStageLocksTab();
+    this.updatePagerIndicators();
   }
 
   bindTabs() {
     document.querySelectorAll('[data-parent-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.activeTab = btn.getAttribute('data-parent-tab');
-        this.syncTabUI();
-        if (this.activeTab === 'launch') this.renderPlayGateBanner();
-        else if (this.activeTab === 'overview') this.renderOverviewTab();
-        else if (this.activeTab === 'details') this.renderDetailsTab();
-        else if (this.activeTab === 'stages') this.renderStageLocksTab();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const nextTab = btn.getAttribute('data-parent-tab');
+        this.activateTab(nextTab, { fromScroll: false, smooth: true });
+        if (!this.getPagerTrack()) window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
+
+    const track = this.getPagerTrack();
+    if (track) {
+      // 监听横向 scroll-snap 滑动，同步页签与底部指示点
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (this.pagerScrollTimer) window.clearTimeout(this.pagerScrollTimer);
+          this.pagerScrollTimer = window.setTimeout(() => {
+            const w = track.clientWidth || 1;
+            const idx = Math.min(this.pagerOrder.length - 1, Math.max(0, Math.round(track.scrollLeft / w)));
+            const tab = this.pagerOrder[idx];
+            if (tab && tab !== this.activeTab) {
+              this.activateTab(tab, { fromScroll: true });
+            } else {
+              this.updatePagerIndicators();
+            }
+          }, 90);
+        },
+        { passive: true }
+      );
+
+      document.querySelectorAll('[data-pp-dot]').forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const idx = Number(dot.getAttribute('data-pp-dot') || 0);
+          const tab = this.pagerOrder[idx];
+          if (tab) this.activateTab(tab, { fromScroll: false, smooth: true });
+        });
+      });
+
+      document.getElementById('btn-pp-prev')?.addEventListener('click', () => {
+        const idx = Math.max(0, this.pagerOrder.indexOf(this.activeTab) - 1);
+        this.activateTab(this.pagerOrder[idx], { fromScroll: false, smooth: true });
+      });
+
+      document.getElementById('btn-pp-next')?.addEventListener('click', () => {
+        const idx = Math.min(this.pagerOrder.length - 1, this.pagerOrder.indexOf(this.activeTab) + 1);
+        this.activateTab(this.pagerOrder[idx], { fromScroll: false, smooth: true });
+      });
+
+      // 防止明细大表格横向拖拽时触发外层翻页
+      track.addEventListener(
+        'touchstart',
+        (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest('.parent-table-wrap')) {
+            ev.stopPropagation();
+          }
+        },
+        { passive: true }
+      );
+      track.addEventListener(
+        'touchmove',
+        (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest('.parent-table-wrap')) {
+            ev.stopPropagation();
+          }
+        },
+        { passive: true }
+      );
+    }
   }
 
-  syncTabUI() {
+  syncTabUI({ skipScroll = false, smooth = false } = {}) {
     document.querySelectorAll('[data-parent-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-parent-tab') === this.activeTab);
     });
+    const track = this.getPagerTrack();
+    if (track) {
+      if (!skipScroll) this.scrollToTab(this.activeTab, smooth);
+      this.updatePagerIndicators();
+      return;
+    }
     ['launch', 'overview', 'details', 'stages', 'basic', 'advanced', 'settings'].forEach((t) => {
       const pane = document.getElementById(`parent-pane-${t}`);
       if (pane) pane.classList.toggle('hidden', this.activeTab !== t);
@@ -76,33 +183,274 @@ export class ParentDashboard {
 
   async open(defaultTab = 'launch') {
     this.activeTab = defaultTab;
-    this.syncTabUI();
+    this.syncTabUI({ skipScroll: false, smooth: false });
     this.renderPlayGateBanner();
     await this.ensureCatalogLoaded();
     this.renderOverviewTab();
     this.renderDetailsTab();
     this.renderStageLocksTab();
+    this.updatePagerIndicators();
+  }
+
+  getRecommendedStageId(settings, progress) {
+    const completedMap = (progress && progress.completedQuests) || {};
+    const clearedSet = new Set((progress && progress.clearedZones) || []);
+    const isStageCleared = (st) =>
+      clearedSet.has(st.id) || (st.items.length > 0 && (completedMap[st.id] || []).length >= st.items.length);
+
+    const assignedId = getActiveAssignedStageId(settings);
+    const assignedObj = CURRICULUM_STAGES.find((st) => st.id === assignedId);
+    if (assignedObj && !isStageCleared(assignedObj)) {
+      return assignedObj.id;
+    }
+    const firstUncleared = CURRICULUM_STAGES.find((st) => !isStageCleared(st));
+    return firstUncleared ? firstUncleared.id : assignedId || 'stage1';
+  }
+
+  renderSyncStatusHtml(isAllowed = false) {
+    if (this.lastSyncState === 'syncing') {
+      return `<div id="pg-sync-status" class="pg-sync-strip syncing">⏳ 正在同步指令到云端...</div>`;
+    }
+    if (this.lastSyncState === 'cloud_ok') {
+      return `<div id="pg-sync-status" class="pg-sync-strip ok">${
+        isAllowed
+          ? '☁️ 已同步至云端！孩子平板 3 秒内自动解锁出发'
+          : '☁️ 已同步至云端！孩子平板已立即收队锁定'
+      }</div>`;
+    }
+    if (this.lastSyncState === 'local_ok') {
+      return `<div id="pg-sync-status" class="pg-sync-strip local">${
+        isAllowed
+          ? '💻 本机已立即解锁生效！（当前未接入跨设备云端）'
+          : '💻 本机已立即锁定生效！（当前未接入跨设备云端）'
+      }</div>`;
+    }
+    if (this.lastSyncState === 'error') {
+      return `
+        <div id="pg-sync-status" class="pg-sync-strip err">
+          <span>⚠️ 云端同步失败，本机已生效（${escapeHtml(this.lastSyncError || '请检查网络')}）</span>
+          <button type="button" id="btn-pg-retry-sync" class="pg-mini-btn">🔄 重试云同步</button>
+        </div>
+      `;
+    }
+    return `<div id="pg-sync-status" class="pg-sync-strip idle">💡 提示：点击下方绿色按钮或任意一颗宝石卡片，1 秒直接放行出发！</div>`;
+  }
+
+  async runSaveWithSyncFeedback(patch, successToastMsg = '') {
+    this.lastSyncState = 'syncing';
+    this.lastSyncError = '';
+    this.renderPlayGateBanner();
+
+    let syncRes = null;
+    try {
+      syncRes = await this.saveSettingsAndApply(patch);
+    } catch (err) {
+      syncRes = { ok: false, mode: 'error', error: String((err && err.message) || err) };
+    }
+
+    if (syncRes && syncRes.mode === 'error') {
+      this.lastSyncState = 'error';
+      this.lastSyncError = syncRes.error || '云端写入异常';
+    } else if (syncRes && syncRes.mode === 'cloudbase') {
+      this.lastSyncState = 'cloud_ok';
+    } else {
+      this.lastSyncState = 'local_ok';
+    }
+
+    this.renderPlayGateBanner();
+    if (this.activeTab === 'stages') {
+      this.renderStageLocksTab();
+    }
+    if (this.onToast && successToastMsg) {
+      this.onToast(
+        this.lastSyncState === 'error'
+          ? `${successToastMsg}（⚠️ 云端暂未同步，本机已生效）`
+          : successToastMsg
+      );
+    }
   }
 
   /**
-   * 极简独立第 1 选项卡「🚀 允许发射」：只做三件事——看状态、选 1 关、点同意发射/锁定！
+   * 极简第 1 屏「🚀 发射」：独立 Sliding 模式一屏只放【选关】+【超大发射按钮】+【1行回执】
    */
   renderPlayGateBanner() {
     const host =
       document.getElementById('parent-pane-launch') ||
       document.getElementById('parent-play-gate-banner');
     if (!host) return;
+    const isPagerMode = Boolean(this.getPagerTrack());
     const s = this.getSettings();
     const status = evaluatePlayAccess(s);
     const curNote =
       s.missionOrderNote || '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
     let draftDur = Number(s.missionDurationMin || 0);
-    let draftStageId = getActiveAssignedStageId(s);
     const prog = this.getProgress ? this.getProgress() : {};
     const completedMap = prog.completedQuests || {};
     const clearedSet = new Set(prog.clearedZones || []);
-    const curStageObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
-    const curGem = getGemByStageId(curStageObj.id);
+    const masteryMap = prog.stageMasteryCount || {};
+    const assignedStageId = getActiveAssignedStageId(s);
+    const recommendedStageId = this.getRecommendedStageId(s, prog);
+
+    if (!this.selectedStageId || !CURRICULUM_STAGES.some((st) => st.id === this.selectedStageId)) {
+      this.selectedStageId = status.allowed ? assignedStageId : recommendedStageId;
+    }
+
+    const selectedObj =
+      CURRICULUM_STAGES.find((st) => st.id === this.selectedStageId) || CURRICULUM_STAGES[0];
+    const selectedGem = getGemByStageId(selectedObj.id);
+    const selectedDoneCnt = (completedMap[selectedObj.id] || []).length;
+    const selectedIsCleared =
+      clearedSet.has(selectedObj.id) || (selectedObj.items.length > 0 && selectedDoneCnt >= selectedObj.items.length);
+    const isSelectedCurrentlyOpen = status.allowed && selectedObj.id === assignedStageId;
+    const durLabel = draftDur > 0 ? `限时 ${draftDur} 分钟` : '不限时长';
+
+    if (isPagerMode) {
+      const stageCardsHtml = CURRICULUM_STAGES.map((st, idx) => {
+        const gem = getGemByStageId(st.id);
+        const doneCnt = (completedMap[st.id] || []).length;
+        const totalCnt = st.items.length;
+        const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
+        const isCrown = Number(masteryMap[st.id] || 0) >= 2;
+        const isSelected = st.id === selectedObj.id;
+        const isNowOpen = status.allowed && st.id === assignedStageId;
+        const badge = isNowOpen
+          ? isCleared
+            ? '👑 升级版已放行'
+            : '🟢 已放行'
+          : isCrown
+          ? '👑 皇冠通关'
+          : isCleared
+          ? '💎 已通关'
+          : doneCnt > 0
+          ? `⭐ ${doneCnt}/${totalCnt}`
+          : '未探索';
+        return `
+          <button
+            type="button"
+            class="pl-stage-card ${isSelected ? 'is-selected' : ''} ${isNowOpen ? 'is-open' : ''} ${isCleared ? 'is-cleared' : ''}"
+            data-pl-select-stage="${st.id}"
+          >
+            <div class="pl-sc-top">
+              <span class="pl-sc-gem">${gem.icon} ${escapeHtml(gem.nameCn)}</span>
+              <span class="pl-sc-badge">${badge}</span>
+            </div>
+            <div class="pl-sc-title">${idx + 1}. ${escapeHtml(st.title)}</div>
+          </button>
+        `;
+      }).join('');
+
+      const syncHtml =
+        this.lastSyncState === 'syncing'
+          ? `<div class="pl-sync-line syncing">⏳ 正在同步到云端...</div>`
+          : this.lastSyncState === 'cloud_ok'
+          ? `<div class="pl-sync-line ok">☁️ 已云端同步 · 孩子平板 3 秒内自动生效</div>`
+          : this.lastSyncState === 'local_ok'
+          ? `<div class="pl-sync-line local">💻 本机已生效（未接入跨设备云端）</div>`
+          : this.lastSyncState === 'error'
+          ? `<div class="pl-sync-line err">⚠️ 云端同步失败，本机已生效 <button type="button" id="btn-pg-retry-sync" class="pg-mini-btn">重试</button></div>`
+          : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑到第 4 页可改限时/运动视频）</div>`;
+
+      host.innerHTML = `
+        <div class="pl-ultra-simple">
+          <div class="pl-status-pill ${status.allowed ? 'open' : 'locked'}">
+            <span class="lsh-dot ${status.allowed ? 'open' : 'locked'}"></span>
+            <span>${
+              status.allowed
+                ? `已允许出发 · ${status.unlimited ? '手动关闭前有效' : `剩约 ${status.remainingMin} 分钟`}`
+                : status.expired
+                ? '时间已到 · 当前已自动锁定'
+                : '当前已锁定 · 选好关卡点击发射'
+            }</span>
+          </div>
+
+          <div class="pl-section-label">第一步：点选今日唯一关卡（7 选 1）</div>
+          <div class="pl-stage-grid">
+            ${stageCardsHtml}
+          </div>
+
+          <div class="pl-section-label">第二步：一键批准发射</div>
+          <button
+            type="button"
+            id="btn-pl-fire-launch"
+            class="pl-mega-launch-btn ${isSelectedCurrentlyOpen ? 'is-live' : ''}"
+          >
+            ${
+              isSelectedCurrentlyOpen
+                ? `🦸‍♂️ 已放行【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)}】· 交给孩子出发 ▶`
+                : selectedIsCleared
+                ? `👑 批准重开升级版 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                : `🚀 批准发射 · 夺回【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+            }
+          </button>
+
+          ${
+            status.allowed
+              ? `<button type="button" id="btn-pg-lock-quick" class="pl-lock-btn">🔒 收队锁定（结束今天游玩）</button>`
+              : ''
+          }
+
+          ${syncHtml}
+        </div>
+      `;
+
+      const launchStage = async (stageId) => {
+        const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
+        const gObj = getGemByStageId(stObj.id);
+        const stDoneCnt = (completedMap[stObj.id] || []).length;
+        const stCleared =
+          clearedSet.has(stObj.id) || (stObj.items.length > 0 && stDoneCnt >= stObj.items.length);
+        await this.runSaveWithSyncFeedback(
+          {
+            playAllowed: true,
+            unlockedStages: [stageId],
+            missionTargetStageIds: [stageId],
+            replayApprovedStageId: stCleared ? stageId : '',
+            missionAuthToken: `mission_${Date.now()}`,
+            missionOrderNote: curNote,
+            missionDurationMin: draftDur,
+            missionGrantedAt: Date.now()
+          },
+          stCleared
+            ? `👑 已批准免门禁重开升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+            : `🚀 已批准发射！开放【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+        );
+      };
+
+      host.querySelectorAll('[data-pl-select-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.selectedStageId = btn.getAttribute('data-pl-select-stage') || 'stage1';
+          this.renderPlayGateBanner();
+        });
+      });
+
+      document.getElementById('btn-pl-fire-launch')?.addEventListener('click', async () => {
+        if (isSelectedCurrentlyOpen) {
+          if (this.onQuickLaunchStudent) await this.onQuickLaunchStudent();
+          else window.location.href = 'index.html?role=student';
+          return;
+        }
+        await launchStage(selectedObj.id);
+      });
+
+      document.getElementById('btn-pg-lock-quick')?.addEventListener('click', async () => {
+        await this.runSaveWithSyncFeedback(
+          { playAllowed: false, missionGrantedAt: 0 },
+          '🔒 已一键收队锁定！孩子需等下次批准后才能进入。'
+        );
+      });
+
+      document.getElementById('btn-pg-retry-sync')?.addEventListener('click', async () => {
+        await this.runSaveWithSyncFeedback(
+          { settingsUpdatedAt: Date.now() },
+          '🔄 已重新同步当前指令！'
+        );
+      });
+      return;
+    }
+
+    const activeStageId = status.allowed ? assignedStageId : recommendedStageId;
+    const activeStageObj = CURRICULUM_STAGES.find((st) => st.id === activeStageId) || CURRICULUM_STAGES[0];
+    const activeGem = getGemByStageId(activeStageObj.id);
 
     const statusCardHtml = status.allowed
       ? `
@@ -110,15 +458,20 @@ export class ParentDashboard {
           <div class="lsh-left">
             <span class="lsh-dot open"></span>
             <div>
-              <div class="lsh-title">🟢 已允许发射 · Super Haley 正在执行任务</div>
-              <div class="lsh-sub">今日宝石目标：<strong>${curGem.icon} ${escapeHtml(curGem.nameCn)} · ${escapeHtml(curStageObj.title)}</strong> · ${
+              <div class="lsh-title">🟢 已允许出发 · Super Haley 正在执行任务</div>
+              <div class="lsh-sub">今日宝石：<strong>${activeGem.icon} ${escapeHtml(activeGem.nameCn)} · ${escapeHtml(activeStageObj.title)}</strong> · ${
                 status.unlimited ? '手动关闭前一直开放' : `剩余约 ${status.remainingMin} 分钟`
               }</div>
             </div>
           </div>
-          <button type="button" id="btn-pg-lock-quick" class="tool-btn danger-btn lsh-quick-btn">
-            🔒 立即锁定收队
-          </button>
+          <div class="lsh-btn-group">
+            <button type="button" id="btn-pg-go-student" class="tool-btn pg-go-student-btn">
+              🦸‍♂️ 立即进入学生端出发 ▶
+            </button>
+            <button type="button" id="btn-pg-lock-quick" class="tool-btn danger-btn lsh-quick-btn">
+              🔒 一键收队锁定
+            </button>
+          </div>
         </div>
       `
       : `
@@ -127,11 +480,14 @@ export class ParentDashboard {
             <span class="lsh-dot locked"></span>
             <div>
               <div class="lsh-title">${
-                status.expired ? '⏰ 本次游玩时间已到 · 已自动锁定' : '🔴 当前已锁定 · 孩子无法进入游戏'
+                status.expired ? '⏰ 本次游玩时间已到 · 已自动锁定' : '🔴 当前已锁定 · 点一下立即放行出发'
               }</div>
-              <div class="lsh-sub">请确认孩子已完成学校与家长任务，任意挑选下方 1 颗能量宝石后点击绿色按钮批准发射！</div>
+              <div class="lsh-sub">推荐目标：<strong>${activeGem.icon} ${escapeHtml(activeGem.nameCn)} · ${escapeHtml(activeStageObj.title)}</strong>（${durLabel}）</div>
             </div>
           </div>
+          <button type="button" id="btn-pg-grant-hero" class="tool-btn pg-grant-btn pg-hero-unlock-btn">
+            🚀 一键解锁出发 · 夺回【${activeGem.icon} ${escapeHtml(activeGem.nameCn)}】
+          </button>
         </div>
       `;
 
@@ -140,20 +496,27 @@ export class ParentDashboard {
       const doneCnt = (completedMap[st.id] || []).length;
       const totalCnt = st.items.length;
       const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
-      const isSelected = st.id === draftStageId;
+      const isNowAllowed = status.allowed && st.id === assignedStageId;
+      const isRecommended = !status.allowed && st.id === recommendedStageId;
       const stateTag = isCleared
         ? '💎 已夺回'
         : doneCnt > 0
-        ? `⭐ 进行中 ${doneCnt}/${totalCnt}`
+        ? `⭐ ${doneCnt}/${totalCnt}`
         : '🆕 未探索';
+      const actionFoot = isNowAllowed
+        ? '✅ 当前已放行'
+        : isRecommended
+        ? '🚀 推荐 · 点此解锁'
+        : '🚀 点此直接解锁出发';
       return `
         <button
           type="button"
-          class="pg-stage-chip ${isSelected ? 'selected' : ''} ${isCleared ? 'chip-cleared' : doneCnt > 0 ? 'chip-partial' : ''}"
-          data-pg-stage="${st.id}"
+          class="pg-stage-chip pg-instant-chip ${isNowAllowed ? 'selected' : ''} ${isRecommended ? 'recommended' : ''} ${isCleared ? 'chip-cleared' : doneCnt > 0 ? 'chip-partial' : ''}"
+          data-pg-launch-stage="${st.id}"
         >
           <span class="pg-stage-num">${gem.icon} ${escapeHtml(gem.nameCn)} · ${stateTag}</span>
           <span class="pg-stage-name">${escapeHtml(st.title)}</span>
+          <span class="pg-chip-cta">${actionFoot}</span>
         </button>
       `;
     }).join('');
@@ -168,98 +531,130 @@ export class ParentDashboard {
     host.innerHTML = `
       <div class="launch-clean-stack">
         ${statusCardHtml}
+        ${this.renderSyncStatusHtml(status.allowed)}
 
-        <!-- 第 1 步：任意挑选今天夺回哪 1 颗超能宝石（不分先后顺序） -->
+        <!-- 选哪颗宝石就点哪张：一步直出放行！ -->
         <div class="launch-step-card">
           <div class="launch-step-head">
-            <span class="launch-step-num">1</span>
+            <span class="launch-step-num">💎</span>
             <div>
-              <strong>任意挑选今天夺回哪 1 颗能量宝石（不分先后）</strong>
-              <span class="launch-step-tip">（已选：<em id="pg-selected-name">${curGem.icon} ${escapeHtml(curGem.nameCn)} · ${escapeHtml(curStageObj.title)}</em>）</span>
+              <strong>选哪颗宝石就点哪张（点击卡片直接解锁出发！）</strong>
+              <span class="launch-step-tip">（每次仅开放 1 颗，孩子平板无需手动挑关）</span>
             </div>
           </div>
-          <div id="pg-stage-chips" class="pg-stage-chips-grid">
+          <div id="pg-stage-chips" class="pg-stage-chips-grid pg-stage-chips-compact">
             ${stageChipsHtml}
           </div>
         </div>
 
-        <!-- 第 2 步：选游玩时长 -->
-        <div class="launch-step-card">
-          <div class="launch-step-head">
-            <span class="launch-step-num">2</span>
+        <!-- 低频选项折叠区：默认收起，不占首屏 -->
+        <details class="launch-advanced-fold">
+          <summary class="launch-fold-summary">
+            <span>⚙️ 可选设置：限时防沉迷（当前：<strong>${durLabel}</strong>）&amp; 自定义市长夸奖语</span>
+            <span class="launch-fold-arrow">展开修改 ▾</span>
+          </summary>
+          <div class="launch-fold-body">
             <div>
-              <strong>选择本次允许时长</strong>
-              <span class="launch-step-tip">（到点自动退回锁屏，防沉迷）</span>
+              <div class="launch-fold-label">本次允许时长（到点自动退回锁屏）</div>
+              <div class="pg-dur-pills">
+                ${durOptions
+                  .map(
+                    (o) => `
+                    <button type="button" class="pg-dur-pill ${draftDur === o.val ? 'active' : ''}" data-pg-dur="${o.val}">
+                      <strong>${o.label}</strong>
+                      <span>${o.sub}</span>
+                    </button>
+                  `
+                  )
+                  .join('')}
+              </div>
             </div>
-          </div>
-          <div class="pg-dur-pills">
-            ${durOptions
-              .map(
-                (o) => `
-                <button type="button" class="pg-dur-pill ${draftDur === o.val ? 'active' : ''}" data-pg-dur="${o.val}">
-                  <strong>${o.label}</strong>
-                  <span>${o.sub}</span>
-                </button>
-              `
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <!-- 第 3 步：确认发射（含可选简短市长表扬语） -->
-        <div class="launch-step-card">
-          <div class="launch-step-head">
-            <span class="launch-step-num">3</span>
             <div>
-              <strong>市长来电表扬语（选填）& 一键批准发射</strong>
+              <div class="launch-fold-label">市长来电表扬语（展示在孩子接听画面）</div>
+              <input id="pg-order-note" class="pg-note-input" type="text" value="${escapeHtml(curNote)}" placeholder="输入给孩子的夸奖，将显示在布鲁姆市长来电屏幕上..." />
+              <div class="pg-quick-chips" style="margin-top:8px;">
+                <button type="button" class="pg-chip-btn" data-pg-preset="学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！">✅ 作业全完成</button>
+                <button type="button" class="pg-chip-btn" data-pg-preset="今天写字工整、效率超高！布鲁姆市长特批你和光之巨人联合出动！">⭐ 写字超认真</button>
+                <button type="button" class="pg-chip-btn" data-pg-preset="家庭任务和学校作业双双满分！大都会警报拉响，火箭女孩立即起飞！">🔥 速度又快又好</button>
+              </div>
             </div>
-          </div>
-          <input id="pg-order-note" class="pg-note-input" type="text" value="${escapeHtml(curNote)}" placeholder="输入给孩子的夸奖，将显示在布鲁姆市长来电屏幕上..." />
-          <div class="pg-quick-chips">
-            <button type="button" class="pg-chip-btn" data-pg-preset="学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！">✅ 作业全完成</button>
-            <button type="button" class="pg-chip-btn" data-pg-preset="今天写字工整、效率超高！布鲁姆市长特批你和光之巨人联合出动！">⭐ 写字超认真</button>
-            <button type="button" class="pg-chip-btn" data-pg-preset="家庭任务和学校作业双双满分！大都会警报拉响，火箭女孩立即起飞！">🔥 速度又快又好</button>
-          </div>
-
-          <div class="pg-action-row" style="margin-top:6px;">
-            <button type="button" id="btn-pg-grant" class="tool-btn pg-grant-btn">
-              <span>🚀 ${status.allowed ? '切换宝石任务并重新发射' : '同意发射'} · 夺回【<strong id="pg-grant-stage-label">${curGem.icon} ${escapeHtml(curGem.nameCn)}</strong>】</span>
+            <button type="button" id="btn-pg-save-extras" class="tool-btn primary-fire-btn" style="width:100%;min-height:46px;">
+              💾 更新限时与夸奖语
             </button>
-            ${
-              status.allowed
-                ? `<button type="button" id="btn-pg-lock" class="tool-btn danger-btn pg-lock-btn">🔒 关闭游戏（锁定发射井）</button>`
-                : ''
-            }
           </div>
-        </div>
+        </details>
       </div>
     `;
 
-    const syncChipDom = () => {
-      host.querySelectorAll('[data-pg-stage]').forEach((el) => {
-        el.classList.toggle('selected', el.getAttribute('data-pg-stage') === draftStageId);
-      });
-      const stObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId) || CURRICULUM_STAGES[0];
-      const gObj = getGemByStageId(stObj.id);
-      const nameEl = document.getElementById('pg-selected-name');
-      if (nameEl) nameEl.textContent = `${gObj.icon} ${gObj.nameCn} · ${stObj.title}`;
-      const btnLbl = document.getElementById('pg-grant-stage-label');
-      if (btnLbl) btnLbl.textContent = `${gObj.icon} ${gObj.nameCn}`;
+    const buildLaunchPatch = (stageId, durOverride = null) => {
+      const note =
+        (document.getElementById('pg-order-note')?.value || '').trim() || curNote;
+      const finalDur = durOverride !== null ? durOverride : draftDur;
+      return {
+        playAllowed: true,
+        unlockedStages: [stageId],
+        missionTargetStageIds: [stageId],
+        missionAuthToken: `mission_${Date.now()}`,
+        missionOrderNote: note,
+        missionDurationMin: finalDur,
+        missionGrantedAt: Date.now()
+      };
     };
 
-    host.querySelectorAll('[data-pg-stage]').forEach((btn) => {
+    const launchStage = async (stageId) => {
+      const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
+      const gObj = getGemByStageId(stObj.id);
+      await this.runSaveWithSyncFeedback(
+        buildLaunchPatch(stageId),
+        `🚀 已一键解锁出发！开放【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+      );
+    };
+
+    document.getElementById('btn-pg-grant-hero')?.addEventListener('click', () => {
+      launchStage(recommendedStageId);
+    });
+
+    host.querySelectorAll('[data-pg-launch-stage]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        draftStageId = btn.getAttribute('data-pg-stage') || 'stage1';
-        syncChipDom();
+        const sid = btn.getAttribute('data-pg-launch-stage') || 'stage1';
+        launchStage(sid);
       });
     });
 
+    document.getElementById('btn-pg-go-student')?.addEventListener('click', async () => {
+      if (this.onQuickLaunchStudent) {
+        await this.onQuickLaunchStudent();
+      } else {
+        window.location.href = 'index.html?role=student';
+      }
+    });
+
+    document.getElementById('btn-pg-lock-quick')?.addEventListener('click', async () => {
+      await this.runSaveWithSyncFeedback(
+        { playAllowed: false, missionGrantedAt: 0 },
+        '🔒 已一键收队锁定！孩子需等下次批准后才能进入。'
+      );
+    });
+
+    document.getElementById('btn-pg-retry-sync')?.addEventListener('click', async () => {
+      await this.runSaveWithSyncFeedback(
+        { settingsUpdatedAt: Date.now() },
+        '🔄 已重新同步当前指令！'
+      );
+    });
+
     host.querySelectorAll('[data-pg-dur]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         draftDur = parseInt(btn.getAttribute('data-pg-dur') || '0', 10) || 0;
         host.querySelectorAll('[data-pg-dur]').forEach((b) => {
           b.classList.toggle('active', b === btn);
         });
+        if (status.allowed) {
+          await this.runSaveWithSyncFeedback(
+            { missionDurationMin: draftDur, missionGrantedAt: Date.now() },
+            `⏱️ 已更新限时为：${draftDur > 0 ? `${draftDur} 分钟` : '不限时长'}`
+          );
+        }
       });
     });
 
@@ -270,40 +665,19 @@ export class ParentDashboard {
       });
     });
 
-    document.getElementById('btn-pg-grant')?.addEventListener('click', () => {
+    document.getElementById('btn-pg-save-extras')?.addEventListener('click', async () => {
       const note =
         (document.getElementById('pg-order-note')?.value || '').trim() ||
         '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
-      const token = `mission_${Date.now()}`;
-      this.saveSettingsAndApply({
-        playAllowed: true,
-        unlockedStages: [draftStageId],
-        missionTargetStageIds: [draftStageId],
-        missionAuthToken: token,
-        missionOrderNote: note,
+      const patch = {
         missionDurationMin: draftDur,
-        missionGrantedAt: Date.now()
-      });
-      this.renderPlayGateBanner();
-      this.renderStageLocksTab();
-      const stObj = CURRICULUM_STAGES.find((st) => st.id === draftStageId);
-      if (this.onToast) {
-        this.onToast(`🚀 已同意发射！开放【${stObj ? `${stObj.shortTag}·${stObj.title}` : draftStageId}】，孩子端即将弹出市长来电！`);
+        missionOrderNote: note
+      };
+      if (status.allowed) {
+        patch.missionGrantedAt = Date.now();
       }
+      await this.runSaveWithSyncFeedback(patch, '✅ 已更新限时时长与市长夸奖语！');
     });
-
-    const lockHandler = () => {
-      this.saveSettingsAndApply({
-        playAllowed: false,
-        missionGrantedAt: 0
-      });
-      this.renderPlayGateBanner();
-      if (this.onToast) {
-        this.onToast('🔒 已关闭游戏权限！发射井已锁定，孩子需等下次批准后才能进入。');
-      }
-    };
-    document.getElementById('btn-pg-lock')?.addEventListener('click', lockHandler);
-    document.getElementById('btn-pg-lock-quick')?.addEventListener('click', lockHandler);
   }
 
   async ensureCatalogLoaded() {
