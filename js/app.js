@@ -13,49 +13,49 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v28';
+} from './config.js?v=v29';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v28';
+} from './curriculum-stages.js?v=v29';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v28';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v28';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v28';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v28';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v28';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v28';
-import { HanziSealEngine } from './engine-hanzi.js?v=v28';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v28';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v28';
+} from './asset-manager.js?v=v29';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v29';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v29';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v29';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v29';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v29';
+import { HanziSealEngine } from './engine-hanzi.js?v=v29';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v29';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v29';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   formatStandardAnswer
-} from './analytics-manager.js?v=v28';
-import { ParentDashboard } from './parent-dashboard.js?v=v28';
+} from './analytics-manager.js?v=v29';
+import { ParentDashboard } from './parent-dashboard.js?v=v29';
 import {
   syncStateToCloudBase,
   syncStateToCloudBaseDetailed,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v28';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v28';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v28';
-import { HeroBaseModal } from './hero-base-ui.js?v=v28';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v28';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v28';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v28';
-import { getGemByStageId } from './episodes-story.js?v=v28';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v28';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v28';
+} from './cloudbase-bridge.js?v=v29';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v29';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v29';
+import { HeroBaseModal } from './hero-base-ui.js?v=v29';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v29';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v29';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v29';
+import { getGemByStageId } from './episodes-story.js?v=v29';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v29';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v29';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -702,6 +702,7 @@ class RocketGirlAcademyApp {
 
   bindRoleSelectControls() {
     document.getElementById('btn-enter-student')?.addEventListener('click', () => {
+      tryAutoEnterFullscreen();
       playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
       this.enterStudentModeWithGate(true);
     });
@@ -713,6 +714,21 @@ class RocketGirlAcademyApp {
 
     document.getElementById('btn-switch-role')?.addEventListener('click', () => {
       this.renderRoleSelectView();
+    });
+
+    const mayorCard = document.getElementById('mayor-map-card');
+    const toggleBtn = document.getElementById('btn-toggle-mayor-card');
+    const toggleMayorCard = () => {
+      if (!mayorCard) return;
+      const collapsed = mayorCard.classList.toggle('is-collapsed');
+      if (toggleBtn) toggleBtn.textContent = collapsed ? '展开' : '收起';
+    };
+    mayorCard?.addEventListener('click', toggleMayorCard);
+    mayorCard?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleMayorCard();
+      }
     });
   }
 

@@ -5,10 +5,10 @@
 // - 标签 3：🔒 7 大反派激光监狱图鉴（通关抓捕解锁搞笑弱点档案）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v28';
-import { CURRICULUM_STAGES } from './curriculum-stages.js?v=v28';
-import { WEAPON_CATALOG, ALLY_CATALOG } from './engine-battle-minigame.js?v=v28';
-import { playSfx, playVoice } from './asset-manager.js?v=v28';
+import { ASSET_PATHS } from './config.js?v=v29';
+import { CURRICULUM_STAGES } from './curriculum-stages.js?v=v29';
+import { WEAPON_CATALOG, ALLY_CATALOG } from './engine-battle-minigame.js?v=v29';
+import { playSfx, playVoice } from './asset-manager.js?v=v29';
 
 const VILLAIN_PROFILES = {
   stage1: {

@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v28';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v28';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v29';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v29';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题

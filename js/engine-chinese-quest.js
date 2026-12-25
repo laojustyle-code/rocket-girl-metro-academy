@@ -6,10 +6,10 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v28';
-import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v28';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v28';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v28';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v29';
+import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v29';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v29';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v29';
 
 export class ChineseQuestEngine {
   constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {

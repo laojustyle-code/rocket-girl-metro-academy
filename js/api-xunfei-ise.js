@@ -7,7 +7,7 @@
 // - Seamless Mock High/Low Score Fallback when neither cloud proxy nor local keys exist
 // ============================================================================
 
-import { fetchXunfeiCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v28';
+import { fetchXunfeiCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v29';
 
 const ISE_HOST = 'ise-api.xfyun.cn';
 const ISE_PATH = '/v2/open-ise';
