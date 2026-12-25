@@ -423,7 +423,7 @@ export class BattleMinigameEngine {
       }
     }
 
-    this.haleyImg = this.preloadImage('assets/img/hero_haley_fly.webp');
+    this.haleyImg = this.preloadImage('assets/img/hero_haley_fly.webp?v=v31');
     this.heroImg = this.preloadImage('assets/img/rg_idle.webp');
     this.villainImg = this.preloadImage(villainSrc);
     this.allyImg = this.preloadImage(ally.asset);

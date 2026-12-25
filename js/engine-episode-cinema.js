@@ -367,7 +367,7 @@ export class EpisodeCinemaEngine {
             <span class="cinema-actor-tag">🚀 ROXY</span>
           </div>
           <div id="cinema-actor-haley" class="cinema-actor actor-haley hidden">
-            <img id="cinema-haley-img" src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
+            <img id="cinema-haley-img" src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" />
             <span class="cinema-actor-tag haley-tag">🦸‍♂️ SUPER HALEY</span>
           </div>
           <div id="cinema-actor-villain" class="cinema-actor actor-villain hidden">
@@ -638,7 +638,7 @@ export class EpisodeCinemaEngine {
         roxy?.classList.remove('hidden');
         haley?.classList.remove('hidden');
         haley?.classList.add('is-arriving', 'is-speaking');
-        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_fly.webp';
+        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_fly.webp?v=v31';
         villain?.classList.remove('hidden');
         if (roxyHp) roxyHp.style.width = '65%';
         break;
@@ -647,7 +647,7 @@ export class EpisodeCinemaEngine {
         roxy?.classList.remove('hidden');
         roxy?.classList.add('is-speaking');
         haley?.classList.remove('hidden');
-        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_idle.webp';
+        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_idle.webp?v=v31';
         villain?.classList.remove('hidden');
         if (roxyHp) roxyHp.style.width = '100%';
         break;

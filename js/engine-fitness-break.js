@@ -704,7 +704,7 @@ export class FitnessBreakEngine {
     return `
       <div class="fb-action-panel is-done">
         <div class="fb-done-hero">
-          <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
+          <img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" />
           <div class="fb-done-bolt">⚡</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" />
         </div>

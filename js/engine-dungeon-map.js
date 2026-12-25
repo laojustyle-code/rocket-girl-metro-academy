@@ -460,7 +460,7 @@ export class DungeonMapView {
           ${locked ? 'data-dm-locked="1"' : ''}>
           ${
             isHere
-              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp" alt="Super Haley" /><span>Haley在这</span></div>`
+              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" /><span>Haley在这</span></div>`
               : ''
           }
           <div class="dm-node-top">
@@ -483,7 +483,7 @@ export class DungeonMapView {
           <div class="dm-loot-card">
             <span class="zone-pill gold">🎁 宝箱开启 · 实战神装已装配！</span>
             <div class="dm-loot-hero-pair">
-              <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" class="dm-loot-haley" />
+              <img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" class="dm-loot-haley" />
               <div class="dm-loot-orb">${newlyUnlockedGear.icon}</div>
               <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="dm-loot-roxy" />
             </div>
@@ -546,7 +546,7 @@ export class DungeonMapView {
             <!-- 列 1：入口（Super Haley & Roxy 营地） -->
             <div class="dm-col dm-col-entry">
               <div class="dm-entry-camp">
-                <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" class="dm-camp-haley" />
+                <img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" class="dm-camp-haley" />
                 <img src="assets/img/rg_idle.webp" alt="Roxy" class="dm-camp-roxy" />
                 <div class="dm-camp-label">🚀 英雄潜入点<br/><small>Haley & Roxy</small></div>
               </div>
