@@ -2,15 +2,15 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v29';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v30';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v29';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v29';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v29';
-import { getGemByStageId } from './episodes-story.js?v=v29';
+} from './analytics-manager.js?v=v30';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v30';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v30';
+import { getGemByStageId } from './episodes-story.js?v=v30';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -207,20 +207,24 @@ export class ParentDashboard {
     return firstUncleared ? firstUncleared.id : assignedId || 'stage1';
   }
 
-  renderSyncStatusHtml(isAllowed = false) {
+  renderSyncStatusHtml(isAllowed = false, isFrozen = false) {
     if (this.lastSyncState === 'syncing') {
       return `<div id="pg-sync-status" class="pg-sync-strip syncing">⏳ 正在同步指令到云端...</div>`;
     }
     if (this.lastSyncState === 'cloud_ok') {
       return `<div id="pg-sync-status" class="pg-sync-strip ok">${
-        isAllowed
+        isFrozen
+          ? '☁️ 已云端紧急冻结！孩子平板 3–5 秒内立刻冰封锁定'
+          : isAllowed
           ? '☁️ 已同步至云端！孩子平板 3 秒内自动解锁出发'
           : '☁️ 已同步至云端！孩子平板已立即收队锁定'
       }</div>`;
     }
     if (this.lastSyncState === 'local_ok') {
       return `<div id="pg-sync-status" class="pg-sync-strip local">${
-        isAllowed
+        isFrozen
+          ? '💻 本机已立即紧急冻结生效！孩子当前无法继续玩'
+          : isAllowed
           ? '💻 本机已立即解锁生效！（当前未接入跨设备云端）'
           : '💻 本机已立即锁定生效！（当前未接入跨设备云端）'
       }</div>`;
@@ -343,19 +347,29 @@ export class ParentDashboard {
         this.lastSyncState === 'syncing'
           ? `<div class="pl-sync-line syncing">⏳ 正在同步到云端...</div>`
           : this.lastSyncState === 'cloud_ok'
-          ? `<div class="pl-sync-line ok">☁️ 已云端同步 · 孩子平板 3 秒内自动生效</div>`
+          ? `<div class="pl-sync-line ok">${
+              status.frozen
+                ? '☁️ 冻结指令已同步至云端 · 孩子平板 3–5 秒内自动冰封锁定'
+                : '☁️ 已云端同步 · 孩子平板 3 秒内自动生效'
+            }</div>`
           : this.lastSyncState === 'local_ok'
-          ? `<div class="pl-sync-line local">💻 本机已生效（未接入跨设备云端）</div>`
+          ? `<div class="pl-sync-line local">${
+              status.frozen
+                ? '💻 本机已立即冻结生效 · 孩子无法继续游玩'
+                : '💻 本机已生效（未接入跨设备云端）'
+            }</div>`
           : this.lastSyncState === 'error'
           ? `<div class="pl-sync-line err">⚠️ 云端同步失败，本机已生效 <button type="button" id="btn-pg-retry-sync" class="pg-mini-btn">重试</button></div>`
           : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑到第 4 页可改限时/运动视频）</div>`;
 
       host.innerHTML = `
         <div class="pl-ultra-simple">
-          <div class="pl-status-pill ${status.allowed ? 'open' : 'locked'}">
-            <span class="lsh-dot ${status.allowed ? 'open' : 'locked'}"></span>
+          <div class="pl-status-pill ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}">
+            <span class="lsh-dot ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}"></span>
             <span>${
-              status.allowed
+              status.frozen
+                ? '❄️ 游戏已紧急冻结 · 孩子无法继续玩，点下方发射按钮即可解冻'
+                : status.allowed
                 ? `已允许出发 · ${status.unlimited ? '手动关闭前有效' : `剩约 ${status.remainingMin} 分钟`}`
                 : status.expired
                 ? '时间已到 · 当前已自动锁定'
@@ -368,14 +382,16 @@ export class ParentDashboard {
             ${stageCardsHtml}
           </div>
 
-          <div class="pl-section-label">第二步：一键批准发射</div>
+          <div class="pl-section-label">第二步：一键批准发射 / 紧急冻结</div>
           <button
             type="button"
             id="btn-pl-fire-launch"
             class="pl-mega-launch-btn ${isSelectedCurrentlyOpen ? 'is-live' : ''}"
           >
             ${
-              isSelectedCurrentlyOpen
+              status.frozen
+                ? `🔥 一键解冻并发射 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                : isSelectedCurrentlyOpen
                 ? `🦸‍♂️ 已放行【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)}】· 交给孩子出发 ▶`
                 : selectedIsCleared
                 ? `👑 批准重开升级版 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
@@ -383,11 +399,17 @@ export class ParentDashboard {
             }
           </button>
 
-          ${
-            status.allowed
-              ? `<button type="button" id="btn-pg-lock-quick" class="pl-lock-btn">🔒 收队锁定（结束今天游玩）</button>`
-              : ''
-          }
+          <button
+            type="button"
+            id="btn-pl-freeze-game"
+            class="pl-freeze-btn ${status.frozen ? 'is-frozen' : ''}"
+          >
+            ${
+              status.frozen
+                ? '❄️ 游戏已紧急冻结中（再次点击强制刷新冻结指令）'
+                : '❄️ 一键冻结游戏（立刻锁定 · 孩子不能继续玩）'
+            }
+          </button>
 
           ${syncHtml}
         </div>
@@ -402,6 +424,8 @@ export class ParentDashboard {
         await this.runSaveWithSyncFeedback(
           {
             playAllowed: true,
+            gameFrozen: false,
+            frozenAt: 0,
             unlockedStages: [stageId],
             missionTargetStageIds: [stageId],
             replayApprovedStageId: stCleared ? stageId : '',
@@ -411,7 +435,7 @@ export class ParentDashboard {
             missionGrantedAt: Date.now()
           },
           stCleared
-            ? `👑 已批准免门禁重开升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+            ? `👑 已解冻并批准免门禁重开升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
             : `🚀 已批准发射！开放【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
         );
       };
@@ -432,10 +456,16 @@ export class ParentDashboard {
         await launchStage(selectedObj.id);
       });
 
-      document.getElementById('btn-pg-lock-quick')?.addEventListener('click', async () => {
+      document.getElementById('btn-pl-freeze-game')?.addEventListener('click', async () => {
         await this.runSaveWithSyncFeedback(
-          { playAllowed: false, missionGrantedAt: 0 },
-          '🔒 已一键收队锁定！孩子需等下次批准后才能进入。'
+          {
+            playAllowed: false,
+            gameFrozen: true,
+            frozenAt: Date.now(),
+            replayApprovedStageId: '',
+            missionGrantedAt: 0
+          },
+          '❄️ 已一键冻结游戏！孩子平板几秒内自动冰封锁定，先休息眼睛啦！'
         );
       });
 
@@ -452,7 +482,27 @@ export class ParentDashboard {
     const activeStageObj = CURRICULUM_STAGES.find((st) => st.id === activeStageId) || CURRICULUM_STAGES[0];
     const activeGem = getGemByStageId(activeStageObj.id);
 
-    const statusCardHtml = status.allowed
+    const statusCardHtml = status.frozen
+      ? `
+        <div class="launch-status-hero is-frozen">
+          <div class="lsh-left">
+            <span class="lsh-dot frozen"></span>
+            <div>
+              <div class="lsh-title">❄️ 游戏已紧急冻结 · 孩子平板已被锁定不能玩</div>
+              <div class="lsh-sub">随时点击右侧绿色按钮即可一键解冻并发射【<strong>${activeGem.icon} ${escapeHtml(activeGem.nameCn)} · ${escapeHtml(activeStageObj.title)}</strong>】</div>
+            </div>
+          </div>
+          <div class="lsh-btn-group">
+            <button type="button" id="btn-pg-grant-hero" class="tool-btn pg-grant-btn pg-hero-unlock-btn">
+              🔥 一键解冻并发射
+            </button>
+            <button type="button" id="btn-pl-freeze-game" class="tool-btn pl-freeze-btn-inline is-frozen">
+              ❄️ 保持冻结刷新
+            </button>
+          </div>
+        </div>
+      `
+      : status.allowed
       ? `
         <div class="launch-status-hero is-open">
           <div class="lsh-left">
@@ -468,8 +518,8 @@ export class ParentDashboard {
             <button type="button" id="btn-pg-go-student" class="tool-btn pg-go-student-btn">
               🦸‍♂️ 立即进入学生端出发 ▶
             </button>
-            <button type="button" id="btn-pg-lock-quick" class="tool-btn danger-btn lsh-quick-btn">
-              🔒 一键收队锁定
+            <button type="button" id="btn-pl-freeze-game" class="tool-btn pl-freeze-btn-inline">
+              ❄️ 一键冻结游戏
             </button>
           </div>
         </div>
@@ -485,9 +535,14 @@ export class ParentDashboard {
               <div class="lsh-sub">推荐目标：<strong>${activeGem.icon} ${escapeHtml(activeGem.nameCn)} · ${escapeHtml(activeStageObj.title)}</strong>（${durLabel}）</div>
             </div>
           </div>
-          <button type="button" id="btn-pg-grant-hero" class="tool-btn pg-grant-btn pg-hero-unlock-btn">
-            🚀 一键解锁出发 · 夺回【${activeGem.icon} ${escapeHtml(activeGem.nameCn)}】
-          </button>
+          <div class="lsh-btn-group">
+            <button type="button" id="btn-pg-grant-hero" class="tool-btn pg-grant-btn pg-hero-unlock-btn">
+              🚀 一键解锁出发 · 夺回【${activeGem.icon} ${escapeHtml(activeGem.nameCn)}】
+            </button>
+            <button type="button" id="btn-pl-freeze-game" class="tool-btn pl-freeze-btn-inline">
+              ❄️ 一键冻结游戏
+            </button>
+          </div>
         </div>
       `;
 
@@ -531,7 +586,7 @@ export class ParentDashboard {
     host.innerHTML = `
       <div class="launch-clean-stack">
         ${statusCardHtml}
-        ${this.renderSyncStatusHtml(status.allowed)}
+        ${this.renderSyncStatusHtml(status.allowed, status.frozen)}
 
         <!-- 选哪颗宝石就点哪张：一步直出放行！ -->
         <div class="launch-step-card">
@@ -592,6 +647,8 @@ export class ParentDashboard {
       const finalDur = durOverride !== null ? durOverride : draftDur;
       return {
         playAllowed: true,
+        gameFrozen: false,
+        frozenAt: 0,
         unlockedStages: [stageId],
         missionTargetStageIds: [stageId],
         missionAuthToken: `mission_${Date.now()}`,
@@ -627,6 +684,19 @@ export class ParentDashboard {
       } else {
         window.location.href = 'index.html?role=student';
       }
+    });
+
+    document.getElementById('btn-pl-freeze-game')?.addEventListener('click', async () => {
+      await this.runSaveWithSyncFeedback(
+        {
+          playAllowed: false,
+          gameFrozen: true,
+          frozenAt: Date.now(),
+          replayApprovedStageId: '',
+          missionGrantedAt: 0
+        },
+        '❄️ 已一键冻结游戏！孩子平板几秒内自动冰封锁定，先休息眼睛啦！'
+      );
     });
 
     document.getElementById('btn-pg-lock-quick')?.addEventListener('click', async () => {
@@ -800,6 +870,37 @@ export class ParentDashboard {
             ${weakHtml}
           </div>
         </div>
+      </div>
+
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>✍️ Haley 看图写话作品集（纸本拍照纯文字存档）</h3>
+          <span class="zone-pill gold">${((this.getAnalytics().writingLogs || []).length)} 篇作品</span>
+        </div>
+        ${
+          (this.getAnalytics().writingLogs || []).length === 0
+            ? `<div style="color:#90caf9;font-size:0.86rem;">暂无写话作品存档。孩子在「✍️ 写话工坊」或看图题里拍照提交并批改后，纯文字句子与 AI 评语会自动同步到这里（不存照片）。</div>`
+            : `<div class="parent-writing-list">
+                ${(this.getAnalytics().writingLogs || [])
+                  .slice(0, 12)
+                  .map(
+                    (wl) => `
+                    <article class="parent-writing-card">
+                      <div class="pwc-head">
+                        <div>
+                          <span class="zone-pill ${wl.level === 'essay' ? 'gold' : ''}">${wl.level === 'essay' ? '📝 小作文' : '✏️ 写句子'}</span>
+                          <strong style="margin-left:6px;color:#fff;">${escapeHtml(wl.title || wl.questId)}</strong>
+                        </div>
+                        <span class="pwc-score">${wl.pass ? '🏆' : '💡'} ${wl.score || 0} 分 · ${escapeHtml((wl.createdAt || '').slice(0, 10))}</span>
+                      </div>
+                      <blockquote class="pwc-text">${escapeHtml(wl.studentText || '')}</blockquote>
+                      <div class="pwc-praise">🌟 ${escapeHtml(wl.praise || '')}</div>
+                      ${wl.polishedSentence ? `<div class="pwc-polish">✨ 示范润色：${escapeHtml(wl.polishedSentence)}</div>` : ''}
+                    </article>`
+                  )
+                  .join('')}
+              </div>`
+        }
       </div>
 
       <div class="settings-panel" style="gap:10px;">

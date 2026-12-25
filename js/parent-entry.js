@@ -10,23 +10,23 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v29';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v29';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v29';
-import { ParentDashboard } from './parent-dashboard.js?v=v29';
+} from './config.js?v=v30';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v30';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v30';
+import { ParentDashboard } from './parent-dashboard.js?v=v30';
 import {
   syncStateToCloudBaseDetailed,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v29';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v29';
+} from './cloudbase-bridge.js?v=v30';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v30';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v29';
+} from './engine-fitness-break.js?v=v30';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -104,6 +104,9 @@ class StandaloneParentApp {
     }
     if (cloudDoc.parentPin) patch.parentPin = cloudDoc.parentPin;
     if (typeof cloudDoc.playAllowed === 'boolean') patch.playAllowed = cloudDoc.playAllowed;
+    if (typeof cloudDoc.gameFrozen === 'boolean') patch.gameFrozen = cloudDoc.gameFrozen;
+    if (typeof cloudDoc.frozenAt === 'number') patch.frozenAt = cloudDoc.frozenAt;
+    if (typeof cloudDoc.frozenNote === 'string') patch.frozenNote = cloudDoc.frozenNote;
     if (typeof cloudDoc.replayApprovedStageId === 'string') patch.replayApprovedStageId = cloudDoc.replayApprovedStageId;
     if (typeof cloudDoc.missionAuthToken === 'string') patch.missionAuthToken = cloudDoc.missionAuthToken;
     if (typeof cloudDoc.missionOrderNote === 'string') patch.missionOrderNote = cloudDoc.missionOrderNote;

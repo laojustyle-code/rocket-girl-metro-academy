@@ -5,9 +5,10 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v29';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v29';
-import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v29';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v30';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v30';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v30';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v30';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {
@@ -18,7 +19,7 @@ export class HanziSealEngine {
     this.onWrongStroke = onWrongStroke;
 
     this.quest = null;
-    this.mode = 'trace'; // 'trace' | 'dictation' | 'ocr'
+    this.mode = 'trace'; // 'trace' | 'dictation' | 'ocr' | 'photo'
     this.writer = null;
     this.completedQuiz = false;
     this.fallbackStrokeCount = 0;
@@ -27,6 +28,7 @@ export class HanziSealEngine {
     this.ocrAttempts = 0;
     this.ocrBusy = false;
     this.ocrLastResult = null;
+    this.photoPreviewUrl = '';
   }
 
   loadQuest(quest) {
@@ -39,6 +41,7 @@ export class HanziSealEngine {
     this.ocrAttempts = 0;
     this.ocrBusy = false;
     this.ocrLastResult = null;
+    this.photoPreviewUrl = '';
     this.render();
   }
 
@@ -71,10 +74,11 @@ export class HanziSealEngine {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-hz-photo" class="tool-btn ${this.mode === 'photo' ? 'primary-fire-btn' : ''}">📸 写字本拍单字</button>
             <button type="button" id="btn-hz-trace" class="tool-btn ${this.mode === 'trace' ? 'primary-fire-btn' : ''}">✍️ 笔顺描红</button>
             <button type="button" id="btn-hz-dictate" class="tool-btn ${this.mode === 'dictation' ? 'primary-fire-btn' : ''}">🔒 默写封印</button>
-            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">📷 自由手写(OCR)</button>
-            ${this.mode !== 'ocr' ? '<button type="button" id="btn-hz-anim" class="tool-btn">▶️ 演示笔顺</button>' : '<button type="button" id="btn-hz-undo-stroke" class="tool-btn">↩ 撤回一笔</button>'}
+            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">🖊️ 屏幕手写OCR</button>
+            ${this.mode !== 'ocr' && this.mode !== 'photo' ? '<button type="button" id="btn-hz-anim" class="tool-btn">▶️ 演示笔顺</button>' : this.mode === 'ocr' ? '<button type="button" id="btn-hz-undo-stroke" class="tool-btn">↩ 撤回一笔</button>' : ''}
             <button type="button" id="btn-hz-rewrite" class="tool-btn">🗑️ 重写</button>
           </div>
         </div>
@@ -94,7 +98,17 @@ export class HanziSealEngine {
           </div>
 
           ${
-            this.mode === 'ocr'
+            this.mode === 'photo'
+              ? `<div style="width:256px;display:flex;flex-direction:column;gap:8px;">
+                  <button type="button" id="btn-hz-open-cam" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
+                    ${this.ocrBusy ? '🔍 DeepSeek OCR 识别中...' : '📸 对准本子拍这个字'}
+                  </button>
+                  <label class="tool-btn ww-upload-lbl" style="width:100%;">
+                    🖼️ 从相机 / 相册选图
+                    <input id="input-hz-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+                  </label>
+                </div>`
+              : this.mode === 'ocr'
               ? `<button type="button" id="btn-hz-ocr-submit" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
                   ${this.ocrBusy ? '🔍 正在调用 DeepSeek OCR 识别...' : `🔍 写好啦 · ${ocrBtnLabel}`}
                 </button>`
@@ -103,7 +117,9 @@ export class HanziSealEngine {
 
           <span id="hanzi-quiz-status" style="font-size:0.84rem;font-weight:800;color:#80d8ff;text-align:center;">
             ${
-              this.mode === 'ocr'
+              this.mode === 'photo'
+                ? '在纸质田字格本子上用铅笔写好“' + q.char + '”，对准红色方框拍一下，识别更准更护手！'
+                : this.mode === 'ocr'
                 ? '用触控笔在田字格内自由写出整个汉字（允许轻度歪斜连笔），写完点击上方按钮识别！'
                 : '已开启二年级高容错笔顺识别，请用触控笔按正确方向书写！'
             }
@@ -126,7 +142,7 @@ export class HanziSealEngine {
           </div>
 
           ${
-            this.mode === 'ocr' && this.ocrLastResult
+            (this.mode === 'ocr' || this.mode === 'photo') && this.ocrLastResult
               ? `<div style="padding:12px 14px;border-radius:12px;background:rgba(16,36,74,0.88);border:1.5px solid ${
                   this.ocrLastResult.ok ? '#00e676' : '#ffd54f'
                 };font-size:0.9rem;font-weight:800;color:${this.ocrLastResult.ok ? '#b9f6ca' : '#ffe082'};">
@@ -146,6 +162,13 @@ export class HanziSealEngine {
         </div>
       </div>
     `;
+
+    document.getElementById('btn-hz-photo')?.addEventListener('click', () => {
+      this.mode = 'photo';
+      this.completedQuiz = false;
+      this.ocrLastResult = null;
+      this.render();
+    });
 
     document.getElementById('btn-hz-trace')?.addEventListener('click', () => {
       this.mode = 'trace';
@@ -201,16 +224,71 @@ export class HanziSealEngine {
       this.completeHanziSuccess(`🌟 认真书写容错通关！“${q.char}”（${q.word}）封印解锁！`);
     });
 
-    if (this.mode === 'ocr') {
+    if (this.mode === 'photo') {
+      this.mountPhotoPreviewInGrid();
+      const handleCharPhoto = async (dataUrl) => {
+        this.photoPreviewUrl = dataUrl;
+        this.ocrBusy = true;
+        this.render();
+        const res = await recognizeHandwritingWithDeepSeek({
+          imageDataUrl: dataUrl,
+          expectedChar: q.char,
+          expectedWord: q.word,
+          strokeCount: 5,
+          inkRatio: 0.12,
+          settings: this.getSettings()
+        });
+        this.ocrBusy = false;
+        this.ocrLastResult = res;
+        if (res.ok) {
+          this.render();
+          this.completeHanziSuccess(`⚡ ${res.message}`);
+        } else {
+          this.ocrAttempts += 1;
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          if (this.onWrongStroke) this.onWrongStroke(res.message);
+        }
+      };
+      document.getElementById('btn-hz-open-cam')?.addEventListener('click', () => {
+        openCameraCaptureModal({
+          cropMode: 'square',
+          title: `📸 拍下写字本上的“${q.char}”字`,
+          guideText: `把田字格里的“${q.char}”字对准红框中间，光线明亮拍清楚！`,
+          onCaptured: handleCharPhoto
+        });
+      });
+      document.getElementById('input-hz-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const processed = await preprocessPhotoForOcr(file, { cropMode: 'square', maxWidth: 768, enhance: true });
+          await handleCharPhoto(processed.dataUrl);
+        } catch (_err) {}
+      });
+    } else if (this.mode === 'ocr') {
       this.mountOcrFreehandCanvas();
     } else {
       this.mountHanziInstance();
     }
   }
 
+  mountPhotoPreviewInGrid() {
+    const target = document.getElementById('hanzi-writer-target');
+    if (!target || !this.quest) return;
+    if (this.photoPreviewUrl) {
+      target.innerHTML = `<img src="${this.photoPreviewUrl}" alt="临时单字照片" style="width:100%;height:100%;object-fit:contain;border-radius:10px;opacity:0.95;" />`;
+    } else {
+      target.innerHTML = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#455a64;text-align:center;padding:12px;">
+        <span style="font-size:4.8rem;line-height:1;color:#cbd5e1;font-weight:900;">${this.quest.char}</span>
+        <span style="font-size:0.76rem;color:#64748b;font-weight:800;">在本子上写好后点下方拍照</span>
+      </div>`;
+    }
+  }
+
   shouldShowToleranceBypass() {
     if (this.completedQuiz) return false;
-    if (this.mode === 'ocr') return this.ocrAttempts >= 2;
+    if (this.mode === 'ocr' || this.mode === 'photo') return this.ocrAttempts >= 2;
     return this.mistakeTotal >= 4;
   }
 

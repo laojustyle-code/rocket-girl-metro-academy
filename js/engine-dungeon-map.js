@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v29';
-import { getGemByStageId } from './episodes-story.js?v=v29';
-import { playSfx, playVoice } from './asset-manager.js?v=v29';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v29';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v29';
+import { ASSET_PATHS } from './config.js?v=v30';
+import { getGemByStageId } from './episodes-story.js?v=v30';
+import { playSfx, playVoice } from './asset-manager.js?v=v30';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v30';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v30';
 
 export const DUNGEON_GEARS = [
   {
@@ -356,6 +356,7 @@ export class DungeonMapView {
     onRewatchEpisode,
     onBackToMap,
     onOpenFitnessBreak,
+    onOpenWriting,
     onAfterLootClosed
   }) {
     this.overlayEl = overlayEl;
@@ -366,6 +367,7 @@ export class DungeonMapView {
     this.onRewatchEpisode = onRewatchEpisode;
     this.onBackToMap = onBackToMap;
     this.onOpenFitnessBreak = onOpenFitnessBreak;
+    this.onOpenWriting = onOpenWriting;
     this.onAfterLootClosed = onAfterLootClosed;
 
     this.stageCfg = null;
@@ -496,6 +498,10 @@ export class DungeonMapView {
       `
       : '';
 
+    const writingDoneList = Array.isArray(prog.writingCompleted) ? prog.writingCompleted : [];
+    const stageNumMatch = String(st.id || '').match(/\d+/);
+    const stageNum = stageNumMatch ? stageNumMatch[0] : '1';
+    const stageWrDone = [`wr_s${stageNum}_sent`, `wr_s${stageNum}_essay`].filter((id) => writingDoneList.includes(id)).length;
     this.overlayEl.innerHTML = `
       <div class="dm-wrap" style="background-image:linear-gradient(180deg, rgba(6,13,34,0.82), rgba(5,11,28,0.94)), url('${gem.sceneImg}');">
         <!-- 顶部基地导航与神装栏 -->
@@ -503,6 +509,7 @@ export class DungeonMapView {
           <div class="dm-top-left">
             <button id="btn-dm-back-map" type="button" class="tool-btn clear-btn">🗺️ 返回大都会</button>
             <button id="btn-dm-rewatch" type="button" class="tool-btn">🎬 回看本集英语短片</button>
+            <button id="btn-dm-writing" type="button" class="tool-btn dm-writing-btn">✍️ 本关写话 (${stageWrDone}/2)</button>
             <button id="btn-dm-fitness" type="button" class="tool-btn dm-fitness-btn">🏃 体能充能站</button>
             <button type="button" class="tool-btn" data-fullscreen-toggle>⛶ 全屏</button>
             <div class="dm-title-group">
@@ -605,6 +612,10 @@ export class DungeonMapView {
 
     document.getElementById('btn-dm-fitness')?.addEventListener('click', () => {
       if (this.onOpenFitnessBreak) this.onOpenFitnessBreak();
+    });
+
+    document.getElementById('btn-dm-writing')?.addEventListener('click', () => {
+      if (this.onOpenWriting && this.stageCfg) this.onOpenWriting(this.stageCfg.id);
     });
 
     const clearedCount = roomStates.filter((r) => r.cleared).length;

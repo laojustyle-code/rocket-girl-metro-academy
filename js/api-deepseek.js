@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v29';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v30';
 
 export async function fetchHeuristicHint({ quest, wrongAnswer, settings }) {
   const fallback =
@@ -444,4 +444,176 @@ export async function generateDeepSeekLearningAnalysis({ report, settings = {} }
     clearTimeout(timer);
     return { text: localText, source: 'local_fallback' };
   }
+}
+
+/**
+ * 整段手写句子 / 看图写话作文 OCR 识别（走 rg-ocr-proxy mode='passage'）
+ */
+export async function recognizePassageWithDeepSeek({ imageDataUrl, maxChars = 600, settings = {} }) {
+  if (!imageDataUrl || !String(imageDataUrl).startsWith('data:image/')) {
+    return {
+      ok: false,
+      fallbackManual: true,
+      text: '',
+      source: 'invalid_image',
+      message: '照片格式异常，请重拍或直接在下方核对输入框里补录文字。'
+    };
+  }
+
+  const cloudRes = await callCloudBaseOcrProxy({
+    imageDataUrl,
+    mode: 'passage',
+    maxChars,
+    settings
+  });
+  if (cloudRes && cloudRes.invoked && String(cloudRes.text || '').trim()) {
+    const cleanText = String(cloudRes.text || '').trim();
+    return {
+      ok: true,
+      fallbackManual: false,
+      text: cleanText,
+      source: cloudRes.source || 'cloudbase_ocr_passage',
+      message: '✅ 云端 DeepSeek OCR 已识别完成！请核对一下有没有认偏的字，改好就可以提交批改啦！'
+    };
+  }
+
+  return {
+    ok: false,
+    fallbackManual: true,
+    text: '',
+    source: 'fallback_manual',
+    message: '云端暂未识别出整段文字（可能是拍照模糊或云函数尚未刷新到 v30），请直接在下方输入框核对或补录后提交 AI 批改！'
+  };
+}
+
+function buildLocalWritingReview({ quest, studentText, pickedWords = [] }) {
+  const text = String(studentText || '').trim();
+  const cnMatches = text.match(/[\u4e00-\u9fa5]/g) || [];
+  const cnCount = cnMatches.length;
+  const minChars = Number(quest.minChars || (quest.writingLevel === 'essay' ? 24 : 10));
+  const hasEndPunct = /[。！？!?]/.test(text);
+  const usedWords = (pickedWords || []).filter((w) => w && text.includes(w.slice(0, Math.min(2, w.length))));
+  const bankHits = (quest.wordBank || []).filter((w) => w && text.includes(w.slice(0, Math.min(2, w.length))));
+  const allGoodHits = Array.from(new Set([...usedWords, ...bankHits]));
+
+  const hasTime = /春|夏|秋|冬|早|上午|中午|下午|傍晚|晚上|夜|清晨|周末|放学|天|下课|午后/.test(text);
+  const hasWho = /我|他|她|它|小|爸爸|妈妈|外公|爷爷|奶奶|老师|同学|孩子|男孩|女孩|猫|狗|兔|鸟|青蛙|蚂蚁|雪人|火箭|Haley|Roxy/i.test(text);
+  const hasWhere = /在|到|公园|池塘|学校|教室|操场|桥|山|森林|院子|家里|厨房|超市|路|天上|河边|海边|广场|井|树|桌|窗/.test(text);
+  const hasWhat = cnCount >= Math.min(6, minChars) && /[，。！？!?]|\S{4,}/.test(text);
+
+  const elemScore = (hasTime ? 1 : 0) + (hasWho ? 1 : 0) + (hasWhere ? 1 : 0) + (hasWhat ? 1 : 0);
+  const lenOk = cnCount >= minChars;
+  const pass = cnCount >= Math.max(6, Math.floor(minChars * 0.72)) && (elemScore >= 2 || allGoodHits.length >= 1);
+
+  let score = 58 + elemScore * 7 + (hasEndPunct ? 6 : 0) + Math.min(8, allGoodHits.length * 4) + (lenOk ? 5 : 0);
+  score = Math.max(55, Math.min(98, score));
+  if (!pass) score = Math.min(68, score);
+
+  const fixes = [];
+  if (!lenOk) {
+    fixes.push(`再多写几个字会更完整哦（当前 ${cnCount} 个汉字，目标约 ${minChars}+ 字）。`);
+  }
+  if (!hasEndPunct) {
+    fixes.push('记得在句子结尾加上句号（。）、感叹号（！）或问号（？）。');
+  }
+  if (!hasTime) {
+    fixes.push('开头可以补一个时间或天气词，比如“晴朗的周末”“清晨”或“下课后”。');
+  }
+  if (!hasWhere) {
+    fixes.push('加一个小地点词（如“在公园里”“在教室里”），画面感会更强。');
+  }
+  if (fixes.length === 0) {
+    fixes.push('已经写得很完整啦！下次还可以试着加一句人物的动作、表情或心里话。');
+  }
+
+  const praiseParts = [`认真写了 ${cnCount} 个字`];
+  if (allGoodHits.length > 0) praiseParts.push(`用上了好词“${allGoodHits.slice(0, 3).join('、')}”`);
+  if (hasEndPunct) praiseParts.push('标点符号用得很规范');
+  const praise = `太棒啦小作家！你${praiseParts.join('，')}，句子通顺又很有画面感！`;
+
+  const sample = String(quest.sampleWriting || quest.sampleStory || '').trim();
+  const polishedSentence = sample
+    ? sample.split(/[。！？]/).filter(Boolean).slice(0, quest.writingLevel === 'essay' ? 2 : 1).join('。') + '。'
+    : '';
+
+  return {
+    ok: true,
+    source: 'local_rubric',
+    score,
+    pass,
+    cnCount,
+    elements: { time: hasTime, who: hasWho, where: hasWhere, what: hasWhat },
+    usedGoodWords: allGoodHits,
+    praise,
+    fixes: fixes.slice(0, 2),
+    polishedSentence
+  };
+}
+
+/**
+ * 二年级「看图写句子 / 看图写话小作文」AI 语文老师四维批改
+ * 优先走 CloudBase AI+（直扣资源点，家长免配 Key），不可用时平滑走本地规则批改
+ */
+export async function reviewWritingWithAI({ quest, studentText, pickedWords = [], settings = {} }) {
+  const cleanText = String(studentText || '').trim();
+  const localFallback = buildLocalWritingReview({ quest, studentText: cleanText, pickedWords });
+  if (!cleanText || localFallback.cnCount < 3) {
+    return {
+      ...localFallback,
+      score: 40,
+      pass: false,
+      praise: '先拍好纸本照片，或者在核对框里补全你写的句子，AI 老师就能帮你逐句批改啦！',
+      fixes: ['至少需要写出 1 句完整的话（含汉字与标点）。']
+    };
+  }
+
+  const sysPrompt =
+    '你是温柔专业的小学二年级语文老师，正在批改孩子在纸本上手写拍照上传的“看图写句子/看图写话”。请先肯定亮点，再指出 1–2 个最容易改进的小问题（四要素时间/谁/在哪/做什么、标点、错别字或通顺度），并给 1 句二年级孩子学得会的润色示范。要求只返回严格 JSON：{"score":88,"pass":true,"elements":{"time":true,"who":true,"where":true,"what":true},"praise":"不超过42字的肯定评语","fixes":["提醒1","提醒2"],"polishedSentence":"不超过48字的润色示范句"}';
+
+  const usrPrompt = JSON.stringify({
+    title: quest.title,
+    level: quest.writingLevel === 'essay' ? '看图写话小作文(3-5句)' : '看图写句子(1-2句)',
+    minChars: quest.minChars || 10,
+    fourElementsHint: quest.fourElements || {},
+    goodWords: quest.wordBank || [],
+    studentText: cleanText
+  });
+
+  const cbRes = await callCloudBaseTextAI({
+    systemPrompt: sysPrompt,
+    userPrompt: usrPrompt,
+    settings,
+    maxTokens: 320
+  });
+
+  if (cbRes.ok && cbRes.text) {
+    const match = String(cbRes.text).match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[0]);
+        const els = parsed.elements || {};
+        return {
+          ok: true,
+          source: cbRes.source || 'cloudbase_ai',
+          score: Math.max(40, Math.min(100, Number(parsed.score || localFallback.score))),
+          pass: typeof parsed.pass === 'boolean' ? parsed.pass : localFallback.pass,
+          cnCount: localFallback.cnCount,
+          elements: {
+            time: Boolean(els.time),
+            who: Boolean(els.who),
+            where: Boolean(els.where),
+            what: Boolean(els.what)
+          },
+          usedGoodWords: localFallback.usedGoodWords,
+          praise: String(parsed.praise || localFallback.praise).trim(),
+          fixes: Array.isArray(parsed.fixes) && parsed.fixes.length ? parsed.fixes.slice(0, 2).map(String) : localFallback.fixes,
+          polishedSentence: String(parsed.polishedSentence || localFallback.polishedSentence).trim()
+        };
+      } catch (_e) {
+        // 解析失败走本地结构化结果
+      }
+    }
+  }
+
+  return localFallback;
 }

@@ -378,6 +378,9 @@ export const DEFAULT_SETTINGS = {
     'rocket_jacks_eye'
   ],
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
+  gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）
+  frozenAt: 0,
+  frozenNote: '今天玩得很开心啦！Roxy 和 Super Haley 正在基地充电休息，请先放下平板休息眼睛、喝点水哦！',
   replayApprovedStageId: '', // 家长重新选派已通关关卡时赋予的二周目免门禁通行证
   missionAuthToken: '',
   missionOrderNote: '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！',
@@ -405,21 +408,24 @@ export function getActiveAssignedStageId(settings = {}) {
  * 统一评估当前是否处于「家长已批准游戏」状态（支持手动开关 + 可选倒计时自动收队）
  */
 export function evaluatePlayAccess(settings = {}) {
+  if (settings && settings.gameFrozen) {
+    return { allowed: false, frozen: true, expired: false, remainingMin: 0, unlimited: false };
+  }
   if (!settings || !settings.playAllowed) {
-    return { allowed: false, expired: false, remainingMin: 0, unlimited: false };
+    return { allowed: false, frozen: false, expired: false, remainingMin: 0, unlimited: false };
   }
   const durMin = Number(settings.missionDurationMin || 0);
   const grantedAt = Number(settings.missionGrantedAt || 0);
   if (durMin <= 0 || grantedAt <= 0) {
-    return { allowed: true, expired: false, remainingMin: 0, unlimited: true };
+    return { allowed: true, frozen: false, expired: false, remainingMin: 0, unlimited: true };
   }
   const elapsedMs = Date.now() - grantedAt;
   const totalMs = durMin * 60 * 1000;
   if (elapsedMs >= totalMs) {
-    return { allowed: false, expired: true, remainingMin: 0, unlimited: false };
+    return { allowed: false, frozen: false, expired: true, remainingMin: 0, unlimited: false };
   }
   const remainingMin = Math.max(1, Math.ceil((totalMs - elapsedMs) / 60000));
-  return { allowed: true, expired: false, remainingMin, unlimited: false };
+  return { allowed: true, frozen: false, expired: false, remainingMin, unlimited: false };
 }
 
 export const DEFAULT_PROGRESS = {
@@ -435,7 +441,8 @@ export const DEFAULT_PROGRESS = {
   allyBlindBox: true,
   stageMasteryCount: {},
   upgradedCompletedQuests: {},
-  holidayGiftClaimed: {}
+  holidayGiftClaimed: {},
+  writingCompleted: []
 };
 
 function expandLegacyFitnessIds(ids) {
@@ -486,7 +493,8 @@ export function loadProgress() {
       completedQuests: parsed.completedQuests || {},
       stageMasteryCount: parsed.stageMasteryCount || {},
       upgradedCompletedQuests: parsed.upgradedCompletedQuests || {},
-      holidayGiftClaimed: parsed.holidayGiftClaimed || {}
+      holidayGiftClaimed: parsed.holidayGiftClaimed || {},
+      writingCompleted: Array.isArray(parsed.writingCompleted) ? parsed.writingCompleted : []
     };
   } catch (_err) {
     return structuredCloneSafe(DEFAULT_PROGRESS);

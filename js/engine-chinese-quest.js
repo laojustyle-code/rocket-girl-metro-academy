@@ -6,10 +6,11 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v29';
-import { praiseStoryWithDeepSeek } from './api-deepseek.js?v=v29';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v29';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v29';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml } from './asset-manager.js?v=v30';
+import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v30';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v30';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v30';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v30';
 
 export class ChineseQuestEngine {
   constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -35,6 +36,13 @@ export class ChineseQuestEngine {
     this.storyAudioUrl = null;
     this.storyPraise = '';
     this.storyStatusText = '';
+    this.storyAnswerMode = 'voice'; // 'voice' | 'photo'
+    this.storyPhotoUrl = '';
+    this.storyWrittenText = '';
+    this.storyOcrBusy = false;
+    this.storyOcrStatus = '';
+    this.storyReviewBusy = false;
+    this.storyReviewResult = null;
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
     this.scaffoldOpen = false;
@@ -98,6 +106,13 @@ export class ChineseQuestEngine {
     this.storyDone = false;
     this.storyPraise = '';
     this.storyStatusText = '';
+    this.storyAnswerMode = 'voice';
+    this.storyPhotoUrl = '';
+    this.storyWrittenText = '';
+    this.storyOcrBusy = false;
+    this.storyOcrStatus = '';
+    this.storyReviewBusy = false;
+    this.storyReviewResult = null;
     this.scaffoldOpen = false;
     this.render();
   }
@@ -342,34 +357,72 @@ export class ChineseQuestEngine {
             </div>
           </div>
 
-          <!-- 第 3 步：开口讲故事（高容错自由录音 + 回放 + DeepSeek 点评） -->
+          <!-- 第 3 步：双模式（口头讲故事 / 纸本写句子拍照交） -->
           <div class="story-step-card" style="border-color:${readyToTell ? '#ffd54f' : 'rgba(128,216,255,0.28)'};">
-            <strong style="font-size:0.92rem;color:#b9f6ca;">第 3 步 · 🎙️ 看着图画大声讲故事（自由发挥，不怕说错字！）</strong>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn" ${!readyToTell ? 'disabled' : ''}>
-                ${this.storyRecording ? '⏹ 讲完啦 · 提交评星' : '🎙️ 开始大声讲故事'}
-              </button>
-              ${
-                this.storyAudioUrl
-                  ? `<button type="button" id="btn-story-play-mine" class="tool-btn">▶️ 回放我的故事</button>`
-                  : ''
-              }
-              ${
-                readyToTell && !this.storyRecording && !this.storyDone
-                  ? `<button type="button" id="btn-story-quick-done" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已经讲完啦</button>`
-                  : ''
-              }
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <strong style="font-size:0.9rem;color:#b9f6ca;">第 3 步 · 选一种方式完成创作：</strong>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="btn-story-mode-voice" class="mini-tool-btn ${this.storyAnswerMode === 'voice' ? 'active' : ''}">🎙️ 口头讲故事</button>
+                <button type="button" id="btn-story-mode-photo" class="mini-tool-btn ${this.storyAnswerMode === 'photo' ? 'active' : ''}">✍️ 纸本写句子拍照交</button>
+              </div>
             </div>
-            <div id="story-live-status" style="font-size:0.86rem;font-weight:700;color:${this.storyPraise ? '#b9f6ca' : '#80d8ff'};line-height:1.45;">
-              ${
-                this.storyPraise
-                  ? `🏆 ${this.storyPraise}`
-                  : this.storyStatusText ||
-                    (readyToTell
-                      ? '准备就绪！看着左边的绘本和提纲，大胆把故事讲给 Roxy 听吧！'
-                      : '先完成上面第 1 步找线索和第 2 步挑好词，就可以解锁小主播麦克风啦！')
-              }
-            </div>
+            ${
+              this.storyAnswerMode === 'photo'
+                ? `
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-story-cam" class="tool-btn primary-fire-btn" style="min-height:40px;font-size:0.84rem;" ${!readyToTell || this.storyOcrBusy ? 'disabled' : ''}>
+                      ${this.storyOcrBusy ? '🔍 识别中...' : '📸 对准写字本拍照'}
+                    </button>
+                    <label class="tool-btn ww-upload-lbl" style="min-height:40px;font-size:0.84rem;">
+                      🖼️ 选照片
+                      <input id="input-story-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+                    </label>
+                  </div>
+                  ${
+                    this.storyPhotoUrl
+                      ? `<div class="ww-photo-preview-row">
+                          <img src="${this.storyPhotoUrl}" alt="临时预览" class="ww-photo-thumb" style="width:92px;height:60px;" />
+                          <div class="ww-photo-meta"><span class="ww-privacy-tag">🔒 临时内存预览</span><span class="ww-ocr-msg">${this.storyOcrStatus}</span></div>
+                        </div>`
+                      : `<div style="font-size:0.8rem;color:#90caf9;">${this.storyOcrStatus || '先在本子上写出 1–3 句看图句子，再拍给 DeepSeek OCR 识别 + AI 老师批改！'}</div>`
+                  }
+                  <textarea id="story-write-ta" class="ww-textarea" rows="3" placeholder="拍照后文字会自动出现在这里，核对或微调后点批改……">${this.storyWrittenText}</textarea>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-story-ai-review" class="tool-btn primary-fire-btn" style="min-height:40px;" ${this.storyReviewBusy ? 'disabled' : ''}>
+                      ${this.storyReviewBusy ? '🤖 AI 老师批改中...' : '⚡ 请 AI 语文老师批改'}
+                    </button>
+                    ${readyToTell && !this.storyDone ? `<button type="button" id="btn-story-photo-pass" class="tool-btn" style="min-height:40px;border-color:#00e676;color:#b9f6ca;">🛡️ 家长验收纸本通关</button>` : ''}
+                  </div>
+                  ${renderWritingReviewCardHtml(this.storyReviewResult)}
+                `
+                : `
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn" ${!readyToTell ? 'disabled' : ''}>
+                      ${this.storyRecording ? '⏹ 讲完啦 · 提交评星' : '🎙️ 开始大声讲故事'}
+                    </button>
+                    ${
+                      this.storyAudioUrl
+                        ? `<button type="button" id="btn-story-play-mine" class="tool-btn">▶️ 回放我的故事</button>`
+                        : ''
+                    }
+                    ${
+                      readyToTell && !this.storyRecording && !this.storyDone
+                        ? `<button type="button" id="btn-story-quick-done" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已经讲完啦</button>`
+                        : ''
+                    }
+                  </div>
+                  <div id="story-live-status" style="font-size:0.86rem;font-weight:700;color:${this.storyPraise ? '#b9f6ca' : '#80d8ff'};line-height:1.45;">
+                    ${
+                      this.storyPraise
+                        ? `🏆 ${this.storyPraise}`
+                        : this.storyStatusText ||
+                          (readyToTell
+                            ? '准备就绪！看着左边的绘本和提纲，大胆把故事讲给 Roxy 听吧（也可切到右上角「纸本写句子拍照交」）！'
+                            : '先完成上面第 1 步找线索和第 2 步挑好词，就可以解锁录音或拍照写句子啦！')
+                    }
+                  </div>
+                `
+            }
           </div>
         </div>
       </div>
@@ -446,6 +499,96 @@ export class ChineseQuestEngine {
     document.getElementById('btn-story-quick-done')?.addEventListener('click', () => {
       if (!readyToTell || this.storyDone) return;
       finalizeStoryPass(6, null);
+    });
+
+    document.getElementById('btn-story-mode-voice')?.addEventListener('click', () => {
+      this.storyAnswerMode = 'voice';
+      this.render();
+    });
+
+    document.getElementById('btn-story-mode-photo')?.addEventListener('click', () => {
+      this.storyAnswerMode = 'photo';
+      this.render();
+    });
+
+    const swTa = document.getElementById('story-write-ta');
+    swTa?.addEventListener('input', () => {
+      this.storyWrittenText = swTa.value;
+    });
+
+    const handleStoryPhoto = async (dataUrl) => {
+      this.storyPhotoUrl = dataUrl;
+      this.storyOcrBusy = true;
+      this.storyOcrStatus = '🔍 正在用 DeepSeek OCR 识别你写的句子...';
+      this.render();
+      const res = await recognizePassageWithDeepSeek({
+        imageDataUrl: dataUrl,
+        settings: this.getSettings()
+      });
+      this.storyOcrBusy = false;
+      this.storyOcrStatus = res.message || '';
+      if (res.ok && res.text) {
+        this.storyWrittenText = res.text;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      }
+      this.render();
+    };
+
+    document.getElementById('btn-story-cam')?.addEventListener('click', () => {
+      openCameraCaptureModal({
+        cropMode: 'wide',
+        title: `📸 拍摄《${q.title}》手写句子`,
+        guideText: '把在本子上写好的看图句子对准红框中间拍清楚！',
+        onCaptured: handleStoryPhoto
+      });
+    });
+
+    document.getElementById('input-story-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
+        await handleStoryPhoto(processed.dataUrl);
+      } catch (_err) {
+        this.storyOcrStatus = '照片读取失败，请重拍重试。';
+        this.render();
+      }
+    });
+
+    document.getElementById('btn-story-ai-review')?.addEventListener('click', async () => {
+      this.storyWrittenText = (swTa ? swTa.value : this.storyWrittenText).trim();
+      this.storyReviewBusy = true;
+      this.render();
+      const rev = await reviewWritingWithAI({
+        quest: {
+          ...q,
+          writingLevel: 'sentence',
+          minChars: 10,
+          sampleWriting: q.sampleStory || ''
+        },
+        studentText: this.storyWrittenText,
+        pickedWords: this.storyPickedWords,
+        settings: this.getSettings()
+      });
+      this.storyReviewBusy = false;
+      this.storyReviewResult = rev;
+      if (rev.pass) {
+        this.storyDone = true;
+        this.storyPraise = rev.praise;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        this.scheduleAutoCheck(false);
+        return;
+      }
+      this.render();
+    });
+
+    document.getElementById('btn-story-photo-pass')?.addEventListener('click', () => {
+      this.storyDone = true;
+      this.storyPraise = '家长已现场验收纸本看图写句，表现真棒！';
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      this.render();
+      this.scheduleAutoCheck(false);
     });
 
     document.getElementById('btn-story-rec')?.addEventListener('click', async () => {

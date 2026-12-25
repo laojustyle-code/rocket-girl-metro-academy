@@ -10,14 +10,15 @@ export const ANALYTICS_STORAGE_KEY = 'rg_metro_academy_analytics_v1';
 export function loadAnalytics() {
   try {
     const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
-    if (!raw) return { quests: {}, dailyTime: {} };
+    if (!raw) return { quests: {}, dailyTime: {}, writingLogs: [] };
     const parsed = JSON.parse(raw);
     return {
       quests: parsed.quests && typeof parsed.quests === 'object' ? parsed.quests : {},
-      dailyTime: parsed.dailyTime && typeof parsed.dailyTime === 'object' ? parsed.dailyTime : {}
+      dailyTime: parsed.dailyTime && typeof parsed.dailyTime === 'object' ? parsed.dailyTime : {},
+      writingLogs: Array.isArray(parsed.writingLogs) ? parsed.writingLogs : []
     };
   } catch (_err) {
-    return { quests: {}, dailyTime: {} };
+    return { quests: {}, dailyTime: {}, writingLogs: [] };
   }
 }
 
@@ -31,9 +32,38 @@ export function saveAnalytics(data) {
 }
 
 export function resetAnalytics() {
-  const empty = { quests: {}, dailyTime: {} };
+  const empty = { quests: {}, dailyTime: {}, writingLogs: [] };
   saveAnalytics(empty);
   return empty;
+}
+
+/**
+ * 记录一条纯文字看图写话/写句子作品存档（绝不保存照片 DataURL，保护隐私且省空间）
+ */
+export function recordWritingLog(analytics, entry = {}) {
+  if (!analytics) return analytics;
+  if (!Array.isArray(analytics.writingLogs)) analytics.writingLogs = [];
+  const log = {
+    id: `wl_${Date.now()}`,
+    questId: String(entry.questId || ''),
+    stageTag: String(entry.stageTag || ''),
+    title: String(entry.title || ''),
+    level: entry.level === 'essay' ? 'essay' : 'sentence',
+    studentText: String(entry.studentText || '').slice(0, 600),
+    score: Number(entry.score || 0),
+    pass: Boolean(entry.pass),
+    cnCount: Number(entry.cnCount || 0),
+    elements: entry.elements || {},
+    praise: String(entry.praise || '').slice(0, 120),
+    fixes: Array.isArray(entry.fixes) ? entry.fixes.slice(0, 2).map(String) : [],
+    polishedSentence: String(entry.polishedSentence || '').slice(0, 120),
+    source: String(entry.source || ''),
+    createdAt: new Date().toISOString()
+  };
+  analytics.writingLogs.unshift(log);
+  if (analytics.writingLogs.length > 30) analytics.writingLogs = analytics.writingLogs.slice(0, 30);
+  saveAnalytics(analytics);
+  return analytics;
 }
 
 export function getTodayKey() {

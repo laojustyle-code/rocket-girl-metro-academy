@@ -6279,3 +6279,730 @@ html.immersive-expand .cinema-topbar {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ============================================================================
+   v30 纸本写字/写话拍照上传 + 看图写句子 & 看图写话工坊 + 家长作品集
+   ============================================================================ */
+
+/* 地图顶栏新增「写话工坊」按钮，并确保 1180px 宽下标题依旧清晰零遮挡 */
+.writing-workshop-cta {
+  background: linear-gradient(135deg, rgba(0, 200, 83, 0.34), rgba(0, 176, 255, 0.30)) !important;
+  border-color: #69f0ae !important;
+  color: #e8f5e9 !important;
+}
+.dm-writing-btn {
+  background: linear-gradient(135deg, rgba(255, 145, 0, 0.28), rgba(255, 213, 79, 0.28)) !important;
+  border-color: #ffd54f !important;
+  color: #fffde7 !important;
+}
+@media (max-width: 1240px) {
+  .map-header .brand-titles h1 {
+    font-size: 0.86rem !important;
+    max-width: 185px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .map-header .hud-btn {
+    padding: 3px 6px !important;
+    font-size: 0.72rem !important;
+  }
+  .map-header .stat-chip strong {
+    font-size: 0.88rem !important;
+  }
+}
+
+/* 写话工坊全屏舞台 */
+.writing-workshop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9520;
+  background: radial-gradient(circle at 18% 8%, #15346e 0%, #071128 72%);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 14px 18px;
+}
+.writing-workshop-overlay.hidden {
+  display: none !important;
+}
+.ww-shell {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ww-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(8, 20, 48, 0.92);
+  border: 1.5px solid rgba(64, 196, 255, 0.45);
+}
+.ww-top-left,
+.ww-top-right,
+.ww-title-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ww-title-box h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: #fff;
+}
+.ww-prog-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 230, 118, 0.2);
+  border: 1px solid #69f0ae;
+  color: #b9f6ca;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.ww-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(9, 22, 52, 0.72);
+  border: 1px solid rgba(128, 216, 255, 0.24);
+}
+.ww-filter-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(128, 216, 255, 0.36);
+  background: rgba(16, 36, 76, 0.86);
+  color: #d4e8ff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ww-filter-btn.active {
+  background: linear-gradient(135deg, #ffd54f, #ff9100);
+  color: #1f1100;
+  border-color: #fff;
+}
+.ww-tip-inline {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: #90caf9;
+  font-weight: 700;
+}
+.ww-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 980px) {
+  .ww-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ww-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ww-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(12, 28, 62, 0.92);
+  border: 2px solid rgba(128, 216, 255, 0.32);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.ww-card:hover {
+  transform: translateY(-2px);
+  border-color: #ffd54f;
+}
+.ww-card.is-done {
+  border-color: #00e676;
+}
+.ww-card-thumb {
+  width: 100%;
+  aspect-ratio: 420 / 270;
+  background: #0a1834;
+  overflow: hidden;
+}
+.ww-card-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ww-card-body {
+  padding: 9px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ww-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.ww-lvl-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+.ww-lvl-badge.sent {
+  background: rgba(41, 182, 246, 0.22);
+  border: 1px solid #40c4ff;
+  color: #b3e5fc;
+}
+.ww-lvl-badge.essay {
+  background: rgba(255, 145, 0, 0.24);
+  border: 1px solid #ffd54f;
+  color: #ffe082;
+}
+.ww-stage-badge {
+  font-size: 0.7rem;
+  color: #90caf9;
+}
+.ww-done-star {
+  font-size: 0.72rem;
+  color: #69f0ae;
+  font-weight: 900;
+}
+.ww-card-body strong {
+  font-size: 0.94rem;
+  color: #fff;
+}
+.ww-card-body p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #c2d6f8;
+  line-height: 1.32;
+}
+
+/* 写话编辑与批改双栏 */
+.ww-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.98fr) minmax(360px, 1.08fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 880px) {
+  .ww-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ww-editor-left,
+.ww-editor-right {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ww-scene-frame {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2.5px solid #ffd54f;
+  background: #0b1836;
+  max-height: 295px;
+}
+.ww-scene-frame svg {
+  width: 100%;
+  height: 100%;
+  max-height: 295px;
+  display: block;
+}
+.ww-guide-box,
+.ww-wordbank-box,
+.ww-sample-box,
+.ww-step-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(11, 26, 58, 0.92);
+  border: 1.5px solid rgba(128, 216, 255, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ww-guide-title,
+.ww-wb-head,
+.ww-step-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #ffd54f;
+}
+.ww-pattern-line {
+  font-size: 0.82rem;
+  color: #e1f5fe;
+  line-height: 1.35;
+}
+.ww-el-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ww-el-hints span {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.74rem;
+  color: #b3e5fc;
+}
+.ww-wb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ww-sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #b9f6ca;
+}
+.ww-sample-text {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #e8f5e9;
+  line-height: 1.48;
+}
+.ww-sample-locked {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #90caf9;
+}
+.ww-step-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #dbeafe;
+  line-height: 1.36;
+}
+.ww-cam-btn-row,
+.ww-submit-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ww-upload-lbl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ww-photo-preview-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(4, 12, 30, 0.7);
+}
+.ww-photo-thumb {
+  width: 112px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1.5px solid #40c4ff;
+  flex-shrink: 0;
+}
+.ww-photo-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ww-privacy-tag {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #69f0ae;
+}
+.ww-ocr-msg {
+  font-size: 0.78rem;
+  color: #b3e5fc;
+  line-height: 1.35;
+}
+.ww-textarea {
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid rgba(64, 196, 255, 0.55);
+  background: #07122a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  padding: 9px 12px;
+  resize: vertical;
+}
+.ww-textarea:focus {
+  outline: none;
+  border-color: #ffd54f;
+}
+
+/* AI 四维批改卡 */
+.wr-review-card {
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: rgba(7, 20, 44, 0.94);
+  border: 2px solid #ffd54f;
+}
+.wr-review-card.is-pass {
+  border-color: #00e676;
+  background: linear-gradient(155deg, rgba(6, 46, 36, 0.92), rgba(7, 20, 44, 0.96));
+}
+.wr-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wr-review-score {
+  font-size: 0.96rem;
+  color: #ffd54f;
+}
+.wr-review-card.is-pass .wr-review-score {
+  color: #69f0ae;
+}
+.wr-review-meta {
+  font-size: 0.74rem;
+  color: #90caf9;
+}
+.wr-el-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wr-el-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.wr-el-chip.is-ok {
+  background: rgba(0, 230, 118, 0.18);
+  border: 1px solid #00e676;
+  color: #b9f6ca;
+}
+.wr-el-chip.is-miss {
+  background: rgba(255, 193, 7, 0.16);
+  border: 1px solid #ffd54f;
+  color: #ffe082;
+}
+.wr-review-praise {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.4;
+}
+.wr-review-fixes {
+  font-size: 0.8rem;
+  color: #fde68a;
+  line-height: 1.38;
+}
+.wr-polished-box {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(0, 176, 255, 0.14);
+  border-left: 3px solid #40c4ff;
+  font-size: 0.82rem;
+  color: #e1f5fe;
+  line-height: 1.4;
+}
+.wr-polished-box span {
+  font-weight: 900;
+  color: #80d8ff;
+}
+
+/* 通用带红色取景框相机弹窗 */
+.paper-cam-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  background: rgba(3, 8, 22, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.paper-cam-card {
+  width: min(760px, 96vw);
+  border-radius: 20px;
+  padding: 14px 16px;
+  background: #0a1836;
+  border: 2px solid #40c4ff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.paper-cam-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffd54f;
+  font-size: 1rem;
+}
+.paper-cam-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 52dvh;
+  background: #020612;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.paper-cam-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.paper-cam-guide {
+  position: absolute;
+  border: 3px dashed #ff5252;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.36);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+.paper-cam-guide.is-square {
+  width: 58%;
+  aspect-ratio: 1 / 1;
+  max-height: 82%;
+}
+.paper-cam-guide.is-wide {
+  width: 86%;
+  height: 72%;
+}
+.paper-cam-guide span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(183, 28, 28, 0.88);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+.paper-cam-fallback {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 14, 34, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #b3e5fc;
+  gap: 8px;
+  padding: 16px;
+}
+.paper-cam-tip {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #e0f2fe;
+  text-align: center;
+}
+.paper-cam-privacy {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #69f0ae;
+  text-align: center;
+  font-weight: 700;
+}
+.paper-cam-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.paper-cam-upload-lbl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* 家长端写话作品集卡片 */
+.parent-writing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.parent-writing-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(8, 20, 48, 0.88);
+  border: 1.5px solid rgba(105, 240, 174, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pwc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pwc-score {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffd54f;
+}
+.pwc-text {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid #40c4ff;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f9ff;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.pwc-praise {
+  font-size: 0.8rem;
+  color: #b9f6ca;
+}
+.pwc-polish {
+  font-size: 0.78rem;
+  color: #b3e5fc;
+}
+
+/* =========================================================================
+   v30 一键冻结游戏 & 超英基地冰封休眠锁屏视觉
+   ========================================================================= */
+.pl-status-pill.frozen {
+  background: linear-gradient(135deg, rgba(2, 136, 209, 0.34), rgba(24, 255, 255, 0.16));
+  border: 1.5px solid #4fc3f7;
+  color: #e1f5fe;
+  box-shadow: 0 0 18px rgba(79, 195, 247, 0.35);
+}
+
+.lsh-dot.frozen {
+  background: #4fc3f7;
+  box-shadow: 0 0 12px #00e5ff, 0 0 22px rgba(79, 195, 247, 0.7);
+}
+
+.pl-freeze-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(129, 212, 250, 0.8);
+  background: linear-gradient(135deg, #0277bd 0%, #c62828 100%);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(2, 119, 189, 0.38);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pl-freeze-btn:hover {
+  filter: brightness(1.08);
+}
+
+.pl-freeze-btn:active {
+  transform: scale(0.985);
+}
+
+.pl-freeze-btn.is-frozen {
+  background: linear-gradient(135deg, #01579b 0%, #00838f 100%);
+  border-color: #80deea;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+}
+
+.pl-freeze-btn-inline {
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(129, 212, 250, 0.82);
+  background: linear-gradient(135deg, #0277bd 0%, #c62828 100%);
+  color: #ffffff;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.pl-freeze-btn-inline.is-frozen {
+  background: linear-gradient(135deg, #01579b 0%, #00838f 100%);
+  border-color: #80deea;
+}
+
+.launch-status-hero.is-frozen {
+  background: linear-gradient(135deg, rgba(1, 87, 155, 0.42), rgba(0, 96, 100, 0.34));
+  border-color: #4fc3f7;
+  box-shadow: 0 0 22px rgba(79, 195, 247, 0.28);
+}
+
+.student-lock-backdrop.is-frozen-mode {
+  background: radial-gradient(circle at 50% 18%, rgba(2, 136, 209, 0.56) 0%, rgba(5, 22, 48, 0.96) 70%);
+}
+
+.student-lock-backdrop.is-frozen-mode .student-lock-card {
+  border: 2px solid #80deea;
+  box-shadow: 0 0 42px rgba(79, 195, 247, 0.42), 0 20px 56px rgba(0, 12, 32, 0.88);
+  background: linear-gradient(160deg, rgba(8, 36, 72, 0.97), rgba(6, 20, 44, 0.98));
+}
+
+.student-lock-backdrop.is-frozen-mode .lock-top-badge {
+  border-color: #80deea;
+  background: rgba(0, 131, 143, 0.32);
+  color: #e0f7fa;
+}
+
+.student-lock-backdrop.is-frozen-mode .lock-pulse-dot {
+  background: #4fc3f7;
+  box-shadow: 0 0 12px #00e5ff;
+}
+
+.student-lock-backdrop.is-frozen-mode .lock-title {
+  color: #e1f5fe;
+}
+
+/* 1180×650 矮平板顶栏新增「✍️ 写话工坊」按钮后保持标题右侧留白不贴边 */
+@media (max-width: 1240px) {
+  .map-header {
+    gap: 8px !important;
+    padding: 5px 10px !important;
+  }
+  .map-header .brand-titles h1 {
+    font-size: 0.88rem !important;
+    max-width: 165px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .map-header .brand-titles p {
+    display: none !important;
+  }
+  .map-header .hud-stats-bar {
+    gap: 5px !important;
+  }
+  .map-header .hud-btn {
+    padding: 4px 7px !important;
+    font-size: 0.72rem !important;
+  }
+  .map-header .stat-chip {
+    padding: 3px 7px !important;
+  }
+}

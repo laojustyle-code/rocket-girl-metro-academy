@@ -138,6 +138,9 @@ export async function syncStateToCloudBaseDetailed({ settings, progress, analyti
             'rocket_jacks_eye'
           ],
       playAllowed: Boolean(settings.playAllowed),
+      gameFrozen: Boolean(settings.gameFrozen),
+      frozenAt: Number(settings.frozenAt || 0),
+      frozenNote: String(settings.frozenNote || ''),
       replayApprovedStageId: String(settings.replayApprovedStageId || ''),
       missionAuthToken: String(settings.missionAuthToken || ''),
       missionOrderNote: String(settings.missionOrderNote || ''),
@@ -267,11 +270,22 @@ export async function fetchXunfeiCloudAuth(settings = {}) {
 
 /**
  * 通过 CloudBase 后端云函数（rg-ocr-proxy）代理调用 DeepSeek 手写 OCR
+ * - 同时支持单字模式（mode='char'，默认，100% 兼容旧版）与整段写句子/作文模式（mode='passage'）
  * - OCR_API_KEY 始终保存在服务器端环境变量，永不暴露到前端浏览器或公开 GitHub
- * @returns {Promise<{ invoked: boolean, pass?: boolean, recognized?: string, candidates?: string[], reason?: string, source: string }>}
+ * @returns {Promise<{ invoked: boolean, mode?: string, text?: string, pass?: boolean, recognized?: string, candidates?: string[], reason?: string, source: string }>}
  */
-export async function callCloudBaseOcrProxy({ imageDataUrl, expectedChar, expectedWord = '', settings = {} }) {
-  const payload = { imageDataUrl, expectedChar, expectedWord };
+export async function callCloudBaseOcrProxy({
+  imageDataUrl,
+  expectedChar = '',
+  expectedWord = '',
+  mode = 'char',
+  maxChars = 600,
+  settings = {}
+}) {
+  const payload =
+    mode === 'passage'
+      ? { mode: 'passage', imageDataUrl, maxChars }
+      : { mode: 'char', imageDataUrl, expectedChar, expectedWord };
 
   // 通道 1：CloudBase JS SDK 原生调用云函数 rg-ocr-proxy
   const app = await ensureCloudBaseApp(settings);
@@ -283,10 +297,13 @@ export async function callCloudBaseOcrProxy({ imageDataUrl, expectedChar, expect
       });
       const data = res && res.result ? res.result : null;
       if (data && data.ok) {
+        const text = String(data.text || data.recognized || '');
         return {
           invoked: true,
+          mode: data.mode || mode,
+          text,
           pass: Boolean(data.pass),
-          recognized: String(data.recognized || ''),
+          recognized: String(data.recognized || text || ''),
           candidates: Array.isArray(data.candidates) ? data.candidates.map(String) : [],
           reason: String(data.reason || ''),
           source: data.source || 'cloudbase_fn:rg-ocr-proxy'
@@ -301,7 +318,7 @@ export async function callCloudBaseOcrProxy({ imageDataUrl, expectedChar, expect
   const endpoint = (settings.ocrProxyEndpoint || window.__OCR_PROXY_ENDPOINT__ || '').trim();
   if (endpoint) {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
+    const timer = window.setTimeout(() => controller.abort(), 14000);
     try {
       const resp = await fetch(endpoint, {
         method: 'POST',
@@ -313,10 +330,13 @@ export async function callCloudBaseOcrProxy({ imageDataUrl, expectedChar, expect
       if (resp.ok) {
         const data = await resp.json();
         if (data && data.ok) {
+          const text = String(data.text || data.recognized || '');
           return {
             invoked: true,
+            mode: data.mode || mode,
+            text,
             pass: Boolean(data.pass),
-            recognized: String(data.recognized || ''),
+            recognized: String(data.recognized || text || ''),
             candidates: Array.isArray(data.candidates) ? data.candidates.map(String) : [],
             reason: String(data.reason || ''),
             source: data.source || 'cloudbase_http:ocr-proxy'

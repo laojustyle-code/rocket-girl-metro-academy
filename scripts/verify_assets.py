@@ -216,6 +216,24 @@ def check_references() -> None:
                 up_total += 1
         print(f"  [PASS] 独立二周目高阶题库校验通过：{len(up_files)} 份 JSON / 共 {up_total} 题（含每关 3 热身 + 3 闭环）！")
 
+    # 校验独立写话工坊题库 data/writing/cn_writing_workshop.json
+    wr_path = ROOT / "data" / "writing" / "cn_writing_workshop.json"
+    if wr_path.exists():
+        wd = json.loads(wr_path.read_text(encoding="utf-8"))
+        wqs = wd.get("quests") or []
+        sents = [q for q in wqs if q.get("writingLevel") == "sentence"]
+        essays = [q for q in wqs if q.get("writingLevel") == "essay"]
+        wids = {q.get("id") for q in wqs if q.get("id")}
+        if len(wqs) != 14 or len(sents) != 7 or len(essays) != 7 or len(wids) != 14:
+            print(f"  [FAIL] 写话题库异常: total={len(wqs)} sent={len(sents)} essay={len(essays)}")
+            raise SystemExit(1)
+        for q in wqs:
+            for req in ("stageId", "sceneKey", "title", "promptCn", "fourElements", "wordBank", "sampleWriting"):
+                if not q.get(req):
+                    print(f"  [FAIL] 写话题 {q.get('id')} 缺少字段 {req}")
+                    raise SystemExit(1)
+        print(f"  [PASS] 独立看图写话工坊题库校验通过：{len(wqs)} 题（{len(sents)} 写句子 + {len(essays)} 小作文）！")
+
     # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
     ver_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]
