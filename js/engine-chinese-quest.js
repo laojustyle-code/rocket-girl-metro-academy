@@ -6,11 +6,11 @@
 // - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml, cleanQuestDisplayTitle } from './asset-manager.js?v=v32';
-import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v32';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v32';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v32';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v32';
+import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml, cleanQuestDisplayTitle } from './asset-manager.js?v=v33';
+import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v33';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v33';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v33';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v33';
 
 export class ChineseQuestEngine {
   constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
