@@ -9,10 +9,10 @@
 //      对齐 1–7 关（每关 1 写句子 + 1 小作文），支持筛选、拍照整段 OCR、文本核对、AI 四维批改与范文解锁
 // ============================================================================
 
-import { playSfx } from './asset-manager.js?v=v31';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v31';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v31';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v31';
+import { playSfx } from './asset-manager.js?v=v32';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v32';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v32';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v32';
 
 export const WRITING_WORKSHOP_URL = 'data/writing/cn_writing_workshop.json';
 
@@ -412,7 +412,6 @@ export class WritingWorkshopModal {
             </div>
           </div>
           <div class="ww-top-right">
-            <button type="button" class="tool-btn" data-fullscreen-toggle>⛶ 全屏</button>
           </div>
         </header>
 
@@ -488,7 +487,6 @@ export class WritingWorkshopModal {
           </div>
           <div class="ww-top-right">
             <span class="zone-pill gold">⚡ 过关 +${rewardEnergy}</span>
-            <button type="button" class="tool-btn" data-fullscreen-toggle>⛶ 全屏</button>
           </div>
         </header>
 

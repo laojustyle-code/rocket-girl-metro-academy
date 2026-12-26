@@ -202,7 +202,7 @@ export class HolidayEggPlayer {
               <div class="he-duo-row">
                 <img src="assets/img/rg_idle.webp" alt="Roxy" class="he-duo-img bounce-l" />
                 <div class="he-big-icon">${holiday.icon}</div>
-                <img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" class="he-duo-img bounce-r" />
+                <img src="assets/img/hero_haley_idle.webp?v=v32" alt="Super Haley" class="he-duo-img bounce-r" />
               </div>
               <div class="he-en-quote">“${holiday.enLine}”</div>
             </div>

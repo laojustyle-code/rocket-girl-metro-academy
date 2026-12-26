@@ -5,10 +5,10 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v31';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v31';
-import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v31';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v31';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v32';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v32';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v32';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v32';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {
@@ -83,27 +83,27 @@ export class HanziSealEngine {
         </div>
       </div>
 
-      <div class="quest-card-panel" style="display:grid;grid-template-columns:276px 1fr;gap:22px;align-items:center;">
+      <div class="quest-card-panel" style="display:grid;grid-template-columns:284px 1fr;gap:24px;align-items:center;flex:1;">
         <!-- 田字格书写区（含离线/慢网楷体字模水印兜底，绝不空白！） -->
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
-          <div style="position:relative;width:256px;height:256px;background:#fffef8;border:4px solid #ef5350;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,0.45);overflow:hidden;">
-            <svg viewBox="0 0 256 256" width="256" height="256" style="position:absolute;inset:0;pointer-events:none;">
-              <line x1="0" y1="128" x2="256" y2="128" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
-              <line x1="128" y1="0" x2="128" y2="256" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
-              <line x1="0" y1="0" x2="256" y2="256" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
-              <line x1="256" y1="0" x2="0" y2="256" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
+          <div style="position:relative;width:264px;height:264px;background:#fffef8;border:4px solid #ef5350;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,0.45);overflow:hidden;">
+            <svg viewBox="0 0 264 264" width="264" height="264" style="position:absolute;inset:0;pointer-events:none;">
+              <line x1="0" y1="132" x2="264" y2="132" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
+              <line x1="132" y1="0" x2="132" y2="264" stroke="#ef9a9a" stroke-dasharray="6 5" stroke-width="1.5"/>
+              <line x1="0" y1="0" x2="264" y2="264" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
+              <line x1="264" y1="0" x2="0" y2="264" stroke="#ffcdd2" stroke-dasharray="4 6" stroke-width="1"/>
             </svg>
             ${
               this.mode === 'trace'
-                ? `<div id="hanzi-watermark-fallback" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:184px;line-height:1;color:rgba(16,37,74,0.2);font-family:'KaiTi','STKaiti','Microsoft YaHei',serif;pointer-events:none;z-index:1;">${q.char}</div>`
+                ? `<div id="hanzi-watermark-fallback" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;line-height:1;color:rgba(16,37,74,0.2);font-family:'KaiTi','STKaiti','Microsoft YaHei',serif;pointer-events:none;z-index:1;">${q.char}</div>`
                 : ''
             }
-            <div id="hanzi-writer-target" class="hanzi-target-box" style="position:relative;width:256px;height:256px;z-index:2;"></div>
+            <div id="hanzi-writer-target" class="hanzi-target-box" style="position:relative;width:264px;height:264px;z-index:2;"></div>
           </div>
 
           ${
             this.mode === 'photo'
-              ? `<div style="width:256px;display:flex;flex-direction:column;gap:8px;">
+              ? `<div style="width:264px;display:flex;flex-direction:column;gap:8px;">
                   <button type="button" id="btn-hz-open-cam" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
                     ${this.ocrBusy ? '🔍 DeepSeek OCR 识别中...' : '📸 对准本子拍这个字'}
                   </button>
@@ -140,9 +140,9 @@ export class HanziSealEngine {
             <span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">🛡️ 儿童高容错已开</span>
           </div>
 
-          <div style="padding:14px 16px;border-radius:12px;background:rgba(255,213,79,0.14);border:1.5px solid rgba(255,213,79,0.5);">
-            <div style="font-size:0.78rem;font-weight:900;color:#ffd54f;margin-bottom:4px;">⚡ 二年级易错笔画重点提醒</div>
-            <p style="font-size:1rem;font-weight:700;color:#ffffff;line-height:1.45;">${q.tip}</p>
+          <div style="padding:16px 18px;border-radius:12px;background:rgba(255,213,79,0.14);border:1.5px solid rgba(255,213,79,0.5);">
+            <div style="font-size:0.86rem;font-weight:900;color:#ffd54f;margin-bottom:6px;">⚡ 二年级易错笔画重点提醒</div>
+            <p style="font-size:1.12rem;font-weight:700;color:#ffffff;line-height:1.5;">${q.tip}</p>
           </div>
 
           ${
@@ -337,8 +337,8 @@ export class HanziSealEngine {
       const loadTimer = window.setTimeout(fallbackToOffline, 2500);
       try {
         this.writer = window.HanziWriter.create(target, this.quest.char, {
-          width: 248,
-          height: 248,
+          width: 256,
+          height: 256,
           padding: 12,
           showCharacter: false,
           showOutline: this.mode === 'trace',
@@ -418,8 +418,8 @@ export class HanziSealEngine {
     if (!target || !this.quest) return;
 
     target.innerHTML = `
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:178px;color:rgba(16,37,74,0.11);font-family:'KaiTi','STKaiti',serif;pointer-events:none;">${this.quest.char}</div>
-      <canvas id="ocr-hanzi-cvs" width="256" height="256" style="position:relative;width:256px;height:256px;cursor:crosshair;touch-action:none;"></canvas>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:184px;color:rgba(16,37,74,0.11);font-family:'KaiTi','STKaiti',serif;pointer-events:none;">${this.quest.char}</div>
+      <canvas id="ocr-hanzi-cvs" width="264" height="264" style="position:relative;width:264px;height:264px;cursor:crosshair;touch-action:none;"></canvas>
     `;
 
     const cvs = document.getElementById('ocr-hanzi-cvs');

@@ -7374,3 +7374,445 @@ html.immersive-expand .cinema-topbar {
     display: block;
   }
 }
+
+/* ============================================================================
+   v32: 全局常驻右上角一键全屏 + 远程换关横幅 + 数学一页4题满屏大字零留白
+   ============================================================================ */
+
+/* 1. 全局唯一常驻右上角一键全屏悬浮按钮（所有视图与浮层之上始终可见可点） */
+.global-fs-fab {
+  position: fixed;
+  top: 7px;
+  right: 8px;
+  z-index: 10040;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #e1f5fe;
+  background: linear-gradient(135deg, rgba(16, 48, 108, 0.94), rgba(8, 26, 66, 0.96));
+  border: 1.5px solid rgba(64, 196, 255, 0.72);
+  box-shadow: 0 4px 16px rgba(0, 176, 255, 0.35);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.14s ease, border-color 0.2s ease;
+}
+.global-fs-fab:hover {
+  opacity: 1;
+  transform: scale(1.03);
+}
+.global-fs-fab.is-fs-active {
+  opacity: 0.76;
+  border-color: rgba(0, 230, 118, 0.65);
+  background: rgba(8, 36, 48, 0.86);
+  color: #b9f6ca;
+}
+.global-fs-fab.is-fs-active:hover {
+  opacity: 1;
+}
+
+/* 全站各视图/浮层顶栏右侧统一安全避让，与右上角 #global-fullscreen-fab 零重叠 */
+.role-select-screen .holiday-egg-chip {
+  right: 92px !important;
+  top: 7px !important;
+}
+.map-header,
+.stage-top-hud,
+.dm-topbar,
+.cinema-topbar,
+.fb-topbar,
+.ww-topbar,
+.hb-header,
+.he-head-bar,
+.bm-topbar,
+html.immersive-expand .map-header,
+html.immersive-expand .stage-top-hud,
+html.immersive-expand .dm-topbar,
+html.immersive-expand .cinema-topbar,
+html.immersive-expand .fb-topbar,
+html.immersive-expand .ww-topbar,
+html.immersive-expand .hb-header,
+html.immersive-expand .he-head-bar,
+html.immersive-expand .bm-topbar {
+  box-sizing: border-box !important;
+  padding-right: 106px !important;
+}
+/* 保证全站各顶栏按钮不再被最小宽度硬撑，杜绝挤到右上角 #global-fullscreen-fab 上 */
+.map-header .hud-btn,
+.stage-top-hud .hud-mini-btn,
+.stage-top-hud .tool-btn {
+  min-width: 0 !important;
+}
+/* 右上角 FAB 处于退出扩屏时文字较宽（🗗 退出扩屏），统一固定 compact 宽度绝不溢出 */
+.global-fs-fab {
+  max-width: 94px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+@media (max-width: 1320px) {
+  .map-header {
+    gap: 6px !important;
+    padding-left: 10px !important;
+    padding-right: 106px !important;
+  }
+  .map-header .brand-lockup {
+    gap: 6px !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+  }
+  .map-header .brand-titles {
+    display: none !important;
+  }
+  .map-header .hud-stats-bar {
+    gap: 5px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+  }
+  .map-header .stat-chip {
+    padding: 3px 7px !important;
+    gap: 4px !important;
+  }
+  .map-header .gems-rack-chip {
+    max-width: 190px !important;
+  }
+  .map-header .hud-btn {
+    padding: 4px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 30px !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .stage-top-hud .villain-hp-pod {
+    min-width: 148px !important;
+    max-width: 185px !important;
+  }
+}
+/* 微调迷宫节点上方 Haley 标记居中骑在卡片上边框正中，不碰上方横幅也不碰左右文字 */
+.dm-haley-marker {
+  top: -13px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  height: 22px !important;
+  padding: 1px 8px 1px 4px !important;
+  font-size: 0.68rem !important;
+}
+/* 紧凑化迷宫页垂直间距，确保 1180×650 下 scrollHeight 严格等于 650 零溢出 */
+#dungeon-map-overlay .dm-wrap {
+  padding: 5px 12px 6px !important;
+  gap: 5px !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+#dungeon-map-overlay .dm-topbar {
+  gap: 5px !important;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+#dungeon-map-overlay .dm-gear-slot {
+  padding: 4px 8px !important;
+}
+#dungeon-map-overlay .dm-maze-stage {
+  gap: 6px !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+}
+#dungeon-map-overlay .dm-guide-banner {
+  padding: 4px 10px !important;
+  font-size: 0.8rem !important;
+}
+#dungeon-map-overlay .dm-col {
+  gap: 6px !important;
+}
+#dungeon-map-overlay .dm-node-card {
+  padding: 7px 10px !important;
+  gap: 2px !important;
+}
+#dungeon-map-overlay .dm-node-title {
+  font-size: 0.94rem !important;
+}
+#dungeon-map-overlay .dm-node-sub,
+#dungeon-map-overlay .dm-node-loot {
+  font-size: 0.72rem !important;
+}
+.toast-banner {
+  top: 52px !important;
+  bottom: auto !important;
+  padding: 5px 14px !important;
+  font-size: 0.78rem !important;
+  pointer-events: none !important;
+  opacity: 0.94 !important;
+}
+
+/* 2. 家长手机远程换关醒目顶部横幅 */
+.remote-stage-switch-banner {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10045;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(12, 42, 98, 0.98), rgba(6, 24, 62, 0.98));
+  border: 2px solid #ffd54f;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 213, 79, 0.32);
+  color: #fffde7;
+  font-size: 0.92rem;
+  font-weight: 800;
+  max-width: min(94vw, 680px);
+  white-space: nowrap;
+}
+.remote-switch-go-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: linear-gradient(135deg, #00c853, #00e676);
+  color: #04210f;
+  font-size: 0.84rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.remote-switch-close-btn {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* 3. 学生端做题区彻底隐藏线上草稿纸与第2排无关杂讯栏，极致专注 */
+#btn-toggle-scratchpad,
+#laser-scratchpad-layer,
+.hud-panel-subbar,
+.math-batch-banner {
+  display: none !important;
+}
+
+.stage-top-hud {
+  min-height: 46px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+/* 4. 答题容器全高弹性铺满，消灭下半屏黑洞空白 */
+#floating-hud-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 10px 14px !important;
+  gap: 8px !important;
+}
+#quest-stage-container {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+}
+#quest-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+#quest-stage > .math-batch-wrap {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+/* 5. 数学简单计算 2×2 四题满屏超大字网格 */
+.math-batch-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  align-items: stretch !important;
+}
+.math-batch-grid.cols-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+.math-batch-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+.math-batch-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+.math-batch-grid.cols-3 .mbc-expr-row.is-simple-4up {
+  flex-direction: column !important;
+  gap: 18px !important;
+}
+.math-batch-grid.cols-3 .mbc-expr {
+  font-size: 2.15rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.02em !important;
+  color: #ffffff !important;
+  text-align: center !important;
+}
+.math-batch-grid.cols-3 .math-batch-slot {
+  min-width: 96px !important;
+  height: 64px !important;
+  font-size: 1.95rem !important;
+  border-radius: 13px !important;
+}
+.math-batch-card {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  padding: 12px 16px !important;
+  box-sizing: border-box !important;
+}
+.math-batch-card .mbc-head {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+.mbc-sub-tag {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #80d8ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.math-batch-card .mbc-body {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 12px !important;
+}
+.mbc-expr-row.is-simple-4up {
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 18px !important;
+  margin-top: 0 !important;
+}
+.math-batch-grid.cols-2x2 .mbc-expr {
+  font-size: 2.55rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.03em !important;
+  color: #ffffff !important;
+}
+.math-batch-grid.cols-2x2 .math-batch-slot {
+  min-width: 92px !important;
+  height: 62px !important;
+  font-size: 2.1rem !important;
+  border-radius: 13px !important;
+}
+.math-batch-grid.cols-2 .mbc-story {
+  font-size: 1.42rem !important;
+  font-weight: 800 !important;
+  line-height: 1.54 !important;
+  padding: 14px 16px !important;
+}
+.math-batch-grid.cols-2 .mbc-expr {
+  font-size: 2.15rem !important;
+  font-weight: 900 !important;
+}
+.math-batch-grid.cols-2 .math-batch-slot {
+  min-width: 88px !important;
+  height: 58px !important;
+  font-size: 1.9rem !important;
+}
+
+/* 数学单题独占大屏居中铺满 */
+.quest-calc-solo-wrap {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}
+.quest-calc-solo-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quest-calc-solo-expr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+}
+
+/* 底部数字键盘条紧凑贴底、大按钮易点 */
+.math-batch-keypad-bar {
+  flex-shrink: 0 !important;
+  padding: 8px 10px !important;
+  margin-top: auto !important;
+}
+.math-batch-keypad .num-key-btn,
+.num-keypad .num-key-btn {
+  min-height: 52px !important;
+  font-size: 1.38rem !important;
+}
+
+/* 6. 语文 / 英语 / 选项全面放大铺展，消灭大片空白 */
+.quest-prompt-cn.is-hero-question {
+  font-size: 1.65rem !important;
+  line-height: 1.48 !important;
+  padding: 14px 18px !important;
+}
+.quest-prompt-en.is-hero-question {
+  font-size: 1.55rem !important;
+  line-height: 1.44 !important;
+  padding: 12px 16px !important;
+}
+.choice-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+}
+.choice-option-btn {
+  font-size: 1.3rem !important;
+  min-height: 62px !important;
+  padding: 14px 18px !important;
+}
+
+/* 英语/语文下方主交互面板也适当伸展 */
+#quest-stage > .quest-card-panel:last-child {
+  flex: 1 1 auto !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* 看图讲故事保留顶对齐避免拉伸空隙 */
+#quest-stage > .story-compact-layout {
+  flex: 1 1 auto !important;
+  align-items: stretch !important;
+  justify-content: normal !important;
+}
+#quest-stage > .story-compact-layout .story-illustration-frame svg {
+  max-height: 245px !important;
+}
+#quest-stage > .story-compact-layout .choice-option-btn {
+  font-size: 0.96rem !important;
+  min-height: 38px !important;
+  padding: 5px 10px !important;
+}

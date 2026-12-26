@@ -7,20 +7,27 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v31';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v31';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v32';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v32';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
- * - 二周目高阶题 / intelCard / logic_choice / dual_pay / route_trace: 1（独占宽敞大屏）
- * - calc_pad 且无 storyPrompt: 3（纯口算/竖式/找规律，一页 3 题高效连刷）
- * - 其余 math_pad 题型: 2（矩阵/口诀/点阵/线段图/进阶文字题，一页左右 2 题清晰不挤）
+ * - 二周目高阶题 / intelCard / logic_choice / segment_diagram / enough_change / dual_pay / route_trace: 1（独占宽敞大屏）
+ * - calc_pad 且无 storyPrompt: 4（纯计算题 2×2 一页 4 题超大字体无留白）
+ * - 其余 math_pad 题型: 2（应用题/矩阵/口诀/点阵/换算/方向/幻方，左右 2 题宽敞清晰）
  */
 export function getMathQuestBatchLimit(q) {
   if (!q || q._engine !== 'math_pad') return 1;
   if (q._isUpgrade || q.intelCard || q.type === 'logic_choice') return 1;
-  if (q.type === 'dual_pay' || q.type === 'route_trace') return 1;
-  if (q.type === 'calc_pad' && !q.storyPrompt) return 3;
+  if (
+    q.type === 'segment_diagram' ||
+    q.type === 'enough_change' ||
+    q.type === 'dual_pay' ||
+    q.type === 'route_trace'
+  ) {
+    return 1;
+  }
+  if (q.type === 'calc_pad' && !q.storyPrompt) return 4;
   return 2;
 }
 
@@ -568,12 +575,11 @@ export class MathPadEngine {
   renderCalcPad(q) {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     const cleanTitle = cleanQuestDisplayTitle(q.title, false);
-    const cleanNote = cleanMathSubNote(q.note);
     this.stageEl.innerHTML = `
-      <div class="quest-card-panel">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div class="quest-card-panel quest-calc-solo-wrap">
+        <div class="quest-calc-solo-top">
           <span class="zone-pill gold">${q.category}</span>
-          ${q.challenge ? '<span class="challenge-pill">🔥 思维进阶挑战</span>' : ''}
+          ${q.challenge ? '<span class="challenge-pill">🔥 进阶</span>' : ''}
           <span class="quest-headline is-sub-label" style="margin:0;">${cleanTitle}</span>
         </div>
         ${intelHtml}
@@ -582,12 +588,8 @@ export class MathPadEngine {
             ? `<div class="quest-prompt-cn is-hero-question" style="margin-top:8px;">${q.storyPrompt}</div>`
             : ''
         }
-        ${cleanNote ? `<div class="quest-sub-hint" style="margin-top:6px;">💡 ${cleanNote}</div>` : ''}
-      </div>
-
-      <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:16px;">
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-          <span style="font-size:${q.storyPrompt ? '1.85rem' : '2.35rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
+        <div class="quest-calc-solo-expr">
+          <span style="font-size:${q.storyPrompt ? '2.15rem' : '2.9rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
           ${this.slotHtml('ans')}
         </div>
         ${this.renderKeypadHtml(['ans'])}
@@ -1409,12 +1411,18 @@ export class MathPadEngine {
   renderBatchCardBody(item, idx) {
     const q = item.quest;
     const cleanTitle = cleanQuestDisplayTitle(q.title || '', false);
-    const cleanNote = cleanMathSubNote(q.note || '');
     if (q.type === 'calc_pad') {
+      if (!q.storyPrompt) {
+        return `
+          <div class="mbc-expr-row is-simple-4up">
+            <span class="mbc-expr">${q.expression}</span>
+            ${this.batchSlotHtml(item, idx, 'ans')}
+          </div>
+        `;
+      }
       return `
         <div class="mbc-title">${cleanTitle}</div>
-        ${q.storyPrompt ? `<div class="mbc-story">${q.storyPrompt}</div>` : ''}
-        ${cleanNote ? `<div class="mbc-note">${cleanNote}</div>` : ''}
+        <div class="mbc-story">${q.storyPrompt}</div>
         <div class="mbc-expr-row">
           <span class="mbc-expr">${q.expression}</span>
           ${this.batchSlotHtml(item, idx, 'ans')}
@@ -1657,16 +1665,19 @@ export class MathPadEngine {
     const total = this.batchItems.length;
     const done = this.batchItems.filter((it) => it.solved).length;
     const hasUnsolvedKeypad = this.batchItems.some((it) => !it.solved && it.slotOrder.length > 0);
-    const colsCls = total >= 3 ? 'cols-3' : 'cols-2';
+    const colsCls = total >= 4 ? 'cols-2x2' : total === 3 ? 'cols-3' : 'cols-2';
 
     const cardsHtml = this.batchItems
       .map((item, idx) => {
         const isActive = !item.solved && this.activeBatchIdx === idx;
         const badge = item.solved ? '✅ 答对' : item.justWrong ? '❌ 再想想' : isActive ? '✏️ 作答中' : '⏳ 待填';
+        const isSimpleCalc = item.quest.type === 'calc_pad' && !item.quest.storyPrompt;
+        const headSubTitle = isSimpleCalc ? cleanQuestDisplayTitle(item.quest.title || '', false) : '';
         return `
-          <article class="math-batch-card ${isActive ? 'is-active-card' : ''} ${item.solved ? 'is-solved-card' : ''} ${item.justWrong ? 'is-wrong-card' : ''}" data-b-card="${idx}">
+          <article class="math-batch-card ${isSimpleCalc ? 'is-simple-card' : ''} ${isActive ? 'is-active-card' : ''} ${item.solved ? 'is-solved-card' : ''} ${item.justWrong ? 'is-wrong-card' : ''}" data-b-card="${idx}">
             <div class="mbc-head">
               <span class="mbc-idx-pill">第 ${idx + 1} 题</span>
+              ${headSubTitle ? `<span class="mbc-sub-tag">${headSubTitle}</span>` : ''}
               ${item.quest.challenge ? '<span class="mbc-adv-tag">进阶</span>' : ''}
               <span class="mbc-state-pill ${item.solved ? 'ok' : item.justWrong ? 'err' : ''}">${badge}</span>
             </div>
@@ -1680,10 +1691,6 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="math-batch-wrap">
-        <div class="math-batch-banner">
-          <span>📐 本页进度：<strong>${done} / ${total} 题</strong> · 全部填对自动发射激光</span>
-        </div>
-
         <div class="math-batch-grid ${colsCls}">
           ${cardsHtml}
         </div>

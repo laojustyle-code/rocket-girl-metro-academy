@@ -10,24 +10,24 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress
-} from './config.js?v=v31';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v31';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v31';
-import { ParentDashboard } from './parent-dashboard.js?v=v31';
+} from './config.js?v=v32';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v32';
+import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v32';
+import { ParentDashboard } from './parent-dashboard.js?v=v32';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v31';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v31';
+} from './cloudbase-bridge.js?v=v32';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v32';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v31';
+} from './engine-fitness-break.js?v=v32';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -105,16 +105,19 @@ class StandaloneParentApp {
       this.analytics = saveAnalytics(cloudDoc.analytics);
     }
 
-    const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
-    // 仅在本机刚点过保存 5 秒内防旧快照回滚；其余时候采信云端最新家长配置
-    if (
-      this.lastLocalParentWriteAt > 0 &&
-      Date.now() - this.lastLocalParentWriteAt < 5000 &&
-      cloudTs > 0 &&
-      cloudTs < this.lastLocalParentWriteAt
-    ) {
-      return;
-    }
+      const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
+      const cloudSeq = Number(cloudDoc.commandSeq || 0);
+      const localSeq = Number(this.settings.commandSeq || 0);
+      // 仅在本机刚点过保存 5 秒内、且云端 seq 未领先时防旧快照回滚；其余时候采信云端最新家长配置
+      if (
+        this.lastLocalParentWriteAt > 0 &&
+        Date.now() - this.lastLocalParentWriteAt < 5000 &&
+        cloudSeq <= localSeq &&
+        cloudTs > 0 &&
+        cloudTs < this.lastLocalParentWriteAt
+      ) {
+        return;
+      }
 
     const patch = {};
     if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
@@ -141,8 +144,21 @@ class StandaloneParentApp {
       patch.fitnessEnabledIds = cloudDoc.fitnessEnabledIds;
     }
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
+    if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
       this.settings = saveSettings({ ...this.settings, ...patch });
+    }
+  }
+
+  async pullAndRefreshRemote() {
+    if (document.getElementById('parent-dashboard-screen')?.classList.contains('hidden')) return;
+    const cloudDoc = await pullStateFromCloudBase(this.settings);
+    if (!cloudDoc) return;
+    this.applyCloudDocSafely(cloudDoc);
+    if (this.dashboard.activeTab === 'launch') {
+      this.dashboard.renderPlayGateBanner();
+    } else if (this.dashboard.activeTab === 'overview') {
+      this.dashboard.renderOverviewTab();
     }
   }
 
@@ -150,18 +166,17 @@ class StandaloneParentApp {
     if (this.remotePollTimer) {
       window.clearInterval(this.remotePollTimer);
     }
-    this.remotePollTimer = window.setInterval(async () => {
+    this.remotePollTimer = window.setInterval(() => {
       if (document.hidden) return;
-      if (document.getElementById('parent-dashboard-screen')?.classList.contains('hidden')) return;
-      const cloudDoc = await pullStateFromCloudBase(this.settings);
-      if (!cloudDoc) return;
-      this.applyCloudDocSafely(cloudDoc);
-      if (this.dashboard.activeTab === 'launch') {
-        this.dashboard.renderPlayGateBanner();
-      } else if (this.dashboard.activeTab === 'overview') {
-        this.dashboard.renderOverviewTab();
-      }
-    }, 8000);
+      this.pullAndRefreshRemote();
+    }, 5000);
+    if (!this.remoteFocusBound) {
+      this.remoteFocusBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) this.pullAndRefreshRemote();
+      });
+      window.addEventListener('focus', () => this.pullAndRefreshRemote());
+    }
   }
 
   showToast(message, ms = 2600) {

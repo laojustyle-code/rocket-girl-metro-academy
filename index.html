@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-title" content="火箭女孩学院" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v31" />
-  <link rel="manifest" href="manifest.json?v=v31" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v32" />
+  <link rel="manifest" href="manifest.json?v=v32" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v31" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v31" />
+  <link rel="stylesheet" href="css/theme.css?v=v32" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v32" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -28,6 +28,9 @@
   <!-- 顶部提示横幅 -->
   <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
+  <!-- 全局唯一常驻右上角一键全屏按钮（在所有视图、浮层与弹窗之上始终可见可点） -->
+  <button id="global-fullscreen-fab" type="button" class="global-fs-fab" data-fullscreen-toggle data-fs-enter="⛶ 全屏" data-fs-exit="🗗 退出" data-fs-expand-exit="🗗 退出扩屏">⛶ 全屏</button>
+
   <!-- =====================================================================
        视图 0：首页身份选择启动屏（学生免密码直入 / 家长输入密码 9805 进后台）
        ===================================================================== -->
@@ -35,7 +38,6 @@
     <div id="role-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="role-bg-vignette" aria-hidden="true"></div>
     <button id="btn-holiday-egg-role" type="button" class="hud-btn holiday-egg-chip hidden">🎄 圣诞彩蛋</button>
-    <button id="btn-fs-role" type="button" class="hud-btn fs-floating-btn" data-fullscreen-toggle data-fs-enter="⛶ 一键全屏" data-fs-exit="🗗 退出全屏">⛶ 一键全屏</button>
 
     <div class="role-select-shell">
       <header class="role-hero-header">
@@ -115,7 +117,6 @@
         <button id="btn-sound-toggle" class="hud-btn" type="button">
           🔔 音效：开
         </button>
-        <button id="btn-fs-map" class="hud-btn" type="button" data-fullscreen-toggle>⛶ 全屏</button>
         <button id="btn-switch-role" class="hud-btn" type="button" title="返回首页选择学生或家长身份">
           👤 切换身份
         </button>
@@ -160,7 +161,6 @@
         <button id="btn-back-maze" class="hud-mini-btn" type="button" title="返回当前反派基地迷宫地图">🧭 迷宫</button>
         <button id="btn-back-map" class="hud-mini-btn" type="button" title="返回大都会地图">🗺️ 地图</button>
         <button id="btn-replay-voice" class="hud-mini-btn" type="button" title="重播语音">🔊 重播</button>
-        <button id="btn-fs-combat" class="hud-mini-btn" type="button" data-fullscreen-toggle>⛶ 全屏</button>
 
         <div class="hero-hp-pod">
           <div class="fighter-meter-head">
@@ -184,7 +184,7 @@
           <button id="btn-next-quest" class="tool-btn icon-only" type="button" aria-label="下一题">▶</button>
         </div>
 
-        <button id="btn-toggle-scratchpad" class="tool-btn scratch-btn" type="button">✏️ 草稿纸</button>
+        <button id="btn-toggle-scratchpad" class="tool-btn scratch-btn hidden" type="button" aria-hidden="true">✏️ 草稿纸</button>
         <button id="btn-reset-quest" class="tool-btn clear-btn" type="button" title="清空重做本题">↺ 重置</button>
         <button id="btn-submit-quest" class="tool-btn fire-cta-btn" type="button" title="检查当前答案（答对时也会自动发射）">
           ✓ 提交
@@ -692,6 +692,6 @@
   <!-- 浮层 14：✍️ 看图写句子 & 看图写话工坊（14 篇纸本拍照 OCR + AI 语文老师四维批改） -->
   <div id="writing-workshop-overlay" class="writing-workshop-overlay hidden" role="dialog" aria-modal="true" aria-label="看图写句子与看图写话工坊"></div>
 
-  <script type="module" src="js/app.js?v=v31"></script>
+  <script type="module" src="js/app.js?v=v32"></script>
 </body>
 </html>

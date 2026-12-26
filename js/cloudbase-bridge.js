@@ -76,10 +76,25 @@ export function extractParentControlFields(settings = {}) {
   };
 }
 
+function normalizeGetDoc(res) {
+  if (!res || !res.data) return null;
+  if (Array.isArray(res.data)) {
+    return res.data.length > 0 && res.data[0] && typeof res.data[0] === 'object' ? res.data[0] : null;
+  }
+  if (typeof res.data === 'object' && Object.keys(res.data).length > 0) {
+    return res.data;
+  }
+  return null;
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 /**
  * 尝试初始化 CloudBase SDK（兼容新版 signInAnonymously 与旧版 anonymousAuthProvider）
  */
-async function ensureCloudBaseApp(settings = {}) {
+async function ensureCloudBaseApp(settings = {}, forceRelogin = false) {
   const envId = (settings.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
   if (!envId || typeof window.cloudbase === 'undefined') {
     return null;
@@ -88,9 +103,12 @@ async function ensureCloudBaseApp(settings = {}) {
     if (!cbAppInstance) {
       cbAppInstance = window.cloudbase.init({ env: envId });
     }
+    if (forceRelogin) {
+      cbAuthReady = false;
+    }
     if (!cbAuthReady && cbAppInstance.auth) {
       const auth = cbAppInstance.auth({ persistence: 'local' });
-      const hasState = typeof auth.hasLoginState === 'function' ? await auth.hasLoginState() : false;
+      const hasState = !forceRelogin && typeof auth.hasLoginState === 'function' ? await auth.hasLoginState() : false;
       if (!hasState) {
         if (typeof auth.signInAnonymously === 'function') {
           await auth.signInAnonymously();
@@ -209,35 +227,48 @@ export async function syncParentControlToCloudBase(settings = {}) {
   const docId = getFamilyDocId(settings);
   const patch = extractParentControlFields(settings);
 
-  // 通道 1：管理员云函数 rg-state-sync（推荐，免疫跨匿名 UID 权限）
+  // 通道 1：管理员云函数 rg-state-sync（推荐，免疫跨匿名 UID 权限；失败自动重试 1 次防冷启动超时）
+  let fnError = '';
   if (typeof app.callFunction === 'function') {
-    try {
-      const fnRes = await app.callFunction({
-        name: 'rg-state-sync',
-        data: { action: 'patch_parent', docId, patch }
-      });
-      const data = fnRes && fnRes.result ? fnRes.result : null;
-      if (data && data.ok) {
-        return {
-          ok: true,
-          mode: 'cloudbase',
-          channel: 'fn:rg-state-sync',
-          serverUpdatedAt: Number(data.serverUpdatedAt || Date.now()),
-          commandSeq: Number(data.commandSeq || 0),
-          error: ''
-        };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const fnRes = await app.callFunction({
+          name: 'rg-state-sync',
+          data: { action: 'patch_parent', docId, patch }
+        });
+        const data = fnRes && fnRes.result ? fnRes.result : null;
+        if (data && data.ok) {
+          return {
+            ok: true,
+            mode: 'cloudbase',
+            channel: 'fn:rg-state-sync',
+            serverUpdatedAt: Number(data.serverUpdatedAt || Date.now()),
+            commandSeq: Number(data.commandSeq || 0),
+            error: ''
+          };
+        }
+        fnError = String((data && data.error) || 'rg-state-sync 未返回 ok');
+      } catch (err) {
+        fnError = String((err && err.message) || err || 'rg-state-sync 调用异常');
       }
-    } catch (_err) {
-      // 云函数未部署时平滑降级直连 pgdoc / 云数据库
+      if (attempt === 0) await sleepMs(400);
     }
   }
 
-  // 通道 2：直连数据库（仅 update 白名单家长字段，绝不传 progress/analytics）
+  // 通道 2：直连数据库（仅 update 白名单家长字段，绝不传 progress/analytics；异常自动重登重试 1 次）
   if (typeof app.database !== 'function') {
-    return { ok: false, mode: 'error', channel: 'unavailable', serverUpdatedAt: 0, commandSeq: 0, error: '云数据库接口不可用' };
+    return {
+      ok: false,
+      mode: 'error',
+      channel: 'unavailable',
+      serverUpdatedAt: 0,
+      commandSeq: 0,
+      fnFallbackReason: fnError,
+      error: fnError || '云数据库接口不可用'
+    };
   }
-  try {
-    const db = app.database();
+  const writeDirect = async (activeApp) => {
+    const db = activeApp.database();
     const col = db.collection('rg_academy_state');
     const nowMs = Date.now();
     const updatePayload = {
@@ -245,9 +276,16 @@ export async function syncParentControlToCloudBase(settings = {}) {
       settingsUpdatedAt: nowMs,
       updatedAt: new Date(nowMs).toISOString()
     };
-    const existing = await col.doc(docId).get();
-    if (existing && existing.data && existing.data.length > 0) {
-      await col.doc(docId).update(updatePayload);
+    const existingDoc = normalizeGetDoc(await col.doc(docId).get());
+    if (existingDoc) {
+      try {
+        await col.doc(docId).update(updatePayload);
+      } catch (_updErr) {
+        const merged = { ...existingDoc, ...updatePayload };
+        delete merged._id;
+        delete merged._openid;
+        await col.doc(docId).set(merged);
+      }
     } else {
       await col.doc(docId).set({
         ...updatePayload,
@@ -260,18 +298,39 @@ export async function syncParentControlToCloudBase(settings = {}) {
       ok: true,
       mode: 'cloudbase',
       channel: 'db_direct',
+      fnFallbackReason: fnError,
       serverUpdatedAt: nowMs,
-      commandSeq: Number(((existing && existing.data && existing.data[0] && existing.data[0].commandSeq) || 0) + 1),
+      commandSeq: Number(((existingDoc && existingDoc.commandSeq) || 0) + 1),
       error: ''
     };
-  } catch (err) {
+  };
+  try {
+    return await writeDirect(app);
+  } catch (err1) {
+    const reApp = await ensureCloudBaseApp(settings, true);
+    if (reApp && typeof reApp.database === 'function') {
+      try {
+        return await writeDirect(reApp);
+      } catch (err2) {
+        return {
+          ok: false,
+          mode: 'error',
+          channel: 'db_direct',
+          fnFallbackReason: fnError,
+          serverUpdatedAt: 0,
+          commandSeq: 0,
+          error: String((err2 && err2.message) || err2 || '云端写入失败')
+        };
+      }
+    }
     return {
       ok: false,
       mode: 'error',
       channel: 'db_direct',
+      fnFallbackReason: fnError,
       serverUpdatedAt: 0,
       commandSeq: 0,
-      error: String((err && err.message) || err || '云端写入失败')
+      error: String((err1 && err1.message) || err1 || '云端写入失败')
     };
   }
 }
@@ -313,12 +372,12 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
     }
   }
 
-  // 通道 2：直连数据库（仅 update progress/analytics/心跳）
+  // 通道 2：直连数据库（仅 update progress/analytics/心跳，异常自动重登重试 1 次）
   if (typeof app.database !== 'function') {
     return { ok: false, mode: 'error', channel: 'unavailable' };
   }
-  try {
-    const db = app.database();
+  const writeStudentDirect = async (activeApp) => {
+    const db = activeApp.database();
     const col = db.collection('rg_academy_state');
     const nowMs = Date.now();
     const studentPatch = {
@@ -329,9 +388,16 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
     if (analytics && typeof analytics === 'object') studentPatch.analytics = analytics;
     if (currentStageId) studentPatch.studentLastStage = String(currentStageId);
 
-    const existing = await col.doc(docId).get();
-    if (existing && existing.data && existing.data.length > 0) {
-      await col.doc(docId).update(studentPatch);
+    const existingDoc = normalizeGetDoc(await col.doc(docId).get());
+    if (existingDoc) {
+      try {
+        await col.doc(docId).update(studentPatch);
+      } catch (_updErr) {
+        const merged = { ...existingDoc, ...studentPatch };
+        delete merged._id;
+        delete merged._openid;
+        await col.doc(docId).set(merged);
+      }
     } else {
       await col.doc(docId).set({
         playAllowed: false,
@@ -347,7 +413,18 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
       });
     }
     return { ok: true, mode: 'cloudbase', channel: 'db_direct' };
+  };
+  try {
+    return await writeStudentDirect(app);
   } catch (err) {
+    const reApp = await ensureCloudBaseApp(settings, true);
+    if (reApp && typeof reApp.database === 'function') {
+      try {
+        return await writeStudentDirect(reApp);
+      } catch (err2) {
+        return { ok: false, mode: 'error', channel: 'db_direct', error: String((err2 && err2.message) || err2) };
+      }
+    }
     return { ok: false, mode: 'error', channel: 'db_direct', error: String((err && err.message) || err) };
   }
 }
@@ -381,8 +458,8 @@ export async function resetStudentProgressInCloudBase({ settings = {}, progress 
     const db = app.database();
     const col = db.collection('rg_academy_state');
     const nowIso = new Date().toISOString();
-    const existing = await col.doc(docId).get();
-    if (existing && existing.data && existing.data.length > 0) {
+    const existingDoc = normalizeGetDoc(await col.doc(docId).get());
+    if (existingDoc) {
       await col.doc(docId).update({ progress, analytics, updatedAt: nowIso });
     } else {
       await col.doc(docId).set({ playAllowed: false, gameFrozen: false, progress, analytics, updatedAt: nowIso });
@@ -409,7 +486,7 @@ export async function syncStateToCloudBase({ settings, progress, analytics }) {
 }
 
 /**
- * 拉取云端最新家庭文档（优先走管理员云函数 rg-state-sync，降级直连数据库）
+ * 拉取云端最新家庭文档（优先走管理员云函数 rg-state-sync，降级直连数据库并兼容 pgdoc 返回格式）
  */
 export async function pullStateFromCloudBase(settings = {}) {
   if (!readLocalEnvConfigured(settings)) return null;
@@ -432,21 +509,31 @@ export async function pullStateFromCloudBase(settings = {}) {
           _serverTime: Number(data.serverTime || Date.now())
         };
       }
+      if (data && data.ok && data.doc === null) {
+        return null;
+      }
     } catch (_err) {
       // 平滑降级直连数据库
     }
   }
 
-  // 通道 2：直连数据库
+  // 通道 2：直连数据库（失败时自动重登重试 1 次）
   if (typeof app.database !== 'function') return null;
   try {
     const db = app.database();
-    const res = await db.collection('rg_academy_state').doc(docId).get();
-    if (res && res.data && res.data.length > 0) {
-      return { ...res.data[0], _syncChannel: 'db_direct' };
-    }
-    return null;
+    const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+    return doc ? { ...doc, _syncChannel: 'db_direct', _fnFallback: true } : null;
   } catch (_err) {
+    const reApp = await ensureCloudBaseApp(settings, true);
+    if (reApp && typeof reApp.database === 'function') {
+      try {
+        const db = reApp.database();
+        const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+        return doc ? { ...doc, _syncChannel: 'db_direct', _fnFallback: true } : null;
+      } catch (_err2) {
+        return null;
+      }
+    }
     return null;
   }
 }

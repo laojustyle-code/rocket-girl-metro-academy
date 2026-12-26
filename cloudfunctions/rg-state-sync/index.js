@@ -40,7 +40,8 @@ let cachedDb = null;
 function getDb() {
   if (cachedDb) return cachedDb;
   const cloudbase = require('@cloudbase/node-sdk');
-  const app = cloudbase.init({ env: cloudbase.SYMBOL_CURRENT_ENV });
+  const envId = process.env.TCB_ENV || process.env.SCF_NAMESPACE || cloudbase.SYMBOL_CURRENT_ENV;
+  const app = cloudbase.init({ env: envId });
   cachedDb = app.database();
   return cachedDb;
 }
@@ -104,6 +105,24 @@ async function readExistingDoc(col, docId) {
   }
 }
 
+async function safeMergeWrite(col, docId, existing, updateData, insertFallback) {
+  if (!existing) {
+    await col.doc(docId).set(insertFallback);
+    return 'set_new';
+  }
+  try {
+    await col.doc(docId).update(updateData);
+    return 'update';
+  } catch (_updErr) {
+    // 兼容 pgdoc 部分场景嵌套对象/字段 update 失败：严格保留原文档另一端字段做 set 合并写入
+    const merged = { ...existing, ...updateData };
+    delete merged._id;
+    delete merged._openid;
+    await col.doc(docId).set(merged);
+    return 'set_merge';
+  }
+}
+
 exports.main = async (event) => {
   if (isHttpTrigger(event) && String(event.httpMethod || '').toUpperCase() === 'OPTIONS') {
     return formatResponse(event, 200, { ok: true });
@@ -139,19 +158,17 @@ exports.main = async (event) => {
         commandSeq: nextSeq,
         updatedAt: nowIso
       };
-      if (existing) {
-        await col.doc(docId).update(updateData);
-      } else {
-        await col.doc(docId).set({
-          ...updateData,
-          progress: {},
-          analytics: {}
-        });
-      }
+      const writeMode = await safeMergeWrite(col, docId, existing, updateData, {
+        ...updateData,
+        progress: {},
+        analytics: {}
+      });
       return formatResponse(event, 200, {
         ok: true,
         action,
         docId,
+        writeMode,
+        serverTime: nowMs,
         serverUpdatedAt: nowMs,
         commandSeq: nextSeq,
         source: 'cloudbase_fn:rg-state-sync'
@@ -172,26 +189,23 @@ exports.main = async (event) => {
       if (typeof input.currentStageId === 'string') {
         updateData.studentLastStage = input.currentStageId;
       }
-      if (existing) {
-        await col.doc(docId).update(updateData);
-      } else {
-        await col.doc(docId).set({
-          playAllowed: false,
-          gameFrozen: false,
-          frozenAt: 0,
-          unlockedStages: ['stage1'],
-          missionTargetStageIds: ['stage1'],
-          settingsUpdatedAt: 0,
-          commandSeq: 0,
-          ...updateData,
-          progress: updateData.progress || {},
-          analytics: updateData.analytics || {}
-        });
-      }
+      const writeMode = await safeMergeWrite(col, docId, existing, updateData, {
+        playAllowed: false,
+        gameFrozen: false,
+        frozenAt: 0,
+        unlockedStages: ['stage1'],
+        missionTargetStageIds: ['stage1'],
+        settingsUpdatedAt: 0,
+        commandSeq: 0,
+        ...updateData,
+        progress: updateData.progress || {},
+        analytics: updateData.analytics || {}
+      });
       return formatResponse(event, 200, {
         ok: true,
         action,
         docId,
+        writeMode,
         serverTime: nowMs,
         commandSeq: Number((existing && existing.commandSeq) || 0),
         source: 'cloudbase_fn:rg-state-sync'
@@ -204,22 +218,20 @@ exports.main = async (event) => {
         analytics: input.analytics && typeof input.analytics === 'object' ? input.analytics : {},
         updatedAt: nowIso
       };
-      if (existing) {
-        await col.doc(docId).update(resetData);
-      } else {
-        await col.doc(docId).set({
-          playAllowed: false,
-          gameFrozen: false,
-          commandSeq: 0,
-          settingsUpdatedAt: nowMs,
-          ...resetData
-        });
-      }
+      const writeMode = await safeMergeWrite(col, docId, existing, resetData, {
+        playAllowed: false,
+        gameFrozen: false,
+        commandSeq: 0,
+        settingsUpdatedAt: nowMs,
+        ...resetData
+      });
       return formatResponse(event, 200, {
         ok: true,
         action,
         docId,
+        writeMode,
         serverTime: nowMs,
+        commandSeq: Number((existing && existing.commandSeq) || 0),
         source: 'cloudbase_fn:rg-state-sync'
       });
     }

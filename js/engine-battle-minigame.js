@@ -6,9 +6,9 @@
 // - 保留 4 种可升级激光武器、2 位 3D 客串英雄合体必杀、零死亡挫败设计
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v31';
-import { playSfx, playVoice } from './asset-manager.js?v=v31';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v31';
+import { ASSET_PATHS } from './config.js?v=v32';
+import { playSfx, playVoice } from './asset-manager.js?v=v32';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v32';
 
 export const WEAPON_CATALOG = [
   {
@@ -423,7 +423,7 @@ export class BattleMinigameEngine {
       }
     }
 
-    this.haleyImg = this.preloadImage('assets/img/hero_haley_fly.webp?v=v31');
+    this.haleyImg = this.preloadImage('assets/img/hero_haley_fly.webp?v=v32');
     this.heroImg = this.preloadImage('assets/img/rg_idle.webp');
     this.villainImg = this.preloadImage(villainSrc);
     this.allyImg = this.preloadImage(ally.asset);
@@ -513,7 +513,6 @@ export class BattleMinigameEngine {
           </div>
 
           <div class="bm-top-right-btns">
-            <button type="button" class="tool-btn bm-fs-btn" data-fullscreen-toggle>⛶ 全屏</button>
             <button id="bm-btn-skip" type="button" class="tool-btn clear-btn bm-skip-btn">⏭ 结束</button>
           </div>
         </header>

@@ -9,9 +9,9 @@
 // - 无摄像头或拒绝权限时优雅降级为防偷懒专心计时/家长目视确认，绝不卡死做题流程
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v31';
-import { playSfx, playVoice } from './asset-manager.js?v=v31';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v31';
+import { ASSET_PATHS } from './config.js?v=v32';
+import { playSfx, playVoice } from './asset-manager.js?v=v32';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v32';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',
@@ -704,7 +704,7 @@ export class FitnessBreakEngine {
     return `
       <div class="fb-action-panel is-done">
         <div class="fb-done-hero">
-          <img src="assets/img/hero_haley_idle.webp?v=v31" alt="Super Haley" />
+          <img src="assets/img/hero_haley_idle.webp?v=v32" alt="Super Haley" />
           <div class="fb-done-bolt">⚡</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" />
         </div>
@@ -761,7 +761,6 @@ export class FitnessBreakEngine {
           </div>
           <div class="fb-top-actions">
             ${this.mode === 'pick' ? `<button type="button" id="btn-fb-swap-ex" class="tool-btn">🎲 换一个运动</button>` : ''}
-            <button type="button" class="tool-btn" data-fullscreen-toggle>⛶ 全屏</button>
             <button type="button" id="btn-fb-skip-close" class="tool-btn clear-btn">⏭ 暂先返回</button>
           </div>
         </header>

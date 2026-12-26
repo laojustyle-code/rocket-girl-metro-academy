@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v31';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v32';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v31';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v31';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v31';
-import { getGemByStageId } from './episodes-story.js?v=v31';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v31';
+} from './analytics-manager.js?v=v32';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v32';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v32';
+import { getGemByStageId } from './episodes-story.js?v=v32';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v32';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -347,11 +347,23 @@ export class ParentDashboard {
       }).join('');
 
       const dev = this.getDeviceStatus ? this.getDeviceStatus() : { isCloudConfigured: false, syncChannel: '', studentLastSeenAt: 0 };
-      const isTabletOnline = dev.studentLastSeenAt > 0 && Date.now() - dev.studentLastSeenAt <= 90000;
+      const agoSec = dev.studentLastSeenAt > 0 ? Math.max(0, Math.round((Date.now() - dev.studentLastSeenAt) / 1000)) : 9999;
+      const isTabletOnline = dev.studentLastSeenAt > 0 && agoSec <= 90;
+      const onlineLabel = !isTabletOnline
+        ? '⚪ 等待平板连线'
+        : agoSec <= 10
+        ? '🟢 平板在线（刚刚）'
+        : `🟢 平板在线（${agoSec}秒前）`;
+      const channelLabel =
+        dev.syncChannel === 'fn:rg-state-sync'
+          ? '☁️ 原子同步'
+          : dev.syncChannel === 'db_direct'
+          ? '☁️ 云端直连'
+          : '☁️ 云端连线';
       const deviceBannerHtml = dev.isCloudConfigured
         ? `<div class="pl-device-line online">
-            <span>📱 手机远程遥控孩子平板 · ${dev.syncChannel === 'fn:rg-state-sync' ? '☁️ 原子云同步' : '☁️ 云端已连线'}</span>
-            <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${isTabletOnline ? '🟢 平板在线' : '⚪ 等待平板连线'}</span>
+            <span>📱 遥控平板 · ${channelLabel}</span>
+            <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${onlineLabel}</span>
           </div>`
         : `<div class="pl-device-line local">
             <span>💻 当前为单机本地模式（打开线上正式网址即可手机远程遥控平板）</span>
@@ -362,9 +374,13 @@ export class ParentDashboard {
           ? `<div class="pl-sync-line syncing">⏳ 正在推送指令到云端...</div>`
           : this.lastSyncState === 'cloud_ok'
           ? `<div class="pl-sync-line ok">${
-              status.frozen
-                ? '☁️ 冻结指令已送达云端 · 孩子平板 4 秒内自动冰封锁屏'
-                : '☁️ 指令已送达云端 · 孩子平板 4 秒内自动生效'
+              dev.syncChannel === 'fn:rg-state-sync'
+                ? status.frozen
+                  ? '☁️ 云函数原子送达 · 孩子平板 2–3 秒内自动冰封锁屏'
+                  : '☁️ 云函数原子送达 · 孩子平板 2–3 秒内自动生效'
+                : status.frozen
+                ? '☁️ 冻结指令已送达云端（建议部署 rg-state-sync 开启最强跨设备同步）'
+                : '☁️ 指令已送达云端（建议部署 rg-state-sync 开启最强跨设备同步）'
             }</div>`
           : this.lastSyncState === 'local_ok'
           ? `<div class="pl-sync-line local">${
