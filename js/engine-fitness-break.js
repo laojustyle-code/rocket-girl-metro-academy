@@ -9,9 +9,9 @@
 // - 无摄像头或拒绝权限时优雅降级为防偷懒专心计时/家长目视确认，绝不卡死做题流程
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v33';
-import { playSfx, playVoice } from './asset-manager.js?v=v33';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v33';
+import { ASSET_PATHS } from './config.js?v=v34';
+import { playSfx, playVoice } from './asset-manager.js?v=v34';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v34';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',
@@ -568,28 +568,24 @@ export class FitnessBreakEngine {
     if (this.mode === 'pick') {
       return `
         <div class="fb-pick-panel">
-          <div class="fb-pick-title">选择今天这回合的充能方式：</div>
+          <div class="fb-pick-title">选一个方式动起来充能吧：</div>
           <button type="button" id="btn-fb-mode-adult" class="fb-mode-card mode-adult">
-            <span class="fb-mode-ico">👨‍👩‍👦</span>
+            <span class="fb-mode-ico">🎥</span>
             <div class="fb-mode-body">
-              <strong>有大人协助 · 真人拍摄验收版</strong>
-              <small>爸爸妈妈拿平板拍小视频验收动作 → 达标点确认后<strong>临时视频立刻彻底销毁</strong>，零残留！</small>
+              <strong>请家人帮拍</strong>
+              <small>录一段帅气动作，看完就能领满能量！</small>
             </div>
             <span class="fb-mode-arrow">▶</span>
           </button>
 
           <button type="button" id="btn-fb-mode-solo" class="fb-mode-card mode-solo">
-            <span class="fb-mode-ico">🤖</span>
+            <span class="fb-mode-ico">⚡</span>
             <div class="fb-mode-body">
-              <strong>没有大人协助 · 「真·防偷懒」体感充能版</strong>
-              <small>前置镜头实时检测真实运动！只有真的跳起来/动起来，能量条才会涨满 ${this.targetSeconds} 秒解锁！（可选阅后即焚临时录屏）</small>
+              <strong>自己跟着跳</strong>
+              <small>跟着 Super Haley 动起来，蓄满 ${this.targetSeconds} 秒能量条！</small>
             </div>
             <span class="fb-mode-arrow">▶</span>
           </button>
-
-          <div class="fb-privacy-tip">
-            🔒 <strong>隐私安心承诺：</strong>所有拍摄/检测视频仅在当前页面内存中短暂处理，绝不上传云端；点击确认或关闭窗口后立刻彻底销毁。
-          </div>
           ${this.destroyedNotice ? `<div class="fb-destroyed-badge">${this.destroyedNotice}</div>` : ''}
         </div>
       `;
@@ -599,42 +595,42 @@ export class FitnessBreakEngine {
       if (this.tempClipUrl) {
         return `
           <div class="fb-action-panel">
-            <div class="fb-panel-badge">🎬 真人拍摄回放验收（临时内存文件，未上传）</div>
+            <div class="fb-panel-badge">🎬 动作回放</div>
             <video id="fb-review-video" class="fb-cam-video" src="${this.tempClipUrl}" controls playsinline autoplay loop></video>
             <div class="fb-btn-row">
               <button type="button" id="btn-fb-adult-approve" class="tool-btn primary-fire-btn fb-big-btn">
-                ✅ 动作达标！销毁视频并充能
+                ✅ 动作太帅啦！收下能量
               </button>
               <button type="button" id="btn-fb-adult-retake" class="tool-btn fb-sec-btn">
-                🔁 销毁并重拍
+                🔁 再拍一段
               </button>
             </div>
-            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 返回切换模式</button>
+            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
           </div>
         `;
       }
       if (this.adultFallbackMode) {
         return `
           <div class="fb-action-panel">
-            <div class="fb-panel-badge warn">👨‍👩‍👦 家长目视计时验收（当前无可用摄像头，已自动降级）</div>
+            <div class="fb-panel-badge warn">⏱️ 计时充能</div>
             <div class="fb-fallback-clock">
               <div id="fb-adult-clock-num" class="fb-big-num">${this.activeSeconds}s</div>
-              <p>建议完成目标：<strong>${ex.targetBadge}</strong></p>
+              <p>目标：<strong>${ex.targetBadge}</strong></p>
             </div>
             <div class="fb-btn-row">
               <button type="button" id="btn-fb-adult-fallback-timer" class="tool-btn">⏱️ 开始/暂停计时</button>
               <button type="button" id="btn-fb-adult-approve" class="tool-btn primary-fire-btn fb-big-btn">
-                ✅ 家长确认动作完成！领奖励
+                ✅ 完成啦！领奖励
               </button>
             </div>
-            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 返回切换模式</button>
+            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
           </div>
         `;
       }
       return `
         <div class="fb-action-panel">
           <div class="fb-panel-badge">
-            <span>👨‍👩‍👦 大人协助拍摄中</span>
+            <span>🎥 家人拍摄中</span>
             <span id="fb-rec-pill" class="fb-rec-pill hidden">● REC <em id="fb-rec-sec">0s</em></span>
           </div>
           <div class="fb-cam-wrap">
@@ -646,7 +642,7 @@ export class FitnessBreakEngine {
               🎥 开始拍摄动作
             </button>
           </div>
-          <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 返回切换模式</button>
+          <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
         </div>
       `;
     }
@@ -656,10 +652,10 @@ export class FitnessBreakEngine {
       if (this.soloFallbackMode) {
         return `
           <div class="fb-action-panel">
-            <div class="fb-panel-badge warn">⏱️ 防偷懒专心倒计时（无可用摄像头，已自动降级）</div>
+            <div class="fb-panel-badge warn">⏱️ 运动倒计时</div>
             <div class="fb-fallback-clock">
               <div id="fb-solo-clock-num" class="fb-big-num">${Math.max(0, Math.ceil(this.targetSeconds - this.activeSeconds))}s</div>
-              <p>切出页面或锁屏会自动暂停计时！快站起来做 <strong>${ex.name}</strong>！</p>
+              <p>快站起来做 <strong>${ex.name}</strong>！</p>
             </div>
             <div class="fb-charge-wrap">
               <div class="fb-charge-head"><span>⚡ 超英体能充能进度</span><strong id="fb-charge-pct">${pct}%</strong></div>
@@ -670,32 +666,32 @@ export class FitnessBreakEngine {
                 🚀 站好啦！开始充能
               </button>
             </div>
-            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 返回切换模式</button>
+            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
           </div>
         `;
       }
       return `
         <div class="fb-action-panel">
           <div class="fb-panel-badge">
-            <span>🤖 体感防偷懒检测中（动作越到位充能越快！）</span>
+            <span>⚡ 跟着动起来，能量条涨涨涨！</span>
             <span id="fb-motion-state" class="fb-motion-chip">准备中...</span>
           </div>
           <div class="fb-cam-wrap">
             <video id="fb-live-video" class="fb-cam-video is-mirror" autoplay playsinline muted></video>
-            <div id="fb-motion-overlay-tip" class="fb-motion-overlay-tip">站远一点露出全身/上半身，动起来就开始充能！</div>
+            <div id="fb-motion-overlay-tip" class="fb-motion-overlay-tip">站远一点露出全身，动起来就开始充能！</div>
           </div>
           <div class="fb-charge-wrap">
             <div class="fb-charge-head">
-              <span>⚡ 有效运动：<em id="fb-active-sec">${Math.floor(this.activeSeconds)}</em> / ${this.targetSeconds} 秒</span>
+              <span>⚡ 运动充能：<em id="fb-active-sec">${Math.floor(this.activeSeconds)}</em> / ${this.targetSeconds} 秒</span>
               <strong id="fb-charge-pct">${pct}%</strong>
             </div>
             <div class="fb-charge-track"><div id="fb-charge-fill" class="fb-charge-fill" style="width:${pct}%"></div></div>
           </div>
           <label class="fb-opt-check">
             <input id="fb-solo-rec-opt" type="checkbox" ${this.soloRecordOpt ? 'checked' : ''} />
-            <span>同时临时录一小段回看（领奖后立刻彻底销毁，不上传）</span>
+            <span>顺便录一小段回看帅气动作</span>
           </label>
-          <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 返回切换模式</button>
+          <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
         </div>
       `;
     }
@@ -704,7 +700,7 @@ export class FitnessBreakEngine {
     return `
       <div class="fb-action-panel is-done">
         <div class="fb-done-hero">
-          <img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" />
+          <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" />
           <div class="fb-done-bolt">⚡</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" />
         </div>
@@ -714,7 +710,7 @@ export class FitnessBreakEngine {
           this.tempClipUrl
             ? `
           <div class="fb-temp-review-card">
-            <div class="fb-panel-badge">🎬 刚才的临时动作录像（看完点下方按钮立即销毁）</div>
+            <div class="fb-panel-badge">🎬 刚才的帅气动作回放</div>
             <video class="fb-cam-video small" src="${this.tempClipUrl}" controls playsinline autoplay loop></video>
           </div>
         `
@@ -725,9 +721,7 @@ export class FitnessBreakEngine {
         <div class="fb-btn-row vertical">
           <button type="button" id="btn-fb-done-continue" class="tool-btn primary-fire-btn fb-big-btn">
             ${
-              this.tempClipUrl
-                ? '🗑️ 销毁临时视频，继续闯关！'
-                : this.isMidterm
+              this.isMidterm
                 ? '🔥 充满电，继续战下半场！'
                 : '🚀 充满电，回迷宫开战！'
             }
@@ -836,16 +830,14 @@ export class FitnessBreakEngine {
 
     document.getElementById('btn-fb-adult-retake')?.addEventListener('click', () => {
       this.destroyTempClip();
-      this.destroyedNotice = '🗑️ 上一段录像已销毁，准备重拍！';
+      this.destroyedNotice = '准备重新拍一段！';
       this.startAdultMode();
     });
 
     document.getElementById('btn-fb-adult-approve')?.addEventListener('click', () => {
-      const hadClip = this.destroyTempClip();
+      this.destroyTempClip();
       this.cleanupMedia();
-      this.destroyedNotice = hadClip
-        ? '🗑️ 临时拍摄视频已彻底销毁，零残留！'
-        : '✅ 已完成家长验收，运动达标！';
+      this.destroyedNotice = '✅ 动作超级帅，能量已充满！';
       this.mode = 'done';
       playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
       playVoice(ASSET_PATHS.voices.rgCombo3, 'Awesome workout, Haley! Full power!', 'en-US', this.getSettings?.().sfxEnabled !== false);
@@ -1158,7 +1150,7 @@ export class FitnessBreakEngine {
         this.stream = null;
       }
       this.mode = 'done';
-      this.destroyedNotice = this.tempClipUrl ? '' : '✅ 体感运动达标！能量满格！';
+      this.destroyedNotice = this.tempClipUrl ? '' : '✅ 运动达标，能量满格！';
       playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
       playVoice(ASSET_PATHS.voices.rgCombo5, 'Amazing energy, Haley! Motion recharge complete!', 'en-US', this.getSettings?.().sfxEnabled !== false);
       this.render();

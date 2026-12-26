@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v33';
-import { getGemByStageId } from './episodes-story.js?v=v33';
-import { playSfx, playVoice } from './asset-manager.js?v=v33';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v33';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v33';
+import { ASSET_PATHS } from './config.js?v=v34';
+import { getGemByStageId } from './episodes-story.js?v=v34';
+import { playSfx, playVoice } from './asset-manager.js?v=v34';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v34';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v34';
 
 export const DUNGEON_GEARS = [
   {
@@ -202,6 +202,9 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
   const mathHard = [];
   const cnCore = [];
   const cnStory = [];
+  const cnDictation = [];
+  const cnReading = [];
+  const cnWriting = [];
   const enAll = [];
 
   for (const q of questList) {
@@ -209,7 +212,10 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
       if (q.challenge) mathHard.push(q);
       else mathBasic.push(q);
     } else if (q._subject === 'cn') {
-      if (q.type === 'story_picture') cnStory.push(q);
+      if (q.type === 'picture_writing') cnWriting.push(q);
+      else if (q.type === 'reading_comprehension') cnReading.push(q);
+      else if (q.type === 'word_dictation') cnDictation.push(q);
+      else if (q.type === 'story_picture') cnStory.push(q);
       else cnCore.push(q);
     } else {
       enAll.push(q);
@@ -230,23 +236,33 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
     return mCnt + b.cn.length + b.en.length;
   };
 
-  // 1. 优先把压轴 mathHard 和 cnStory 放入后两间（偏向 room4 / room3）
+  // 1. 固定核心语文板块分布（遵循「字词/说话 → 阅读 → 压轴写话」递进）
+  //    - 看图说话放前两间（房间1、房间2）作为写话热身
+  cnStory.forEach((q, idx) => {
+    buckets[idx % 2].cn.push(q);
+  });
+  //    - 词语听写 2 组分别放房间 1 与房间 3
+  cnDictation.forEach((q, idx) => {
+    buckets[idx === 0 ? 0 : 2].cn.push(q);
+  });
+  //    - 短文阅读理解放房间 2（若有第2篇放房间 3）
+  cnReading.forEach((q, idx) => {
+    buckets[idx === 0 ? 1 : 2].cn.push(q);
+  });
+
+  // 2. 压轴 mathHard 优先放入后两间（偏向 room4 / room3）
   const hardGroups = packMathIntoSmallGroups(mathHard);
   hardGroups.forEach((grp, idx) => {
     const target = idx % 2 === 0 ? 3 : 2;
     buckets[target].mathGroups.push(grp);
   });
-  cnStory.forEach((q, idx) => {
-    const target = idx === 0 ? 3 : 2;
-    buckets[target].cn.push(q);
-  });
 
-  // 2. 英语题轮询放入 0 -> 1 -> 2 -> 3（保证尽量每间都有英语）
+  // 3. 英语题轮询放入 0 -> 1 -> 2 -> 3（保证尽量每间都有英语）
   enAll.forEach((q, idx) => {
     buckets[idx % 4].en.push(q);
   });
 
-  // 3. 基础数学微批组优先填补当前题数最少的房间（均衡每间题量）
+  // 4. 基础数学微批组优先填补当前题数最少的房间（均衡每间题量）
   const basicGroups = packMathIntoSmallGroups(mathBasic);
   basicGroups.forEach((grp) => {
     let best = 0;
@@ -256,7 +272,7 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
     buckets[best].mathGroups.push(grp);
   });
 
-  // 4. 基础语文题同样优先填补当前题数最少的房间（均衡且尽量每间都有语文）
+  // 5. 其余基础语文题优先填补当前语文题数最少的房间
   cnCore.forEach((q) => {
     let best = 0;
     for (let i = 1; i < 4; i++) {
@@ -269,8 +285,11 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
     buckets[best].cn.push(q);
   });
 
-  // 5. 房内三科穿插生成题目列表
+  // 6. 房内三科穿插生成题目列表，并把本关压轴「看图写话」强制放在第 4 间（核心密室）最后一题！
   const roomQuests = buckets.map((b) => interleaveBucketQuests(b.mathGroups, b.cn, b.en));
+  cnWriting.forEach((q) => {
+    roomQuests[3].push(q);
+  });
 
   // 安全校验：确保任何题都不会遗漏或重复
   const seen = new Set();
@@ -326,7 +345,7 @@ export function buildDungeonRooms(stageCfg, questList, { isUpgradeMode = false }
     {
       key: 'room4',
       title: '反派核心密室',
-      subTitle: '三科压轴 · 进阶 & 讲故事',
+      subTitle: '三科压轴 · 进阶 & 看图写话',
       icon: '🔥',
       gear: DUNGEON_GEARS[3],
       quests: roomQuests[3],
@@ -464,7 +483,7 @@ export class DungeonMapView {
           ${locked ? 'data-dm-locked="1"' : ''}>
           ${
             isHere
-              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" /><span>Haley在这</span></div>`
+              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" /><span>Haley在这</span></div>`
               : ''
           }
           <div class="dm-node-top">
@@ -487,7 +506,7 @@ export class DungeonMapView {
           <div class="dm-loot-card">
             <span class="zone-pill gold">🎁 宝箱开启 · 实战神装已装配！</span>
             <div class="dm-loot-hero-pair">
-              <img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" class="dm-loot-haley" />
+              <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" class="dm-loot-haley" />
               <div class="dm-loot-orb">${newlyUnlockedGear.icon}</div>
               <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="dm-loot-roxy" />
             </div>
@@ -513,7 +532,6 @@ export class DungeonMapView {
           <div class="dm-top-left">
             <button id="btn-dm-back-map" type="button" class="tool-btn clear-btn">🗺️ 返回大都会</button>
             <button id="btn-dm-rewatch" type="button" class="tool-btn">🎬 回看本集英语短片</button>
-            <button id="btn-dm-writing" type="button" class="tool-btn dm-writing-btn">✍️ 本关写话 (${stageWrDone}/2)</button>
             <button id="btn-dm-fitness" type="button" class="tool-btn dm-fitness-btn">🏃 体能充能站</button>
             <div class="dm-title-group">
               <span class="cinema-gem-badge" style="background:${gem.grad};">${this.isUpgradeMode ? '👑 ' : ''}${gem.icon} 夺回 ${displayGemName}</span>
@@ -541,7 +559,7 @@ export class DungeonMapView {
                   : `⚡ 前 3 条支线已全部攻克！点击 <strong>🔥 反派核心密室</strong> 拿走最后一件神装！`
                 : this.isUpgradeMode
                 ? `👑 <strong>总指挥官升级版 · 双倍太阳能 (+50/题) + 皇冠宝石：</strong>先通左边 3 间高阶房，第 4 间为「🔗 跨学科闭环 Boss 前哨」！`
-                : `🧭 <strong>三科混搭短房间：</strong>每间交叉穿插数/语/英只需 4–8 题！先选左边 3 间自由闯关，每通房还可去 <strong>🏃 体能充能站</strong> 动一动赢怒气！`
+                : `🧭 <strong>三科混搭短房间：</strong>每间交叉穿插数/语/英！前 3 间练听写、阅读与看图说话，第 4 间压轴看图写话！`
             }
           </div>
 
@@ -549,7 +567,7 @@ export class DungeonMapView {
             <!-- 列 1：入口（Super Haley & Roxy 营地） -->
             <div class="dm-col dm-col-entry">
               <div class="dm-entry-camp">
-                <img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" class="dm-camp-haley" />
+                <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" class="dm-camp-haley" />
                 <img src="assets/img/rg_idle.webp" alt="Roxy" class="dm-camp-roxy" />
                 <div class="dm-camp-label">🚀 英雄潜入点<br/><small>Haley & Roxy</small></div>
               </div>

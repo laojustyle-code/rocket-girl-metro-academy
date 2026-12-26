@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v33';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v34';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v33';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v33';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v33';
-import { getGemByStageId } from './episodes-story.js?v=v33';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v33';
+} from './analytics-manager.js?v=v34';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v34';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v34';
+import { getGemByStageId } from './episodes-story.js?v=v34';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v34';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -198,8 +198,7 @@ export class ParentDashboard {
   getRecommendedStageId(settings, progress) {
     const completedMap = (progress && progress.completedQuests) || {};
     const clearedSet = new Set((progress && progress.clearedZones) || []);
-    const isStageCleared = (st) =>
-      clearedSet.has(st.id) || (st.items.length > 0 && (completedMap[st.id] || []).length >= st.items.length);
+    const isStageCleared = (st) => clearedSet.has(st.id);
 
     const assignedId = getActiveAssignedStageId(settings);
     const assignedObj = CURRICULUM_STAGES.find((st) => st.id === assignedId);
@@ -306,8 +305,7 @@ export class ParentDashboard {
       CURRICULUM_STAGES.find((st) => st.id === this.selectedStageId) || CURRICULUM_STAGES[0];
     const selectedGem = getGemByStageId(selectedObj.id);
     const selectedDoneCnt = (completedMap[selectedObj.id] || []).length;
-    const selectedIsCleared =
-      clearedSet.has(selectedObj.id) || (selectedObj.items.length > 0 && selectedDoneCnt >= selectedObj.items.length);
+    const selectedIsCleared = clearedSet.has(selectedObj.id);
     const isSelectedCurrentlyOpen = status.allowed && selectedObj.id === assignedStageId;
     const durLabel = draftDur > 0 ? `限时 ${draftDur} 分钟` : '不限时长';
 
@@ -316,7 +314,7 @@ export class ParentDashboard {
         const gem = getGemByStageId(st.id);
         const doneCnt = (completedMap[st.id] || []).length;
         const totalCnt = st.items.length;
-        const isCleared = clearedSet.has(st.id) || (totalCnt > 0 && doneCnt >= totalCnt);
+        const isCleared = clearedSet.has(st.id);
         const isCrown = Number(masteryMap[st.id] || 0) >= 2;
         const isSelected = st.id === selectedObj.id;
         const isNowOpen = status.allowed && st.id === assignedStageId;
@@ -451,8 +449,7 @@ export class ParentDashboard {
         const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
         const gObj = getGemByStageId(stObj.id);
         const stDoneCnt = (completedMap[stObj.id] || []).length;
-        const stCleared =
-          clearedSet.has(stObj.id) || (stObj.items.length > 0 && stDoneCnt >= stObj.items.length);
+        const stCleared = clearedSet.has(stObj.id);
         await this.runSaveWithSyncFeedback(
           {
             playAllowed: true,

@@ -265,10 +265,35 @@ export function formatStandardAnswer(quest) {
         explanation: (q.highlights || []).map((h) => `${h.char}(${h.pinyin})：${h.note}`).join('；')
       };
     case 'story_picture': {
-      const elem = (q.elementOptions || []).find((o) => o.id === q.elementAnswer);
       return {
-        shortAnswer: `核心四要素：${elem ? elem.text : q.elementAnswer}`,
-        explanation: `示范故事：${q.sampleStory || ''}`
+        shortAnswer: `必用词：${(q.wordBank || []).join('、')}`,
+        explanation: `示范表达：${q.sampleStory || ''}`
+      };
+    }
+    case 'word_dictation': {
+      const ws = (q.words || []).map((w) => `${w.word}(${w.pinyin})`).join('、');
+      return {
+        shortAnswer: `看拼音写词：${ws}`,
+        explanation: (q.words || []).map((w) => `${w.word}：${w.tip}`).join('；')
+      };
+    }
+    case 'reading_comprehension': {
+      const subs = (q.subQuestions || []).map((sq, idx) => {
+        if (sq.kind === 'oral') {
+          return `${idx + 1}.(口答) ${sq.sampleAnswer || (sq.keyPoints || []).join('、')}`;
+        }
+        const opt = (sq.options || []).find((o) => o.id === sq.answer);
+        return `${idx + 1}.${String(sq.answer || '').toUpperCase()}(${opt ? opt.text : ''})`;
+      }).join('；');
+      return {
+        shortAnswer: subs,
+        explanation: `《${q.passageTitle || ''}》4 小题（3 选择 + 1 开口说）`
+      };
+    }
+    case 'picture_writing': {
+      return {
+        shortAnswer: `必用词：${(q.wordBank || []).join('、')}（约 ${q.minChars || 40}+ 字）`,
+        explanation: `优秀范文：${q.sampleWriting || ''}`
       };
     }
     case 'order_cards': {

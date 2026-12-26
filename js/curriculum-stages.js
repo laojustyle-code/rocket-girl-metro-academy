@@ -22,7 +22,10 @@ export const SOURCE_DATA_FILES = {
   math_u6_u7: 'data/math_u6_u7_extra.json',
   math_challenge: 'data/math_challenge_extra.json',
   cn_story: 'data/cn_story_picture.json',
-  en_vocab: 'data/en_vocab_expand.json'
+  en_vocab: 'data/en_vocab_expand.json',
+  cn_dictation: 'data/cn_dictation_pack.json',
+  cn_reading: 'data/cn_reading_pack.json',
+  cn_writing: 'data/writing/cn_writing_workshop.json'
 };
 
 export const CURRICULUM_STAGES = [
@@ -47,7 +50,7 @@ export const CURRICULUM_STAGES = [
     pinX: 60,
     pinY: 18,
     priority: false,
-    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 一单元：基础 + 3道思维进阶（共14题）
       { src: 'zone3', id: 'z3_q15', subject: 'math', engine: 'math_pad' },
@@ -64,9 +67,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone3', id: 'z3_q24', subject: 'math', engine: 'math_pad' },
       { src: 'zone3', id: 'z3_q25', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u1_02', subject: 'math', engine: 'math_pad' },
-      // 语文 一单元：双口头表达（看图故事 + 小水珠自我介绍）+《梅花》+自然课文+多音字（共10题）
+      // 语文 一单元：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 古诗/课文/多音字（共14题）
+      { src: 'cn_dictation', id: 'dict_s1_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s1_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s1', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s1_pond', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s1_water', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s1_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 30 },
       { src: 'zone6', id: 'z6_poem_01', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_text_17', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_text_18', subject: 'cn', engine: 'chinese' },
@@ -104,7 +111,7 @@ export const CURRICULUM_STAGES = [
     pinX: 57,
     pinY: 75,
     priority: false,
-    sources: ['zone4', 'math_challenge', 'zone6', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['zone4', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 二单元：欢乐购物街 + 3道思维进阶（共15题）
       { src: 'zone4', id: 'z4_q01', subject: 'math', engine: 'math_pad' },
@@ -122,9 +129,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone4', id: 'z4_q11', subject: 'math', engine: 'math_pad' },
       { src: 'zone4', id: 'z4_q12', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u2_02', subject: 'math', engine: 'math_pad' },
-      // 语文 二单元：双口头表达（落叶故事 + 介绍心爱玩具）+ 量词/形声字/部首查字典（共9题）
+      // 语文 二单元：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 量词/查字典（共13题）
+      { src: 'cn_dictation', id: 'dict_s2_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s2_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s2', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s2_leaves', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s2_toy', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s2_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 30 },
       { src: 'zone6', id: 'z6_mw_11', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_mw_12', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_mw_13', subject: 'cn', engine: 'chinese' },
@@ -160,7 +171,7 @@ export const CURRICULUM_STAGES = [
     pinX: 49,
     pinY: 45,
     priority: true,
-    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 三单元：基础乘法 + 7道深度思维进阶穿插排布（共21题）
       { src: 'zone3', id: 'z3_q01', subject: 'math', engine: 'math_pad' },
@@ -184,9 +195,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone3', id: 'z3_q13', subject: 'math', engine: 'math_pad' },
       { src: 'zone3', id: 'z3_q14', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u3_05', subject: 'math', engine: 'math_pad' },
-      // 语文 三、四单元：双口头表达（登山瀑布 + 风景小导游）+ 古诗3首 + 多音字（共6题）
+      // 语文 三、四单元：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 古诗3首（共10题）
+      { src: 'cn_dictation', id: 'dict_s3_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s3_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s3', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s3_waterfall', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s3_guide', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s3_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 30 },
       { src: 'zone6', id: 'z6_poem_04', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_poem_02', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_poem_03', subject: 'cn', engine: 'chinese' },
@@ -218,7 +233,7 @@ export const CURRICULUM_STAGES = [
     pinX: 84,
     pinY: 62,
     priority: false,
-    sources: ['zone5', 'math_challenge', 'zone6', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['zone5', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 四单元：东南西北 + 2道空间推理进阶（共12题）
       { src: 'zone5', id: 'z5_q01', subject: 'math', engine: 'math_pad' },
@@ -233,9 +248,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone5', id: 'z5_q09', subject: 'math', engine: 'math_pad' },
       { src: 'zone5', id: 'z5_q10', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u4_02', subject: 'math', engine: 'math_pad' },
-      // 语文 五单元：双口头表达（续编坐井观天 + 劝说寒号鸟）+ 寓言/成语/反问句（共13题）
+      // 语文 五单元：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 寓言/成语/反问句（共17题）
+      { src: 'cn_dictation', id: 'dict_s4_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s4_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s4', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s4_frog_sky', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s4_persuade', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s4_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 45 },
       { src: 'zone6', id: 'z6_word_05', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_word_06', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_idiom_14', subject: 'cn', engine: 'chinese' },
@@ -274,7 +293,7 @@ export const CURRICULUM_STAGES = [
     pinX: 16,
     pinY: 74,
     priority: true,
-    sources: ['zone1', 'math_challenge', 'zone6', 'zone2', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['zone1', 'math_challenge', 'zone6', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 五单元：4套完整分类树 + 2道统计与容斥思维进阶（共6题）
       { src: 'zone1', id: 'u5_m1_stationery', subject: 'math', engine: 'drag_tree' },
@@ -283,9 +302,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone1', id: 'u5_m3_schoolbag', subject: 'math', engine: 'drag_tree' },
       { src: 'zone1', id: 'u5_m4_badges', subject: 'math', engine: 'drag_tree' },
       { src: 'math_challenge', id: 'mc_u5_02', subject: 'math', engine: 'math_pad' },
-      // 语文 U6–U7上：双口头表达（晨雾上学 + 气象小主播）+ 古诗与《雾在哪里》（共7题）
+      // 语文 U6–U7上：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 古诗与《雾在哪里》（共11题）
+      { src: 'cn_dictation', id: 'dict_s5_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s5_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s5', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s5_fog_bridge', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s5_weather', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s5_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 45 },
       { src: 'zone6', id: 'z6_poem_05', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_poem_2', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_logic_3', subject: 'cn', engine: 'chinese' },
@@ -318,7 +341,7 @@ export const CURRICULUM_STAGES = [
     pinX: 81,
     pinY: 28,
     priority: true,
-    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 六单元：数学广场6题 + 3道思维进阶（锯木头/图形代换/周期彩灯，共9题）
       { src: 'math_u6_u7', id: 'u6_ms_01', subject: 'math', engine: 'math_pad' },
@@ -330,9 +353,13 @@ export const CURRICULUM_STAGES = [
       { src: 'math_u6_u7', id: 'u6_dot_01', subject: 'math', engine: 'math_pad' },
       { src: 'math_u6_u7', id: 'u6_dot_02', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u6_03', subject: 'math', engine: 'math_pad' },
-      // 语文 七单元中：双口头表达（雪地好伙伴 + 礼貌借书）+《夜宿山寺》+《雪孩子》+6字手写OCR（共11题）
+      // 语文 七单元中：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 古诗与6字（共15题）
+      { src: 'cn_dictation', id: 'dict_s6_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s6_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s6', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s6_snowman', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s6_polite', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s6_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 45 },
       { src: 'zone2', id: 'z2_poem_3', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_logic_1', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_logic_2', subject: 'cn', engine: 'chinese' },
@@ -370,7 +397,7 @@ export const CURRICULUM_STAGES = [
     pinX: 25,
     pinY: 31,
     priority: true,
-    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'zone7', 'en_vocab'],
+    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
     items: [
       // 数学 七单元：期末总复习6题 + 2道压轴思维神题（倒推还原 + 鸡兔同笼，共8题）
       { src: 'math_u6_u7', id: 'u7_rev_01', subject: 'math', engine: 'math_pad' },
@@ -381,9 +408,13 @@ export const CURRICULUM_STAGES = [
       { src: 'math_u6_u7', id: 'u7_rev_06', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u7_01', subject: 'math', engine: 'math_pad' },
       { src: 'math_challenge', id: 'mc_u7_02', subject: 'math', engine: 'math_pad' },
-      // 语文 七单元下：双口头表达（救小猫 + 超英演讲台）+《江雪》+ 6字手写OCR（共9题）
+      // 语文 七单元下：听写2组 + 阅读理解1篇 + 看图说话 + 压轴看图写话 + 古诗与6字（共13题）
+      { src: 'cn_dictation', id: 'dict_s7_1', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_dictation', id: 'dict_s7_2', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_reading', id: 'read_s7', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'story_s7_hero_rescue', subject: 'cn', engine: 'chinese' },
       { src: 'cn_story', id: 'oral_s7_superpower', subject: 'cn', engine: 'chinese' },
+      { src: 'cn_writing', id: 'wr_s7_essay', subject: 'cn', engine: 'chinese', forceType: 'picture_writing', minCharsOverride: 45 },
       { src: 'zone2', id: 'z2_poem_1', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_hanzi_07', subject: 'cn', engine: 'hanzi' },
       { src: 'zone2', id: 'z2_hanzi_08', subject: 'cn', engine: 'hanzi' },
@@ -431,13 +462,16 @@ export function buildStageQuestList(stageCfg, sourceCache) {
   for (const spec of stageCfg.items) {
     const found = indexMap[spec.src] && indexMap[spec.src].get(spec.id);
     if (found) {
-      list.push({
+      const merged = {
         ...found.quest,
         _subject: spec.subject,
         _engine: spec.engine,
         _sourceKey: spec.src,
         _sourceData: found.sourceData
-      });
+      };
+      if (spec.forceType) merged.type = spec.forceType;
+      if (spec.minCharsOverride) merged.minChars = spec.minCharsOverride;
+      list.push(merged);
     }
   }
   return list;

@@ -135,13 +135,20 @@ def check_references() -> None:
         mapped = set(pairs)
         total_orig = sum(len(v) for v in all_ids.values())
         bad_refs = [(s, i) for s, i in pairs if i not in all_ids.get(s, set())]
-        unmapped = [(s, i) for s, ids in all_ids.items() for i in sorted(ids) if (s, i) not in mapped]
+        # 允许引用独立写话工坊中的 7 篇看图写话作为每单元压轴写话
+        wr_file = ROOT / "data" / "writing" / "cn_writing_workshop.json"
+        if wr_file.exists():
+            wr_data = json.loads(wr_file.read_text(encoding="utf-8"))
+            all_ids["cn_writing"] = {q["id"] for q in wr_data.get("quests", [])}
+            bad_refs = [(s, i) for s, i in pairs if i not in all_ids.get(s, set())]
+        base_items_total = sum(len(v) for k, v in all_ids.items() if k != "cn_writing")
+        unmapped = [(s, i) for s, ids in all_ids.items() if s != "cn_writing" for i in sorted(ids) if (s, i) not in mapped]
         print(f"\n=== 课堂三科编排校验 ===")
-        print(f"  全题库总题数: {total_orig} | 已编排数: {len(pairs)} | 去重数: {len(mapped)}")
+        print(f"  全题库主线题数: {base_items_total}（含写话挂载后总计 {len(pairs)}）| 去重数: {len(mapped)}")
         if bad_refs or unmapped or len(pairs) != len(mapped):
             print(f"  [FAIL] 错误引用: {bad_refs} | 漏排: {unmapped}")
             raise SystemExit(1)
-        print(f"  [PASS] 全部 {total_orig} 道题 100% 精准映射至数学 1–7 单元主线（每关数+语+英三科），零重复、零漏题！")
+        print(f"  [PASS] 全部 {len(pairs)} 道主线题目（含听写/阅读/压轴写话）100% 精准映射，零重复、零漏题！")
 
     # 校验全部 JS 模块语法与静态导入路径存在性
     print("\n=== ES Module 语法与导入路径校验 ===")

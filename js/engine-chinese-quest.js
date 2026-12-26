@@ -1,19 +1,34 @@
 // ============================================================================
-// engine-chinese-quest.js — Chinese U7 & U1–U6 Comprehensive Quest Engine
-// - ise_poem: iFlytek ISE Chinese Poem Recitation + Tricky Pinyin Highlights
-// - order_cards: Story / Dictionary Lookup Sequence Drag & Tap Builder
-// - splice_sentence: Word Block Sentence Pattern Splicer ("无论……还是……都……")
-// - choice_card: Polyphones, Measure Words, Idioms, Rhetorical Qs & Fables
+// engine-chinese-quest.js — 二年级语文闯关引擎（v34 全面升级）
+// - ise_poem              : 古诗朗读（界面纯净无技术徽章）
+// - story_picture         : 极简看图说话（大图 + 提示语 + 必用词 + 语音转写 + AI 把关）
+// - word_dictation        : 看拼音写词语（3–4 词写在一张本子上一次拍完交卷 + 逐词核对）
+// - reading_comprehension : 短文阅读理解（左文右题：3 选择 + 第 4 题开口说 AI 把关）
+// - picture_writing       : 压轴看图写话（极简大图 + 提示语 + 必用词 + 拍照批改把关）
+// - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, getSpeechModeBadgeHtml, cleanQuestDisplayTitle } from './asset-manager.js?v=v33';
-import { praiseStoryWithDeepSeek, recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v33';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v33';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v33';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v33';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v34';
+import {
+  recognizePassageWithDeepSeek,
+  reviewWritingWithAI,
+  evaluateOralExpressionWithAI
+} from './api-deepseek.js?v=v34';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v34';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v34';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v34';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v34';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export class ChineseQuestEngine {
-  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
+  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onWritingLogged }) {
     this.stageEl = stageEl;
     this.fx = fx;
     this.iseRecorder = iseRecorder;
@@ -21,6 +36,7 @@ export class ChineseQuestEngine {
     this.onAutoPass = onAutoPass;
     this.onWrongAttempt = onWrongAttempt;
     this.onAutoMistake = onAutoMistake;
+    this.onWritingLogged = onWritingLogged;
 
     this.quest = null;
     this.selectedChoice = null;
@@ -28,21 +44,51 @@ export class ChineseQuestEngine {
     this.iseScoreResult = null;
     this.isRecording = false;
     this.voiceAttempts = 0;
-    // 看图说话 & 讲故事状态
-    this.storyElementChoice = null;
-    this.storyPickedWords = [];
+
+    // 极简看图说话状态
     this.storyRecording = false;
     this.storyDone = false;
     this.storyAudioUrl = null;
-    this.storyPraise = '';
+    this.storyTranscript = '';
+    this.storyLastDuration = 0;
     this.storyStatusText = '';
-    this.storyAnswerMode = 'voice'; // 'voice' | 'photo'
-    this.storyPhotoUrl = '';
-    this.storyWrittenText = '';
-    this.storyOcrBusy = false;
-    this.storyOcrStatus = '';
-    this.storyReviewBusy = false;
-    this.storyReviewResult = null;
+    this.storyEvalBusy = false;
+    this.storyEvalResult = null;
+    this.storyAttempts = 0;
+
+    // 看拼音写词语（3–4 词一次拍）状态
+    this.dictPhotoUrl = '';
+    this.dictText = '';
+    this.dictBusy = false;
+    this.dictStatus = '';
+    this.dictWordResults = null; // [{ word, matched }]
+    this.dictDone = false;
+
+    // 短文阅读理解（3 选择 + 1 开口说）状态
+    this.readSubIdx = 0;
+    this.readAnswers = []; // 每小题已答对 boolean
+    this.readSelected = null;
+    this.readOralRecording = false;
+    this.readOralTranscript = '';
+    this.readOralDuration = 0;
+    this.readOralAudioUrl = null;
+    this.readOralStatus = '';
+    this.readOralBusy = false;
+    this.readOralResult = null;
+    this.readOralAttempts = 0;
+    this.readFeedback = '';
+
+    // 压轴看图写话状态
+    this.pwPhotoUrl = '';
+    this.pwText = '';
+    this.pwOcrBusy = false;
+    this.pwOcrStatus = '';
+    this.pwReviewBusy = false;
+    this.pwReviewResult = null;
+    this.pwDone = false;
+    this.pwAttempts = 0;
+    this.pwShowSample = false;
+
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
     this.scaffoldOpen = false;
@@ -55,14 +101,17 @@ export class ChineseQuestEngine {
     }
     this.solvedTriggered = false;
     if (this.storyAudioUrl) {
-      try {
-        URL.revokeObjectURL(this.storyAudioUrl);
-      } catch (_e) {}
+      try { URL.revokeObjectURL(this.storyAudioUrl); } catch (_e) {}
       this.storyAudioUrl = null;
+    }
+    if (this.readOralAudioUrl) {
+      try { URL.revokeObjectURL(this.readOralAudioUrl); } catch (_e) {}
+      this.readOralAudioUrl = null;
     }
     if (this.iseRecorder) this.iseRecorder.stop();
     this.isRecording = false;
     this.storyRecording = false;
+    this.readOralRecording = false;
   }
 
   scheduleAutoCheck(readyToCheck = false, mistakeDelay = 420) {
@@ -80,7 +129,7 @@ export class ChineseQuestEngine {
           const accepted = this.onAutoPass(res);
           if (accepted === false) this.solvedTriggered = false;
         }
-      }, 260);
+      }, 280);
       return;
     }
     if (readyToCheck) {
@@ -100,19 +149,47 @@ export class ChineseQuestEngine {
     this.orderedIds = [];
     this.iseScoreResult = null;
     this.voiceAttempts = 0;
-    this.storyElementChoice = null;
-    this.storyPickedWords = [];
+
     this.storyRecording = false;
     this.storyDone = false;
-    this.storyPraise = '';
+    this.storyTranscript = '';
+    this.storyLastDuration = 0;
     this.storyStatusText = '';
-    this.storyAnswerMode = 'voice';
-    this.storyPhotoUrl = '';
-    this.storyWrittenText = '';
-    this.storyOcrBusy = false;
-    this.storyOcrStatus = '';
-    this.storyReviewBusy = false;
-    this.storyReviewResult = null;
+    this.storyEvalBusy = false;
+    this.storyEvalResult = null;
+    this.storyAttempts = 0;
+
+    this.dictPhotoUrl = '';
+    this.dictText = '';
+    this.dictBusy = false;
+    this.dictStatus = '';
+    this.dictWordResults = null;
+    this.dictDone = false;
+
+    this.readSubIdx = 0;
+    this.readAnswers = (quest && Array.isArray(quest.subQuestions))
+      ? quest.subQuestions.map(() => false)
+      : [];
+    this.readSelected = null;
+    this.readOralRecording = false;
+    this.readOralTranscript = '';
+    this.readOralDuration = 0;
+    this.readOralStatus = '';
+    this.readOralBusy = false;
+    this.readOralResult = null;
+    this.readOralAttempts = 0;
+    this.readFeedback = '';
+
+    this.pwPhotoUrl = '';
+    this.pwText = '';
+    this.pwOcrBusy = false;
+    this.pwOcrStatus = '';
+    this.pwReviewBusy = false;
+    this.pwReviewResult = null;
+    this.pwDone = false;
+    this.pwAttempts = 0;
+    this.pwShowSample = false;
+
     this.scaffoldOpen = false;
     this.render();
   }
@@ -126,6 +203,15 @@ export class ChineseQuestEngine {
       case 'story_picture':
         this.renderStoryPicture(this.quest);
         break;
+      case 'word_dictation':
+        this.renderWordDictation(this.quest);
+        break;
+      case 'reading_comprehension':
+        this.renderReadingComprehension(this.quest);
+        break;
+      case 'picture_writing':
+        this.renderPictureWriting(this.quest);
+        break;
       case 'order_cards':
         this.renderOrderCards(this.quest);
         break;
@@ -136,12 +222,12 @@ export class ChineseQuestEngine {
         this.renderChoiceCard(this.quest);
         break;
       default:
-        this.stageEl.innerHTML = `<div class="quest-card-panel">Unknown Chinese quest: ${this.quest.type}</div>`;
+        this.stageEl.innerHTML = `<div class="quest-card-panel">暂不支持的语文题型：${escapeHtml(this.quest.type)}</div>`;
     }
   }
 
   // --------------------------------------------------------------------------
-  // 1. Sonic Icebreaker / Poem Recitation (iFlytek Chinese ISE)
+  // 1. 古诗朗读（界面纯净，不向孩子显示技术徽章与模拟/容错词汇）
   // --------------------------------------------------------------------------
   renderIsePoem(q) {
     const passScore = this.getSettings().passScore || 70;
@@ -163,18 +249,17 @@ export class ChineseQuestEngine {
 
     const res = this.iseScoreResult;
     const passed = res && res.totalScore >= passScore;
-    const showTolerancePass = !passed && this.voiceAttempts >= 2 && res && (res.hasVoiceActivity || res.totalScore >= 40);
+    const showGentlePass = !passed && this.voiceAttempts >= 2 && res && (res.hasVoiceActivity || res.totalScore >= 40);
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div>
-          <div style="margin-bottom:4px;">${getSpeechModeBadgeHtml(this.getSettings())}</div>
           <div class="quest-headline is-primary-question">${cleanQuestDisplayTitle(q.title, false)} <small style="color:#80d8ff;font-size:0.95rem;">(${q.author})</small></div>
         </div>
         <div style="display:flex;gap:10px;">
-          <button type="button" id="btn-poem-model" class="tool-btn">🔊 听标准范读</button>
+          <button type="button" id="btn-poem-model" class="tool-btn">🔊 听范读</button>
           <button type="button" id="btn-poem-rec" class="tool-btn primary-fire-btn">
-            ${this.isRecording ? '⏹ 完成录音并评分' : '🎙️ 开始声波背诵'}
+            ${this.isRecording ? '⏹ 读完啦' : '🎙️ 大声朗读'}
           </button>
         </div>
       </div>
@@ -182,33 +267,31 @@ export class ChineseQuestEngine {
       <div class="quest-card-panel" style="display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:center;">
         <div style="padding:14px 18px;border-radius:14px;background:rgba(8,18,38,0.78);border:1.5px solid rgba(128,216,255,0.35);text-align:center;">
           ${q.lines
-            .map((line) => `<div style="font-size:1.38rem;font-weight:800;line-height:2.1;letter-spacing:0.06em;">${formatLine(line)}</div>`)
+            .map((line) => `<div style="font-size:1.45rem;font-weight:800;line-height:2.1;letter-spacing:0.06em;">${formatLine(line)}</div>`)
             .join('')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div style="padding:12px 14px;border-radius:12px;background:rgba(255,213,79,0.13);border:1.5px solid rgba(255,213,79,0.45);">
-            <div style="font-size:0.78rem;font-weight:900;color:#ffd54f;margin-bottom:6px;">⚠️ 易错字音重点提示</div>
+            <div style="font-size:0.84rem;font-weight:900;color:#ffd54f;margin-bottom:6px;">⚠️ 易错字音小提醒</div>
             ${(q.highlights || [])
-              .map((h) => `<div style="font-size:0.88rem;margin-bottom:4px;"><strong>【${h.char} ${h.pinyin}】</strong>：${h.note}</div>`)
+              .map((h) => `<div style="font-size:0.94rem;margin-bottom:4px;"><strong>【${h.char} ${h.pinyin}】</strong>：${h.note}</div>`)
               .join('')}
           </div>
 
-          <div id="poem-ise-status" style="padding:12px 14px;border-radius:12px;background:rgba(18,37,72,0.9);border:1.5px solid #29b6f6;font-weight:800;font-size:0.9rem;color:#80d8ff;">
+          <div id="poem-ise-status" style="padding:12px 14px;border-radius:12px;background:rgba(18,37,72,0.9);border:1.5px solid #29b6f6;font-weight:800;font-size:0.94rem;color:#80d8ff;">
             ${
               res
-                ? `🎯 评测总分：<strong style="font-size:1.25rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100（过关线 ${passScore}）${
-                    res.toleranceBoosted ? ` <span style="color:#ffd54f;">✨ ${res.toleranceNote}</span>` : ''
-                  }<br/>字音准确度：${res.phoneScore} · 流畅度：${res.fluencyScore} · 声波攻击力：⚡${res.sonicAttack} ${res.isMock ? '（模拟评分）' : ''}`
-                : '点击上方“🎙️ 开始声波背诵”大声朗读古诗，击碎冰封（已开启童声容错补偿）！'
+                ? `🎯 朗读得分：<strong style="font-size:1.3rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100<br/>字音：${res.phoneScore} · 流畅度：${res.fluencyScore}`
+                : '点击“🎙️ 大声朗读”，自信背出整首古诗吧！'
             }
           </div>
 
           ${
-            showTolerancePass
+            showGentlePass
               ? `<div class="tolerance-pass-banner">
-                  <span>🛡️ 已经认真背诵了 ${this.voiceAttempts} 遍啦！如果麦克风杂音影响打分，可一键放行：</span>
-                  <button type="button" id="btn-poem-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已背诵完整 · 容错破冰</button>
+                  <span>已经认真读了 ${this.voiceAttempts} 遍啦！</span>
+                  <button type="button" id="btn-poem-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我背熟啦，继续闯关</button>
                 </div>`
               : ''
           }
@@ -221,14 +304,10 @@ export class ChineseQuestEngine {
     });
 
     document.getElementById('btn-poem-tolerance-pass')?.addEventListener('click', () => {
-      this.iseScoreResult = { totalScore: passScore, phoneScore: passScore, fluencyScore: passScore, sonicAttack: Math.round(passScore * 1.2), isMock: false, toleranceBoosted: true };
+      this.iseScoreResult = { totalScore: passScore, phoneScore: passScore, fluencyScore: passScore, sonicAttack: Math.round(passScore * 1.2) };
       playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
       if (this.onAutoPass) {
-        this.onAutoPass({
-          ok: true,
-          isPoemIce: true,
-          message: '🌟 坚持大声背诵容错破冰成功！古诗记忆力越来越棒啦！'
-        });
+        this.onAutoPass({ ok: true, isPoemIce: true, message: '🌟 声音响亮又坚持，古诗背诵过关啦！' });
       }
     });
 
@@ -241,8 +320,6 @@ export class ChineseQuestEngine {
         });
         return;
       }
-
-      // 开始录音前自动静音所有范读与提醒语音，避免平板外放串进麦克风
       stopVoice();
       this.isRecording = true;
       this.render();
@@ -267,14 +344,12 @@ export class ChineseQuestEngine {
               this.onAutoPass({
                 ...result,
                 isPoemIce: true,
-                message: result.toleranceBoosted
-                  ? `⚡ 声波破冰成功！触发${result.toleranceNote}，得分 ${result.totalScore}/100！`
-                  : `⚡ 声波破冰成功！古诗朗读得分 ${result.totalScore}/100！`
+                message: `⚡ 古诗朗读太棒啦，得分 ${result.totalScore}/100！`
               });
             }
           } else {
             playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
-            if (this.onWrongAttempt) this.onWrongAttempt(`Speech score ${result.totalScore} < ${passLine}`);
+            if (this.onWrongAttempt) this.onWrongAttempt(`朗读得分 ${result.totalScore}`);
           }
         }
       });
@@ -282,145 +357,73 @@ export class ChineseQuestEngine {
   }
 
   // --------------------------------------------------------------------------
-  // 1.5 看图说话 & 讲故事超级小主播（四要素观察 -> 挑好词 -> 开口讲故事）
+  // 1.5 极简看图说话（像学校作业一样清爽：大图 + 提示语 + 必用词 + 开口说 AI 把关）
   // --------------------------------------------------------------------------
   renderStoryPicture(q) {
-    const elemOk = this.storyElementChoice === q.elementAnswer;
-    const minWords = q.minWords || 2;
-    const wordsReady = this.storyPickedWords.length >= minWords;
-    const readyToTell = elemOk && wordsReady;
+    const words = Array.isArray(q.wordBank) ? q.wordBank : [];
+    const evalRes = this.storyEvalResult;
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
+    const displayPrompt = String(q.promptCn || '').replace(
+      /[，,][^，。！？]*(?:先抓四要素|四要素|选好词|再大声讲)[^。！？]*[。！？]?/g,
+      '，请尽量用上下面这些词语，大声把故事说一说！'
+    );
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel story-header-compact">
-        <div style="min-width:0;flex:1;">
-          <div class="quest-headline is-sub-label" style="margin:0;">📖 ${cleanQuestDisplayTitle(q.title, false)}</div>
-          <div class="quest-prompt-cn is-hero-question story-main-q">${q.promptCn}</div>
-        </div>
-        <button type="button" id="btn-story-sample" class="tool-btn" style="flex-shrink:0;min-height:38px;">🔊 示范</button>
+        <div class="quest-headline is-primary-question" style="margin:0;">🗣️ ${cleanQuestDisplayTitle(q.title, false)}</div>
+        <button type="button" id="btn-story-sample" class="tool-btn" style="flex-shrink:0;min-height:40px;">🔊 听范例</button>
       </div>
       ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
 
-      <div class="quest-card-panel story-pic-layout story-compact-layout">
-        <!-- 左侧：高清绘本彩色场景插画 + 故事提示提纲 -->
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div class="story-illustration-frame">
-            ${renderStoryIllustrationSvg(q.sceneKey)}
-          </div>
-          <div class="story-preview-box">
-            <div style="font-size:0.78rem;color:#ffd54f;font-weight:900;margin-bottom:4px;">✨ 讲故事小提纲（按顺序大声讲出来最棒）：</div>
-            ${(q.storyStarters || []).map((line) => `<div>• ${line}</div>`).join('')}
-            ${
-              this.storyPickedWords.length > 0
-                ? `<div style="margin-top:6px;color:#80d8ff;">🎯 你挑中的好词：<strong>${this.storyPickedWords.join('、')}</strong></div>`
-                : ''
-            }
-          </div>
+      <div class="quest-card-panel cn-simple-split">
+        <div class="cn-simple-art">
+          <div class="story-illustration-frame">${renderStoryIllustrationSvg(q.sceneKey)}</div>
+          ${this.renderOralFeedbackHtml(evalRes)}
         </div>
 
-        <!-- 右侧：三步渐进式看图讲故事脚手架 -->
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <!-- 第 1 步：抓四要素 -->
-          <div class="story-step-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.9rem;color:#80d8ff;">${q.elementQuestion}</strong>
-              ${elemOk ? '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">✓ 已找准</span>' : ''}
-            </div>
-            <div class="choice-list" style="gap:7px;">
-              ${q.elementOptions
-                .map(
-                  (opt) => `
-                  <button type="button" class="choice-option-btn ${this.storyElementChoice === opt.id ? 'selected' : ''}" data-story-elem="${opt.id}" style="min-height:50px;padding:8px 12px;font-size:0.88rem;">
-                    <span class="zone-pill ${this.storyElementChoice === opt.id ? 'gold' : ''}">${opt.id.toUpperCase()}</span>
-                    <span>${opt.text}</span>
-                  </button>`
-                )
-                .join('')}
-            </div>
-          </div>
+        <div class="cn-simple-work">
+          <div class="cn-simple-prompt">${escapeHtml(displayPrompt)}</div>
 
-          <!-- 第 2 步：好词加油站 -->
-          <div class="story-step-card" style="opacity:${elemOk ? 1 : 0.65};">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.9rem;color:#ffd54f;">第 2 步 · 好词加油站（至少点选 ${minWords} 个词放进故事里）：</strong>
-              <span class="zone-pill ${wordsReady ? 'gold' : ''}">${this.storyPickedWords.length} / ${minWords}</span>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              ${q.wordBank
+          <div class="cn-word-chips-box">
+            <span class="cn-word-box-lbl">要用上的词语：</span>
+            <div class="cn-word-chips-row">
+              ${words
                 .map((w) => {
-                  const picked = this.storyPickedWords.includes(w);
-                  return `<button type="button" class="story-word-chip ${picked ? 'picked' : ''}" data-story-word="${w}">${picked ? '⭐ ' : '+ '}${w}</button>`;
+                  const used = evalRes && Array.isArray(evalRes.usedWords) && evalRes.usedWords.includes(w);
+                  const miss = evalRes && !evalRes.pass && Array.isArray(evalRes.missingWords) && evalRes.missingWords.includes(w);
+                  return `<span class="cn-static-word ${used ? 'is-hit' : miss ? 'is-miss' : ''}">${used ? '✅ ' : ''}${escapeHtml(w)}</span>`;
                 })
                 .join('')}
             </div>
           </div>
 
-          <!-- 第 3 步：双模式（口头讲故事 / 纸本写句子拍照交） -->
-          <div class="story-step-card" style="border-color:${readyToTell ? '#ffd54f' : 'rgba(128,216,255,0.28)'};">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-              <strong style="font-size:0.9rem;color:#b9f6ca;">第 3 步 · 选一种方式完成创作：</strong>
-              <div style="display:flex;gap:6px;">
-                <button type="button" id="btn-story-mode-voice" class="mini-tool-btn ${this.storyAnswerMode === 'voice' ? 'active' : ''}">🎙️ 口头讲故事</button>
-                <button type="button" id="btn-story-mode-photo" class="mini-tool-btn ${this.storyAnswerMode === 'photo' ? 'active' : ''}">✍️ 纸本写句子拍照交</button>
-              </div>
-            </div>
+          <div class="cn-oral-actions">
+            <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn cn-big-action" ${this.storyEvalBusy ? 'disabled' : ''}>
+              ${this.storyRecording ? '⏹ 说完啦，交给老师听' : '🎙️ 看图说一说'}
+            </button>
             ${
-              this.storyAnswerMode === 'photo'
-                ? `
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" id="btn-story-cam" class="tool-btn primary-fire-btn" style="min-height:40px;font-size:0.84rem;" ${!readyToTell || this.storyOcrBusy ? 'disabled' : ''}>
-                      ${this.storyOcrBusy ? '🔍 识别中...' : '📸 对准写字本拍照'}
-                    </button>
-                    <label class="tool-btn ww-upload-lbl" style="min-height:40px;font-size:0.84rem;">
-                      🖼️ 选照片
-                      <input id="input-story-file" type="file" accept="image/*" capture="environment" style="display:none;" />
-                    </label>
-                  </div>
-                  ${
-                    this.storyPhotoUrl
-                      ? `<div class="ww-photo-preview-row">
-                          <img src="${this.storyPhotoUrl}" alt="临时预览" class="ww-photo-thumb" style="width:92px;height:60px;" />
-                          <div class="ww-photo-meta"><span class="ww-privacy-tag">🔒 临时内存预览</span><span class="ww-ocr-msg">${this.storyOcrStatus}</span></div>
-                        </div>`
-                      : `<div style="font-size:0.8rem;color:#90caf9;">${this.storyOcrStatus || '先在本子上写出 1–3 句看图句子，再拍给 DeepSeek OCR 识别 + AI 老师批改！'}</div>`
-                  }
-                  <textarea id="story-write-ta" class="ww-textarea" rows="3" placeholder="拍照后文字会自动出现在这里，核对或微调后点批改……">${this.storyWrittenText}</textarea>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" id="btn-story-ai-review" class="tool-btn primary-fire-btn" style="min-height:40px;" ${this.storyReviewBusy ? 'disabled' : ''}>
-                      ${this.storyReviewBusy ? '🤖 AI 老师批改中...' : '⚡ 请 AI 语文老师批改'}
-                    </button>
-                    ${readyToTell && !this.storyDone ? `<button type="button" id="btn-story-photo-pass" class="tool-btn" style="min-height:40px;border-color:#00e676;color:#b9f6ca;">🛡️ 家长验收纸本通关</button>` : ''}
-                  </div>
-                  ${renderWritingReviewCardHtml(this.storyReviewResult)}
-                `
-                : `
-                  <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                    <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn" ${!readyToTell ? 'disabled' : ''}>
-                      ${this.storyRecording ? '⏹ 讲完啦 · 提交评星' : '🎙️ 开始大声讲故事'}
-                    </button>
-                    ${
-                      this.storyAudioUrl
-                        ? `<button type="button" id="btn-story-play-mine" class="tool-btn">▶️ 回放我的故事</button>`
-                        : ''
-                    }
-                    ${
-                      readyToTell && !this.storyRecording && !this.storyDone
-                        ? `<button type="button" id="btn-story-quick-done" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已经讲完啦</button>`
-                        : ''
-                    }
-                  </div>
-                  <div id="story-live-status" style="font-size:0.86rem;font-weight:700;color:${this.storyPraise ? '#b9f6ca' : '#80d8ff'};line-height:1.45;">
-                    ${
-                      this.storyPraise
-                        ? `🏆 ${this.storyPraise}`
-                        : this.storyStatusText ||
-                          (readyToTell
-                            ? '准备就绪！看着左边的绘本和提纲，大胆把故事讲给 Roxy 听吧（也可切到右上角「纸本写句子拍照交」）！'
-                            : '先完成上面第 1 步找线索和第 2 步挑好词，就可以解锁录音或拍照写句子啦！')
-                    }
-                  </div>
-                `
+              this.storyAudioUrl
+                ? `<button type="button" id="btn-story-play-mine" class="tool-btn" style="min-height:48px;">▶️ 回放</button>`
+                : ''
             }
+          </div>
+
+          <div class="cn-transcript-card">
+            <div class="cn-transcript-head">
+              <span>💬 我刚才说的话（如果个别字听偏了可以改一下）：</span>
+              ${this.storyStatusText ? `<span class="cn-live-tip">${escapeHtml(this.storyStatusText)}</span>` : ''}
+            </div>
+            <textarea id="story-transcript-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击上方「看图说一说」大声说出你的故事，文字会自动出现在这里…">${escapeHtml(this.storyTranscript)}</textarea>
+            <div class="cn-oral-submit-row">
+              <button type="button" id="btn-story-eval" class="tool-btn primary-fire-btn" ${this.storyEvalBusy || this.storyRecording ? 'disabled' : ''}>
+                ${this.storyEvalBusy ? '正在认真听…' : '✨ 请老师评一评'}
+              </button>
+              ${
+                this.storyAttempts >= 2 && !this.storyDone
+                  ? `<button type="button" id="btn-story-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完，过关</button>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -439,186 +442,727 @@ export class ChineseQuestEngine {
       () => this.getSettings().sfxEnabled
     );
 
-    this.stageEl.querySelectorAll('[data-story-elem]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = btn.getAttribute('data-story-elem');
-        this.storyElementChoice = val;
-        if (val === q.elementAnswer) {
-          playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-        } else {
-          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
-          if (this.onWrongAttempt) this.onWrongAttempt(`看图要素选了 ${val}`);
-        }
-        this.render();
-      });
-    });
-
-    this.stageEl.querySelectorAll('[data-story-word]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const w = btn.getAttribute('data-story-word');
-        if (this.storyPickedWords.includes(w)) {
-          this.storyPickedWords = this.storyPickedWords.filter((x) => x !== w);
-        } else {
-          this.storyPickedWords.push(w);
-        }
-        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
-        this.render();
-      });
+    const ta = document.getElementById('story-transcript-ta');
+    ta?.addEventListener('input', () => {
+      this.storyTranscript = ta.value;
     });
 
     document.getElementById('btn-story-play-mine')?.addEventListener('click', () => {
-      if (this.storyAudioUrl) {
-        const a = new Audio(this.storyAudioUrl);
-        a.play().catch(() => {});
-      }
+      if (this.storyAudioUrl) new Audio(this.storyAudioUrl).play().catch(() => {});
     });
 
-    const finalizeStoryPass = async (durationSec = 5, audioUrl = null) => {
-      this.storyRecording = false;
-      this.storyDone = true;
-      if (audioUrl) this.storyAudioUrl = audioUrl;
-      this.storyStatusText = '✨ 正在请语文老师听你的故事并生成表扬...';
+    const runOralCheck = async () => {
+      const txt = (document.getElementById('story-transcript-ta')?.value ?? this.storyTranscript).trim();
+      this.storyTranscript = txt;
+      this.storyEvalBusy = true;
+      this.storyStatusText = '';
       this.render();
 
-      const chosenElem = q.elementOptions.find((x) => x.id === q.elementAnswer)?.text || '';
-      const praise = await praiseStoryWithDeepSeek({
+      const res = await evaluateOralExpressionWithAI({
+        mode: 'story',
         title: q.title,
-        summarySentence: chosenElem,
-        pickedWords: this.storyPickedWords,
-        durationSec,
+        promptCn: q.promptCn,
+        wordBank: words,
+        transcript: txt,
+        durationSec: this.storyLastDuration || 6,
         settings: this.getSettings()
       });
-      this.storyPraise = praise.text;
-      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-      this.render();
-      this.scheduleAutoCheck(false);
-    };
+      this.storyEvalBusy = false;
+      this.storyAttempts += 1;
+      this.storyEvalResult = res;
 
-    document.getElementById('btn-story-quick-done')?.addEventListener('click', () => {
-      if (!readyToTell || this.storyDone) return;
-      finalizeStoryPass(6, null);
-    });
-
-    document.getElementById('btn-story-mode-voice')?.addEventListener('click', () => {
-      this.storyAnswerMode = 'voice';
-      this.render();
-    });
-
-    document.getElementById('btn-story-mode-photo')?.addEventListener('click', () => {
-      this.storyAnswerMode = 'photo';
-      this.render();
-    });
-
-    const swTa = document.getElementById('story-write-ta');
-    swTa?.addEventListener('input', () => {
-      this.storyWrittenText = swTa.value;
-    });
-
-    const handleStoryPhoto = async (dataUrl) => {
-      this.storyPhotoUrl = dataUrl;
-      this.storyOcrBusy = true;
-      this.storyOcrStatus = '🔍 正在用 DeepSeek OCR 识别你写的句子...';
-      this.render();
-      const res = await recognizePassageWithDeepSeek({
-        imageDataUrl: dataUrl,
-        settings: this.getSettings()
-      });
-      this.storyOcrBusy = false;
-      this.storyOcrStatus = res.message || '';
-      if (res.ok && res.text) {
-        this.storyWrittenText = res.text;
-        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-      }
-      this.render();
-    };
-
-    document.getElementById('btn-story-cam')?.addEventListener('click', () => {
-      openCameraCaptureModal({
-        cropMode: 'wide',
-        title: `📸 拍摄《${q.title}》手写句子`,
-        guideText: '把在本子上写好的看图句子对准红框中间拍清楚！',
-        onCaptured: handleStoryPhoto
-      });
-    });
-
-    document.getElementById('input-story-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try {
-        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
-        await handleStoryPhoto(processed.dataUrl);
-      } catch (_err) {
-        this.storyOcrStatus = '照片读取失败，请重拍重试。';
-        this.render();
-      }
-    });
-
-    document.getElementById('btn-story-ai-review')?.addEventListener('click', async () => {
-      this.storyWrittenText = (swTa ? swTa.value : this.storyWrittenText).trim();
-      this.storyReviewBusy = true;
-      this.render();
-      const rev = await reviewWritingWithAI({
-        quest: {
-          ...q,
-          writingLevel: 'sentence',
-          minChars: 10,
-          sampleWriting: q.sampleStory || ''
-        },
-        studentText: this.storyWrittenText,
-        pickedWords: this.storyPickedWords,
-        settings: this.getSettings()
-      });
-      this.storyReviewBusy = false;
-      this.storyReviewResult = rev;
-      if (rev.pass) {
+      if (res.pass) {
         this.storyDone = true;
-        this.storyPraise = rev.praise;
         playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
         this.render();
         this.scheduleAutoCheck(false);
-        return;
+      } else {
+        playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        if (this.onWrongAttempt) this.onWrongAttempt(res.suggestion || '看图说话还需要再补充一点哦');
       }
-      this.render();
-    });
+    };
 
-    document.getElementById('btn-story-photo-pass')?.addEventListener('click', () => {
+    document.getElementById('btn-story-eval')?.addEventListener('click', runOralCheck);
+
+    document.getElementById('btn-story-parent-ok')?.addEventListener('click', () => {
       this.storyDone = true;
-      this.storyPraise = '家长已现场验收纸本看图写句，表现真棒！';
+      this.storyEvalResult = {
+        pass: true,
+        score: 85,
+        usedWords: words,
+        missingWords: [],
+        praise: '表达很棒，家人点赞通过！',
+        suggestion: '继续加油，下次会说得更精彩！'
+      };
       playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
       this.render();
       this.scheduleAutoCheck(false);
     });
 
     document.getElementById('btn-story-rec')?.addEventListener('click', async () => {
-      if (!readyToTell) return;
       if (this.storyRecording) {
+        this.storyRecording = false;
         this.iseRecorder.stopStoryRecording((info) => {
-          finalizeStoryPass(info.durationSec, info.audioUrl);
+          this.storyLastDuration = info.durationSec || 0;
+          if (info.audioUrl) this.storyAudioUrl = info.audioUrl;
+          if (info.transcript) this.storyTranscript = info.transcript;
+          this.storyStatusText = '';
+          runOralCheck();
         });
         return;
       }
       stopVoice();
       this.storyRecording = true;
-      this.storyStatusText = '🎙️ 正在启动故事麦克风...';
+      this.storyEvalResult = null;
+      this.storyStatusText = '正在听你说话…';
       this.render();
       await this.iseRecorder.startStoryRecording({
         onStatus: (msg) => {
           this.storyStatusText = msg;
-          const el = document.getElementById('story-live-status');
+          const el = this.stageEl.querySelector('.cn-live-tip');
           if (el) el.textContent = msg;
         },
+        onTranscript: (liveText) => {
+          this.storyTranscript = liveText;
+          const el = document.getElementById('story-transcript-ta');
+          if (el) el.value = liveText;
+        },
         onComplete: (info) => {
-          finalizeStoryPass(info.durationSec, info.audioUrl);
+          this.storyRecording = false;
+          this.storyLastDuration = info.durationSec || 0;
+          if (info.audioUrl) this.storyAudioUrl = info.audioUrl;
+          if (info.transcript) this.storyTranscript = info.transcript;
+          this.storyStatusText = '';
+          runOralCheck();
+        }
+      });
+    });
+  }
+
+  renderOralFeedbackHtml(res) {
+    if (!res) return '';
+    return `
+      <div class="cn-eval-card ${res.pass ? 'is-pass' : 'is-retry'}">
+        <div class="cn-eval-head">
+          <strong>${res.pass ? '🎉 说得真好，过关啦！' : '💪 再补充一点就更棒啦'}</strong>
+          <span class="cn-eval-score">${res.score} 分</span>
+        </div>
+        <p class="cn-eval-praise">${escapeHtml(res.praise || '')}</p>
+        ${res.suggestion ? `<p class="cn-eval-tip">👉 ${escapeHtml(res.suggestion)}</p>` : ''}
+      </div>
+    `;
+  }
+
+  // --------------------------------------------------------------------------
+  // 1.6 看拼音写词语（3–4 个词写在一张写字本上，一次拍完交卷逐词核对）
+  // --------------------------------------------------------------------------
+  evaluateDictationWords(text) {
+    const clean = String(text || '').replace(/\s+/g, '');
+    const words = (this.quest && Array.isArray(this.quest.words)) ? this.quest.words : [];
+    const results = words.map((item) => ({
+      word: item.word,
+      matched: clean.includes(item.word)
+    }));
+    this.dictWordResults = results;
+    const allHit = results.length > 0 && results.every((r) => r.matched);
+    this.dictDone = allHit;
+    return { results, allHit, missing: results.filter((r) => !r.matched).map((r) => r.word) };
+  }
+
+  renderWordDictation(q) {
+    const words = Array.isArray(q.words) ? q.words : [];
+    const resMap = new Map((this.dictWordResults || []).map((r) => [r.word, r.matched]));
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel story-header-compact">
+        <div style="min-width:0;flex:1;">
+          <div class="quest-headline is-primary-question" style="margin:0;">✏️ ${cleanQuestDisplayTitle(q.title, false)}</div>
+          <div class="cn-dict-sub">${escapeHtml(q.promptCn)}</div>
+        </div>
+        <span class="zone-pill gold">共 ${words.length} 个词</span>
+      </div>
+
+      <div class="quest-card-panel cn-dict-grid">
+        ${words
+          .map((item, idx) => {
+            const checked = resMap.has(item.word);
+            const ok = resMap.get(item.word) === true;
+            return `
+              <div class="cn-dict-card ${checked ? (ok ? 'is-ok' : 'is-miss') : ''}">
+                <div class="cn-dict-idx">${idx + 1}</div>
+                <div class="cn-dict-pinyin">${escapeHtml(item.pinyin)}</div>
+                <div class="cn-dict-context">${escapeHtml(item.context)}</div>
+                <div class="cn-dict-tip">💡 ${escapeHtml(item.tip)}</div>
+                ${
+                  checked
+                    ? `<div class="cn-dict-badge ${ok ? 'ok' : 'miss'}">${ok ? `✅ ${escapeHtml(item.word)}` : '✏️ 再检查一下'}</div>`
+                    : `<div class="cn-dict-blank">（请写在本子上）</div>`
+                }
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <div class="quest-card-panel cn-dict-action-bar">
+        <div class="cn-dict-btns">
+          <button type="button" id="btn-dict-cam" class="tool-btn primary-fire-btn cn-big-action" ${this.dictBusy ? 'disabled' : ''}>
+            ${this.dictBusy ? '🔍 正在看你写的字…' : '📸 写好啦，拍本子交卷'}
+          </button>
+          <label class="tool-btn ww-upload-lbl" style="min-height:48px;">
+            🖼️ 选照片
+            <input id="input-dict-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+          </label>
+        </div>
+
+        <div class="cn-dict-check-row">
+          ${
+            this.dictPhotoUrl
+              ? `<img src="${this.dictPhotoUrl}" alt="听写本照片" class="ww-photo-thumb" style="width:110px;height:68px;" />`
+              : ''
+          }
+          <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
+            <div style="font-size:0.86rem;color:#90caf9;font-weight:700;">
+              ${escapeHtml(this.dictStatus || `把 ${words.length} 个词语工整写在一张纸上，拍清楚一次核对完！`)}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="dict-manual-input" type="text" class="cn-dict-input" placeholder="拍完这里会显示认出的词语，也可核对修改…" value="${escapeHtml(this.dictText)}" />
+              <button type="button" id="btn-dict-check" class="tool-btn" style="min-height:42px;white-space:nowrap;">✓ 核对词语</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const handleDictCheck = () => {
+      const val = (document.getElementById('dict-manual-input')?.value ?? this.dictText).trim();
+      this.dictText = val;
+      if (!val) {
+        this.dictStatus = '先拍下写字本，或在右边输入核对的词语哦！';
+        this.render();
+        return;
+      }
+      const { allHit, missing } = this.evaluateDictationWords(val);
+      if (allHit) {
+        this.dictStatus = '太棒啦！全部词语都写对啦！';
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        this.scheduleAutoCheck(false);
+      } else {
+        this.dictStatus = `还有 ${missing.length} 个词语没对上，对照拼音和提示检查重写，再拍一次吧！`;
+        playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        if (this.onWrongAttempt) this.onWrongAttempt(`漏写或写错词语：${missing.join('、')}`);
+      }
+    };
+
+    const handleDictPhoto = async (dataUrl) => {
+      this.dictPhotoUrl = dataUrl;
+      this.dictBusy = true;
+      this.dictStatus = '老师正在仔细看你写的词语…';
+      this.render();
+      const res = await recognizePassageWithDeepSeek({
+        imageDataUrl: dataUrl,
+        maxChars: 120,
+        settings: this.getSettings()
+      });
+      this.dictBusy = false;
+      if (res.ok && res.text) {
+        this.dictText = res.text;
+        const { allHit, missing } = this.evaluateDictationWords(res.text);
+        if (allHit) {
+          this.dictStatus = '太棒啦！整页词语全都写对啦！';
+          playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          this.scheduleAutoCheck(false);
+        } else {
+          this.dictStatus = `看清了大部分字！还有 ${missing.length} 个词请核对修改或重写后再拍！`;
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          if (this.onWrongAttempt) this.onWrongAttempt(`待核对词语：${missing.join('、')}`);
+        }
+      } else {
+        this.dictStatus = res.message || '照片有点模糊，可以重拍一张，或在下面核对输入！';
+        this.render();
+      }
+    };
+
+    document.getElementById('btn-dict-cam')?.addEventListener('click', () => {
+      openCameraCaptureModal({
+        cropMode: 'wide',
+        title: `📸 拍下这 ${words.length} 个词语`,
+        guideText: '把写好的整行词语对准红框，光线亮一点拍清楚！',
+        onCaptured: handleDictPhoto
+      });
+    });
+
+    document.getElementById('input-dict-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
+        await handleDictPhoto(processed.dataUrl);
+      } catch (_err) {
+        this.dictStatus = '照片没读出来，请重新拍一张试试！';
+        this.render();
+      }
+    });
+
+    document.getElementById('dict-manual-input')?.addEventListener('input', (e) => {
+      this.dictText = e.target.value;
+    });
+    document.getElementById('btn-dict-check')?.addEventListener('click', handleDictCheck);
+  }
+
+  // --------------------------------------------------------------------------
+  // 1.7 短文阅读理解（左文右题双栏试卷：3 道选择题 + 第 4 题开口说 AI 把关）
+  // --------------------------------------------------------------------------
+  renderReadingComprehension(q) {
+    const subs = Array.isArray(q.subQuestions) ? q.subQuestions : [];
+    const cur = subs[this.readSubIdx] || subs[0];
+    const circNums = ['①', '②', '③', '④', '⑤', '⑥'];
+    const doneCnt = this.readAnswers.filter(Boolean).length;
+    const isOral = cur && cur.kind === 'oral';
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel story-header-compact">
+        <div class="quest-headline is-primary-question" style="margin:0;">📖 ${cleanQuestDisplayTitle(q.title, false)}</div>
+        <div class="cn-read-dots">
+          ${subs
+            .map((_, idx) => {
+              const cls = this.readAnswers[idx] ? 'is-done' : idx === this.readSubIdx ? 'is-active' : '';
+              return `<button type="button" class="cn-read-dot ${cls}" data-read-jump="${idx}">${idx + 1}</button>`;
+            })
+            .join('')}
+          <span class="zone-pill gold" style="margin-left:6px;">${doneCnt}/${subs.length}</span>
+        </div>
+      </div>
+
+      <div class="quest-card-panel cn-reading-layout">
+        <article class="cn-passage-pane">
+          <h3 class="cn-passage-title">《${escapeHtml(q.passageTitle || '')}》</h3>
+          <div class="cn-passage-body">
+            ${(q.paragraphs || [])
+              .map(
+                (p, i) => `<p><span class="cn-para-num">${circNums[i] || `${i + 1}.`}</span>${escapeHtml(p)}</p>`
+              )
+              .join('')}
+          </div>
+        </article>
+
+        <section class="cn-question-pane">
+          <div class="cn-subq-prompt">${escapeHtml(cur ? cur.prompt : '')}</div>
+          ${
+            isOral
+              ? `
+                <div class="cn-oral-actions">
+                  <button type="button" id="btn-read-oral-rec" class="tool-btn primary-fire-btn cn-big-action" ${this.readOralBusy ? 'disabled' : ''}>
+                    ${this.readOralRecording ? '⏹ 说完啦，请老师听' : '🎙️ 开口回答'}
+                  </button>
+                  ${
+                    this.readOralAudioUrl
+                      ? `<button type="button" id="btn-read-oral-play" class="tool-btn" style="min-height:48px;">▶️ 回放</button>`
+                      : ''
+                  }
+                </div>
+                <div class="cn-transcript-card">
+                  <div class="cn-transcript-head">
+                    <span>💬 我的回答（如果听偏个别字可微调）：</span>
+                    ${this.readOralStatus ? `<span class="cn-live-tip">${escapeHtml(this.readOralStatus)}</span>` : ''}
+                  </div>
+                  <textarea id="read-oral-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击「开口回答」大声说出你的想法…">${escapeHtml(this.readOralTranscript)}</textarea>
+                  <div class="cn-oral-submit-row">
+                    <button type="button" id="btn-read-oral-eval" class="tool-btn primary-fire-btn" ${this.readOralBusy || this.readOralRecording ? 'disabled' : ''}>
+                      ${this.readOralBusy ? '正在认真听…' : '✨ 提交回答'}
+                    </button>
+                    ${
+                      this.readOralAttempts >= 2 && !this.readAnswers[this.readSubIdx]
+                        ? `<button type="button" id="btn-read-oral-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完，过关</button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+                ${this.renderOralFeedbackHtml(this.readOralResult)}
+              `
+              : `
+                <div class="choice-list cn-read-choices">
+                  ${((cur && cur.options) || [])
+                    .map(
+                      (opt) => `
+                        <button type="button" class="choice-option-btn ${this.readSelected === opt.id ? 'selected' : ''}" data-read-opt="${opt.id}">
+                          <span class="zone-pill ${this.readSelected === opt.id ? 'gold' : ''}">${opt.id.toUpperCase()}</span>
+                          <span>${escapeHtml(opt.text)}</span>
+                        </button>
+                      `
+                    )
+                    .join('')}
+                </div>
+                ${
+                  this.readFeedback
+                    ? `<div class="cn-read-fb">${escapeHtml(this.readFeedback)}</div>`
+                    : ''
+                }
+              `
+          }
+        </section>
+      </div>
+    `;
+
+    this.stageEl.querySelectorAll('[data-read-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-read-jump'));
+        if (idx >= 0 && idx < subs.length) {
+          this.readSubIdx = idx;
+          this.readSelected = null;
+          this.readFeedback = '';
+          this.render();
+        }
+      });
+    });
+
+    if (!isOral && cur) {
+      this.stageEl.querySelectorAll('[data-read-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = btn.getAttribute('data-read-opt');
+          this.readSelected = picked;
+          if (picked === cur.answer) {
+            this.readAnswers[this.readSubIdx] = true;
+            this.readFeedback = `✅ 答对啦！${cur.explanation || ''}`;
+            playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+            const allDone = this.readAnswers.every(Boolean);
+            this.render();
+            if (allDone) {
+              this.scheduleAutoCheck(false);
+            } else {
+              window.setTimeout(() => {
+                const nextIdx = this.readAnswers.findIndex((ok) => !ok);
+                if (nextIdx >= 0 && this.quest && this.quest.type === 'reading_comprehension') {
+                  this.readSubIdx = nextIdx;
+                  this.readSelected = null;
+                  this.readFeedback = '';
+                  this.render();
+                }
+              }, 700);
+            }
+          } else {
+            this.readFeedback = '💡 再回左边短文找一找原话，重新选一次吧！';
+            playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+            this.render();
+            if (this.onWrongAttempt) this.onWrongAttempt(`阅读第 ${this.readSubIdx + 1} 题选了 ${picked}`);
+          }
+        });
+      });
+      return;
+    }
+
+    // 第 4 题：开口说 AI 把关
+    const ta = document.getElementById('read-oral-ta');
+    ta?.addEventListener('input', () => {
+      this.readOralTranscript = ta.value;
+    });
+
+    document.getElementById('btn-read-oral-play')?.addEventListener('click', () => {
+      if (this.readOralAudioUrl) new Audio(this.readOralAudioUrl).play().catch(() => {});
+    });
+
+    const evalReadOral = async () => {
+      const txt = (document.getElementById('read-oral-ta')?.value ?? this.readOralTranscript).trim();
+      this.readOralTranscript = txt;
+      this.readOralBusy = true;
+      this.readOralStatus = '';
+      this.render();
+
+      const res = await evaluateOralExpressionWithAI({
+        mode: 'reading_oral',
+        title: q.passageTitle || q.title,
+        promptCn: cur.prompt,
+        passageText: (q.paragraphs || []).join('\n'),
+        keyPoints: cur.keyPoints || [],
+        transcript: txt,
+        durationSec: this.readOralDuration || 4,
+        settings: this.getSettings()
+      });
+      this.readOralBusy = false;
+      this.readOralAttempts += 1;
+      this.readOralResult = res;
+
+      if (res.pass) {
+        this.readAnswers[this.readSubIdx] = true;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        if (this.readAnswers.every(Boolean)) this.scheduleAutoCheck(false);
+      } else {
+        playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        if (this.onWrongAttempt) this.onWrongAttempt(res.suggestion || '阅读开口说回答还不够贴合短文');
+      }
+    };
+
+    document.getElementById('btn-read-oral-eval')?.addEventListener('click', evalReadOral);
+
+    document.getElementById('btn-read-oral-parent-ok')?.addEventListener('click', () => {
+      this.readAnswers[this.readSubIdx] = true;
+      this.readOralResult = {
+        pass: true,
+        score: 85,
+        praise: '回答得很清楚，家人点赞通过！',
+        suggestion: ''
+      };
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      this.render();
+      if (this.readAnswers.every(Boolean)) this.scheduleAutoCheck(false);
+    });
+
+    document.getElementById('btn-read-oral-rec')?.addEventListener('click', async () => {
+      if (this.readOralRecording) {
+        this.readOralRecording = false;
+        this.iseRecorder.stopStoryRecording((info) => {
+          this.readOralDuration = info.durationSec || 0;
+          if (info.audioUrl) this.readOralAudioUrl = info.audioUrl;
+          if (info.transcript) this.readOralTranscript = info.transcript;
+          this.readOralStatus = '';
+          evalReadOral();
+        });
+        return;
+      }
+      stopVoice();
+      this.readOralRecording = true;
+      this.readOralResult = null;
+      this.readOralStatus = '正在听你回答…';
+      this.render();
+      await this.iseRecorder.startStoryRecording({
+        onStatus: (msg) => {
+          this.readOralStatus = msg;
+          const el = this.stageEl.querySelector('.cn-live-tip');
+          if (el) el.textContent = msg;
+        },
+        onTranscript: (liveText) => {
+          this.readOralTranscript = liveText;
+          const el = document.getElementById('read-oral-ta');
+          if (el) el.value = liveText;
+        },
+        onComplete: (info) => {
+          this.readOralRecording = false;
+          this.readOralDuration = info.durationSec || 0;
+          if (info.audioUrl) this.readOralAudioUrl = info.audioUrl;
+          if (info.transcript) this.readOralTranscript = info.transcript;
+          this.readOralStatus = '';
+          evalReadOral();
         }
       });
     });
   }
 
   // --------------------------------------------------------------------------
-  // 2. Story / Dictionary Sequence Ordering (Supports Tap & Pointer Drag)
+  // 1.8 压轴看图写话（极简大图 + 提示语 + 必用词语 + 拍照交卷严格 AI 批改）
+  // --------------------------------------------------------------------------
+  renderPictureWriting(q) {
+    const words = Array.isArray(q.wordBank) ? q.wordBank : [];
+    const targetChars = Number(q.minChars || 40);
+    const rev = this.pwReviewResult;
+    const hitSet = new Set((rev && Array.isArray(rev.usedGoodWords)) ? rev.usedGoodWords : []);
+    const missSet = new Set((rev && !rev.pass && Array.isArray(rev.missingGoodWords)) ? rev.missingGoodWords : []);
+    const showSample = this.pwShowSample || (rev && rev.pass);
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel story-header-compact">
+        <div class="quest-headline is-primary-question" style="margin:0;">✍️ ${cleanQuestDisplayTitle(q.title, false)}</div>
+        <span class="zone-pill gold">约 ${targetChars}+ 字</span>
+      </div>
+
+      <div class="quest-card-panel cn-simple-split">
+        <div class="cn-simple-art">
+          <div class="story-illustration-frame">${renderWritingIllustrationSvg(q.sceneKey)}</div>
+          ${rev ? this.renderStrictWritingFeedbackHtml(rev) : ''}
+          ${
+            showSample
+              ? `<div class="cn-sample-card"><strong>📖 范文小参考：</strong>${escapeHtml(q.sampleWriting || '')}</div>`
+              : ''
+          }
+        </div>
+
+        <div class="cn-simple-work">
+          <div class="cn-simple-prompt">${escapeHtml(q.promptCn)}</div>
+
+          <div class="cn-word-chips-box">
+            <span class="cn-word-box-lbl">尽量用齐这些词：</span>
+            <div class="cn-word-chips-row">
+              ${words
+                .map((w) => {
+                  const isHit = hitSet.has(w);
+                  const isMiss = missSet.has(w);
+                  return `<span class="cn-static-word ${isHit ? 'is-hit' : isMiss ? 'is-miss' : ''}">${isHit ? '✅ ' : isMiss ? '➕ ' : ''}${escapeHtml(w)}</span>`;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <div class="cn-oral-actions">
+            <button type="button" id="btn-pw-cam" class="tool-btn primary-fire-btn cn-big-action" ${this.pwOcrBusy ? 'disabled' : ''}>
+              ${this.pwOcrBusy ? '🔍 正在看你写的句子…' : '📸 写好啦，拍本子交卷'}
+            </button>
+            <label class="tool-btn ww-upload-lbl" style="min-height:40px;">
+              🖼️ 选照片
+              <input id="input-pw-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+            </label>
+          </div>
+
+          <div class="cn-transcript-card">
+            <div class="cn-transcript-head">
+              <span>${this.pwPhotoUrl ? '✅ 已拍好！请核对有没有认偏的字：' : '✏️ 写字本拍完，文字会自动出现在这里：'}</span>
+              ${this.pwOcrStatus ? `<span class="cn-live-tip">${escapeHtml(this.pwOcrStatus)}</span>` : ''}
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              ${this.pwPhotoUrl ? `<img src="${this.pwPhotoUrl}" alt="写话本照片" class="ww-photo-thumb" style="width:92px;height:62px;flex-shrink:0;" />` : ''}
+              <textarea id="pw-textarea" class="ww-textarea cn-oral-ta" rows="2" placeholder="先用铅笔在写字本上写好拍照片，改错别字后再交卷批改…">${escapeHtml(this.pwText)}</textarea>
+            </div>
+            <div class="cn-oral-submit-row">
+              <button type="button" id="btn-pw-review" class="tool-btn primary-fire-btn" ${this.pwReviewBusy ? 'disabled' : ''}>
+                ${this.pwReviewBusy ? '正在认真批改…' : '⚡ 交卷请老师批改'}
+              </button>
+              ${
+                !showSample && this.pwAttempts >= 1
+                  ? `<button type="button" id="btn-pw-sample" class="tool-btn" style="min-height:38px;font-size:0.88rem;">👀 看看范文找灵感</button>`
+                  : ''
+              }
+              ${
+                this.pwAttempts >= 2 && !this.pwDone
+                  ? `<button type="button" id="btn-pw-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已检查，过关</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-pw-sample')?.addEventListener('click', () => {
+      this.pwShowSample = true;
+      this.render();
+    });
+
+    const ta = document.getElementById('pw-textarea');
+    ta?.addEventListener('input', () => {
+      this.pwText = ta.value;
+    });
+
+    const handlePwPhoto = async (dataUrl) => {
+      this.pwPhotoUrl = dataUrl;
+      this.pwOcrBusy = true;
+      this.pwOcrStatus = '正在看你的字…';
+      this.render();
+      const res = await recognizePassageWithDeepSeek({
+        imageDataUrl: dataUrl,
+        maxChars: 600,
+        settings: this.getSettings()
+      });
+      this.pwOcrBusy = false;
+      this.pwOcrStatus = res.ok ? '核对一下文字就可以交卷啦' : (res.message || '');
+      if (res.ok && res.text) {
+        this.pwText = res.text;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      }
+      this.render();
+    };
+
+    document.getElementById('btn-pw-cam')?.addEventListener('click', () => {
+      openCameraCaptureModal({
+        cropMode: 'wide',
+        title: `📸 拍下《${q.title}》写话本`,
+        guideText: '把整段写话放进红框里，光线亮一点拍清楚！',
+        onCaptured: handlePwPhoto
+      });
+    });
+
+    document.getElementById('input-pw-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
+        await handlePwPhoto(processed.dataUrl);
+      } catch (_err) {
+        this.pwOcrStatus = '照片没读出来，请再拍一张试试！';
+        this.render();
+      }
+    });
+
+    document.getElementById('btn-pw-review')?.addEventListener('click', async () => {
+      this.pwText = (document.getElementById('pw-textarea')?.value ?? this.pwText).trim();
+      this.pwReviewBusy = true;
+      this.render();
+      const r = await reviewWritingWithAI({
+        quest: q,
+        studentText: this.pwText,
+        pickedWords: words,
+        settings: this.getSettings()
+      });
+      this.pwReviewBusy = false;
+      this.pwAttempts += 1;
+      this.pwReviewResult = r;
+      if (this.onWritingLogged) {
+        this.onWritingLogged({
+          questId: q.id,
+          stageTag: q.stageTag || q.stageId || '',
+          title: q.title,
+          level: q.writingLevel || 'essay',
+          studentText: this.pwText,
+          score: r.score,
+          pass: r.pass,
+          cnCount: r.cnCount,
+          elements: r.elements,
+          praise: r.praise,
+          fixes: r.fixes,
+          polishedSentence: r.polishedSentence,
+          source: r.source
+        });
+      }
+      if (r.pass) {
+        this.pwDone = true;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        this.scheduleAutoCheck(false);
+      } else {
+        playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        if (this.onWrongAttempt) this.onWrongAttempt('看图写话还需补充修改');
+      }
+    });
+
+    document.getElementById('btn-pw-parent-ok')?.addEventListener('click', () => {
+      this.pwDone = true;
+      this.pwReviewResult = {
+        pass: true,
+        score: 88,
+        cnCount: (this.pwText.match(/[\u4e00-\u9fa5]/g) || []).length,
+        elements: { time: true, who: true, where: true, what: true },
+        usedGoodWords: words,
+        missingGoodWords: [],
+        praise: '家人已检查本子并点赞过关！',
+        fixes: [],
+        polishedSentence: ''
+      };
+      playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      this.render();
+      this.scheduleAutoCheck(false);
+    });
+  }
+
+  renderStrictWritingFeedbackHtml(review) {
+    const html = renderWritingReviewCardHtml(review);
+    if (!Array.isArray(review.missingGoodWords) || review.missingGoodWords.length === 0 || review.pass) {
+      return html;
+    }
+    return html.replace(
+      '</div>\n      <p class="wr-review-praise">',
+      `</div><div class="cn-miss-words-strip">还差这些词语没用上：<strong>${review.missingGoodWords.map(escapeHtml).join('、')}</strong>（补进写字本再拍一次哦！）</div><p class="wr-review-praise">`
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Story / Dictionary Sequence Ordering
   // --------------------------------------------------------------------------
   shuffledPool(items) {
-    // Deterministic non-sorted display order so cards are never pre-solved
     const arr = [...items];
     if (arr.length >= 4) {
       return [arr[2], arr[0], arr[3], arr[1], ...arr.slice(4)];
@@ -638,7 +1182,6 @@ export class ChineseQuestEngine {
         ${intelHtml}
       </div>
 
-      <!-- Target Sequence Slots -->
       <div class="quest-card-panel">
         <div class="drop-bin-header">
           <span>⚡ 排列顺序槽（按 1 → ${q.cards.length} 依次点击下方卡片）</span>
@@ -669,7 +1212,6 @@ export class ChineseQuestEngine {
         </div>
       </div>
 
-      <!-- Unplaced Cards Pool -->
       <div class="quest-card-panel">
         <div class="drop-bin-header"><span>🃏 待排序卡片（按正确顺序点击）</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -717,7 +1259,7 @@ export class ChineseQuestEngine {
   }
 
   // --------------------------------------------------------------------------
-  // 3. Sentence Pattern Splicing ("无论……还是……都……")
+  // 3. Sentence Pattern Splicing
   // --------------------------------------------------------------------------
   renderSpliceSentence(q) {
     const blockMap = new Map(q.blocks.map((b) => [b.id, b]));
@@ -793,7 +1335,7 @@ export class ChineseQuestEngine {
   }
 
   // --------------------------------------------------------------------------
-  // 4. High-Contrast Choice Cards
+  // 4. Choice Cards
   // --------------------------------------------------------------------------
   renderChoiceCard(q) {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
@@ -848,49 +1390,55 @@ export class ChineseQuestEngine {
     if (q.type === 'ise_poem') {
       const passScore = this.getSettings().passScore || 70;
       if (this.iseScoreResult && this.iseScoreResult.totalScore >= passScore) {
-        return {
-          ok: true,
-          isPoemIce: true,
-          message: `⚡ 声波破冰成功！古诗朗读得分 ${this.iseScoreResult.totalScore}/100！`
-        };
+        return { ok: true, isPoemIce: true, message: `⚡ 古诗朗读过关，得分 ${this.iseScoreResult.totalScore}/100！` };
       }
       return {
         ok: false,
         wrongAnswer: this.iseScoreResult ? `朗读得分 ${this.iseScoreResult.totalScore}` : '尚未朗读',
-        message: `请先点击“🎙️ 开始声波背诵”，得分达到 ${passScore} 分即可击碎冰封！`
+        message: '点击“🎙️ 大声朗读”，把古诗读顺畅就能过关哦！'
       };
     }
 
     if (q.type === 'story_picture') {
-      const elemOk = this.storyElementChoice === q.elementAnswer;
-      const wordsOk = this.storyPickedWords.length >= (q.minWords || 2);
-      if (elemOk && wordsOk && this.storyDone) {
-        return {
-          ok: true,
-          message: this.storyPraise || `⚡ 看图讲故事太精彩啦！故事小主播能量 +25！`
-        };
+      if (this.storyDone) {
+        return { ok: true, message: this.storyEvalResult?.praise || '🎉 看图说话太精彩啦！' };
       }
-      if (!elemOk) {
-        return { ok: false, wrongAnswer: '未选对四要素', message: '先完成第 1 步：看图选出正确的时间、地点和人物动作哦！' };
+      return { ok: false, wrongAnswer: '看图说话未达标', message: '点击“🎙️ 看图说一说”，尽量用上提示词语再请老师评一评！' };
+    }
+
+    if (q.type === 'word_dictation') {
+      if (this.dictDone) {
+        return { ok: true, message: '🎉 这组词语全部写对啦！' };
       }
-      if (!wordsOk) {
-        return { ok: false, wrongAnswer: '好词数量不足', message: `再多挑几个好词（至少 ${q.minWords || 2} 个），让故事更生动吧！` };
+      return { ok: false, wrongAnswer: '听写未全部匹配', message: '先把全部词语工整写在本子上，拍清楚交卷核对吧！' };
+    }
+
+    if (q.type === 'reading_comprehension') {
+      const subs = Array.isArray(q.subQuestions) ? q.subQuestions : [];
+      if (subs.length > 0 && this.readAnswers.length === subs.length && this.readAnswers.every(Boolean)) {
+        return { ok: true, message: '🎉 短文阅读理解全部答对啦！' };
       }
-      return { ok: false, wrongAnswer: '尚未讲故事', message: '点击“🎙️ 开始大声讲故事”（或“🌟 我已经讲完啦”）完成表达吧！' };
+      const nextIdx = this.readAnswers.findIndex((ok) => !ok);
+      return {
+        ok: false,
+        wrongAnswer: `阅读第${nextIdx + 1}题未完成`,
+        message: `还有第 ${nextIdx + 1} 小题没完成呢，回左边短文找找答案吧！`
+      };
+    }
+
+    if (q.type === 'picture_writing') {
+      if (this.pwDone) {
+        return { ok: true, message: this.pwReviewResult?.praise || '🎉 看图写话大通关！' };
+      }
+      return { ok: false, wrongAnswer: '看图写话未达标', message: '把提示词尽量用齐、写满目标字数，拍本子交卷批改通过后再闯关！' };
     }
 
     if (q.type === 'order_cards') {
       const exact =
         this.orderedIds.length === q.correctOrder.length &&
         q.correctOrder.every((id, idx) => this.orderedIds[idx] === id);
-      if (exact) {
-        return { ok: true, message: '⚡ 故事/步骤顺序完全正确！' };
-      }
-      return {
-        ok: false,
-        wrongAnswer: `order=${this.orderedIds.join(',')}`,
-        message: '顺序还差一点点，按先后顺序从头再检查一遍哦！'
-      };
+      if (exact) return { ok: true, message: '⚡ 顺序完全正确！' };
+      return { ok: false, wrongAnswer: `order=${this.orderedIds.join(',')}`, message: '顺序还差一点点，按先后顺序从头再检查一遍哦！' };
     }
 
     if (q.type === 'splice_sentence') {
@@ -899,25 +1447,13 @@ export class ChineseQuestEngine {
           validArr.length === this.orderedIds.length &&
           validArr.every((id, idx) => this.orderedIds[idx] === id)
       );
-      if (match) {
-        return { ok: true, message: '⚡ 关联句拼装完美通顺！' };
-      }
-      return {
-        ok: false,
-        wrongAnswer: `spliced=${this.orderedIds.join(',')}`,
-        message: '大声把拼好的句子读一遍，检查关联词搭配是否顺畅哦！'
-      };
+      if (match) return { ok: true, message: '⚡ 句子拼装真通顺！' };
+      return { ok: false, wrongAnswer: `spliced=${this.orderedIds.join(',')}`, message: '大声读一遍拼好的句子，看看顺不顺畅哦！' };
     }
 
     if (q.type === 'choice_card') {
-      if (this.selectedChoice === q.answer) {
-        return { ok: true, message: '⚡ 东方密码破解成功！' };
-      }
-      return {
-        ok: false,
-        wrongAnswer: `picked=${this.selectedChoice || 'none'}`,
-        message: '再仔细看看题干中的关键字和语境提示，重新选一次吧！'
-      };
+      if (this.selectedChoice === q.answer) return { ok: true, message: '⚡ 答对啦！' };
+      return { ok: false, wrongAnswer: `picked=${this.selectedChoice || 'none'}`, message: '再仔细读一遍题目要求，重新选一次吧！' };
     }
 
     return { ok: false, message: '请再检查一次！' };

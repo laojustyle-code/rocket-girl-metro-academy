@@ -100,8 +100,13 @@ async function readExistingDoc(col, docId) {
     if (res && Array.isArray(res.data) && res.data.length > 0) return res.data[0];
     if (res && res.data && !Array.isArray(res.data) && Object.keys(res.data).length > 0) return res.data;
     return null;
-  } catch (_err) {
-    return null;
+  } catch (err) {
+    const msg = String((err && err.message) || err || '');
+    // 仅将“文档不存在”类错误视为 null；凭据/权限异常必须如实抛出以便及时排查
+    if (/not\s*found|does not exist|document.*not.*exist|DATABASE_DOCUMENT_NOT_EXIST/i.test(msg)) {
+      return null;
+    }
+    throw err;
   }
 }
 

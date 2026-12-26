@@ -4,8 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v33';
-import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v33';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v34';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v34';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
@@ -77,25 +77,10 @@ export function cleanMathSubNote(note = '') {
 }
 
 /**
- * 返回当前语音评测模式清晰状态徽章（让家长和孩子一目了然是真机录音还是模拟体验）
+ * 学生端界面保持清爽，不再向孩子展示技术来源/模拟打分等工程徽章
  */
-export function getSpeechModeBadgeHtml(settings) {
-  const hasLocalKeys = Boolean(settings && settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
-  const hasCloudProxy = hasCloudXunfeiProxy(settings);
-  const mode = (settings && settings.mockSpeechMode) || 'auto_smart';
-  const canMic = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const wantsLive = mode === 'auto_smart' || mode === 'live_only';
-
-  if (wantsLive && hasCloudProxy && canMic) {
-    return '<span class="zone-pill" style="background:rgba(0,230,118,0.2);color:#b9f6ca;border-color:#00e676;">☁️ 真实讯飞云端评测（免配密钥）</span>';
-  }
-  if (wantsLive && hasLocalKeys && canMic) {
-    return '<span class="zone-pill" style="background:rgba(0,230,118,0.2);color:#b9f6ca;border-color:#00e676;">🎙️ 真实讯飞麦克风评测</span>';
-  }
-  if (wantsLive && (hasCloudProxy || hasLocalKeys) && !canMic) {
-    return '<span class="zone-pill gold">⚠️ 非 HTTPS 浏览器禁麦，已自动切模拟打分</span>';
-  }
-  return '<span class="zone-pill">🧪 模拟语音体验（部署 CloudBase 云函数或在家长端配讯飞后自动真机评测）</span>';
+export function getSpeechModeBadgeHtml(_settings) {
+  return '';
 }
 
 function getAudioCtx() {
@@ -160,7 +145,7 @@ export function mountSmartImage(container, baseKey, altText = '', fitMode = 'con
   if (!container) return;
 
   const spec = resolveImageSpec(baseKey);
-  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v33`;
+  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v34`;
 
   // Fast path: if hero sprite is already mounted with the same file, only switch CSS pose classes cleanly
   const existingStage = container.querySelector('.smart-sprite-wrap');

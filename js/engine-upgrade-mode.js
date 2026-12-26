@@ -3,9 +3,9 @@
 // 双通道重开门禁（家长同意 / 自主破关热身）与多模态情报卡 & 思维脚手架组件
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v33';
-import { playSfx } from './asset-manager.js?v=v33';
-import { getGemByStageId } from './episodes-story.js?v=v33';
+import { ASSET_PATHS } from './config.js?v=v34';
+import { playSfx } from './asset-manager.js?v=v34';
+import { getGemByStageId } from './episodes-story.js?v=v34';
 
 const UPGRADE_BANK_CACHE = {};
 
@@ -113,7 +113,7 @@ export async function loadStageUpgradeBank(stageId) {
   if (!stageId) return null;
   if (UPGRADE_BANK_CACHE[stageId]) return UPGRADE_BANK_CACHE[stageId];
   try {
-    const resp = await fetch(`data/upgrade/${stageId}_upgrade.json?v=v33`);
+    const resp = await fetch(`data/upgrade/${stageId}_upgrade.json?v=v34`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     UPGRADE_BANK_CACHE[stageId] = data;

@@ -9,10 +9,10 @@
 //      对齐 1–7 关（每关 1 写句子 + 1 小作文），支持筛选、拍照整段 OCR、文本核对、AI 四维批改与范文解锁
 // ============================================================================
 
-import { playSfx } from './asset-manager.js?v=v33';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v33';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v33';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v33';
+import { playSfx } from './asset-manager.js?v=v34';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v34';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v34';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v34';
 
 export const WRITING_WORKSHOP_URL = 'data/writing/cn_writing_workshop.json';
 
@@ -169,7 +169,6 @@ export function openCameraCaptureModal({
       </div>
 
       <p class="paper-cam-tip">${guideText}</p>
-      <p class="paper-cam-privacy">🔒 隐私安心：照片仅在当前页面内存临时传给 OCR 识别，绝不写入浏览器存档或云端相册。</p>
 
       <div class="paper-cam-actions">
         <button id="btn-pcam-shutter" type="button" class="tool-btn primary-fire-btn" style="flex:1.2;min-height:50px;">📸 咔嚓拍照识别</button>
@@ -279,7 +278,7 @@ export function renderWritingReviewCardHtml(review) {
     <div class="wr-review-card ${review.pass ? 'is-pass' : 'is-retry'}">
       <div class="wr-review-head">
         <strong class="wr-review-score">${review.pass ? '🏆' : '💡'} 评分 ${review.score} 分 ${review.pass ? '· 通关过关！' : '· 再补充一点更棒'}</strong>
-        <span class="wr-review-meta">共 ${review.cnCount || 0} 个汉字 · ${review.source === 'local_rubric' ? '智能规则批改' : 'CloudBase AI+ 批改'}</span>
+        <span class="wr-review-meta">共 ${review.cnCount || 0} 个汉字</span>
       </div>
       <div class="wr-el-row">
         ${badge(els.time, '时间/天气')}
@@ -424,7 +423,7 @@ export class WritingWorkshopModal {
           }
           <button type="button" class="ww-filter-btn ${this.filterMode === 'sentence' ? 'active' : ''}" data-ww-filter="sentence">✏️ 写句子专练 (7)</button>
           <button type="button" class="ww-filter-btn ${this.filterMode === 'essay' ? 'active' : ''}" data-ww-filter="essay">📝 看图小作文 (7)</button>
-          <span class="ww-tip-inline">💡 真实纸本铅笔写好 → 自己拍照上传 → DeepSeek 整段识别 + AI 老师四维批改！</span>
+          <span class="ww-tip-inline">💡 在写字本上写好 → 拍下来 → 交卷请老师批改！</span>
         </div>
 
         <div class="ww-grid">
@@ -542,7 +541,7 @@ export class WritingWorkshopModal {
             </div>
 
             <div class="ww-step-card">
-              <div class="ww-step-title">第 2 步 · 📸 自己拍照上传，DeepSeek 自动识字</div>
+              <div class="ww-step-title">第 2 步 · 📸 拍下写好的照片</div>
               <div class="ww-cam-btn-row">
                 <button id="btn-ww-open-cam" type="button" class="tool-btn primary-fire-btn" ${this.ocrBusy ? 'disabled' : ''}>
                   ${this.ocrBusy ? '🔍 正在识别整段手写...' : '📸 对准本子拍照片'}
@@ -557,7 +556,6 @@ export class WritingWorkshopModal {
                   ? `<div class="ww-photo-preview-row">
                       <img src="${this.previewPhotoUrl}" alt="本次拍摄的临时预览" class="ww-photo-thumb" />
                       <div class="ww-photo-meta">
-                        <span class="ww-privacy-tag">🔒 临时内存预览 · 不存云端</span>
                         <span class="ww-ocr-msg">${this.ocrStatus || '照片已准备好'}</span>
                       </div>
                     </div>`
@@ -566,7 +564,7 @@ export class WritingWorkshopModal {
             </div>
 
             <div class="ww-step-card ww-step-grow">
-              <div class="ww-step-title">第 3 步 · ✏️ 核对识别文字 → 请 AI 语文老师批改</div>
+              <div class="ww-step-title">第 3 步 · ✏️ 核对文字 → 交卷批改</div>
               <textarea
                 id="ww-text-area"
                 class="ww-textarea"
@@ -575,7 +573,7 @@ export class WritingWorkshopModal {
               >${this.studentText}</textarea>
               <div class="ww-submit-row">
                 <button id="btn-ww-review" type="button" class="tool-btn primary-fire-btn" ${this.reviewBusy ? 'disabled' : ''}>
-                  ${this.reviewBusy ? '🤖 AI 老师正在逐句批改...' : '⚡ 请 AI 语文老师批改'}
+                  ${this.reviewBusy ? '正在认真批改…' : '⚡ 交卷请老师批改'}
                 </button>
                 ${
                   this.attempts >= 1 && (!this.reviewResult || !this.reviewResult.pass)
@@ -619,7 +617,7 @@ export class WritingWorkshopModal {
     const handlePhotoCaptured = async (dataUrl) => {
       this.previewPhotoUrl = dataUrl;
       this.ocrBusy = true;
-      this.ocrStatus = '🔍 正在调用 DeepSeek OCR 识别整段手写文字...';
+      this.ocrStatus = '🔍 正在看你写的字…';
       this.render();
 
       const res = await recognizePassageWithDeepSeek({

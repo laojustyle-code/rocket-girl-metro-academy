@@ -13,52 +13,52 @@ import {
   resetAllProgress,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v33';
+} from './config.js?v=v34';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v33';
+} from './curriculum-stages.js?v=v34';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v33';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v33';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v33';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v33';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v33';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v33';
-import { HanziSealEngine } from './engine-hanzi.js?v=v33';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v33';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v33';
+} from './asset-manager.js?v=v34';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v34';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v34';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v34';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v34';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v34';
+import { HanziSealEngine } from './engine-hanzi.js?v=v34';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v34';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v34';
 import {
   loadAnalytics,
   resetAnalytics,
   recordQuestEvent,
   recordWritingLog,
   formatStandardAnswer
-} from './analytics-manager.js?v=v33';
-import { ParentDashboard } from './parent-dashboard.js?v=v33';
+} from './analytics-manager.js?v=v34';
+import { ParentDashboard } from './parent-dashboard.js?v=v34';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v33';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v33';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v33';
-import { HeroBaseModal } from './hero-base-ui.js?v=v33';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v33';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v33';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v33';
-import { getGemByStageId } from './episodes-story.js?v=v33';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v33';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v33';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v33';
+} from './cloudbase-bridge.js?v=v34';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v34';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v34';
+import { HeroBaseModal } from './hero-base-ui.js?v=v34';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v34';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v34';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v34';
+import { getGemByStageId } from './episodes-story.js?v=v34';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v34';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v34';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v34';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -356,7 +356,11 @@ class RocketGirlAcademyApp {
         return true;
       },
       onWrongAttempt: (detail) => this.recordWrongAttempt(detail, this.currentQuest(), true),
-      onAutoMistake: (res) => this.handleAutoMistake(res)
+      onAutoMistake: (res) => this.handleAutoMistake(res),
+      onWritingLogged: (entry) => {
+        recordWritingLog(this.analytics, entry);
+        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      }
     });
 
     this.englishEngine = new EnglishMiniEngine({
@@ -372,7 +376,11 @@ class RocketGirlAcademyApp {
         return true;
       },
       onWrongAttempt: (detail) => this.recordWrongAttempt(detail, this.currentQuest(), true),
-      onAutoMistake: (res) => this.handleAutoMistake(res)
+      onAutoMistake: (res) => this.handleAutoMistake(res),
+      onWritingLogged: (entry) => {
+        recordWritingLog(this.analytics, entry);
+        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      }
     });
 
     this.parentDashboard = new ParentDashboard({
@@ -747,7 +755,7 @@ class RocketGirlAcademyApp {
           '火箭女孩已顺利返回基地充电！如需继续冒险，请爸爸妈妈在家长后台重新下达<strong>「市长行动指令」</strong>哦！';
       }
       if (hintEl) {
-        hintEl.textContent = '📡 正在自动监听大都会总部云端信号（家长手机点击开启后自动解锁）...';
+        hintEl.textContent = '📡 正在接收大都会总部最新任务指令…';
       }
     } else {
       if (tagEl) tagEl.textContent = '🔒 大都会火箭发射井 · 待命锁定中';
@@ -761,7 +769,7 @@ class RocketGirlAcademyApp {
           '完成今天的学习任务后，请爸爸妈妈进入家长后台点击<strong>「🚀 一键解锁出发」</strong>，布鲁姆市长就会立刻发来紧急行动指令哦！';
       }
       if (hintEl) {
-        hintEl.textContent = '📡 正在自动监听大都会总部云端信号（家长手机点击开启后自动解锁）...';
+        hintEl.textContent = '📡 正在接收大都会总部最新任务指令…';
       }
     }
 
@@ -1129,7 +1137,7 @@ class RocketGirlAcademyApp {
       const doneArr = this.progress.completedQuests[st.id] || [];
       const total = st.items.length;
       const pct = Math.min(100, Math.round((doneArr.length / Math.max(1, total)) * 100));
-      const cleared = clearedStages.includes(st.id) || (total > 0 && doneArr.length >= total);
+      const cleared = clearedStages.includes(st.id);
       const hasPlayed = cleared || doneArr.length > 0;
       const isAssigned = st.id === assignedStageId;
       const isCrown = Number(masteryMap[st.id] || 0) >= 2;
@@ -1215,9 +1223,7 @@ class RocketGirlAcademyApp {
 
     const assignedStageId = getActiveAssignedStageId(this.settings);
     const doneArr = this.progress.completedQuests[stageId] || [];
-    const isCleared =
-      (this.progress.clearedZones || []).includes(stageId) ||
-      (stageCfg.items.length > 0 && doneArr.length >= stageCfg.items.length);
+    const isCleared = (this.progress.clearedZones || []).includes(stageId);
 
     if (!isCleared && stageId !== assignedStageId) {
       this.showToast('🔒 未通关关卡只能进入家长本次指派的那 1 关哦！');
@@ -1615,9 +1621,12 @@ class RocketGirlAcademyApp {
       route_trace: '东南西北路线',
       facing_compass: '面向判方向',
       magic_square: '三阶幻方解密',
-      hanzi_write: '田字格手写/OCR',
-      ise_poem: '古诗声波破冰',
-      story_picture: '看图讲故事',
+      hanzi_write: '田字格写字',
+      word_dictation: '看拼音写词语',
+      reading_comprehension: '短文阅读理解',
+      picture_writing: '看图写话',
+      ise_poem: '古诗朗读',
+      story_picture: '看图说话',
       order_cards: '课文排序',
       splice_sentence: '关联句拼装',
       choice_card: '语文知识选择'
@@ -1825,7 +1834,7 @@ class RocketGirlAcademyApp {
         ? '🔑 自主破关热身中：可点开思维脚手架提示，连错不揭晓答案，全部独立答对解锁升级版！'
         : this.stagePlayMode === 'upgrade'
         ? '👑 总指挥官升级版：每题双倍太阳能 (+50)，善用情报档案与脚手架道具！'
-        : '答对自动发射超长激光；连错3次自动弹提示，连错5次展示标准答案讲解！';
+        : '答对自动发射超能激光，慢慢想不着急！';
     }
 
     // 用户已为孩子准备实体草稿本：全局隐藏页面内草稿纸开关并确保收起
@@ -2162,11 +2171,6 @@ class RocketGirlAcademyApp {
       newlyAdded = true;
     }
 
-    const fullTotal =
-      (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length;
-    if (list.length >= fullTotal && !this.progress.clearedZones.includes(sId)) {
-      this.progress.clearedZones.push(sId);
-    }
     saveProgress(this.progress);
     return newlyAdded;
   }
@@ -2256,7 +2260,9 @@ class RocketGirlAcademyApp {
           hudPanel?.classList.remove('combat-ducked');
           document.getElementById('combat-view')?.classList.add('hidden');
           this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
-            newlyUnlockedGear: unlockedGear
+            newlyUnlockedGear: unlockedGear,
+            isUpgradeMode: this.stagePlayMode === 'upgrade',
+            upgradeMeta: this.currentUpgradeBank
           });
           if (!justClearedNow) {
             this.showToast('✅ 本房间复刷练习完成！可选择其他迷宫房间或开启满装 Boss 决战！');
@@ -2519,7 +2525,7 @@ class RocketGirlAcademyApp {
     if (artSlot) {
       artSlot.innerHTML = `
         <div class="victory-duo-wrap">
-          <img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" class="victory-haley-img" />
+          <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" class="victory-haley-img" />
           <div class="victory-gem-burst" style="background:${gem.grad};box-shadow:0 0 36px ${gem.glow};">${isUp ? '👑' : ''}${gem.icon}</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="victory-roxy-img" />
         </div>

@@ -5,10 +5,10 @@
 // - 模式 3：📷 自由手写（DeepSeek OCR 识别：纯净白底粗黑字图 + Top-3 候选容错 + 2次尝试人工确认兜底）
 // ============================================================================
 
-import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v33';
-import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v33';
-import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v33';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v33';
+import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v34';
+import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v34';
+import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v34';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v34';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {
@@ -50,13 +50,7 @@ export class HanziSealEngine {
     const q = this.quest;
     const maskedWord = q.word.replace(q.char, '【 ？ 】');
     const settings = this.getSettings();
-    const hasCloudOcr = hasCloudOcrProxy(settings);
-    const hasLocalOcrKey = Boolean((settings.dsOcrApiKey || settings.dsApiKey || '').trim());
-    const ocrBtnLabel = hasCloudOcr
-      ? 'DeepSeek OCR 云端识别'
-      : hasLocalOcrKey
-      ? 'DeepSeek OCR 识别'
-      : '手写容错识别';
+    const ocrBtnLabel = '写好啦，认一认';
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
@@ -76,7 +70,7 @@ export class HanziSealEngine {
             <button type="button" id="btn-hz-photo" class="tool-btn ${this.mode === 'photo' ? 'primary-fire-btn' : ''}">📸 拍本子</button>
             <button type="button" id="btn-hz-trace" class="tool-btn ${this.mode === 'trace' ? 'primary-fire-btn' : ''}">✍️ 描红</button>
             <button type="button" id="btn-hz-dictate" class="tool-btn ${this.mode === 'dictation' ? 'primary-fire-btn' : ''}">🔒 默写</button>
-            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">🖊️ 手写OCR</button>
+            <button type="button" id="btn-hz-ocr" class="tool-btn ${this.mode === 'ocr' ? 'primary-fire-btn' : ''}">🖊️ 手写板</button>
             ${this.mode !== 'ocr' && this.mode !== 'photo' ? '<button type="button" id="btn-hz-anim" class="tool-btn">▶️ 演示</button>' : this.mode === 'ocr' ? '<button type="button" id="btn-hz-undo-stroke" class="tool-btn">↩ 撤回</button>' : ''}
             <button type="button" id="btn-hz-rewrite" class="tool-btn">🗑️ 重写</button>
           </div>
@@ -105,7 +99,7 @@ export class HanziSealEngine {
             this.mode === 'photo'
               ? `<div style="width:264px;display:flex;flex-direction:column;gap:8px;">
                   <button type="button" id="btn-hz-open-cam" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
-                    ${this.ocrBusy ? '🔍 DeepSeek OCR 识别中...' : '📸 对准本子拍这个字'}
+                    ${this.ocrBusy ? '🔍 正在认字…' : '📸 对准本子拍这个字'}
                   </button>
                   <label class="tool-btn ww-upload-lbl" style="width:100%;">
                     🖼️ 从相机 / 相册选图
@@ -114,7 +108,7 @@ export class HanziSealEngine {
                 </div>`
               : this.mode === 'ocr'
               ? `<button type="button" id="btn-hz-ocr-submit" class="tool-btn primary-fire-btn" style="width:100%;" ${this.ocrBusy ? 'disabled' : ''}>
-                  ${this.ocrBusy ? '🔍 正在调用 DeepSeek OCR 识别...' : `🔍 写好啦 · ${ocrBtnLabel}`}
+                  ${this.ocrBusy ? '🔍 正在认字…' : `🔍 ${ocrBtnLabel}`}
                 </button>`
               : ''
           }
@@ -122,10 +116,10 @@ export class HanziSealEngine {
           <span id="hanzi-quiz-status" style="font-size:0.84rem;font-weight:800;color:#80d8ff;text-align:center;">
             ${
               this.mode === 'photo'
-                ? '在纸质田字格本子上用铅笔写好“' + q.char + '”，对准红色方框拍一下，识别更准更护手！'
+                ? '在纸质田字格本子上用铅笔写好“' + q.char + '”，对准红色方框拍一下！'
                 : this.mode === 'ocr'
-                ? '用触控笔在田字格内自由写出整个汉字（允许轻度歪斜连笔），写完点击上方按钮识别！'
-                : '已开启二年级高容错笔顺识别，请用触控笔按正确方向书写！'
+                ? '在田字格内自由写出整个汉字，写完点上方按钮认一认！'
+                : '按正确笔顺在田字格里写一写吧！'
             }
           </span>
         </div>
@@ -137,7 +131,6 @@ export class HanziSealEngine {
             <span class="zone-pill">组词：${this.mode === 'dictation' ? maskedWord : q.word}</span>
             <span class="zone-pill gold">部首：${q.radical}</span>
             <span class="zone-pill">结构：${q.structure}</span>
-            <span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">🛡️ 儿童高容错已开</span>
           </div>
 
           <div style="padding:16px 18px;border-radius:12px;background:rgba(255,213,79,0.14);border:1.5px solid rgba(255,213,79,0.5);">
@@ -156,8 +149,8 @@ export class HanziSealEngine {
           }
 
           <div id="hanzi-tolerance-pass" class="${this.shouldShowToleranceBypass() ? '' : 'hidden'} tolerance-pass-banner">
-            <span>🛡️ 手写识别偶尔会受笔尖偏滑影响，觉得已经写对啦可以直接放行：</span>
-            <button type="button" id="btn-hz-manual-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">✨ 我已经写对啦 · 容错通关</button>
+            <span>已经认真写了好几遍啦！</span>
+            <button type="button" id="btn-hz-manual-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">✨ 我已经写对啦</button>
           </div>
 
           <div id="hanzi-seal-badge" class="${this.completedQuiz ? '' : 'hidden'}" style="padding:12px 16px;border-radius:12px;background:rgba(0,230,118,0.2);border:2px solid #00e676;color:#b9f6ca;font-weight:900;">
@@ -225,7 +218,7 @@ export class HanziSealEngine {
     });
 
     document.getElementById('btn-hz-manual-pass')?.addEventListener('click', () => {
-      this.completeHanziSuccess(`🌟 认真书写容错通关！“${q.char}”（${q.word}）封印解锁！`);
+      this.completeHanziSuccess(`🌟 写得真棒！“${q.char}”（${q.word}）过关啦！`);
     });
 
     if (this.mode === 'photo') {
@@ -331,7 +324,7 @@ export class HanziSealEngine {
         if (wm) wm.remove();
         this.mountOcrFreehandCanvas();
         if (statusEl) {
-          statusEl.textContent = '已自动切换为离线描红手写板（字模清晰），写完点识别或切「📸 拍本子」！';
+          statusEl.textContent = '写完点“拍本子”或下方按钮认一认！';
         }
       };
       const loadTimer = window.setTimeout(fallbackToOffline, 2500);
@@ -575,12 +568,12 @@ export class HanziSealEngine {
     }
     if (this.mode === 'ocr' && this.ocrStrokes.length > 0 && !this.ocrBusy) {
       this.submitOcrHandwriting();
-      return { ok: false, wrongAnswer: 'OCR正在识别中', message: '正在用 DeepSeek OCR 识别你写的汉字，请稍等一秒哦！' };
+      return { ok: false, wrongAnswer: '正在认字中', message: '正在认真看你写的汉字，请稍等一秒哦！' };
     }
     return {
       ok: false,
       wrongAnswer: `“${this.quest.char}”字尚未写完`,
-      message: `请先在田字格内完成“${this.quest.char}”的书写（也可切换 📷 自由手写 OCR 模式）！`
+      message: `请先在田字格内完成“${this.quest.char}”的书写哦！`
     };
   }
 }

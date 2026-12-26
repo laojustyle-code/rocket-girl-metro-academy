@@ -7,7 +7,7 @@
 // - Seamless Mock High/Low Score Fallback when neither cloud proxy nor local keys exist
 // ============================================================================
 
-import { fetchXunfeiCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v33';
+import { fetchXunfeiCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v34';
 
 const ISE_HOST = 'ise-api.xfyun.cn';
 const ISE_PATH = '/v2/open-ise';
@@ -153,6 +153,10 @@ export class XunfeiIseRecorder {
     this.voicedFrames = 0;
     this.mediaRecorder = null;
     this.recordedChunks = [];
+    this.recognition = null;
+    this.transcriptFinal = '';
+    this.transcriptInterim = '';
+    this.speechSupported = false;
   }
 
   /**
@@ -384,7 +388,7 @@ export class XunfeiIseRecorder {
       if (this.resultTimeout) clearTimeout(this.resultTimeout);
       this.resultTimeout = window.setTimeout(() => {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-          if (onStatus) onStatus('⚠️ 语音评测响应较慢，请再试一次或点击下方容错放行！');
+          if (onStatus) onStatus('⚠️ 刚才没听清，请再大声读一次吧！');
           this.stop();
         }
       }, 8000);
@@ -393,57 +397,115 @@ export class XunfeiIseRecorder {
   }
 
   /**
-   * 自由讲故事录音器（专为“中文看图说话 & 讲故事”设计，无严格逐字匹配压力，支持录制与回放）
+   * 自由口头表达录音器 + 实时语音转文字（专为「看图说话」与「阅读理解开口说」设计）
    */
-  async startStoryRecording({ onStatus, onComplete }) {
+  async startStoryRecording({ onStatus, onTranscript, onComplete }) {
     this.stop();
     this.active = true;
     this.recordStartTs = Date.now();
     this.recordedChunks = [];
+    this.transcriptFinal = '';
+    this.transcriptInterim = '';
+    this.speechSupported = false;
+
+    const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    const startSpeechRec = () => {
+      if (!SpeechRec) return;
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'zh-CN';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.onresult = (event) => {
+          let finalStr = this.transcriptFinal;
+          let interimStr = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const part = (event.results[i][0] && event.results[i][0].transcript) || '';
+            if (event.results[i].isFinal) finalStr += part;
+            else interimStr += part;
+          }
+          this.transcriptFinal = finalStr;
+          this.transcriptInterim = interimStr;
+          if (onTranscript) onTranscript((finalStr + interimStr).trim());
+        };
+        rec.onerror = () => {};
+        rec.onend = () => {
+          if (this.active && this.recognition === rec) {
+            try { rec.start(); } catch (_e) {}
+          }
+        };
+        this.recognition = rec;
+        this.speechSupported = true;
+        rec.start();
+      } catch (_e) {
+        this.recognition = null;
+        this.speechSupported = false;
+      }
+    };
+
+    const getTranscript = () => (this.transcriptFinal + this.transcriptInterim).trim();
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-      if (onStatus) onStatus('🎙️ 正在计时代录（当前环境无麦克风权限，放心大声讲完后点击停止即可！）');
-      return { mode: 'timer_only' };
+      startSpeechRec();
+      if (onStatus) onStatus('🎙️ 正在听你说话…说完点“⏹ 说完啦”！');
+      return { mode: 'timer_only', speechSupported: this.speechSupported };
     }
 
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      startSpeechRec();
       this.mediaRecorder = new MediaRecorder(this.stream);
       this.mediaRecorder.ondataavailable = (evt) => {
         if (evt.data && evt.data.size > 0) this.recordedChunks.push(evt.data);
       };
       this.mediaRecorder.onstop = () => {
         const durationSec = Math.max(1, Math.round((Date.now() - this.recordStartTs) / 1000));
+        const transcript = getTranscript();
         let audioUrl = null;
         if (this.recordedChunks.length > 0) {
           const blob = new Blob(this.recordedChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
           audioUrl = URL.createObjectURL(blob);
         }
+        this.stopSpeechRec();
         this.releaseMic();
-        if (onComplete) onComplete({ durationSec, audioUrl, hasMic: true });
+        if (onComplete) onComplete({ durationSec, audioUrl, transcript, hasMic: true, speechSupported: this.speechSupported });
       };
       this.mediaRecorder.start();
-      if (onStatus) onStatus('🎙️ 正在录制你的故事... 看图大声讲出来吧，讲完点“⏹ 讲完啦”！');
-      return { mode: 'mic' };
+      if (onStatus) onStatus('🎙️ 正在认真听你说…讲完点“⏹ 说完啦”！');
+      return { mode: 'mic', speechSupported: this.speechSupported };
     } catch (_err) {
-      if (onStatus) onStatus('🎙️ 麦克风暂未开启，没关系！直接对着屏幕大声讲完故事，再点“⏹ 讲完啦”！');
-      return { mode: 'timer_only' };
+      if (onStatus) onStatus('🎙️ 麦克风没打开哦，你可以直接在下面写下想说的话再交给老师听。');
+      return { mode: 'timer_only', speechSupported: false };
+    }
+  }
+
+  stopSpeechRec() {
+    if (this.recognition) {
+      const rec = this.recognition;
+      this.recognition = null;
+      try {
+        rec.onend = null;
+        rec.stop();
+      } catch (_e) {}
     }
   }
 
   stopStoryRecording(onCompleteFallback) {
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       this.active = false;
+      this.stopSpeechRec();
       this.mediaRecorder.stop();
       return;
     }
     const durationSec = Math.max(1, Math.round((Date.now() - (this.recordStartTs || Date.now())) / 1000));
+    const transcript = (this.transcriptFinal + this.transcriptInterim).trim();
+    const supported = this.speechSupported;
     this.stop();
-    if (onCompleteFallback) onCompleteFallback({ durationSec, audioUrl: null, hasMic: false });
+    if (onCompleteFallback) onCompleteFallback({ durationSec, audioUrl: null, transcript, hasMic: false, speechSupported: supported });
   }
 
   runMockSession(mode, onStatus, onResult, prefix = '') {
-    const label = prefix || '🎙️ 模拟声波评测中，正在分析语音波形...';
+    const label = prefix || '🎙️ 正在认真听你的朗读…';
     if (onStatus) onStatus(label);
     this.mockTimer = window.setTimeout(() => {
       this.mockTimer = null;
@@ -501,6 +563,7 @@ export class XunfeiIseRecorder {
         this.mediaRecorder.stop();
       } catch (_e) {}
     }
+    this.stopSpeechRec();
     this.mediaRecorder = null;
     if (this.ws) {
       try { this.ws.close(); } catch (_e) {}

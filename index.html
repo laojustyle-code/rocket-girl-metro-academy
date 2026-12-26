@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-title" content="火箭女孩学院" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v33" />
-  <link rel="manifest" href="manifest.json?v=v33" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v34" />
+  <link rel="manifest" href="manifest.json?v=v34" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v33" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v33" />
+  <link rel="stylesheet" href="css/theme.css?v=v34" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v34" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -84,10 +84,10 @@
           <span class="hold-ring" id="hold-ring-map"></span>
           <span class="crest-icon">🚀</span>
         </button>
-        <div class="brand-titles">
-          <h1>大都会宝石保卫战 · Super Haley</h1>
-          <p>7 位反派私藏 7 颗超能宝石（不分先后）· 夺回全部宝石守护大都会 <span class="hold-tip">（长按 🚀 2秒进家长端）</span></p>
-        </div>
+          <div class="brand-titles">
+            <h1>大都会宝石保卫战 · Super Haley</h1>
+            <p>7 位反派私藏 7 颗超能宝石 · 夺回全部宝石守护大都会</p>
+          </div>
       </div>
 
       <div class="hud-stats-bar">
@@ -107,7 +107,7 @@
         <button id="btn-hero-base" class="hud-btn hero-base-cta" type="button" title="武器研发室、光之巨人/机甲霸王龙召唤、7大反派激光监狱">
           ⚔️ 英雄基地
         </button>
-        <button id="btn-writing-workshop" class="hud-btn writing-workshop-cta" type="button" title="14篇纸本看图写句子与看图写话小作文专练（拍照OCR+AI批改）">
+        <button id="btn-writing-workshop" class="hud-btn writing-workshop-cta hidden" type="button" aria-hidden="true">
           ✍️ 写话工坊
         </button>
         <button id="btn-holiday-egg-map" class="hud-btn holiday-egg-chip hidden" type="button">🎄 圣诞彩蛋</button>
@@ -270,13 +270,13 @@
       </div>
 
       <div id="ai-hint-box" class="ai-hint-box hidden">
-        <span class="hint-tag">💡 火箭思维提示（连错3次自动开启）</span>
+        <span class="hint-tag">💡 Roxy 小提示</span>
         <p id="ai-hint-text"></p>
       </div>
 
-      <!-- 连错 5 次自动揭晓标准答案与解析 -->
+      <!-- 温暖讲解卡 -->
       <div id="reveal-answer-box" class="reveal-answer-box hidden">
-        <span class="reveal-tag">✅ Roxy 悄悄告诉你标准答案（连错5次暖心讲解）</span>
+        <span class="reveal-tag">✅ Roxy 陪你一起看答案</span>
         <div id="reveal-answer-main" class="reveal-main"></div>
         <div id="reveal-answer-exp" class="reveal-exp"></div>
       </div>
@@ -301,17 +301,15 @@
         </div>
       </div>
 
-      <!-- 面板底部平板自动过关状态栏（无回车键依赖，远离右下角禁区） -->
+      <!-- 面板底部简洁状态栏 -->
       <footer class="hud-submit-footer">
-        <span class="auto-fire-badge">⚡ 自动感应已开启</span>
-        <span id="submit-footer-tip" class="submit-footer-tip">答对自动发射超长激光；连错3次自动弹提示，连错5次展示标准答案讲解！</span>
+        <span class="auto-fire-badge">⚡ 准备出发</span>
+        <span id="submit-footer-tip" class="submit-footer-tip">答对自动发射超能激光，慢慢想不着急！</span>
       </footer>
     </main>
 
-    <!-- 右下角 180×120 手写笔防误触禁区 -->
-    <div id="palm-dead-zone" class="palm-dead-zone" aria-hidden="true">
-      <span>防误触禁区 · 180×120</span>
-    </div>
+    <!-- 右下角静默留白区 -->
+    <div id="palm-dead-zone" class="palm-dead-zone" aria-hidden="true"></div>
   </section>
 
   <!-- =====================================================================
@@ -627,7 +625,7 @@
           <button id="btn-lock-back-home" type="button" class="tool-btn clear-btn">🏠 返回身份选择</button>
         </div>
       </div>
-      <div id="lock-poll-hint" class="lock-poll-hint">📡 正在自动监听大都会总部云端信号（家长手机点击开启后自动解锁）...</div>
+      <div id="lock-poll-hint" class="lock-poll-hint">📡 正在接收大都会总部最新任务指令…</div>
     </div>
   </div>
 
@@ -692,6 +690,6 @@
   <!-- 浮层 14：✍️ 看图写句子 & 看图写话工坊（14 篇纸本拍照 OCR + AI 语文老师四维批改） -->
   <div id="writing-workshop-overlay" class="writing-workshop-overlay hidden" role="dialog" aria-modal="true" aria-label="看图写句子与看图写话工坊"></div>
 
-  <script type="module" src="js/app.js?v=v33"></script>
+  <script type="module" src="js/app.js?v=v34"></script>
 </body>
 </html>

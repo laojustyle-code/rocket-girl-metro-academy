@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v33';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v33';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v34';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v34';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -1185,7 +1185,7 @@ export class MathPadEngine {
       return {
         ok: false,
         wrongAnswer: `${q.expression} ${this.slots.ans || '?'}`,
-        message: '还差一点点！可以打开“激光草稿纸”列竖式算一算哦！'
+        message: '还差一点点！拿出你的草稿纸再算一遍试试哦！'
       };
     }
 

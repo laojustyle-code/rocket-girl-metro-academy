@@ -1,0 +1,195 @@
+{
+  "zoneId": "cn_dictation",
+  "title": "二年级语文看拼音写词语听写包",
+  "quests": [
+    {
+      "id": "dict_s1_1",
+      "stageId": "stage1",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Keep going! 注意“已”半出头，“办”两点分开，“傍”是单人旁。",
+      "words": [
+        { "word": "已经", "pinyin": "yǐ jīng", "context": "太阳（　　）落山了。", "tip": "“已”要半出头，别写成“己”" },
+        { "word": "办法", "pinyin": "bàn fǎ", "context": "他想出了一个好（　　）。", "tip": "“办”字左右两点分开写" },
+        { "word": "傍晚", "pinyin": "bàng wǎn", "context": "（　　）的风真凉爽。", "tip": "“傍”左边是单人旁" }
+      ]
+    },
+    {
+      "id": "dict_s1_2",
+      "stageId": "stage1",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Nice try! “洋”三点水，“知”右边是口，“皮”别漏第一笔。",
+      "words": [
+        { "word": "海洋", "pinyin": "hǎi yáng", "context": "小水滴落进了宽广的（　　）。", "tip": "两字都是三点水" },
+        { "word": "知识", "pinyin": "zhī shi", "context": "多读书能学到很多（　　）。", "tip": "“识”是言字旁加只" },
+        { "word": "肚皮", "pinyin": "dù pí", "context": "小青蛙露着雪白的（　　）。", "tip": "“肚”右边是土" },
+        { "word": "跳高", "pinyin": "tiào gāo", "context": "小动物们在操场比（　　）。", "tip": "“跳”是足字旁" }
+      ]
+    },
+    {
+      "id": "dict_s2_1",
+      "stageId": "stage2",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "You got this! “园”里面是元，“桥”和“枫”都是木字旁。",
+      "words": [
+        { "word": "花园", "pinyin": "huā yuán", "context": "（　　）里开满了鲜花。", "tip": "“园”是大口框里面写元" },
+        { "word": "石桥", "pinyin": "shí qiáo", "context": "小河上有一座弯弯的（　　）。", "tip": "“桥”右边是乔，撇要短" },
+        { "word": "枫叶", "pinyin": "fēng yè", "context": "秋天的（　　）红得像火。", "tip": "“枫”是木字旁加风" }
+      ]
+    },
+    {
+      "id": "dict_s2_2",
+      "stageId": "stage2",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Keep going! “辛”上面是立，“农”撇捺舒展，“朋”是双月。",
+      "words": [
+        { "word": "四季", "pinyin": "sì jì", "context": "春、夏、秋、冬是一年的（　　）。", "tip": "“季”上面禾、下面子" },
+        { "word": "辛苦", "pinyin": "xīn kǔ", "context": "农民伯伯种田真（　　）。", "tip": "“辛”字两横有长有短" },
+        { "word": "农忙", "pinyin": "nóng máng", "context": "夏天到了，大家开始（　　）。", "tip": "“忙”是竖心旁加亡" },
+        { "word": "朋友", "pinyin": "péng you", "context": "我和他是好（　　）。", "tip": "“朋”字两个月并排" }
+      ]
+    },
+    {
+      "id": "dict_s3_1",
+      "stageId": "stage3",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Awesome! “称”左边禾木旁，“果”上面日下面木，“评”言字旁。",
+      "words": [
+        { "word": "称象", "pinyin": "chēng xiàng", "context": "曹冲想出了（　　）的好法子。", "tip": "“象”中间一撇穿过扁口" },
+        { "word": "果然", "pinyin": "guǒ rán", "context": "照他说的一试，（　　）很准。", "tip": "“然”底下是四点底" },
+        { "word": "评奖", "pinyin": "píng jiǎng", "context": "大家的画都拿去（　　）了。", "tip": "“奖”下面是个大" }
+      ]
+    },
+    {
+      "id": "dict_s3_2",
+      "stageId": "stage3",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Keep up! “窗”下边是囱，“展”里面别多写一撇。",
+      "words": [
+        { "word": "明亮", "pinyin": "míng liàng", "context": "夜晚的星星（　　）极了。", "tip": "“亮”中间秃宝盖要宽" },
+        { "word": "故事", "pinyin": "gù shi", "context": "睡前妈妈讲好听的（　　）。", "tip": "“故”右边是反文旁" },
+        { "word": "窗外", "pinyin": "chuāng wài", "context": "（　　）飘着洁白的雪花。", "tip": "“窗”底下撇点别漏掉" },
+        { "word": "展现", "pinyin": "zhǎn xiàn", "context": "美景（　　）在大家眼前。", "tip": "“展”下面是竖提、撇、捺" }
+      ]
+    },
+    {
+      "id": "dict_s4_1",
+      "stageId": "stage4",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "You can do it! “瀑”注意三点水，“胜”是月字旁加生。",
+      "words": [
+        { "word": "瀑布", "pinyin": "pù bù", "context": "山间的（　　）飞流直下。", "tip": "“瀑”右下是氺，不是水" },
+        { "word": "名胜", "pinyin": "míng shèng", "context": "祖国有很多（　　）古迹。", "tip": "“胜”左边月、右边生" },
+        { "word": "中央", "pinyin": "zhōng yāng", "context": "小岛在湖水的（　　）。", "tip": "“央”最后一笔捺要舒展" }
+      ]
+    },
+    {
+      "id": "dict_s4_2",
+      "stageId": "stage4",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Great! “热”四点底对齐，“城”提土旁加成。",
+      "words": [
+        { "word": "树枝", "pinyin": "shù zhī", "context": "小鸟站在（　　）上唱歌。", "tip": "两字都是木字旁" },
+        { "word": "热情", "pinyin": "rè qíng", "context": "老乡们（　　）地招呼客人。", "tip": "“热”左边是提手旁" },
+        { "word": "城市", "pinyin": "chéng shì", "context": "大都会是一座热闹的（　　）。", "tip": "“市”上面一点一横，下是巾" },
+        { "word": "好客", "pinyin": "hào kè", "context": "这里的居民十分（　　）。", "tip": "“客”下面是个口" }
+      ]
+    },
+    {
+      "id": "dict_s5_1",
+      "stageId": "stage5",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Look close! “渴”口渴要喝水（三点水），“沿”右上几没有钩。",
+      "words": [
+        { "word": "井沿", "pinyin": "jǐng yán", "context": "小鸟落在（　　）上。", "tip": "“沿”右边上面横折弯无钩" },
+        { "word": "回答", "pinyin": "huí dá", "context": "请你大声（　　）问题。", "tip": "“答”上面是竹字头" },
+        { "word": "口渴", "pinyin": "kǒu kě", "context": "跑完步觉得有点（　　）。", "tip": "“渴”想要水，所以三点水" }
+      ]
+    },
+    {
+      "id": "dict_s5_2",
+      "stageId": "stage5",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Check carefully! “晴”太阳出来是日字旁，“朗”左边别少点。",
+      "words": [
+        { "word": "晴朗", "pinyin": "qíng lǎng", "context": "今天天气真（　　）。", "tip": "“晴”是日字旁" },
+        { "word": "枯草", "pinyin": "kū cǎo", "context": "冬天山坡上长满（　　）。", "tip": "“枯”木字旁加古" },
+        { "word": "邻居", "pinyin": "lín jū", "context": "喜鹊和寒号鸟是（　　）。", "tip": "“邻”右边双耳旁" },
+        { "word": "奇怪", "pinyin": "qí guài", "context": "这件事真是太（　　）了。", "tip": "“怪”左边竖心旁" }
+      ]
+    },
+    {
+      "id": "dict_s6_1",
+      "stageId": "stage6",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Almost there! “担”右边是旦，“泼”右边是发。",
+      "words": [
+        { "word": "扁担", "pinyin": "biǎn dan", "context": "挑粮食要用到（　　）。", "tip": "“担”提手旁加旦" },
+        { "word": "队伍", "pinyin": "duì wu", "context": "同学们排着整齐的（　　）。", "tip": "“队”左耳旁加人" },
+        { "word": "泼水", "pinyin": "pō shuǐ", "context": "大家快乐地玩（　　）游戏。", "tip": "“泼”右边是发，别忘一点" }
+      ]
+    },
+    {
+      "id": "dict_s6_2",
+      "stageId": "stage6",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Super! “忘”上面亡无点，“祝”左边示字旁。",
+      "words": [
+        { "word": "难忘", "pinyin": "nán wàng", "context": "那是一次（　　）的旅行。", "tip": "“忘”上面是亡，下面心" },
+        { "word": "穿戴", "pinyin": "chuān dài", "context": "早上自己整理好（　　）。", "tip": "“戴”笔画多，先写土戈再写异" },
+        { "word": "龙船", "pinyin": "lóng chuán", "context": "江面上一条条（　　）飞快。", "tip": "“船”舟字旁加几和口" },
+        { "word": "祝福", "pinyin": "zhù fú", "context": "把美好的（　　）送给家人。", "tip": "两字都是示字旁（一点）" }
+      ]
+    },
+    {
+      "id": "dict_s7_1",
+      "stageId": "stage7",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第一组",
+      "promptCn": "拿出写字本，照着拼音把这 3 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "Final round! “步”底下少一点，“连”走之底最后写。",
+      "words": [
+        { "word": "散步", "pinyin": "sàn bù", "context": "晚饭后我们去公园（　　）。", "tip": "“步”下面不能多写一点" },
+        { "word": "消失", "pinyin": "xiāo shī", "context": "太阳出来，大雾慢慢（　　）。", "tip": "“消”三点水加肖" },
+        { "word": "连忙", "pinyin": "lián máng", "context": "看到小猫被困，他（　　）跑过去。", "tip": "“连”先写车再写走之底" }
+      ]
+    },
+    {
+      "id": "dict_s7_2",
+      "stageId": "stage7",
+      "type": "word_dictation",
+      "title": "看拼音写词语 · 第二组",
+      "promptCn": "拿出写字本，照着拼音把这 4 个词语工整写在一页上，写完一次拍下来交卷！",
+      "local_hint": "You can nail it! “梁”右上刀、一点、氵变三点，“浑”三点水加军。",
+      "words": [
+        { "word": "桥梁", "pinyin": "qiáo liáng", "context": "工人叔叔修好了坚固的（　　）。", "tip": "“梁”上面左三点右刃，下是木" },
+        { "word": "岸边", "pinyin": "àn biān", "context": "小船停靠在绿树成荫的（　　）。", "tip": "“岸”山字头加厂和干" },
+        { "word": "浑身", "pinyin": "hún shēn", "context": "雨下大了，小狗（　　）湿透了。", "tip": "“浑”右边是个军" },
+        { "word": "终于", "pinyin": "zhōng yú", "context": "经过努力，我们（　　）成功了。", "tip": "“终”绞丝旁加冬" }
+      ]
+    }
+  ]
+}

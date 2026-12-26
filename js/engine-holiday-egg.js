@@ -195,14 +195,14 @@ export class HolidayEggPlayer {
           <div class="he-media-wrap">
             ${
               hasVideo
-                ? `<video id="holiday-egg-video" class="he-video" src="${holiday.videoUrl}?v=v33" playsinline autoplay loop preload="auto"></video>`
+                ? `<video id="holiday-egg-video" class="he-video" src="${holiday.videoUrl}?v=v34" playsinline autoplay loop preload="auto"></video>`
                 : ''
             }
             <div id="he-fallback-stage" class="he-fallback-stage ${hasVideo ? 'hidden' : ''}">
               <div class="he-duo-row">
                 <img src="assets/img/rg_idle.webp" alt="Roxy" class="he-duo-img bounce-l" />
                 <div class="he-big-icon">${holiday.icon}</div>
-                <img src="assets/img/hero_haley_idle.webp?v=v33" alt="Super Haley" class="he-duo-img bounce-r" />
+                <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" class="he-duo-img bounce-r" />
               </div>
               <div class="he-en-quote">“${holiday.enLine}”</div>
             </div>

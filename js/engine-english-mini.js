@@ -8,8 +8,8 @@
 //     4) Unit 7 Seasons Pairing & Unit 8 Fruit Plate Listening Orders
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v33';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v33';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v34';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v34';
 
 export class EnglishMiniEngine {
   constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
@@ -291,18 +291,16 @@ export class EnglishMiniEngine {
         <div id="en-ise-status" style="padding:12px 18px;border-radius:12px;background:#0b1936;border:1.5px solid #29b6f6;font-weight:800;color:#80d8ff;text-align:center;">
           ${
             res
-              ? `🎯 得分：<strong style="font-size:1.3rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100（过关线 ${passScore}）${
-                  res.toleranceBoosted ? ` <span style="color:#ffd54f;">✨ ${res.toleranceNote}</span>` : ''
-                }· 发音：${res.phoneScore} · 流利度：${res.fluencyScore} ${res.isMock ? '（模拟评分）' : ''}`
-              : '点击“🎙️ 点击开口读英语”，大声读出上面的英文句子（已开启童声友好容错）！'
+              ? `🎯 得分：<strong style="font-size:1.3rem;color:${passed ? '#00e676' : '#ff8a80'};">${res.totalScore}</strong> / 100 · 发音：${res.phoneScore} · 流利度：${res.fluencyScore}`
+              : '点击“🎙️ 点击开口读英语”，大声读出上面的英文句子吧！'
           }
         </div>
 
         ${
           showTolerancePass
             ? `<div class="tolerance-pass-banner" style="width:100%;">
-                <span>🛡️ 你已经认真开口读了 ${this.voiceAttempts} 遍啦！如果受麦克风杂音影响，可以直接容错通关：</span>
-                <button type="button" id="btn-en-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我已大声读对啦 · 容错放行</button>
+                <span>已经认真开口读了 ${this.voiceAttempts} 遍啦！</span>
+                <button type="button" id="btn-en-tolerance-pass" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">🌟 我大声读完啦，继续闯关</button>
               </div>`
             : ''
         }
@@ -317,7 +315,7 @@ export class EnglishMiniEngine {
     document.getElementById('btn-en-tolerance-pass')?.addEventListener('click', () => {
       this.iseResult = { totalScore: passScore, phoneScore: passScore, fluencyScore: passScore, isMock: false, toleranceBoosted: true };
       playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
-      if (this.onAutoPass) this.onAutoPass({ ok: true, message: '🌟 坚持大声跟读容错通关！Great effort!' });
+      if (this.onAutoPass) this.onAutoPass({ ok: true, message: '🌟 读得真响亮！Great effort!' });
     });
 
     document.getElementById('btn-en-rec')?.addEventListener('click', () => {
