@@ -8,17 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v36';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v37';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
   evaluateOralExpressionWithAI,
   matchPromptWordUsed
-} from './api-deepseek.js?v=v36';
-import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v36';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v36';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v36';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v36';
+} from './api-deepseek.js?v=v37';
+import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v37';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v37';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v37';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v37';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -1667,8 +1667,7 @@ export class ChineseQuestEngine {
 
       <div class="quest-card-panel">
         <div class="drop-bin-header">
-          <span>⚡ 排列顺序槽（按 1 → ${q.cards.length} 依次点击下方卡片）</span>
-          <span class="zone-pill">${this.orderedIds.length} / ${q.cards.length}</span>
+          <span>排列顺序（${this.orderedIds.length} / ${q.cards.length}）</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${q.cards
@@ -1679,8 +1678,8 @@ export class ChineseQuestEngine {
                 <div class="drop-bin order-slot" data-slot-idx="${idx}" style="min-height:56px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;border-style:${placedCard ? 'solid' : 'dashed'};">
                   <div style="display:flex;align-items:center;gap:12px;">
                     <span class="zone-pill gold">第 ${idx + 1} 步</span>
-                    <strong style="font-size:1rem;color:${placedCard ? '#fff' : '#78909c'};">
-                      ${placedCard ? placedCard.text : '请点击下方对应卡片放入这里...'}
+                    <strong style="font-size:1.12rem;color:${placedCard ? '#fff' : '#78909c'};">
+                      ${placedCard ? placedCard.text : '待填入'}
                     </strong>
                   </div>
                   ${
@@ -1763,7 +1762,7 @@ export class ChineseQuestEngine {
         <div class="drop-bin" style="min-height:84px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-style:solid;border-color:#ffd54f;">
           ${
             this.orderedIds.length === 0
-              ? '<span style="color:#90a4ae;font-size:0.95rem;">请按顺序点击下方词语积木，拼出通顺的句子...</span>'
+              ? '<span style="color:#90a4ae;font-size:1rem;">（点击下方词语拼句）</span>'
               : this.orderedIds
                   .map(
                     (id) =>
@@ -1775,7 +1774,6 @@ export class ChineseQuestEngine {
       </div>
 
       <div class="quest-card-panel">
-        <div class="drop-bin-header"><span>🧩 词语积木</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           ${pool
             .map(

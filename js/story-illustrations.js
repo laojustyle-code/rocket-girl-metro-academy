@@ -4,7 +4,7 @@
 // - 同时提供全屏看图灯箱 openStoryArtLightbox / bindStoryArtZoom，方便孩子放大找细节
 // ============================================================================
 
-const STORY_ART_VERSION = 'v36';
+const STORY_ART_VERSION = 'v37';
 
 export const STORY_ILLUSTRATION_META = {
   pond_tadpoles: { file: 'story_pond_tadpoles', alt: '春天荷塘里两只小蝌蚪游向荷叶上的青蛙妈妈' },

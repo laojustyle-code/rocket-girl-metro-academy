@@ -4,8 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v36';
-import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v36';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v37';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v37';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
@@ -145,7 +145,7 @@ export function mountSmartImage(container, baseKey, altText = '', fitMode = 'con
   if (!container) return;
 
   const spec = resolveImageSpec(baseKey);
-  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v36`;
+  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v37`;
 
   // Fast path: if hero sprite is already mounted with the same file, only switch CSS pose classes cleanly
   const existingStage = container.querySelector('.smart-sprite-wrap');
@@ -589,9 +589,23 @@ export function renderItemSvg(svgType, colorHex = '#29b6f6') {
     case 'rain':
       return `<svg viewBox="0 0 64 64"><path d="M18 38 H46 A10 10 0 0 0 46 20 A13 13 0 0 0 22 18 A10 10 0 0 0 18 38 Z" fill="#81d4fa"/><line x1="24" y1="44" x2="20" y2="54" stroke="#29b6f6" stroke-width="3"/><line x1="34" y1="44" x2="30" y2="54" stroke="#29b6f6" stroke-width="3"/><line x1="44" y1="44" x2="40" y2="54" stroke="#29b6f6" stroke-width="3"/></svg>`;
     case 'dolphin':
+      return `<svg viewBox="0 0 64 64"><path d="M10 38 Q18 18 40 20 Q46 14 48 16 Q46 21 50 24 Q56 26 56 30 Q49 32 42 32 Q30 32 22 40 L18 50 L12 44 L4 44 Z" fill="#29b6f6" stroke="#e1f5fe" stroke-width="1.8"/><path d="M26 32 Q36 36 44 31" fill="none" stroke="#b3e5fc" stroke-width="2"/><circle cx="46" cy="26" r="2.2" fill="#081124"/></svg>`;
     case 'seahorse':
+      return `<svg viewBox="0 0 64 64"><path d="M36 10 Q46 10 44 20 L52 22 L43 26 Q42 36 34 40 Q42 48 34 54 Q26 56 26 48 Q26 44 30 44" fill="none" stroke="#ffb74d" stroke-width="7" stroke-linecap="round"/><circle cx="38" cy="18" r="2.2" fill="#081124"/><path d="M28 24 L19 28 L28 32" fill="#ffd54f"/></svg>`;
     case 'fish':
-      return `<svg viewBox="0 0 64 64"><path d="M12 34 Q28 16 48 30 L56 22 L54 40 L48 34 Q28 48 12 34 Z" fill="#29b6f6" stroke="#e1f5fe" stroke-width="2"/><circle cx="22" cy="31" r="2.5" fill="#081124"/></svg>`;
+      return `<svg viewBox="0 0 64 64"><ellipse cx="30" cy="34" rx="18" ry="12" fill="#ff7043" stroke="#fff3e0" stroke-width="1.8"/><polygon points="48,34 60,24 58,44" fill="#ffab40"/><rect x="24" y="23" width="6" height="22" rx="2" fill="#ffffff" opacity="0.9"/><rect x="35" y="25" width="4" height="18" rx="1.5" fill="#ffffff" opacity="0.85"/><circle cx="20" cy="32" r="2.4" fill="#081124"/></svg>`;
+    case 'turtle':
+      return `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="34" rx="18" ry="13" fill="#2e7d32" stroke="#a5d6a7" stroke-width="2"/><circle cx="52" cy="34" r="6" fill="#66bb6a"/><path d="M18 24 L12 18 M18 44 L12 50 M42 23 L48 16 M42 45 L48 52" stroke="#66bb6a" stroke-width="4.5" stroke-linecap="round"/><circle cx="54" cy="32" r="1.6" fill="#081124"/></svg>`;
+    case 'crab':
+      return `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="16" ry="11" fill="#e53935"/><path d="M18 32 L10 22 Q14 14 20 20 Z M46 32 L54 22 Q50 14 44 20 Z" fill="#ff5252"/><path d="M18 44 L10 50 M22 47 L16 54 M46 44 L54 50 M42 47 L48 54" stroke="#ef5350" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="28" r="2.5" fill="#fff"/><circle cx="38" cy="28" r="2.5" fill="#fff"/><circle cx="26" cy="28" r="1.2" fill="#111"/><circle cx="38" cy="28" r="1.2" fill="#111"/></svg>`;
+    case 'jellyfish':
+      return `<svg viewBox="0 0 64 64"><path d="M14 32 A18 18 0 0 1 50 32 Z" fill="#ce93d8" stroke="#f3e5f5" stroke-width="2"/><path d="M20 34 Q18 44 22 54 M28 34 Q30 46 26 56 M36 34 Q34 45 38 56 M44 34 Q46 44 42 54" stroke="#ba68c8" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+    case 'starfish':
+      return `<svg viewBox="0 0 64 64"><polygon points="32,8 39,24 56,26 43,38 47,55 32,46 17,55 21,38 8,26 25,24" fill="#ff8a65" stroke="#ffe0b2" stroke-width="2"/></svg>`;
+    case 'meteor':
+      return `<svg viewBox="0 0 64 64"><path d="M10 12 L42 36" stroke="#ffd54f" stroke-width="6" stroke-linecap="round"/><path d="M18 8 L46 32" stroke="#ff7043" stroke-width="3.5" stroke-linecap="round"/><circle cx="46" cy="40" r="10" fill="#ffab00" stroke="#fff59d" stroke-width="2"/></svg>`;
+    case 'lightning':
+      return `<svg viewBox="0 0 64 64"><polygon points="36,6 16,36 30,36 24,58 48,26 34,26" fill="#ffea00" stroke="#ff9100" stroke-width="2"/></svg>`;
     case 'shoe':
       return `<svg viewBox="0 0 64 64"><path d="M14 24 L28 24 L34 36 L52 38 L52 48 L14 48 Z" fill="#ff7043" stroke="#fff" stroke-width="2"/></svg>`;
     case 'flower':

@@ -7,7 +7,7 @@
 // - Seamless Mock High/Low Score Fallback when neither cloud proxy nor local keys exist
 // ============================================================================
 
-import { fetchXunfeiCloudAuth, fetchXunfeiIatCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v36';
+import { fetchXunfeiCloudAuth, fetchXunfeiIatCloudAuth, hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v37';
 
 const ISE_HOST = 'ise-api.xfyun.cn';
 const ISE_PATH = '/v2/open-ise';
@@ -481,7 +481,8 @@ export class XunfeiIseRecorder {
    *   1. 讯飞 IAT 实时流式听写（dwa:'wpgs' 动态修正，国内平板/微信/全浏览器通用）
    *   2. 浏览器原生 SpeechRecognition（仅作备用，显式透出错误原因，绝不静默吞错）
    */
-  async startStoryRecording({ settings = {}, onStatus, onTranscript, onComplete } = {}) {
+  async startStoryRecording({ settings = {}, lang = 'zh_cn', onStatus, onTranscript, onComplete } = {}) {
+    const isEn = String(lang || '').toLowerCase().startsWith('en');
     this.stop();
     this.active = true;
     this.recordStartTs = Date.now();
@@ -619,7 +620,7 @@ export class XunfeiIseRecorder {
       }
       try {
         const rec = new SpeechRec();
-        rec.lang = 'zh-CN';
+        rec.lang = isEn ? 'en-US' : 'zh-CN';
         rec.continuous = true;
         rec.interimResults = true;
         rec.onresult = (event) => {
@@ -803,14 +804,21 @@ export class XunfeiIseRecorder {
             wsOpened = true;
             const firstPayload = {
               common: { app_id: activeAppId },
-              business: {
-                language: 'zh_cn',
-                domain: 'iat',
-                accent: 'mandarin',
-                dwa: 'wpgs',
-                vad_eos: 8000,
-                ptt: 1
-              },
+              business: isEn
+                ? {
+                    language: 'en_us',
+                    domain: 'iat',
+                    vad_eos: 7000,
+                    ptt: 1
+                  }
+                : {
+                    language: 'zh_cn',
+                    domain: 'iat',
+                    accent: 'mandarin',
+                    dwa: 'wpgs',
+                    vad_eos: 8000,
+                    ptt: 1
+                  },
               data: {
                 status: 0,
                 format: 'audio/L16;rate=16000',

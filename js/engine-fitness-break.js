@@ -9,9 +9,9 @@
 // - 无摄像头或拒绝权限时优雅降级为防偷懒专心计时/家长目视确认，绝不卡死做题流程
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v36';
-import { playSfx, playVoice } from './asset-manager.js?v=v36';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v36';
+import { ASSET_PATHS } from './config.js?v=v37';
+import { playSfx, playVoice } from './asset-manager.js?v=v37';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v37';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',
@@ -700,7 +700,7 @@ export class FitnessBreakEngine {
     return `
       <div class="fb-action-panel is-done">
         <div class="fb-done-hero">
-          <img src="assets/img/hero_haley_idle.webp?v=v36" alt="Super Haley" />
+          <img src="assets/img/hero_haley_idle.webp?v=v37" alt="Super Haley" />
           <div class="fb-done-bolt">⚡</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" />
         </div>

@@ -7765,6 +7765,11 @@ html.immersive-expand .bm-topbar {
   padding: 8px 10px !important;
   margin-top: auto !important;
 }
+.num-keypad {
+  max-width: 100% !important;
+  justify-content: center;
+  margin: 10px auto 0;
+}
 .math-batch-keypad .num-key-btn,
 .num-keypad .num-key-btn {
   min-height: 52px !important;
@@ -8522,7 +8527,7 @@ html.immersive-expand .fb-topbar {
 .story-art-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 10060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8591,4 +8596,288 @@ html.immersive-expand .fb-topbar {
   .story-lightbox-card { padding: 10px; border-radius: 16px; }
   .story-lightbox-close { top: 8px; right: 8px; }
   .story-lightbox-caption { font-size: 0.9rem; }
+}
+
+/* ============================================================================
+   v37 学生端极简大字 + 英语无剧透纯词卡 / 单词拼写 / 口语造句样式
+   ============================================================================ */
+.quest-headline.is-primary-question {
+  font-size: 1.72rem !important;
+  line-height: 1.32 !important;
+}
+.quest-prompt-cn.is-hero-question {
+  font-size: 1.72rem !important;
+  line-height: 1.48 !important;
+}
+.quest-prompt-en.is-hero-question {
+  font-size: 1.66rem !important;
+  line-height: 1.4 !important;
+  padding: 10px 16px !important;
+}
+.cn-simple-prompt {
+  font-size: 1.24rem !important;
+  line-height: 1.44 !important;
+  padding: 10px 14px !important;
+}
+.cn-subq-prompt {
+  font-size: 1.38rem !important;
+  line-height: 1.5 !important;
+}
+.cn-dict-sub {
+  font-size: 1.08rem !important;
+}
+.ww-guide-title {
+  font-size: 1.28rem !important;
+}
+.mbc-story {
+  font-size: 1.34rem !important;
+  line-height: 1.48 !important;
+}
+.math-batch-grid.cols-2 .mbc-expr {
+  font-size: 2.15rem !important;
+}
+.choice-option-btn {
+  font-size: 1.32rem !important;
+}
+.en-hero-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  flex-wrap: nowrap !important;
+  padding: 10px 14px !important;
+}
+.en-pair-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 16px !important;
+}
+.en-pair-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 纯英文词卡（hideIcons: true，无鱼/天体剧透图标） */
+.en-word-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.en-word-only-card {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  min-width: 118px !important;
+  min-height: 48px !important;
+  padding: 8px 14px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(155deg, rgba(22, 50, 102, 0.94), rgba(12, 30, 66, 0.96)) !important;
+  border: 2px solid rgba(128, 216, 255, 0.65) !important;
+  cursor: grab;
+}
+.en-word-only-card .en-word-text {
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+.en-word-tts-btn {
+  border: none;
+  background: rgba(255, 213, 79, 0.22);
+  color: #ffd54f;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+.en-word-tts-btn:hover {
+  background: rgba(255, 213, 79, 0.42);
+}
+.en-sort-bin {
+  min-height: 180px !important;
+}
+
+/* 英语单词拼写（spell_en） */
+.en-spell-dots {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.en-spell-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid rgba(128, 216, 255, 0.45);
+  background: rgba(10, 24, 54, 0.88);
+  color: #b3e5fc;
+  font-weight: 900;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.en-spell-dot.is-active {
+  border-color: #ffd54f;
+  background: rgba(255, 213, 79, 0.26);
+  color: #ffffff;
+}
+.en-spell-dot.is-done {
+  border-color: #00e676;
+  background: rgba(0, 200, 83, 0.34);
+  color: #b9f6ca;
+}
+.en-spell-board {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 16px 20px !important;
+}
+.en-spell-clue-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.en-spell-clue {
+  flex: 1;
+  min-width: 240px;
+  font-size: 1.48rem;
+  font-weight: 900;
+  color: #fff3c4;
+  line-height: 1.4;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 213, 79, 0.12);
+  border-left: 4px solid #ffd54f;
+}
+.en-spell-clue-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.en-spell-syllable {
+  font-size: 1.15rem;
+  color: #80d8ff;
+  font-weight: 800;
+}
+.en-spell-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 64px;
+}
+.en-spell-box {
+  width: 52px;
+  height: 58px;
+  border-radius: 12px;
+  border: 2.5px solid rgba(128, 216, 255, 0.5);
+  background: rgba(6, 15, 36, 0.92);
+  color: #ffffff;
+  font-size: 1.9rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.en-spell-box.is-filled {
+  border-color: #40c4ff;
+  background: rgba(25, 118, 210, 0.34);
+}
+.en-spell-box.is-cursor {
+  border-color: #ffd54f;
+  box-shadow: 0 0 14px rgba(255, 213, 79, 0.55);
+}
+.en-spell-box.is-ok {
+  border-color: #00e676;
+  background: rgba(0, 200, 83, 0.34);
+  color: #b9f6ca;
+}
+.en-spell-box.is-err {
+  border-color: #ff5252;
+  background: rgba(229, 57, 53, 0.28);
+  color: #ffebee;
+  animation: enSpellShake 0.26s ease-in-out;
+}
+@keyframes enSpellShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.en-spell-ghost {
+  font-style: normal;
+  color: rgba(255, 213, 79, 0.45);
+}
+.en-spell-fb {
+  font-size: 1.08rem;
+  font-weight: 900;
+}
+.en-spell-fb.is-ok { color: #69f0ae; }
+.en-spell-fb.is-err { color: #ffab40; }
+.en-qwerty-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 760px;
+}
+.en-qwerty-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.en-key-btn {
+  min-width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(128, 216, 255, 0.48);
+  background: linear-gradient(180deg, rgba(28, 56, 108, 0.94), rgba(16, 36, 74, 0.96));
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.en-key-btn:active {
+  background: #40c4ff;
+  color: #06132b;
+}
+.en-key-btn.is-del {
+  min-width: 62px;
+  background: #6d2138;
+  border-color: rgba(255, 138, 128, 0.65);
+}
+.en-key-btn.is-go {
+  min-width: 62px;
+  background: #00894a;
+  border-color: #69f0ae;
+}
+
+/* 英语自主口语造句（speak_sentence_en） */
+.en-speak-board {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 16px 20px !important;
+}
+.en-speak-ta {
+  font-size: 1.24rem !important;
+  line-height: 1.48 !important;
+  padding: 10px 14px !important;
+}
+.en-speak-status {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #ffd54f;
 }

@@ -350,6 +350,17 @@ export function formatStandardAnswer(quest) {
         .join('，');
       return { shortAnswer: `果盘清单：${orderText}`, explanation: q.ttsText || '' };
     }
+    case 'spell_en': {
+      const words = (q.words || []).map((w) => `${w.word}（${w.syllables || w.word}）`).join(' / ');
+      return { shortAnswer: `拼写单词：${words}`, explanation: hint || '' };
+    }
+    case 'speak_sentence_en': {
+      const tw = (q.targetWords || []).join(', ');
+      return {
+        shortAnswer: `参考造句：“${q.sampleSentence || ''}”`,
+        explanation: `必用词：${tw}（至少用 ${q.minRequiredWords || 2} 个）`
+      };
+    }
     default:
       return { shortAnswer: String(q.answer ?? '见题干说明'), explanation: hint };
   }

@@ -259,6 +259,27 @@ def check_references() -> None:
                     raise SystemExit(1)
         print(f"  [PASS] 独立看图写话工坊题库校验通过：{len(wqs)} 题（{len(sents)} 写句子 + {len(essays)} 小作文）！")
 
+    # 校验 v37 英语进阶挑战包 data/en_challenge_pack.json
+    ec_path = ROOT / "data" / "en_challenge_pack.json"
+    if ec_path.exists():
+        ed = json.loads(ec_path.read_text(encoding="utf-8"))
+        eqs = ed.get("quests") or []
+        spells = [q for q in eqs if q.get("type") == "spell_en"]
+        speaks = [q for q in eqs if q.get("type") == "speak_sentence_en"]
+        if len(eqs) != 14 or len(spells) != 7 or len(speaks) != 7:
+            print(f"  [FAIL] 英语进阶包异常: total={len(eqs)} spell={len(spells)} speak={len(speaks)}")
+            raise SystemExit(1)
+        spell_words = sum(len(q.get("words") or []) for q in spells)
+        for q in spells:
+            if not q.get("words") or not all(w.get("word") and w.get("clue") for w in q["words"]):
+                print(f"  [FAIL] 拼写题字段缺失: {q.get('id')}")
+                raise SystemExit(1)
+        for q in speaks:
+            if not q.get("targetWords") or not q.get("sampleSentence"):
+                print(f"  [FAIL] 造句题字段缺失: {q.get('id')}")
+                raise SystemExit(1)
+        print(f"  [PASS] 英语进阶挑战包校验通过：{len(eqs)} 题（{len(spells)} 组拼写共 {spell_words} 词 + {len(speaks)} 题口语造句）！")
+
     # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
     ver_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]

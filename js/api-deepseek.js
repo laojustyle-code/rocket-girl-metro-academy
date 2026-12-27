@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v36';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v37';
 
 export async function fetchHeuristicHint({ quest, wrongAnswer, settings }) {
   const fallback =
@@ -797,4 +797,118 @@ export async function reviewWritingWithAI({ quest, studentText, pickedWords = []
   }
 
   return localFallback;
+}
+
+/**
+ * 英文自主口语造句匹配（兼容常见复数与词尾变化，如 dolphins -> dolphin）
+ */
+export function matchEnglishTargetWord(transcript = '', targetWord = '') {
+  const cleanText = String(transcript || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ');
+  const tw = String(targetWord || '').toLowerCase().trim();
+  if (!cleanText || !tw) return false;
+  const escaped = tw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\b${escaped}(?:s|es|ed|ing)?\\b`, 'i');
+  if (re.test(cleanText)) return true;
+  if (tw.length >= 5 && tw.endsWith('y')) {
+    const stem = tw.slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${stem}ies\\b`, 'i').test(cleanText)) return true;
+  }
+  return false;
+}
+
+/**
+ * 英文自主口语造句 AI 核验（speak_sentence_en）
+ * 优先走 CloudBase AI+，本地规则精准兜底（校验总词数 + 目标词命中数）
+ */
+export async function evaluateEnglishSpeechWithAI({
+  promptEn = '',
+  targetWords = [],
+  minRequiredWords = 2,
+  minWordCount = 5,
+  sampleSentence = '',
+  transcript = '',
+  settings = {}
+}) {
+  const clean = String(transcript || '').trim();
+  const tokens = clean.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [];
+  const usedWords = (targetWords || []).filter((w) => matchEnglishTargetWord(clean, w));
+  const missingWords = (targetWords || []).filter((w) => !matchEnglishTargetWord(clean, w));
+  const needWords = Math.min(minRequiredWords, (targetWords || []).length);
+
+  if (tokens.length < 3) {
+    return {
+      ok: true,
+      pass: false,
+      score: tokens.length === 0 ? 0 : 42,
+      wordCount: tokens.length,
+      usedWords,
+      missingWords,
+      praise: tokens.length === 0 ? 'I could not hear your English sentence yet.' : `Good start (${tokens.length} words). Say a full sentence!`,
+      suggestion: `Include at least ${needWords} target words: ${(targetWords || []).join(', ')}.`,
+      source: 'length_gate'
+    };
+  }
+
+  const lenOk = tokens.length >= minWordCount;
+  const wordsOk = usedWords.length >= needWords;
+  const localPass = lenOk && wordsOk;
+  let localScore = localPass ? Math.min(98, 76 + usedWords.length * 6 + Math.min(10, tokens.length - minWordCount)) : Math.min(68, 48 + usedWords.length * 8 + tokens.length * 2);
+  const localPraise = localPass
+    ? `Awesome sentence! You used: ${usedWords.join(', ')}.`
+    : `Nice try (${tokens.length} words)!`;
+  const localSuggestion = !wordsOk
+    ? `Try adding: ${missingWords.slice(0, 2).join(', ')}.`
+    : !lenOk
+    ? `Make it a longer sentence (at least ${minWordCount} words).`
+    : `Clear, complete, and natural English!`;
+
+  const sysPrompt =
+    'You are an encouraging but thoughtful elementary English teacher evaluating a spoken sentence by an advanced 2nd grader. Pass rules (be supportive for minor speech-to-text slips, never pass gibberish or off-topic lines): 1) Must be a meaningful complete English sentence (subject + verb, >= minWordCount words). 2) Must use at least minRequiredWords from targetWords (inflections ok). Return STRICT JSON only: {"pass":true,"score":90,"usedWords":["w1"],"missingWords":["w2"],"praise":"short warm praise <= 18 words","suggestion":"short tip <= 20 words"}';
+
+  const usrPrompt = JSON.stringify({
+    promptEn,
+    targetWords,
+    minRequiredWords: needWords,
+    minWordCount,
+    sampleSentence,
+    studentTranscript: clean
+  });
+
+  const cbRes = await callCloudBaseTextAI({
+    systemPrompt: sysPrompt,
+    userPrompt: usrPrompt,
+    settings,
+    maxTokens: 220
+  });
+  if (cbRes.ok && cbRes.text) {
+    const match = String(cbRes.text).match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[0]);
+        return {
+          ok: true,
+          pass: typeof parsed.pass === 'boolean' ? parsed.pass : localPass,
+          score: Math.max(35, Math.min(100, Number(parsed.score || localScore))),
+          wordCount: tokens.length,
+          usedWords: Array.isArray(parsed.usedWords) ? parsed.usedWords.map(String) : usedWords,
+          missingWords: Array.isArray(parsed.missingWords) ? parsed.missingWords.map(String) : missingWords,
+          praise: String(parsed.praise || localPraise).trim(),
+          suggestion: String(parsed.suggestion || localSuggestion).trim(),
+          source: cbRes.source || 'cloudbase_ai'
+        };
+      } catch (_e) {}
+    }
+  }
+
+  return {
+    ok: true,
+    pass: localPass,
+    score: localScore,
+    wordCount: tokens.length,
+    usedWords,
+    missingWords,
+    praise: localPraise,
+    suggestion: localSuggestion,
+    source: 'local_rubric'
+  };
 }

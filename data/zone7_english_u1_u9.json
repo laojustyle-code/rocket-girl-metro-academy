@@ -62,16 +62,17 @@
       "listenDrag": {
         "audio": "en_rev_08.mp3",
         "ttsText": "The moon is in the sky. The dolphin is in the sea.",
-        "prompt": "Listen & sort into IN THE SKY or IN THE SEA!",
+        "prompt": "Sort each word into SKY or OCEAN!",
+        "hideIcons": true,
         "items": [
-          { "id": "moon", "label": "Moon", "svg": "moon", "target": "sky" },
-          { "id": "dolphin", "label": "Dolphin", "svg": "dolphin", "target": "sea" }
+          { "id": "moon", "label": "moon", "svg": "moon", "target": "sky" },
+          { "id": "dolphin", "label": "dolphin", "svg": "dolphin", "target": "sea" }
         ],
         "targets": [
-          { "id": "sky", "label": "In the Sky" },
-          { "id": "sea", "label": "In the Sea" }
+          { "id": "sky", "label": "SKY" },
+          { "id": "sea", "label": "OCEAN" }
         ],
-        "local_hint": "Look up & down! sky 是天空，sea 是大海（海豚住海里）！"
+        "local_hint": "Think about where you see the moon vs where a dolphin swims!"
       },
       "speech": {
         "audio": "en_rev_10.mp3",
@@ -131,15 +132,15 @@
         {
           "id": "z7_q04",
           "type": "bin_sort",
-          "audio": "en_u9_04.mp3",
-          "ttsText": "I smell pretty flowers. I touch soft grass. I taste sweet fruit. I see a clean lake.",
-          "title": "Sense Matcher: 听音把事物拖进对应的感官舱",
-          "promptEn": "Listen & drag each object card into the matching sense action pod!",
+          "ttsText": "Sort each phrase into the matching sense!",
+          "title": "Sense Sort",
+          "promptEn": "Sort each phrase into the matching sense!",
+          "hideIcons": true,
           "items": [
-            { "id": "flw", "label": "Pretty Flowers", "svg": "flower", "target": "smell" },
-            { "id": "grs", "label": "Soft Grass", "svg": "tree", "target": "touch" },
-            { "id": "lak", "label": "Clean Lake", "svg": "cloud", "target": "see" },
-            { "id": "sw_apple", "label": "Sweet Apple", "svg": "apple", "target": "taste" }
+            { "id": "flw", "label": "pretty flowers", "svg": "flower", "target": "smell" },
+            { "id": "grs", "label": "soft grass", "svg": "tree", "target": "touch" },
+            { "id": "lak", "label": "clean lake", "svg": "cloud", "target": "see" },
+            { "id": "sw_apple", "label": "sweet apple", "svg": "apple", "target": "taste" }
           ],
           "bins": [
             { "id": "smell", "label": "I smell..." },
@@ -147,23 +148,23 @@
             { "id": "see", "label": "I see..." },
             { "id": "taste", "label": "I taste..." }
           ],
-          "local_hint": "Match the sense! 花香用 smell，柔软草地用 touch，清澈湖水用 see，甜果用 taste！"
+          "local_hint": "Use your nose to smell, fingers to touch, eyes to see, and tongue to taste."
         },
         {
           "id": "z7_q05",
           "type": "choice_en",
           "audio": "en_u9_05.mp3",
           "ttsText": "What do you smell? I smell pretty flowers.",
-          "title": "Sense Dialogue: 感官问答配对",
-          "promptEn": "Listen to the question: “What do you smell?” Choose the best reply!",
+          "title": "Sense Dialogue",
+          "promptEn": "Choose the reply that matches the verb in the question!",
           "question": "— What do you smell in the park?",
           "options": [
             { "id": "a", "text": "I smell pretty flowers." },
-            { "id": "b", "text": "I hear raindrops." },
-            { "id": "c", "text": "It's on the desk." }
+            { "id": "b", "text": "I hear sweet roses." },
+            { "id": "c", "text": "I taste colorful petals." }
           ],
           "answer": "a",
-          "local_hint": "Check the question verb! 问句用 smell（闻到），答句也要用 I smell...！"
+          "local_hint": "Match the sense verb: the question asks what you SMELL."
         },
         {
           "id": "z7_q06",
@@ -204,48 +205,48 @@
           "type": "choice_en",
           "audio": "en_rev_02.mp3",
           "ttsText": "I brush my teeth, and then wash my face. I'm ready for school, Dad!",
-          "title": "Morning Connectors: and then 用法",
-          "promptEn": "Complete Leo's morning sentence!",
+          "title": "Morning Connectors",
+          "promptEn": "Choose the right connector for the morning sequence!",
           "question": "I brush my teeth, ___ wash my face.",
           "options": [
             { "id": "a", "text": "and then" },
-            { "id": "b", "text": "under the" },
-            { "id": "c", "text": "by bus" }
+            { "id": "b", "text": "because I" },
+            { "id": "c", "text": "before I" }
           ],
           "answer": "a",
-          "local_hint": "Connect two actions! 表示“然后、接着”连接两个先后动作用 and then！"
+          "local_hint": "We brush teeth first, so the next step uses 'and then'."
         },
         {
           "id": "z7_q09",
           "type": "choice_en",
           "audio": "en_rev_03.mp3",
           "ttsText": "Can I have a go? Yes, of course. But you should do a warm-up.",
-          "title": "Sports Safety: can 与 should 运动安全问答",
-          "promptEn": "Before playing sports, what safety advice should you give?",
+          "title": "Sports Safety",
+          "promptEn": "Choose the best modal verb for safety advice!",
           "question": "— Can I have a go?  — Yes, of course. But you ___ do a warm-up!",
           "options": [
             { "id": "a", "text": "should" },
-            { "id": "b", "text": "are" },
-            { "id": "c", "text": "in" }
+            { "id": "b", "text": "mustn't" },
+            { "id": "c", "text": "can't" }
           ],
           "answer": "a",
-          "local_hint": "Give advice! 运动前“应该”先热身（do a warm-up），提建议用 should！"
+          "local_hint": "A warm-up keeps you safe, so give friendly advice with 'should'."
         },
         {
           "id": "z7_q10",
           "type": "choice_en",
           "audio": "en_rev_04.mp3",
           "ttsText": "You can play ping-pong very well. Let's play football!",
-          "title": "Playing Sports: play + 球类语法辨析",
-          "promptEn": "Remember: play + ball games takes NO 'the'!",
+          "title": "Playing Sports",
+          "promptEn": "Watch 'can', 'let's', and articles before ball games!",
           "question": "You can ___ very well! Let's ___ together!",
           "options": [
             { "id": "a", "text": "play ping-pong / play football" },
             { "id": "b", "text": "play the ping-pong / play the football" },
-            { "id": "c", "text": "playing ping-pong / by football" }
+            { "id": "c", "text": "plays ping-pong / plays football" }
           ],
           "answer": "a",
-          "local_hint": "No 'the' before ball games! play + 球类中间不加 the，can 后面用动词原形！"
+          "local_hint": "Use base verb 'play' after 'can'/'let's', with NO 'the' before ball games."
         }
       ]
     },
@@ -310,39 +311,43 @@
         {
           "id": "z7_q14",
           "type": "bin_sort",
-          "audio": "en_rev_08.mp3",
-          "ttsText": "The sun, moon, and twinkling stars are in the sky! The seahorse, dolphin, and clownfish swim in the blue sea!",
-          "title": "Sky vs Sea Radar: 天空与海洋大分类 (U5 + U6)",
-          "promptEn": "Drag every card into IN THE SKY or IN THE SEA!",
+          "ttsText": "Sort these 10 nature words! Which ones belong in the sky, and which ones live in the ocean?",
+          "title": "Sky vs Ocean",
+          "promptEn": "Sort all 10 words into SKY or OCEAN!",
+          "hideIcons": true,
           "items": [
-            { "id": "sun", "label": "Sun", "svg": "sun", "target": "sky" },
-            { "id": "moon", "label": "Moon", "svg": "moon", "target": "sky" },
-            { "id": "star", "label": "Star", "svg": "star", "target": "sky" },
-            { "id": "seahorse", "label": "Seahorse", "svg": "seahorse", "target": "sea" },
-            { "id": "dolphin", "label": "Dolphin", "svg": "dolphin", "target": "sea" },
-            { "id": "clownfish", "label": "Clownfish", "svg": "fish", "target": "sea" }
+            { "id": "sun", "label": "sun", "svg": "sun", "target": "sky" },
+            { "id": "moon", "label": "moon", "svg": "moon", "target": "sky" },
+            { "id": "star", "label": "star", "svg": "star", "target": "sky" },
+            { "id": "cloud", "label": "cloud", "svg": "cloud", "target": "sky" },
+            { "id": "rainbow", "label": "rainbow", "svg": "rainbow", "target": "sky" },
+            { "id": "seahorse", "label": "seahorse", "svg": "seahorse", "target": "sea" },
+            { "id": "dolphin", "label": "dolphin", "svg": "dolphin", "target": "sea" },
+            { "id": "clownfish", "label": "clownfish", "svg": "fish", "target": "sea" },
+            { "id": "turtle", "label": "sea turtle", "svg": "turtle", "target": "sea" },
+            { "id": "crab", "label": "crab", "svg": "crab", "target": "sea" }
           ],
           "bins": [
-            { "id": "sky", "label": "In the Sky ☁️" },
-            { "id": "sea", "label": "In the Blue Sea 🌊" }
+            { "id": "sky", "label": "SKY" },
+            { "id": "sea", "label": "OCEAN" }
           ],
-          "local_hint": "Sky vs Sea! 日月星辰在天上 in the sky；海马、海豚、小丑鱼在海里 in the sea！"
+          "local_hint": "Read each word carefully: sky things shine or float above us; ocean creatures swim in the sea."
         },
         {
           "id": "z7_q15",
           "type": "choice_en",
           "audio": "en_rev_08.mp3",
           "ttsText": "The sun goes down at night. The moon comes out.",
-          "title": "Sky Log: 日落与月出短语 (Unit 5)",
-          "promptEn": "Choose the right phrases from Unit 5 Sky Log!",
+          "title": "Sky Log",
+          "promptEn": "Complete the nightfall sentence!",
           "question": "At night, the sun ___ and the moon ___.",
           "options": [
             { "id": "a", "text": "goes down / comes out" },
-            { "id": "b", "text": "comes out / goes down" },
-            { "id": "c", "text": "in the sea / on foot" }
+            { "id": "b", "text": "rises up / hides away" },
+            { "id": "c", "text": "shines brightly / falls down" }
           ],
           "answer": "a",
-          "local_hint": "Think of nightfall! 到了晚上太阳落山 goes down，月亮出来 comes out！"
+          "local_hint": "When night comes, the sun sets (goes down) and the moon appears (comes out)."
         }
       ]
     },

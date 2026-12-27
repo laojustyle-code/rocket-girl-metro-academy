@@ -1,112 +1,116 @@
 {
   "zoneId": "en_vocab",
   "title": "英语同主题课外词汇大拓展",
-  "subtitle": "紧扣二年级七大主题 · 拓展更丰富的水果、交通、自然与感官地道英语词汇",
+  "subtitle": "紧扣二年级七大主题 · 纯英文词义匹配与无剧透分类",
   "quests": [
     {
       "id": "ev_s1_room",
       "type": "pair_match",
-      "title": "🌟 课外拓展 U1–2: My Cozy Bedroom Vocabulary",
-      "promptEn": "Match the extra bedroom words with their meanings!",
+      "title": "Bedroom Vocabulary",
+      "promptEn": "Match each bedroom word with its English meaning!",
       "audio": "ev_s1_room.mp3",
       "ttsText": "Let's check your bedroom vocabulary! Bookshelf, pillow, blanket, and wardrobe!",
       "pairs": [
-        { "id": "p1", "left": "Bookshelf", "right": "书架 (for storybooks)" },
-        { "id": "p2", "left": "Pillow", "right": "枕头 (soft for your head)" },
-        { "id": "p3", "left": "Blanket", "right": "毯子 (keeps you warm)" },
-        { "id": "p4", "left": "Wardrobe", "right": "大衣柜 (holds your clothes)" }
+        { "id": "p1", "left": "bookshelf", "right": "holds storybooks on rows" },
+        { "id": "p2", "left": "pillow", "right": "soft support under your head" },
+        { "id": "p3", "left": "blanket", "right": "keeps you warm in bed" },
+        { "id": "p4", "left": "wardrobe", "right": "tall closet for hanging clothes" }
       ],
-      "local_hint": "Check root words! Book+shelf=书架，pillow睡觉枕着，blanket盖着保暖，wardrobe挂衣服！"
+      "local_hint": "Read the clues: book + shelf, soft for head, warm cover, hanging clothes."
     },
     {
       "id": "ev_s2_transport",
       "type": "pair_match",
-      "title": "🌟 课外拓展 U3–4: Cool Vehicles Around the World",
-      "promptEn": "Listen and match the awesome extra vehicles!",
+      "title": "Vehicles Around the World",
+      "promptEn": "Match each vehicle with how it travels!",
       "audio": "ev_s2_transport.mp3",
       "ttsText": "Helicopter flies in the sky, submarine dives under the sea, ferry crosses the river, and scooter rolls on the path!",
       "pairs": [
-        { "id": "t1", "left": "Helicopter", "right": "🚁 直升机 (flies straight up)" },
-        { "id": "t2", "left": "Submarine", "right": "🚤 潜水艇 (goes under the sea)" },
-        { "id": "t3", "left": "Ferry", "right": "⛴️ 渡轮 (carries people across water)" },
-        { "id": "t4", "left": "Scooter", "right": "🛴 滑板车 (kick and roll)" }
+        { "id": "t1", "left": "helicopter", "right": "flies straight up with spinning blades" },
+        { "id": "t2", "left": "submarine", "right": "dives deep beneath the ocean" },
+        { "id": "t3", "left": "ferry", "right": "carries people across a river or bay" },
+        { "id": "t4", "left": "scooter", "right": "rolls on small wheels when you kick" }
       ],
-      "local_hint": "Listen to the clues! Sub- 表示在水下(潜水艇)，helicopter有螺旋桨在天空飞！"
+      "local_hint": "Notice prefixes: sub- means under water; heli- has top blades for flying."
     },
     {
       "id": "ev_s3_nature",
       "type": "bin_sort",
-      "title": "🌟 课外拓展 U5–6: Sky Wonders vs Deep Ocean",
-      "promptEn": "Sort the rich nature words into SKY (天空奇观) or OCEAN (深海世界)!",
-      "audio": "ev_s3_nature.mp3",
-      "ttsText": "Sort comet, rainbow, and aurora into the Sky; sort octopus, coral, and whale into the Ocean!",
+      "title": "Sky Wonders vs Deep Ocean",
+      "promptEn": "Sort all 10 words into SKY WONDERS or DEEP OCEAN!",
+      "hideIcons": true,
+      "ttsText": "Sort these 10 science words into Sky Wonders or Deep Ocean!",
       "bins": [
-        { "id": "sky", "label": "✨ SKY WONDERS (天空)" },
-        { "id": "sea", "label": "🌊 DEEP OCEAN (深海)" }
+        { "id": "sky", "label": "SKY WONDERS" },
+        { "id": "sea", "label": "DEEP OCEAN" }
       ],
       "items": [
-        { "id": "n1", "label": "Comet (彗星)", "svg": "star", "target": "sky" },
-        { "id": "n2", "label": "Rainbow (彩虹)", "svg": "rainbow", "target": "sky" },
-        { "id": "n3", "label": "Aurora (极光)", "svg": "cloud", "target": "sky" },
-        { "id": "n4", "label": "Octopus (章鱼)", "svg": "octopus", "target": "sea" },
-        { "id": "n5", "label": "Coral (珊瑚)", "svg": "coral", "target": "sea" },
-        { "id": "n6", "label": "Whale (鲸鱼)", "svg": "dolphin", "target": "sea" }
+        { "id": "n1", "label": "comet", "svg": "star", "target": "sky" },
+        { "id": "n2", "label": "aurora", "svg": "rainbow", "target": "sky" },
+        { "id": "n3", "label": "galaxy", "svg": "star", "target": "sky" },
+        { "id": "n4", "label": "meteor", "svg": "meteor", "target": "sky" },
+        { "id": "n5", "label": "lightning", "svg": "lightning", "target": "sky" },
+        { "id": "n6", "label": "octopus", "svg": "octopus", "target": "sea" },
+        { "id": "n7", "label": "coral", "svg": "coral", "target": "sea" },
+        { "id": "n8", "label": "whale", "svg": "dolphin", "target": "sea" },
+        { "id": "n9", "label": "jellyfish", "svg": "jellyfish", "target": "sea" },
+        { "id": "n10", "label": "starfish", "svg": "starfish", "target": "sea" }
       ],
-      "local_hint": "Think where they live! Comet/Rainbow/Aurora 都在天上，Octopus/Coral/Whale 在大海里！"
+      "local_hint": "Watch out for tricky words like starfish — it has 'star' in it, yet lives in the ocean!"
     },
     {
       "id": "ev_s4_tropical_fruits",
       "type": "fruit_plate",
-      "title": "🌟 课外拓展 U8: Tropical Fruit Platter Order 1",
-      "promptEn": "Listen carefully! Make Rocket Girl's tropical fruit platter with extra fruit vocabulary!",
+      "title": "Tropical Fruit Platter",
+      "promptEn": "Listen to the order and prepare the tropical fruit plate!",
       "audio": "ev_s4_tropical_fruits.mp3",
       "ttsText": "Hello! I would like two strawberries, one mango, and one watermelon, please!",
       "availableFruits": ["strawberry", "mango", "watermelon", "pineapple", "cherry", "kiwi"],
       "order": { "strawberry": 2, "mango": 1, "watermelon": 1 },
-      "local_hint": "Listen again! Two strawberries (2颗草莓), one mango (1个芒果), one watermelon (1块西瓜)!"
+      "local_hint": "Listen again for each fruit name and exact number!"
     },
     {
       "id": "ev_s5_berry_fruits",
       "type": "fruit_plate",
-      "title": "🌟 课外拓展 U8: Berry & Exotic Fruit Order 2",
-      "promptEn": "Listen carefully to Mayor Bloom's gourmet fruit order!",
+      "title": "Exotic Fruit Order",
+      "promptEn": "Listen to Mayor Bloom's gourmet fruit order!",
       "audio": "ev_s5_berry_fruits.mp3",
       "ttsText": "Mayor Bloom here! Please give me two cherries, one pineapple, one coconut, and one blueberry!",
       "availableFruits": ["cherry", "pineapple", "coconut", "blueberry", "avocado", "mango"],
       "order": { "cherry": 2, "pineapple": 1, "coconut": 1, "blueberry": 1 },
-      "local_hint": "Count carefully! 2 cherries (樱桃), 1 pineapple (菠萝), 1 coconut (椰子), 1 blueberry (蓝莓)!"
+      "local_hint": "Catch all four fruits and count carefully: two of the first one!"
     },
     {
       "id": "ev_s6_senses_adj",
       "type": "pair_match",
-      "title": "🌟 课外拓展 U9: Rich Five-Senses Adjectives",
-      "promptEn": "Match these vivid sensory adjectives with the right examples!",
+      "title": "Sensory Adjectives",
+      "promptEn": "Match each descriptive adjective with the best example!",
       "audio": "ev_s6_senses_adj.mp3",
       "ttsText": "Crunchy potato chips, fragrant roses, sparkling stars, and velvety peach skin!",
       "pairs": [
-        { "id": "s1", "left": "Crunchy (嘎吱脆的)", "right": "Fresh apple & crackers" },
-        { "id": "s2", "left": "Fragrant (芬芳清香的)", "right": "Blooming jasmine & roses" },
-        { "id": "s3", "left": "Sparkling (闪闪发光的)", "right": "Stars & morning dew" },
-        { "id": "s4", "left": "Velvety (丝绒般柔软的)", "right": "Soft peach skin & petals" }
+        { "id": "s1", "left": "crunchy", "right": "fresh apples and dry crackers" },
+        { "id": "s2", "left": "fragrant", "right": "blooming jasmine and roses" },
+        { "id": "s3", "left": "sparkling", "right": "night stars and morning dew" },
+        { "id": "s4", "left": "velvety", "right": "soft peach skin and petals" }
       ],
-      "local_hint": "Use your 5 senses! Crunchy(咬着脆), Fragrant(闻着香), Sparkling(看着亮), Velvety(摸着软)！"
+      "local_hint": "Link sound (crunchy), smell (fragrant), sight (sparkling), and touch (velvety)."
     },
     {
       "id": "ev_s7_fruit_riddle",
       "type": "choice_en",
-      "title": "🌟 课外拓展压轴: Superhero Fruit Riddle!",
-      "promptEn": "Listen to Roxy's English riddle and guess the fruit!",
+      "title": "Superhero Fruit Riddle",
+      "promptEn": "Read and listen to Roxy's English riddle, then pick the fruit!",
       "audio": "ev_s7_fruit_riddle.mp3",
       "ttsText": "I am prickly outside, sweet and golden yellow inside, and I wear a spiky green crown on my head! What fruit am I?",
-      "question": "Riddle: Prickly outside, sweet yellow inside, wearing a green crown! What fruit am I?",
+      "question": "Prickly outside, sweet yellow inside, wearing a green crown. What fruit am I?",
       "options": [
-        { "id": "a", "text": "Avocado (牛油果)" },
-        { "id": "b", "text": "Pineapple (菠萝 / 凤梨)" },
-        { "id": "c", "text": "Blueberry (蓝莓)" },
-        { "id": "d", "text": "Coconut (椰子)" }
+        { "id": "a", "text": "Avocado" },
+        { "id": "b", "text": "Pineapple" },
+        { "id": "c", "text": "Blueberry" },
+        { "id": "d", "text": "Coconut" }
       ],
       "answer": "b",
-      "local_hint": "Green crown! 外皮带刺(prickly)、果肉金黄(yellow)、头戴绿色王冠(green crown)的水果是？"
+      "local_hint": "Focus on three clues: prickly skin, golden inside, green spiky crown."
     }
   ]
 }

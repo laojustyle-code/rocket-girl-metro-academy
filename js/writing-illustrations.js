@@ -4,7 +4,7 @@
 // - 画面清晰呈现时间天气、地点道具、人物动作与数量细节，便于孩子观察落笔
 // ============================================================================
 
-const WRITING_ART_VERSION = 'v36';
+const WRITING_ART_VERSION = 'v37';
 
 export const WRITING_ILLUSTRATION_META = {
   ws1_park_kite: { file: 'writing_ws1_park_kite', alt: '春天的草坪上两个小朋友兴高采烈地放蝴蝶风筝' },

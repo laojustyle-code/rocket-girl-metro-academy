@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v36';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v36';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v37';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v37';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -445,8 +445,7 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">乘法矩阵填数</div>
-        <div class="quest-prompt-cn" style="font-size:0.94rem;color:#c2d6f8;">算出横行与竖列数字相乘的积，填进蓝色空格里！</div>
+        <div class="quest-headline is-primary-question">乘法矩阵填数</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;">
@@ -480,7 +479,6 @@ export class MathPadEngine {
         </table>
 
         <div>
-          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">点选空格，用数字键盘输入乘积：</div>
           ${this.renderKeypadHtml(slotOrder)}
         </div>
       </div>
@@ -492,9 +490,8 @@ export class MathPadEngine {
     const order = ['eq1_a', 'eq1_b', 'eq1_p', 'eq2_a', 'eq2_b', 'eq2_p'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">一句乘法口诀，写出两道乘法算式</div>
-        <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">根据下面的口诀，交换两个因数的位置，填入两条不同的乘法算式！</div>
-        <div style="margin-top:8px;display:inline-block;padding:10px 22px;border-radius:14px;background:rgba(255,213,79,0.2);border:2px solid #ffd54f;font-size:1.45rem;font-weight:900;color:#ffd54f;">
+        <div class="quest-headline is-primary-question">一句口诀 → 两道乘法算式</div>
+        <div style="margin-top:8px;display:inline-block;padding:10px 22px;border-radius:14px;background:rgba(255,213,79,0.2);border:2px solid #ffd54f;font-size:1.6rem;font-weight:900;color:#ffd54f;">
           口诀：${q.chant}
         </div>
       </div>
@@ -795,10 +792,7 @@ export class MathPadEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-        <div>
-          <div class="quest-headline">两种不同付钱方案</div>
-          <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">请用两种<strong>不同</strong>的纸币/硬币组合，正好凑出商品价格！</div>
-        </div>
+        <div class="quest-headline is-primary-question">用两种不同付法凑出 ${q.priceDisplay}</div>
         <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:14px;background:rgba(255,213,79,0.18);border:2px solid #ffd54f;">
           <div style="width:44px;height:44px;">${renderItemSvg(q.itemSvg)}</div>
           <div>
@@ -810,8 +804,8 @@ export class MathPadEngine {
 
       <!-- RMB Currency Dispenser -->
       <div class="quest-card-panel">
-        <div style="font-size:0.84rem;font-weight:800;color:#80d8ff;margin-bottom:8px;">
-          点击下方纸币/硬币，放入当前选中的付款盘（当前：${this.activeTray === 'A' ? '付法 A' : '付法 B'}）：
+        <div style="font-size:0.9rem;font-weight:800;color:#80d8ff;margin-bottom:8px;">
+          当前：${this.activeTray === 'A' ? '付法 A' : '付法 B'}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           ${q.availableDenoms
@@ -902,8 +896,7 @@ export class MathPadEngine {
     const order = ['total', 'diff'];
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
-        <div class="quest-headline">购物结账与找零</div>
-        <div class="quest-prompt-cn" style="font-size:0.92rem;color:#c2d6f8;">算出商品总价，判断带的钱够不够，再算出找零或还差多少！</div>
+        <div class="quest-headline is-primary-question">购物结账与找零</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;">
           ${q.items
             .map(
@@ -1114,7 +1107,6 @@ export class MathPadEngine {
         </div>
 
         <div>
-          <div style="font-size:0.84rem;color:#ffd54f;font-weight:800;margin-bottom:8px;">点选九宫格空格，用数字键盘填入答案：</div>
           ${this.renderKeypadHtml(slotOrder)}
         </div>
       </div>

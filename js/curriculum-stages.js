@@ -23,6 +23,7 @@ export const SOURCE_DATA_FILES = {
   math_challenge: 'data/math_challenge_extra.json',
   cn_story: 'data/cn_story_picture.json',
   en_vocab: 'data/en_vocab_expand.json',
+  en_challenge: 'data/en_challenge_pack.json',
   cn_dictation: 'data/cn_dictation_pack.json',
   cn_reading: 'data/cn_reading_pack.json',
   cn_writing: 'data/writing/cn_writing_workshop.json'
@@ -39,7 +40,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U1+进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U1+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U1–2+拓展', cls: 'subj-en' }
+      { key: 'en', label: '英 U1–2+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-sky',
     villainName: 'Weatherman',
@@ -50,7 +51,7 @@ export const CURRICULUM_STAGES = [
     pinX: 60,
     pinY: 18,
     priority: false,
-    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 一单元：基础 + 3道思维进阶（共14题）
       { src: 'zone3', id: 'z3_q15', subject: 'math', engine: 'math_pad' },
@@ -82,12 +83,14 @@ export const CURRICULUM_STAGES = [
       { src: 'zone6', id: 'z6_word_01', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_word_02', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_word_04', subject: 'cn', engine: 'chinese' },
-      // 英语 U1–U2 + 课外卧室词汇拓展（共5题）
+      // 英语 U1–U2 + 课外卧室词汇拓展 + 拼写与口语造句（共7题）
       { src: 'zone7', id: 'z7_q07', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q08', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q11', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q12', subject: 'en', engine: 'english' },
-      { src: 'en_vocab', id: 'ev_s1_room', subject: 'en', engine: 'english' }
+      { src: 'en_vocab', id: 'ev_s1_room', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s1_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s1_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -100,7 +103,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U2+进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U2+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U3–4+拓展', cls: 'subj-en' }
+      { key: 'en', label: '英 U3–4+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-market',
     villainName: 'Bonnie Bones',
@@ -111,7 +114,7 @@ export const CURRICULUM_STAGES = [
     pinX: 57,
     pinY: 75,
     priority: false,
-    sources: ['zone4', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['zone4', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 二单元：欢乐购物街 + 3道思维进阶（共15题）
       { src: 'zone4', id: 'z4_q01', subject: 'math', engine: 'math_pad' },
@@ -143,11 +146,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone6', id: 'z6_dict_07', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_dict_08', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_dict_09', subject: 'cn', engine: 'chinese' },
-      // 英语 U3–U4 + 酷炫交通工具课外拓展（共4题）
+      // 英语 U3–U4 + 酷炫交通工具拓展 + 拼写与口语造句（共6题）
       { src: 'zone7', id: 'z7_q13', subject: 'en', engine: 'english' },
       { src: 'en_vocab', id: 'ev_s2_transport', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q09', subject: 'en', engine: 'english' },
-      { src: 'zone7', id: 'z7_q10', subject: 'en', engine: 'english' }
+      { src: 'zone7', id: 'z7_q10', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s2_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s2_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -160,7 +165,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U3+7进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U3–4+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U5–6+拓展', cls: 'subj-en' }
+      { key: 'en', label: '英 U5–6+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-reactor',
     villainName: 'Dr. Odd',
@@ -171,7 +176,7 @@ export const CURRICULUM_STAGES = [
     pinX: 49,
     pinY: 45,
     priority: true,
-    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['zone3', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 三单元：基础乘法 + 7道深度思维进阶穿插排布（共21题）
       { src: 'zone3', id: 'z3_q01', subject: 'math', engine: 'math_pad' },
@@ -206,10 +211,12 @@ export const CURRICULUM_STAGES = [
       { src: 'zone6', id: 'z6_poem_02', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_poem_03', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_word_03', subject: 'cn', engine: 'chinese' },
-      // 英语 U5–U6 + 天空奇观与深海生物拓展（共3题）
+      // 英语 U5–U6 + 天空深海无剧透分类 + 拼写与口语造句（共5题）
       { src: 'zone7', id: 'z7_q14', subject: 'en', engine: 'english' },
       { src: 'en_vocab', id: 'ev_s3_nature', subject: 'en', engine: 'english' },
-      { src: 'zone7', id: 'z7_q15', subject: 'en', engine: 'english' }
+      { src: 'zone7', id: 'z7_q15', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s3_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s3_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -222,7 +229,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U4+进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U5+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U7–8+水果', cls: 'subj-en' }
+      { key: 'en', label: '英 U7–8+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-signal',
     villainName: 'Thunderhawk',
@@ -233,7 +240,7 @@ export const CURRICULUM_STAGES = [
     pinX: 84,
     pinY: 62,
     priority: false,
-    sources: ['zone5', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['zone5', 'math_challenge', 'zone6', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 四单元：东南西北 + 2道空间推理进阶（共12题）
       { src: 'zone5', id: 'z5_q01', subject: 'math', engine: 'math_pad' },
@@ -266,10 +273,12 @@ export const CURRICULUM_STAGES = [
       { src: 'zone6', id: 'z6_fable_24', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_fable_25', subject: 'cn', engine: 'chinese' },
       { src: 'zone6', id: 'z6_fable_26', subject: 'cn', engine: 'chinese' },
-      // 英语 U7–U8上 + 热带水果大拼盘拓展（strawberry/mango/watermelon/pineapple/cherry/kiwi，共3题）
+      // 英语 U7–U8上 + 热带水果大拼盘拓展 + 拼写与口语造句（共5题）
       { src: 'zone7', id: 'z7_q16', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q17', subject: 'en', engine: 'english' },
-      { src: 'en_vocab', id: 'ev_s4_tropical_fruits', subject: 'en', engine: 'english' }
+      { src: 'en_vocab', id: 'ev_s4_tropical_fruits', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s4_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s4_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -282,7 +291,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U5+进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U6–7+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U8+水果', cls: 'subj-en' }
+      { key: 'en', label: '英 U8+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-frost',
     villainName: 'Bubbles',
@@ -293,7 +302,7 @@ export const CURRICULUM_STAGES = [
     pinX: 16,
     pinY: 74,
     priority: true,
-    sources: ['zone1', 'math_challenge', 'zone6', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['zone1', 'math_challenge', 'zone6', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 五单元：4套完整分类树 + 2道统计与容斥思维进阶（共6题）
       { src: 'zone1', id: 'u5_m1_stationery', subject: 'math', engine: 'drag_tree' },
@@ -314,10 +323,12 @@ export const CURRICULUM_STAGES = [
       { src: 'zone2', id: 'z2_logic_3', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_logic_4', subject: 'cn', engine: 'chinese' },
       { src: 'zone2', id: 'z2_logic_5', subject: 'cn', engine: 'chinese' },
-      // 英语 U8下 + 浆果与奇异果订单拓展（cherry/pineapple/coconut/blueberry/avocado，共3题）
+      // 英语 U8下 + 浆果与奇异果订单拓展 + 拼写与口语造句（共5题）
       { src: 'zone7', id: 'z7_q18', subject: 'en', engine: 'english' },
       { src: 'en_vocab', id: 'ev_s5_berry_fruits', subject: 'en', engine: 'english' },
-      { src: 'zone7', id: 'z7_q19', subject: 'en', engine: 'english' }
+      { src: 'zone7', id: 'z7_q19', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s5_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s5_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -330,7 +341,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U6+3进阶', cls: 'subj-math' },
       { key: 'cn', label: '语 U7中+口语', cls: 'subj-cn' },
-      { key: 'en', label: '英 U9+拓展', cls: 'subj-en' }
+      { key: 'en', label: '英 U9+拼写口语', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-vault',
     villainName: 'Professor Ditto',
@@ -341,7 +352,7 @@ export const CURRICULUM_STAGES = [
     pinX: 81,
     pinY: 28,
     priority: true,
-    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 六单元：数学广场6题 + 3道思维进阶（锯木头/图形代换/周期彩灯，共9题）
       { src: 'math_u6_u7', id: 'u6_ms_01', subject: 'math', engine: 'math_pad' },
@@ -369,11 +380,13 @@ export const CURRICULUM_STAGES = [
       { src: 'zone2', id: 'z2_hanzi_04', subject: 'cn', engine: 'hanzi' },
       { src: 'zone2', id: 'z2_hanzi_05', subject: 'cn', engine: 'hanzi' },
       { src: 'zone2', id: 'z2_hanzi_06', subject: 'cn', engine: 'hanzi' },
-      // 英语 U9上 + 五感高级形容词拓展（共4题）
+      // 英语 U9上 + 五感高级形容词拓展 + 拼写与口语造句（共6题）
       { src: 'zone7', id: 'z7_q01', subject: 'en', engine: 'english' },
       { src: 'en_vocab', id: 'ev_s6_senses_adj', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q02', subject: 'en', engine: 'english' },
-      { src: 'zone7', id: 'z7_q03', subject: 'en', engine: 'english' }
+      { src: 'zone7', id: 'z7_q03', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s6_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s6_speak', subject: 'en', engine: 'english' }
     ]
   },
   {
@@ -386,7 +399,7 @@ export const CURRICULUM_STAGES = [
     subjectTags: [
       { key: 'math', label: '数 U7压轴', cls: 'subj-math' },
       { key: 'cn', label: '语 U7下+演讲', cls: 'subj-cn' },
-      { key: 'en', label: '英 U9–10+谜语', cls: 'subj-en' }
+      { key: 'en', label: '英 U9–10+拼写演讲', cls: 'subj-en' }
     ],
     bgClass: 'zone-bg-glacier',
     villainName: 'Freddie Freeze',
@@ -397,7 +410,7 @@ export const CURRICULUM_STAGES = [
     pinX: 25,
     pinY: 31,
     priority: true,
-    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab'],
+    sources: ['math_u6_u7', 'math_challenge', 'zone2', 'cn_story', 'cn_dictation', 'cn_reading', 'cn_writing', 'zone7', 'en_vocab', 'en_challenge'],
     items: [
       // 数学 七单元：期末总复习6题 + 2道压轴思维神题（倒推还原 + 鸡兔同笼，共8题）
       { src: 'math_u6_u7', id: 'u7_rev_01', subject: 'math', engine: 'math_pad' },
@@ -422,12 +435,14 @@ export const CURRICULUM_STAGES = [
       { src: 'zone2', id: 'z2_hanzi_10', subject: 'cn', engine: 'hanzi' },
       { src: 'zone2', id: 'z2_hanzi_11', subject: 'cn', engine: 'hanzi' },
       { src: 'zone2', id: 'z2_hanzi_12', subject: 'cn', engine: 'hanzi' },
-      // 英语 U9下–U10 + 压轴水果英文猜谜（共5题）
+      // 英语 U9下–U10 + 压轴水果英文猜谜 + 拼写与压轴英文演讲（共7题）
       { src: 'zone7', id: 'z7_q04', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q05', subject: 'en', engine: 'english' },
       { src: 'zone7', id: 'z7_q06', subject: 'en', engine: 'english' },
       { src: 'en_vocab', id: 'ev_s7_fruit_riddle', subject: 'en', engine: 'english' },
-      { src: 'zone7', id: 'z7_q20', subject: 'en', engine: 'english' }
+      { src: 'zone7', id: 'z7_q20', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s7_spell', subject: 'en', engine: 'english' },
+      { src: 'en_challenge', id: 'ec_s7_speak', subject: 'en', engine: 'english' }
     ]
   }
 ];

@@ -1,0 +1,168 @@
+{
+  "zoneId": "en_challenge",
+  "title": "英语进阶挑战包（拼写 + 自主口语造句）",
+  "subtitle": "紧扣二年级 U1–U10 主题 · 听音释义拼单词 + 提示词自主开口造句",
+  "quests": [
+    {
+      "id": "ec_s1_spell",
+      "type": "spell_en",
+      "title": "Spelling: Morning & Room",
+      "promptEn": "Listen to the clue and spell each word!",
+      "words": [
+        { "word": "breakfast", "clue": "The first meal you eat in the morning.", "syllables": "break · fast" },
+        { "word": "bookshelf", "clue": "Furniture with rows to keep your storybooks tidy.", "syllables": "book · shelf" },
+        { "word": "wardrobe", "clue": "A tall closet where you hang your coats and shirts.", "syllables": "war · drobe" }
+      ],
+      "local_hint": "Sound out compound words chunk by chunk: break+fast, book+shelf!"
+    },
+    {
+      "id": "ec_s1_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: My Morning & Room",
+      "promptEn": "Say a full English sentence about your morning routine or bedroom!",
+      "targetWords": ["breakfast", "bookshelf", "under"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "After I eat breakfast, I put my books on the bookshelf instead of under the bed.",
+      "local_hint": "Use at least 2 target words in one complete sentence with a subject and verb."
+    },
+    {
+      "id": "ec_s2_spell",
+      "type": "spell_en",
+      "title": "Spelling: Vehicles & Safety",
+      "promptEn": "Listen carefully and spell these travel & safety words!",
+      "words": [
+        { "word": "submarine", "clue": "A vehicle that dives deep underneath the ocean.", "syllables": "sub · ma · rine" },
+        { "word": "helicopter", "clue": "An aircraft with spinning top blades that lifts straight up.", "syllables": "hel · i · cop · ter" },
+        { "word": "helmet", "clue": "Hard safety gear you wear on your head when riding.", "syllables": "hel · met" }
+      ],
+      "local_hint": "Break long words into beats: sub-ma-rine, hel-i-cop-ter."
+    },
+    {
+      "id": "ec_s2_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: Travel & Safety",
+      "promptEn": "Tell Roxy how to stay safe when riding to school or playing sports!",
+      "targetWords": ["should", "scooter", "helmet"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "When I ride my scooter, I should always wear a helmet.",
+      "local_hint": "Try starting with 'When I ride...' or 'You should...'!"
+    },
+    {
+      "id": "ec_s3_spell",
+      "type": "spell_en",
+      "title": "Spelling: Sky & Ocean",
+      "promptEn": "Spell these famous sky and ocean words without picture clues!",
+      "words": [
+        { "word": "dolphin", "clue": "A smart sea mammal that leaps over waves and clicks.", "syllables": "dol · phin" },
+        { "word": "seahorse", "clue": "A tiny ocean creature shaped like a horse.", "syllables": "sea · horse" },
+        { "word": "rainbow", "clue": "A colorful arch across the sky after rain meets sun.", "syllables": "rain · bow" }
+      ],
+      "local_hint": "Notice 'ph' makes the /f/ sound in dolphin!"
+    },
+    {
+      "id": "ec_s3_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: Sky & Ocean",
+      "promptEn": "Describe something in the sky and something living in the ocean!",
+      "targetWords": ["dolphin", "galaxy", "ocean"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "A playful dolphin swims in the ocean under a sparkling galaxy.",
+      "local_hint": "Compare sky and sea in one vivid sentence."
+    },
+    {
+      "id": "ec_s4_spell",
+      "type": "spell_en",
+      "title": "Spelling: Seasons & Fruit",
+      "promptEn": "Listen and spell these tricky season and fruit words!",
+      "words": [
+        { "word": "autumn", "clue": "The cool season when golden leaves fall from trees.", "syllables": "au · tumn" },
+        { "word": "strawberry", "clue": "A small red berry covered in tiny yellow seeds.", "syllables": "straw · ber · ry" },
+        { "word": "watermelon", "clue": "A huge fruit that is green outside and juicy red inside.", "syllables": "wa · ter · mel · on" }
+      ],
+      "local_hint": "Don't forget the silent 'n' at the end of autumn!"
+    },
+    {
+      "id": "ec_s4_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: My Favorite Season",
+      "promptEn": "Tell Mayor Bloom about your favorite season and fruit!",
+      "targetWords": ["autumn", "sweet", "mango"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "I love cool autumn days and eating a sweet mango after school.",
+      "local_hint": "Say which season you like and why, using at least 2 words."
+    },
+    {
+      "id": "ec_s5_spell",
+      "type": "spell_en",
+      "title": "Spelling: Fruit Market",
+      "promptEn": "Spell all three tropical and berry fruit words!",
+      "words": [
+        { "word": "pineapple", "clue": "A prickly golden fruit wearing a green spiky crown.", "syllables": "pine · ap · ple" },
+        { "word": "blueberry", "clue": "A tiny round dark-blue fruit that grows in clusters.", "syllables": "blue · ber · ry" },
+        { "word": "coconut", "clue": "A hard brown tropical shell filled with cool white milk.", "syllables": "co · co · nut" }
+      ],
+      "local_hint": "Spot the hidden words inside: pine+apple, blue+berry, coco+nut."
+    },
+    {
+      "id": "ec_s5_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: Fruit Order",
+      "promptEn": "Politely order a fresh fruit smoothie for your family!",
+      "targetWords": ["pineapple", "please", "fresh"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "Could I have a fresh pineapple juice, please?",
+      "local_hint": "Start politely with 'Could I have...' or 'I would like...'."
+    },
+    {
+      "id": "ec_s6_spell",
+      "type": "spell_en",
+      "title": "Spelling: Five Senses",
+      "promptEn": "Spell these vivid adjectives for describing your senses!",
+      "words": [
+        { "word": "fragrant", "clue": "Having a pleasant, sweet smell like fresh jasmine.", "syllables": "fra · grant" },
+        { "word": "crunchy", "clue": "Making a loud crisp sound when you bite it.", "syllables": "crun · chy" },
+        { "word": "sparkling", "clue": "Shining brightly with tiny flashes of light.", "syllables": "spar · kling" }
+      ],
+      "local_hint": "Listen to each ending: -grant, -chy, -kling."
+    },
+    {
+      "id": "ec_s6_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: Senses in the Park",
+      "promptEn": "Describe what you see, smell, or taste in Metro Park!",
+      "targetWords": ["smell", "fragrant", "sparkling"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "I smell fragrant roses beside the sparkling blue lake.",
+      "local_hint": "Combine a sense verb like 'smell' or 'see' with rich adjectives."
+    },
+    {
+      "id": "ec_s7_spell",
+      "type": "spell_en",
+      "title": "Spelling: Hero Finale",
+      "promptEn": "Final spelling challenge before the Boss battle!",
+      "words": [
+        { "word": "octopus", "clue": "A clever sea animal with eight curling arms.", "syllables": "oc · to · pus" },
+        { "word": "aurora", "clue": "Glowing ribbons of green and purple light in the polar sky.", "syllables": "au · ro · ra" },
+        { "word": "special", "clue": "Unique and wonderful in your very own way.", "syllables": "spe · cial" }
+      ],
+      "local_hint": "Remember 'cial' in special and the three syllables in oc-to-pus."
+    },
+    {
+      "id": "ec_s7_speak",
+      "type": "speak_sentence_en",
+      "title": "Speak: Hero Victory Speech",
+      "promptEn": "Deliver a proud English victory line to Mayor Bloom!",
+      "targetWords": ["special", "aurora", "together"],
+      "minRequiredWords": 2,
+      "minWordCount": 5,
+      "sampleSentence": "Everyone is special, and together we saved the aurora diamond!",
+      "local_hint": "Speak proudly about saving Metro City together!"
+    }
+  ]
+}
