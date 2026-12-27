@@ -1,7 +1,10 @@
 // ============================================================================
 // cloudbase-bridge.js — 腾讯云开发 CloudBase AI+（资源点免 Key 多模型）与
-// 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写，绝不互相覆盖）
+// 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
+
+import { mergeProgressSafe } from './config.js?v=v35';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v35';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -336,19 +339,28 @@ export async function syncParentControlToCloudBase(settings = {}) {
 }
 
 /**
- * 学生端专用：仅上报学习进度、学情统计与在线心跳
+ * 学生端专用：仅上报学习进度、学情统计与在线心跳（支持双向无损合并与重置代际保护）
  * - 严禁携带 playAllowed / gameFrozen / missionTargetStageIds / settingsUpdatedAt
  * - 彻底杜绝学生平板覆盖家长手机刚刚下发的冻结/发射指令
  */
 export async function syncStudentProgressToCloudBase({ settings = {}, progress, analytics, currentStageId = '' }) {
   if (!readLocalEnvConfigured(settings)) {
-    return { ok: true, mode: 'local_only', channel: 'local' };
+    return {
+      ok: true,
+      mode: 'local_only',
+      channel: 'local',
+      staleReset: false,
+      progressResetSeq: Number(progress?.resetSeq || 0),
+      progress: progress || null,
+      analytics: analytics || null
+    };
   }
   const app = await ensureCloudBaseApp(settings);
   if (!app) {
     return { ok: false, mode: 'error', channel: 'unavailable', error: lastCloudBaseError };
   }
   const docId = getFamilyDocId(settings);
+  const clientResetSeq = Number(progress?.resetSeq || 0);
 
   // 通道 1：管理员云函数 rg-state-sync
   if (typeof app.callFunction === 'function') {
@@ -358,6 +370,7 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
         data: {
           action: 'patch_student',
           docId,
+          clientResetSeq,
           progress,
           analytics,
           currentStageId: String(currentStageId || '')
@@ -365,14 +378,22 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
       });
       const data = fnRes && fnRes.result ? fnRes.result : null;
       if (data && data.ok) {
-        return { ok: true, mode: 'cloudbase', channel: 'fn:rg-state-sync' };
+        return {
+          ok: true,
+          mode: 'cloudbase',
+          channel: 'fn:rg-state-sync',
+          staleReset: Boolean(data.staleReset),
+          progressResetSeq: Number(data.progressResetSeq || 0),
+          progress: data.progress && typeof data.progress === 'object' ? data.progress : null,
+          analytics: data.analytics && typeof data.analytics === 'object' ? data.analytics : null
+        };
       }
     } catch (_err) {
       // 平滑降级直连数据库
     }
   }
 
-  // 通道 2：直连数据库（仅 update progress/analytics/心跳，异常自动重登重试 1 次）
+  // 通道 2：直连数据库（同构检查 progressResetSeq 并做无损并集合并，异常自动重登重试 1 次）
   if (typeof app.database !== 'function') {
     return { ok: false, mode: 'error', channel: 'unavailable' };
   }
@@ -380,15 +401,39 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
     const db = activeApp.database();
     const col = db.collection('rg_academy_state');
     const nowMs = Date.now();
+    const existingDoc = normalizeGetDoc(await col.doc(docId).get());
+    const serverResetSeq = Number((existingDoc && existingDoc.progressResetSeq) || 0);
+
+    if (existingDoc && serverResetSeq > clientResetSeq) {
+      return {
+        ok: true,
+        mode: 'cloudbase',
+        channel: 'db_direct',
+        staleReset: true,
+        progressResetSeq: serverResetSeq,
+        progress: existingDoc.progress || {},
+        analytics: existingDoc.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
+      };
+    }
+
     const studentPatch = {
       studentLastSeenAt: nowMs,
+      progressResetSeq: serverResetSeq,
       updatedAt: new Date(nowMs).toISOString()
     };
-    if (progress && typeof progress === 'object') studentPatch.progress = progress;
-    if (analytics && typeof analytics === 'object') studentPatch.analytics = analytics;
+    let mergedProgress = (existingDoc && existingDoc.progress) || null;
+    let mergedAnalytics = (existingDoc && existingDoc.analytics) || null;
+    if (progress && typeof progress === 'object') {
+      mergedProgress = mergeProgressSafe(existingDoc && existingDoc.progress, progress);
+      mergedProgress.resetSeq = serverResetSeq;
+      studentPatch.progress = mergedProgress;
+    }
+    if (analytics && typeof analytics === 'object') {
+      mergedAnalytics = mergeAnalyticsSafe(existingDoc && existingDoc.analytics, analytics);
+      studentPatch.analytics = mergedAnalytics;
+    }
     if (currentStageId) studentPatch.studentLastStage = String(currentStageId);
 
-    const existingDoc = normalizeGetDoc(await col.doc(docId).get());
     if (existingDoc) {
       try {
         await col.doc(docId).update(studentPatch);
@@ -407,12 +452,21 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
         missionTargetStageIds: ['stage1'],
         settingsUpdatedAt: 0,
         commandSeq: 0,
+        progressResetSeq: serverResetSeq,
         ...studentPatch,
         progress: studentPatch.progress || {},
-        analytics: studentPatch.analytics || {}
+        analytics: studentPatch.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
       });
     }
-    return { ok: true, mode: 'cloudbase', channel: 'db_direct' };
+    return {
+      ok: true,
+      mode: 'cloudbase',
+      channel: 'db_direct',
+      staleReset: false,
+      progressResetSeq: serverResetSeq,
+      progress: mergedProgress,
+      analytics: mergedAnalytics
+    };
   };
   try {
     return await writeStudentDirect(app);
@@ -430,14 +484,19 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
 }
 
 /**
- * 家长端专用：重置孩子云端学情与进度（不影响家长开关/密码设置）
+ * 家长端专用：重置孩子云端学情与进度（递增 progressResetSeq，防旧设备离线进度诈尸覆盖）
  */
 export async function resetStudentProgressInCloudBase({ settings = {}, progress = {}, analytics = {} }) {
   if (!readLocalEnvConfigured(settings)) {
-    return { ok: true, mode: 'local_only', channel: 'local' };
+    return {
+      ok: true,
+      mode: 'local_only',
+      channel: 'local',
+      progressResetSeq: Number(progress?.resetSeq || 0)
+    };
   }
   const app = await ensureCloudBaseApp(settings);
-  if (!app) return { ok: false, mode: 'error', channel: 'unavailable' };
+  if (!app) return { ok: false, mode: 'error', channel: 'unavailable', progressResetSeq: 0 };
   const docId = getFamilyDocId(settings);
 
   if (typeof app.callFunction === 'function') {
@@ -448,25 +507,33 @@ export async function resetStudentProgressInCloudBase({ settings = {}, progress 
       });
       const data = fnRes && fnRes.result ? fnRes.result : null;
       if (data && data.ok) {
-        return { ok: true, mode: 'cloudbase', channel: 'fn:rg-state-sync' };
+        return {
+          ok: true,
+          mode: 'cloudbase',
+          channel: 'fn:rg-state-sync',
+          progressResetSeq: Number(data.progressResetSeq || 0)
+        };
       }
     } catch (_err) {}
   }
 
-  if (typeof app.database !== 'function') return { ok: false, mode: 'error', channel: 'unavailable' };
+  if (typeof app.database !== 'function') return { ok: false, mode: 'error', channel: 'unavailable', progressResetSeq: 0 };
   try {
     const db = app.database();
     const col = db.collection('rg_academy_state');
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const existingDoc = normalizeGetDoc(await col.doc(docId).get());
+    const nextResetSeq = Number((existingDoc && existingDoc.progressResetSeq) || 0) + 1;
+    const baseProg = { ...(progress || {}), resetSeq: nextResetSeq, updatedAt: nowMs };
     if (existingDoc) {
-      await col.doc(docId).update({ progress, analytics, updatedAt: nowIso });
+      await col.doc(docId).update({ progressResetSeq: nextResetSeq, progress: baseProg, analytics, updatedAt: nowIso });
     } else {
-      await col.doc(docId).set({ playAllowed: false, gameFrozen: false, progress, analytics, updatedAt: nowIso });
+      await col.doc(docId).set({ playAllowed: false, gameFrozen: false, progressResetSeq: nextResetSeq, progress: baseProg, analytics, updatedAt: nowIso });
     }
-    return { ok: true, mode: 'cloudbase', channel: 'db_direct' };
+    return { ok: true, mode: 'cloudbase', channel: 'db_direct', progressResetSeq: nextResetSeq };
   } catch (_err) {
-    return { ok: false, mode: 'error', channel: 'db_direct' };
+    return { ok: false, mode: 'error', channel: 'db_direct', progressResetSeq: 0 };
   }
 }
 
@@ -554,18 +621,23 @@ export function hasCloudOcrProxy(settings = {}) {
 }
 
 /**
- * 通过 CloudBase 后端云函数（rg-xunfei-auth）获取有时效性的讯飞 ISE WSS 预签名地址
+ * 通过 CloudBase 后端云函数（rg-xunfei-auth）获取有时效性的讯飞 WSS 预签名地址
+ * - service = 'ise'（默认）：语音评测 (ise-api.xfyun.cn/v2/open-ise)
+ * - service = 'iat'：实时语音听写 (iat-api.xfyun.cn/v2/iat)
  * - XUNFEI_API_SECRET 始终保存在服务器端环境变量，永不暴露到前端浏览器或公开 GitHub
- * @returns {Promise<{ ok: boolean, appId: string, wssUrl: string, source: string, reason?: string }>}
+ * @returns {Promise<{ ok: boolean, appId: string, wssUrl: string, service?: string, source: string, reason?: string }>}
  */
-export async function fetchXunfeiCloudAuth(settings = {}) {
+export async function fetchXunfeiCloudAuth(settings = {}, service = 'ise') {
+  const isIat = String(service || '').toLowerCase() === 'iat';
+  const reqPayload = isIat ? { action: 'sign_iat', service: 'iat' } : { action: 'sign' };
+
   // 通道 1：CloudBase JS SDK 原生调用云函数 rg-xunfei-auth
   const app = await ensureCloudBaseApp(settings);
   if (app && typeof app.callFunction === 'function') {
     try {
       const res = await app.callFunction({
         name: 'rg-xunfei-auth',
-        data: { action: 'sign' }
+        data: reqPayload
       });
       const data = res && res.result ? res.result : null;
       if (data && data.ok && data.wssUrl && data.appId) {
@@ -573,6 +645,7 @@ export async function fetchXunfeiCloudAuth(settings = {}) {
           ok: true,
           appId: String(data.appId),
           wssUrl: String(data.wssUrl),
+          service: data.service || (isIat ? 'iat' : 'ise'),
           source: 'cloudbase_fn:rg-xunfei-auth'
         };
       }
@@ -590,7 +663,7 @@ export async function fetchXunfeiCloudAuth(settings = {}) {
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sign' }),
+        body: JSON.stringify(reqPayload),
         signal: controller.signal
       });
       clearTimeout(timer);
@@ -601,6 +674,7 @@ export async function fetchXunfeiCloudAuth(settings = {}) {
             ok: true,
             appId: String(data.appId),
             wssUrl: String(data.wssUrl),
+            service: data.service || (isIat ? 'iat' : 'ise'),
             source: 'cloudbase_http:xunfei-auth'
           };
         }
@@ -610,7 +684,14 @@ export async function fetchXunfeiCloudAuth(settings = {}) {
     }
   }
 
-  return { ok: false, appId: '', wssUrl: '', source: 'unavailable' };
+  return { ok: false, appId: '', wssUrl: '', service: isIat ? 'iat' : 'ise', source: 'unavailable' };
+}
+
+/**
+ * 语义便捷包装：申请讯飞 IAT 实时语音听写预签名 WSS 地址
+ */
+export async function fetchXunfeiIatCloudAuth(settings = {}) {
+  return await fetchXunfeiCloudAuth(settings, 'iat');
 }
 
 /**

@@ -8,16 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v34';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v35';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
-  evaluateOralExpressionWithAI
-} from './api-deepseek.js?v=v34';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v34';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v34';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v34';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v34';
+  evaluateOralExpressionWithAI,
+  matchPromptWordUsed
+} from './api-deepseek.js?v=v35';
+import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v35';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v35';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v35';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v35';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -25,6 +26,38 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+const CIRC_SENT_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+
+/**
+ * 将中文口语转写按标点温柔切分为可单独重说的句子数组
+ */
+export function splitChineseSentences(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return [];
+  const primary = clean.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [clean];
+  const out = [];
+  for (const seg of primary) {
+    const t = seg.trim();
+    if (!t) continue;
+    const cnLen = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
+    if (cnLen > 26 && /[，,]/.test(t)) {
+      const subs = t.match(/[^，,]+[，,]?/g) || [t];
+      for (const s of subs) {
+        const st = s.trim();
+        if (st) out.push(st);
+      }
+    } else {
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+export function joinChineseSentences(list) {
+  if (!Array.isArray(list)) return '';
+  return list.map((s) => String(s || '').trim()).filter(Boolean).join('');
 }
 
 export class ChineseQuestEngine {
@@ -45,11 +78,17 @@ export class ChineseQuestEngine {
     this.isRecording = false;
     this.voiceAttempts = 0;
 
-    // 极简看图说话状态
+    // 极简看图说话状态（含实时字幕 + 按句选句重说）
     this.storyRecording = false;
     this.storyDone = false;
     this.storyAudioUrl = null;
     this.storyTranscript = '';
+    this.storySentences = [];
+    this.storySelectedIdx = -1;
+    this.storyRecordMode = 'full'; // 'full' | 'replace' | 'append'
+    this.storyLivePartial = '';
+    this.storyManualEdit = false;
+    this.storyErrorHint = '';
     this.storyLastDuration = 0;
     this.storyStatusText = '';
     this.storyEvalBusy = false;
@@ -70,6 +109,12 @@ export class ChineseQuestEngine {
     this.readSelected = null;
     this.readOralRecording = false;
     this.readOralTranscript = '';
+    this.readOralSentences = [];
+    this.readOralSelectedIdx = -1;
+    this.readOralRecordMode = 'full'; // 'full' | 'replace' | 'append'
+    this.readOralLivePartial = '';
+    this.readOralManualEdit = false;
+    this.readOralErrorHint = '';
     this.readOralDuration = 0;
     this.readOralAudioUrl = null;
     this.readOralStatus = '';
@@ -153,6 +198,12 @@ export class ChineseQuestEngine {
     this.storyRecording = false;
     this.storyDone = false;
     this.storyTranscript = '';
+    this.storySentences = [];
+    this.storySelectedIdx = -1;
+    this.storyRecordMode = 'full';
+    this.storyLivePartial = '';
+    this.storyManualEdit = false;
+    this.storyErrorHint = '';
     this.storyLastDuration = 0;
     this.storyStatusText = '';
     this.storyEvalBusy = false;
@@ -173,6 +224,12 @@ export class ChineseQuestEngine {
     this.readSelected = null;
     this.readOralRecording = false;
     this.readOralTranscript = '';
+    this.readOralSentences = [];
+    this.readOralSelectedIdx = -1;
+    this.readOralRecordMode = 'full';
+    this.readOralLivePartial = '';
+    this.readOralManualEdit = false;
+    this.readOralErrorHint = '';
     this.readOralDuration = 0;
     this.readOralStatus = '';
     this.readOralBusy = false;
@@ -359,6 +416,72 @@ export class ChineseQuestEngine {
   // --------------------------------------------------------------------------
   // 1.5 极简看图说话（像学校作业一样清爽：大图 + 提示语 + 必用词 + 开口说 AI 把关）
   // --------------------------------------------------------------------------
+  getOralLiveCombinedText(prefix) {
+    const sents = prefix === 'story' ? this.storySentences : this.readOralSentences;
+    const mode = prefix === 'story' ? this.storyRecordMode : this.readOralRecordMode;
+    const selIdx = prefix === 'story' ? this.storySelectedIdx : this.readOralSelectedIdx;
+    const live = (prefix === 'story' ? this.storyLivePartial : this.readOralLivePartial) || '';
+    const recording = prefix === 'story' ? this.storyRecording : this.readOralRecording;
+
+    if (!recording) {
+      return joinChineseSentences(sents) || (prefix === 'story' ? this.storyTranscript : this.readOralTranscript) || '';
+    }
+    if (mode === 'replace' && selIdx >= 0 && selIdx < sents.length) {
+      const next = [...sents];
+      next[selIdx] = live || next[selIdx];
+      return joinChineseSentences(next);
+    }
+    if (mode === 'append') {
+      return joinChineseSentences([...sents, live]);
+    }
+    return live || joinChineseSentences(sents);
+  }
+
+  updateStoryWordBadgesLive(words, fullText) {
+    const evalRes = this.storyEvalResult;
+    this.stageEl.querySelectorAll('[data-story-word]').forEach((el) => {
+      const w = el.getAttribute('data-story-word') || '';
+      const liveHit = matchPromptWordUsed(fullText, w);
+      const evalHit = evalRes && Array.isArray(evalRes.usedWords) && evalRes.usedWords.includes(w);
+      const miss = evalRes && !evalRes.pass && !liveHit && Array.isArray(evalRes.missingWords) && evalRes.missingWords.includes(w);
+      el.classList.toggle('is-hit', Boolean(liveHit || evalHit));
+      el.classList.toggle('is-miss', Boolean(miss));
+      el.textContent = `${liveHit || evalHit ? '✅ ' : ''}${w}`;
+    });
+  }
+
+  renderOralSentenceListHtml({ prefix, sentences, selectedIdx, recording, recordMode, livePartial }) {
+    if (!Array.isArray(sentences) || sentences.length === 0) return '';
+    return `
+      <div class="cn-sent-list" id="${prefix}-sent-list">
+        ${sentences
+          .map((s, idx) => {
+            const isSel = selectedIdx === idx;
+            const isRecTarget = recording && recordMode === 'replace' && selectedIdx === idx;
+            const numLabel = CIRC_SENT_NUMS[idx] || `${idx + 1}.`;
+            const bodyTxt = isRecTarget
+              ? (livePartial ? `${escapeHtml(livePartial)}` : '<em class="cn-sent-listening">🔴 正在听你重说这一句…</em>')
+              : escapeHtml(s);
+            return `
+              <div class="cn-sent-item ${isSel ? 'is-selected' : ''} ${isRecTarget ? 'is-recording-target' : ''}" data-${prefix}-sel="${idx}" role="button" tabindex="0">
+                <span class="cn-sent-num">${numLabel}</span>
+                <span class="cn-sent-text" id="${prefix}-sent-text-${idx}">${bodyTxt}</span>
+                ${
+                  recording
+                    ? (isRecTarget ? `<span class="cn-sent-rec-dot" aria-hidden="true"></span>` : '')
+                    : `<span class="cn-sent-acts">
+                        <button type="button" class="cn-sent-mini-btn" data-${prefix}-rerec="${idx}" title="重说第 ${idx + 1} 句">🎙️ 重说</button>
+                        <button type="button" class="cn-sent-mini-btn is-del" data-${prefix}-del="${idx}" title="删掉这一句" aria-label="删除第 ${idx + 1} 句">✕</button>
+                      </span>`
+                }
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
   renderStoryPicture(q) {
     const words = Array.isArray(q.wordBank) ? q.wordBank : [];
     const evalRes = this.storyEvalResult;
@@ -367,6 +490,21 @@ export class ChineseQuestEngine {
       /[，,][^，。！？]*(?:先抓四要素|四要素|选好词|再大声讲)[^。！？]*[。！？]?/g,
       '，请尽量用上下面这些词语，大声把故事说一说！'
     );
+    const hasSents = this.storySentences.length > 0;
+    const hasSel = hasSents && this.storySelectedIdx >= 0 && this.storySelectedIdx < this.storySentences.length;
+    const liveFullText = this.getOralLiveCombinedText('story');
+    const showTextarea = !hasSents || this.storyManualEdit;
+    const recBtnLabel = this.storyRecording
+      ? (this.storyRecordMode === 'replace' && hasSel
+          ? `⏹ 说完第 ${this.storySelectedIdx + 1} 句`
+          : this.storyRecordMode === 'append'
+          ? '⏹ 加完这句啦'
+          : '⏹ 说完啦，交给老师听')
+      : (hasSel
+          ? `🎙️ 重说第 ${this.storySelectedIdx + 1} 句`
+          : hasSents
+          ? '➕ 接着再说一句'
+          : '🎙️ 看图说一说');
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel story-header-compact">
@@ -389,41 +527,77 @@ export class ChineseQuestEngine {
             <div class="cn-word-chips-row">
               ${words
                 .map((w) => {
-                  const used = evalRes && Array.isArray(evalRes.usedWords) && evalRes.usedWords.includes(w);
-                  const miss = evalRes && !evalRes.pass && Array.isArray(evalRes.missingWords) && evalRes.missingWords.includes(w);
-                  return `<span class="cn-static-word ${used ? 'is-hit' : miss ? 'is-miss' : ''}">${used ? '✅ ' : ''}${escapeHtml(w)}</span>`;
+                  const used = matchPromptWordUsed(liveFullText, w) || (evalRes && Array.isArray(evalRes.usedWords) && evalRes.usedWords.includes(w));
+                  const miss = evalRes && !evalRes.pass && !used && Array.isArray(evalRes.missingWords) && evalRes.missingWords.includes(w);
+                  return `<span class="cn-static-word ${used ? 'is-hit' : miss ? 'is-miss' : ''}" data-story-word="${escapeHtml(w)}">${used ? '✅ ' : ''}${escapeHtml(w)}</span>`;
                 })
                 .join('')}
             </div>
           </div>
 
           <div class="cn-oral-actions">
-            <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn cn-big-action" ${this.storyEvalBusy ? 'disabled' : ''}>
-              ${this.storyRecording ? '⏹ 说完啦，交给老师听' : '🎙️ 看图说一说'}
+            <button type="button" id="btn-story-rec" class="tool-btn primary-fire-btn cn-big-action ${this.storyRecording ? 'is-live-rec' : ''}" ${this.storyEvalBusy ? 'disabled' : ''}>
+              ${recBtnLabel}
             </button>
             ${
-              this.storyAudioUrl
-                ? `<button type="button" id="btn-story-play-mine" class="tool-btn" style="min-height:48px;">▶️ 回放</button>`
+              !this.storyRecording && hasSel
+                ? `<button type="button" id="btn-story-append" class="tool-btn cn-sub-action">➕ 接着再说一句</button>
+                   <button type="button" id="btn-story-desel" class="tool-btn cn-sub-action">取消选中</button>`
+                : !this.storyRecording && hasSents
+                ? `<button type="button" id="btn-story-rerec-all" class="tool-btn cn-sub-action">🔄 全部重说</button>`
+                : ''
+            }
+            ${
+              !this.storyRecording && this.storyAudioUrl
+                ? `<button type="button" id="btn-story-play-mine" class="tool-btn cn-sub-action">▶️ 回放</button>`
+                : ''
+            }
+            <button type="button" id="btn-story-eval" class="tool-btn primary-fire-btn cn-sub-action" ${this.storyEvalBusy || this.storyRecording ? 'disabled' : ''}>
+              ${this.storyEvalBusy ? '正在认真听…' : '✨ 请老师评一评'}
+            </button>
+            ${
+              this.storyAttempts >= 2 && !this.storyDone
+                ? `<button type="button" id="btn-story-parent-ok" class="tool-btn cn-sub-action" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完</button>`
                 : ''
             }
           </div>
 
           <div class="cn-transcript-card">
             <div class="cn-transcript-head">
-              <span>💬 我刚才说的话（如果个别字听偏了可以改一下）：</span>
-              ${this.storyStatusText ? `<span class="cn-live-tip">${escapeHtml(this.storyStatusText)}</span>` : ''}
+              <span>${hasSents ? '💬 我说的话（点任意一句就能重说哦）：' : '💬 我刚才说的话（同步显示在这里）：'}</span>
+              <div class="cn-head-right">
+                ${this.storyStatusText ? `<span class="cn-live-tip">${escapeHtml(this.storyStatusText)}</span>` : ''}
+                ${hasSents && !this.storyRecording ? `<button type="button" id="btn-story-edit-toggle" class="cn-edit-toggle-btn">${this.storyManualEdit ? '✓ 完成改字' : '✏️ 改字'}</button>` : ''}
+              </div>
             </div>
-            <textarea id="story-transcript-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击上方「看图说一说」大声说出你的故事，文字会自动出现在这里…">${escapeHtml(this.storyTranscript)}</textarea>
-            <div class="cn-oral-submit-row">
-              <button type="button" id="btn-story-eval" class="tool-btn primary-fire-btn" ${this.storyEvalBusy || this.storyRecording ? 'disabled' : ''}>
-                ${this.storyEvalBusy ? '正在认真听…' : '✨ 请老师评一评'}
-              </button>
-              ${
-                this.storyAttempts >= 2 && !this.storyDone
-                  ? `<button type="button" id="btn-story-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完，过关</button>`
-                  : ''
-              }
-            </div>
+
+            ${
+              this.storyRecording && this.storyRecordMode !== 'replace'
+                ? `<div class="cn-live-caption" id="story-live-box">
+                    <span class="cn-live-dot" aria-hidden="true"></span>
+                    <span id="story-live-text">${this.storyLivePartial ? escapeHtml(this.storyLivePartial) : '正在听你说，说出来的字会立刻出现在这里…'}</span>
+                  </div>`
+                : ''
+            }
+
+            ${
+              hasSents && !this.storyManualEdit
+                ? this.renderOralSentenceListHtml({
+                    prefix: 'story',
+                    sentences: this.storySentences,
+                    selectedIdx: this.storySelectedIdx,
+                    recording: this.storyRecording,
+                    recordMode: this.storyRecordMode,
+                    livePartial: this.storyLivePartial
+                  })
+                : ''
+            }
+
+            ${
+              showTextarea && !this.storyRecording
+                ? `<textarea id="story-transcript-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击上方「看图说一说」大声说出你的故事，文字会同步出现在这里…">${escapeHtml(this.storyTranscript)}</textarea>`
+                : ''
+            }
           </div>
         </div>
       </div>
@@ -445,15 +619,65 @@ export class ChineseQuestEngine {
     const ta = document.getElementById('story-transcript-ta');
     ta?.addEventListener('input', () => {
       this.storyTranscript = ta.value;
+      this.updateStoryWordBadgesLive(words, ta.value);
+    });
+
+    document.getElementById('btn-story-edit-toggle')?.addEventListener('click', () => {
+      if (this.storyManualEdit) {
+        const curTa = document.getElementById('story-transcript-ta');
+        const nextTxt = (curTa ? curTa.value : this.storyTranscript).trim();
+        this.storyTranscript = nextTxt;
+        this.storySentences = splitChineseSentences(nextTxt);
+        this.storySelectedIdx = -1;
+        this.storyManualEdit = false;
+      } else {
+        this.storyTranscript = joinChineseSentences(this.storySentences) || this.storyTranscript;
+        this.storyManualEdit = true;
+      }
+      this.render();
     });
 
     document.getElementById('btn-story-play-mine')?.addEventListener('click', () => {
       if (this.storyAudioUrl) new Audio(this.storyAudioUrl).play().catch(() => {});
     });
 
+    document.getElementById('btn-story-desel')?.addEventListener('click', () => {
+      this.storySelectedIdx = -1;
+      this.render();
+    });
+
+    this.stageEl.querySelectorAll('[data-story-sel]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (this.storyRecording) return;
+        if (e.target && e.target.closest('button')) return;
+        const idx = Number(card.getAttribute('data-story-sel'));
+        this.storySelectedIdx = this.storySelectedIdx === idx ? -1 : idx;
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-story-del]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.storyRecording) return;
+        const idx = Number(btn.getAttribute('data-story-del'));
+        this.storySentences.splice(idx, 1);
+        this.storyTranscript = joinChineseSentences(this.storySentences);
+        if (this.storySelectedIdx === idx) this.storySelectedIdx = -1;
+        else if (this.storySelectedIdx > idx) this.storySelectedIdx -= 1;
+        this.storyEvalResult = null;
+        this.storyStatusText = '';
+        this.render();
+      });
+    });
+
     const runOralCheck = async () => {
-      const txt = (document.getElementById('story-transcript-ta')?.value ?? this.storyTranscript).trim();
+      const taEl = document.getElementById('story-transcript-ta');
+      const txt = (taEl ? taEl.value : (joinChineseSentences(this.storySentences) || this.storyTranscript)).trim();
       this.storyTranscript = txt;
+      this.storySentences = splitChineseSentences(txt);
+      this.storySelectedIdx = -1;
+      this.storyManualEdit = false;
       this.storyEvalBusy = true;
       this.storyStatusText = '';
       this.render();
@@ -483,6 +707,87 @@ export class ChineseQuestEngine {
       }
     };
 
+    const startStoryCapture = async (mode, replaceIdx = -1) => {
+      stopVoice();
+      this.storyRecordMode = mode;
+      if (mode === 'replace') this.storySelectedIdx = replaceIdx;
+      this.storyRecording = true;
+      this.storyLivePartial = '';
+      this.storyManualEdit = false;
+      this.storyErrorHint = '';
+      if (mode === 'full') this.storyEvalResult = null;
+      this.storyStatusText = mode === 'replace'
+        ? `正在听你重说第 ${replaceIdx + 1} 句…`
+        : mode === 'append'
+        ? '正在听你加新的一句…'
+        : '正在听你说话…';
+      this.render();
+
+      const applyCompleted = (info) => {
+        this.storyRecording = false;
+        this.storyLivePartial = '';
+        this.storyLastDuration = info.durationSec || 0;
+        if (info.audioUrl) this.storyAudioUrl = info.audioUrl;
+        const piece = String(info.transcript || '').trim();
+
+        if (!piece) {
+          this.storyStatusText = info.error || '刚才声音有点轻没听清，再大声说一遍或点“✏️ 改字”输入吧！';
+          this.render();
+          return;
+        }
+
+        if (mode === 'replace' && replaceIdx >= 0 && replaceIdx < this.storySentences.length) {
+          this.storySentences[replaceIdx] = piece;
+          this.storyTranscript = joinChineseSentences(this.storySentences);
+          this.storySelectedIdx = -1;
+          this.storyEvalResult = null;
+          this.storyStatusText = `✅ 第 ${replaceIdx + 1} 句已更新！满意后点「✨ 请老师评一评」交卷啦！`;
+          this.render();
+          return;
+        }
+
+        if (mode === 'append') {
+          const added = splitChineseSentences(piece);
+          this.storySentences = [...this.storySentences, ...(added.length ? added : [piece])];
+          this.storyTranscript = joinChineseSentences(this.storySentences);
+          this.storySelectedIdx = -1;
+          this.storyEvalResult = null;
+          this.storyStatusText = '✅ 新句子加上啦！可以点任意一句重说，或点「✨ 请老师评一评」交卷！';
+          this.render();
+          return;
+        }
+
+        // full 模式：拆句上屏并自动评一次
+        this.storyTranscript = piece;
+        this.storySentences = splitChineseSentences(piece);
+        this.storySelectedIdx = -1;
+        this.storyStatusText = '';
+        runOralCheck();
+      };
+
+      await this.iseRecorder.startStoryRecording({
+        settings: this.getSettings(),
+        onStatus: (msg) => {
+          this.storyStatusText = msg;
+          const el = this.stageEl.querySelector('.cn-live-tip');
+          if (el) el.textContent = msg;
+        },
+        onTranscript: (liveText) => {
+          this.storyLivePartial = liveText;
+          if (mode === 'replace' && replaceIdx >= 0) {
+            const sentEl = document.getElementById(`story-sent-text-${replaceIdx}`);
+            if (sentEl) sentEl.textContent = liveText || '正在听你重说这一句…';
+          } else {
+            const boxEl = document.getElementById('story-live-text');
+            if (boxEl) boxEl.textContent = liveText || '正在听你说，说出来的字会立刻出现在这里…';
+          }
+          const combined = this.getOralLiveCombinedText('story');
+          this.updateStoryWordBadgesLive(words, combined);
+        },
+        onComplete: applyCompleted
+      });
+    };
+
     document.getElementById('btn-story-eval')?.addEventListener('click', runOralCheck);
 
     document.getElementById('btn-story-parent-ok')?.addEventListener('click', () => {
@@ -500,43 +805,41 @@ export class ChineseQuestEngine {
       this.scheduleAutoCheck(false);
     });
 
+    this.stageEl.querySelectorAll('[data-story-rerec]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (this.storyRecording || this.storyEvalBusy) return;
+        const idx = Number(btn.getAttribute('data-story-rerec'));
+        await startStoryCapture('replace', idx);
+      });
+    });
+
+    document.getElementById('btn-story-append')?.addEventListener('click', async () => {
+      if (this.storyRecording || this.storyEvalBusy) return;
+      await startStoryCapture('append', -1);
+    });
+
+    document.getElementById('btn-story-rerec-all')?.addEventListener('click', async () => {
+      if (this.storyRecording || this.storyEvalBusy) return;
+      this.storySentences = [];
+      this.storyTranscript = '';
+      this.storySelectedIdx = -1;
+      await startStoryCapture('full', -1);
+    });
+
     document.getElementById('btn-story-rec')?.addEventListener('click', async () => {
       if (this.storyRecording) {
         this.storyRecording = false;
-        this.iseRecorder.stopStoryRecording((info) => {
-          this.storyLastDuration = info.durationSec || 0;
-          if (info.audioUrl) this.storyAudioUrl = info.audioUrl;
-          if (info.transcript) this.storyTranscript = info.transcript;
-          this.storyStatusText = '';
-          runOralCheck();
-        });
+        this.iseRecorder.stopStoryRecording();
         return;
       }
-      stopVoice();
-      this.storyRecording = true;
-      this.storyEvalResult = null;
-      this.storyStatusText = '正在听你说话…';
-      this.render();
-      await this.iseRecorder.startStoryRecording({
-        onStatus: (msg) => {
-          this.storyStatusText = msg;
-          const el = this.stageEl.querySelector('.cn-live-tip');
-          if (el) el.textContent = msg;
-        },
-        onTranscript: (liveText) => {
-          this.storyTranscript = liveText;
-          const el = document.getElementById('story-transcript-ta');
-          if (el) el.value = liveText;
-        },
-        onComplete: (info) => {
-          this.storyRecording = false;
-          this.storyLastDuration = info.durationSec || 0;
-          if (info.audioUrl) this.storyAudioUrl = info.audioUrl;
-          if (info.transcript) this.storyTranscript = info.transcript;
-          this.storyStatusText = '';
-          runOralCheck();
-        }
-      });
+      if (hasSel) {
+        await startStoryCapture('replace', this.storySelectedIdx);
+      } else if (hasSents) {
+        await startStoryCapture('append', -1);
+      } else {
+        await startStoryCapture('full', -1);
+      }
     });
   }
 
@@ -755,36 +1058,87 @@ export class ChineseQuestEngine {
           <div class="cn-subq-prompt">${escapeHtml(cur ? cur.prompt : '')}</div>
           ${
             isOral
-              ? `
-                <div class="cn-oral-actions">
-                  <button type="button" id="btn-read-oral-rec" class="tool-btn primary-fire-btn cn-big-action" ${this.readOralBusy ? 'disabled' : ''}>
-                    ${this.readOralRecording ? '⏹ 说完啦，请老师听' : '🎙️ 开口回答'}
-                  </button>
-                  ${
-                    this.readOralAudioUrl
-                      ? `<button type="button" id="btn-read-oral-play" class="tool-btn" style="min-height:48px;">▶️ 回放</button>`
-                      : ''
-                  }
-                </div>
-                <div class="cn-transcript-card">
-                  <div class="cn-transcript-head">
-                    <span>💬 我的回答（如果听偏个别字可微调）：</span>
-                    ${this.readOralStatus ? `<span class="cn-live-tip">${escapeHtml(this.readOralStatus)}</span>` : ''}
-                  </div>
-                  <textarea id="read-oral-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击「开口回答」大声说出你的想法…">${escapeHtml(this.readOralTranscript)}</textarea>
-                  <div class="cn-oral-submit-row">
-                    <button type="button" id="btn-read-oral-eval" class="tool-btn primary-fire-btn" ${this.readOralBusy || this.readOralRecording ? 'disabled' : ''}>
-                      ${this.readOralBusy ? '正在认真听…' : '✨ 提交回答'}
-                    </button>
-                    ${
-                      this.readOralAttempts >= 2 && !this.readAnswers[this.readSubIdx]
-                        ? `<button type="button" id="btn-read-oral-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完，过关</button>`
-                        : ''
-                    }
-                  </div>
-                </div>
-                ${this.renderOralFeedbackHtml(this.readOralResult)}
-              `
+              ? (() => {
+                  const hasReadSents = this.readOralSentences.length > 0;
+                  const hasReadSel = hasReadSents && this.readOralSelectedIdx >= 0 && this.readOralSelectedIdx < this.readOralSentences.length;
+                  const showReadTa = !hasReadSents || this.readOralManualEdit;
+                  const readBtnLbl = this.readOralRecording
+                    ? (this.readOralRecordMode === 'replace' && hasReadSel
+                        ? `⏹ 说完第 ${this.readOralSelectedIdx + 1} 句`
+                        : this.readOralRecordMode === 'append'
+                        ? '⏹ 加完这句啦'
+                        : '⏹ 说完啦，请老师听')
+                    : (hasReadSel
+                        ? `🎙️ 重说第 ${this.readOralSelectedIdx + 1} 句`
+                        : hasReadSents
+                        ? '➕ 接着再说一句'
+                        : '🎙️ 开口回答');
+                  return `
+                    <div class="cn-oral-actions">
+                      <button type="button" id="btn-read-oral-rec" class="tool-btn primary-fire-btn cn-big-action ${this.readOralRecording ? 'is-live-rec' : ''}" ${this.readOralBusy ? 'disabled' : ''}>
+                        ${readBtnLbl}
+                      </button>
+                      ${
+                        !this.readOralRecording && hasReadSel
+                          ? `<button type="button" id="btn-read-oral-append" class="tool-btn cn-sub-action">➕ 接着再说一句</button>
+                             <button type="button" id="btn-read-oral-desel" class="tool-btn cn-sub-action">取消选中</button>`
+                          : !this.readOralRecording && hasReadSents
+                          ? `<button type="button" id="btn-read-oral-rerec-all" class="tool-btn cn-sub-action">🔄 全部重说</button>`
+                          : ''
+                      }
+                      ${
+                        !this.readOralRecording && this.readOralAudioUrl
+                          ? `<button type="button" id="btn-read-oral-play" class="tool-btn cn-sub-action">▶️ 回放</button>`
+                          : ''
+                      }
+                    </div>
+                    <div class="cn-transcript-card">
+                      <div class="cn-transcript-head">
+                        <span>${hasReadSents ? '💬 我的回答（点任意一句就能重说）：' : '💬 我的回答（同步显示在这里）：'}</span>
+                        <div class="cn-head-right">
+                          ${this.readOralStatus ? `<span class="cn-live-tip">${escapeHtml(this.readOralStatus)}</span>` : ''}
+                          ${hasReadSents && !this.readOralRecording ? `<button type="button" id="btn-read-oral-edit-toggle" class="cn-edit-toggle-btn">${this.readOralManualEdit ? '✓ 完成改字' : '✏️ 改字'}</button>` : ''}
+                        </div>
+                      </div>
+                      ${
+                        this.readOralRecording && this.readOralRecordMode !== 'replace'
+                          ? `<div class="cn-live-caption" id="read-oral-live-box">
+                              <span class="cn-live-dot" aria-hidden="true"></span>
+                              <span id="read-oral-live-text">${this.readOralLivePartial ? escapeHtml(this.readOralLivePartial) : '正在听你回答，说出来的字会立刻出现在这里…'}</span>
+                            </div>`
+                          : ''
+                      }
+                      ${
+                        hasReadSents && !this.readOralManualEdit
+                          ? this.renderOralSentenceListHtml({
+                              prefix: 'read-oral',
+                              sentences: this.readOralSentences,
+                              selectedIdx: this.readOralSelectedIdx,
+                              recording: this.readOralRecording,
+                              recordMode: this.readOralRecordMode,
+                              livePartial: this.readOralLivePartial
+                            })
+                          : ''
+                      }
+                      ${
+                        showReadTa && !this.readOralRecording
+                          ? `<textarea id="read-oral-ta" class="ww-textarea cn-oral-ta" rows="2" placeholder="点击「开口回答」大声说出你的想法…">${escapeHtml(this.readOralTranscript)}</textarea>`
+                          : ''
+                      }
+                      <div class="cn-oral-submit-row">
+                        <button type="button" id="btn-read-oral-eval" class="tool-btn primary-fire-btn" ${this.readOralBusy || this.readOralRecording ? 'disabled' : ''}>
+                          ${this.readOralBusy ? '正在认真听…' : '✨ 提交回答'}
+                        </button>
+                        ${
+                          this.readOralAttempts >= 2 && !this.readAnswers[this.readSubIdx]
+                            ? `<button type="button" id="btn-read-oral-parent-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">👨‍👩‍👦 家人已听完，过关</button>`
+                            : ''
+                        }
+                      </div>
+                    </div>
+                    ${this.renderOralFeedbackHtml(this.readOralResult)}
+                  `;
+                })()
               : `
                 <div class="choice-list cn-read-choices">
                   ${((cur && cur.options) || [])
@@ -856,10 +1210,55 @@ export class ChineseQuestEngine {
       return;
     }
 
-    // 第 4 题：开口说 AI 把关
+    // 第 4 题：开口说（讯飞 IAT 实时字幕 + 选句重说 + AI 把关）
     const ta = document.getElementById('read-oral-ta');
     ta?.addEventListener('input', () => {
       this.readOralTranscript = ta.value;
+    });
+
+    document.getElementById('btn-read-oral-edit-toggle')?.addEventListener('click', () => {
+      if (this.readOralManualEdit) {
+        const curTa = document.getElementById('read-oral-ta');
+        const nextTxt = (curTa ? curTa.value : this.readOralTranscript).trim();
+        this.readOralTranscript = nextTxt;
+        this.readOralSentences = splitChineseSentences(nextTxt);
+        this.readOralSelectedIdx = -1;
+        this.readOralManualEdit = false;
+      } else {
+        this.readOralTranscript = joinChineseSentences(this.readOralSentences) || this.readOralTranscript;
+        this.readOralManualEdit = true;
+      }
+      this.render();
+    });
+
+    document.getElementById('btn-read-oral-desel')?.addEventListener('click', () => {
+      this.readOralSelectedIdx = -1;
+      this.render();
+    });
+
+    this.stageEl.querySelectorAll('[data-read-oral-sel]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (this.readOralRecording) return;
+        if (e.target && e.target.closest('button')) return;
+        const idx = Number(card.getAttribute('data-read-oral-sel'));
+        this.readOralSelectedIdx = this.readOralSelectedIdx === idx ? -1 : idx;
+        this.render();
+      });
+    });
+
+    this.stageEl.querySelectorAll('[data-read-oral-del]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.readOralRecording) return;
+        const idx = Number(btn.getAttribute('data-read-oral-del'));
+        this.readOralSentences.splice(idx, 1);
+        this.readOralTranscript = joinChineseSentences(this.readOralSentences);
+        if (this.readOralSelectedIdx === idx) this.readOralSelectedIdx = -1;
+        else if (this.readOralSelectedIdx > idx) this.readOralSelectedIdx -= 1;
+        this.readOralResult = null;
+        this.readOralStatus = '';
+        this.render();
+      });
     });
 
     document.getElementById('btn-read-oral-play')?.addEventListener('click', () => {
@@ -867,8 +1266,12 @@ export class ChineseQuestEngine {
     });
 
     const evalReadOral = async () => {
-      const txt = (document.getElementById('read-oral-ta')?.value ?? this.readOralTranscript).trim();
+      const taEl = document.getElementById('read-oral-ta');
+      const txt = (taEl ? taEl.value : (joinChineseSentences(this.readOralSentences) || this.readOralTranscript)).trim();
       this.readOralTranscript = txt;
+      this.readOralSentences = splitChineseSentences(txt);
+      this.readOralSelectedIdx = -1;
+      this.readOralManualEdit = false;
       this.readOralBusy = true;
       this.readOralStatus = '';
       this.render();
@@ -899,6 +1302,82 @@ export class ChineseQuestEngine {
       }
     };
 
+    const startReadCapture = async (mode, replaceIdx = -1) => {
+      stopVoice();
+      this.readOralRecordMode = mode;
+      if (mode === 'replace') this.readOralSelectedIdx = replaceIdx;
+      this.readOralRecording = true;
+      this.readOralLivePartial = '';
+      this.readOralManualEdit = false;
+      this.readOralErrorHint = '';
+      if (mode === 'full') this.readOralResult = null;
+      this.readOralStatus = mode === 'replace'
+        ? `正在听你重说第 ${replaceIdx + 1} 句…`
+        : mode === 'append'
+        ? '正在听你补充一句…'
+        : '正在听你回答…';
+      this.render();
+
+      await this.iseRecorder.startStoryRecording({
+        settings: this.getSettings(),
+        onStatus: (msg) => {
+          this.readOralStatus = msg;
+          const el = this.stageEl.querySelector('.cn-live-tip');
+          if (el) el.textContent = msg;
+        },
+        onTranscript: (liveText) => {
+          this.readOralLivePartial = liveText;
+          if (mode === 'replace' && replaceIdx >= 0) {
+            const sentEl = document.getElementById(`read-oral-sent-text-${replaceIdx}`);
+            if (sentEl) sentEl.textContent = liveText || '正在听你重说这一句…';
+          } else {
+            const boxEl = document.getElementById('read-oral-live-text');
+            if (boxEl) boxEl.textContent = liveText || '正在听你回答，说出来的字会立刻出现在这里…';
+          }
+        },
+        onComplete: (info) => {
+          this.readOralRecording = false;
+          this.readOralLivePartial = '';
+          this.readOralDuration = info.durationSec || 0;
+          if (info.audioUrl) this.readOralAudioUrl = info.audioUrl;
+          const piece = String(info.transcript || '').trim();
+
+          if (!piece) {
+            this.readOralStatus = info.error || '刚才声音有点轻没听清，再大声说一遍或点“✏️ 改字”输入吧！';
+            this.render();
+            return;
+          }
+
+          if (mode === 'replace' && replaceIdx >= 0 && replaceIdx < this.readOralSentences.length) {
+            this.readOralSentences[replaceIdx] = piece;
+            this.readOralTranscript = joinChineseSentences(this.readOralSentences);
+            this.readOralSelectedIdx = -1;
+            this.readOralResult = null;
+            this.readOralStatus = `✅ 第 ${replaceIdx + 1} 句已更新！满意后点「✨ 提交回答」！`;
+            this.render();
+            return;
+          }
+
+          if (mode === 'append') {
+            const added = splitChineseSentences(piece);
+            this.readOralSentences = [...this.readOralSentences, ...(added.length ? added : [piece])];
+            this.readOralTranscript = joinChineseSentences(this.readOralSentences);
+            this.readOralSelectedIdx = -1;
+            this.readOralResult = null;
+            this.readOralStatus = '✅ 新句子加上啦！满意后点「✨ 提交回答」！';
+            this.render();
+            return;
+          }
+
+          this.readOralTranscript = piece;
+          this.readOralSentences = splitChineseSentences(piece);
+          this.readOralSelectedIdx = -1;
+          this.readOralStatus = '';
+          evalReadOral();
+        }
+      });
+    };
+
     document.getElementById('btn-read-oral-eval')?.addEventListener('click', evalReadOral);
 
     document.getElementById('btn-read-oral-parent-ok')?.addEventListener('click', () => {
@@ -914,43 +1393,43 @@ export class ChineseQuestEngine {
       if (this.readAnswers.every(Boolean)) this.scheduleAutoCheck(false);
     });
 
+    this.stageEl.querySelectorAll('[data-read-oral-rerec]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (this.readOralRecording || this.readOralBusy) return;
+        const idx = Number(btn.getAttribute('data-read-oral-rerec'));
+        await startReadCapture('replace', idx);
+      });
+    });
+
+    document.getElementById('btn-read-oral-append')?.addEventListener('click', async () => {
+      if (this.readOralRecording || this.readOralBusy) return;
+      await startReadCapture('append', -1);
+    });
+
+    document.getElementById('btn-read-oral-rerec-all')?.addEventListener('click', async () => {
+      if (this.readOralRecording || this.readOralBusy) return;
+      this.readOralSentences = [];
+      this.readOralTranscript = '';
+      this.readOralSelectedIdx = -1;
+      await startReadCapture('full', -1);
+    });
+
     document.getElementById('btn-read-oral-rec')?.addEventListener('click', async () => {
       if (this.readOralRecording) {
         this.readOralRecording = false;
-        this.iseRecorder.stopStoryRecording((info) => {
-          this.readOralDuration = info.durationSec || 0;
-          if (info.audioUrl) this.readOralAudioUrl = info.audioUrl;
-          if (info.transcript) this.readOralTranscript = info.transcript;
-          this.readOralStatus = '';
-          evalReadOral();
-        });
+        this.iseRecorder.stopStoryRecording();
         return;
       }
-      stopVoice();
-      this.readOralRecording = true;
-      this.readOralResult = null;
-      this.readOralStatus = '正在听你回答…';
-      this.render();
-      await this.iseRecorder.startStoryRecording({
-        onStatus: (msg) => {
-          this.readOralStatus = msg;
-          const el = this.stageEl.querySelector('.cn-live-tip');
-          if (el) el.textContent = msg;
-        },
-        onTranscript: (liveText) => {
-          this.readOralTranscript = liveText;
-          const el = document.getElementById('read-oral-ta');
-          if (el) el.value = liveText;
-        },
-        onComplete: (info) => {
-          this.readOralRecording = false;
-          this.readOralDuration = info.durationSec || 0;
-          if (info.audioUrl) this.readOralAudioUrl = info.audioUrl;
-          if (info.transcript) this.readOralTranscript = info.transcript;
-          this.readOralStatus = '';
-          evalReadOral();
-        }
-      });
+      const hasReadSents = this.readOralSentences.length > 0;
+      const hasReadSel = hasReadSents && this.readOralSelectedIdx >= 0 && this.readOralSelectedIdx < this.readOralSentences.length;
+      if (hasReadSel) {
+        await startReadCapture('replace', this.readOralSelectedIdx);
+      } else if (hasReadSents) {
+        await startReadCapture('append', -1);
+      } else {
+        await startReadCapture('full', -1);
+      }
     });
   }
 

@@ -15,9 +15,26 @@ const crypto = require('crypto');
 
 const ISE_HOST = 'ise-api.xfyun.cn';
 const ISE_PATH = '/v2/open-ise';
+const IAT_HOST = 'iat-api.xfyun.cn';
+const IAT_PATH = '/v2/iat';
 
 function isHttpTrigger(event) {
   return Boolean(event && (event.httpMethod || (event.requestContext && event.requestContext.http)));
+}
+
+function parseEventInput(event) {
+  if (!event) return {};
+  if (typeof event.body === 'string') {
+    try {
+      return { ...(event.queryStringParameters || {}), ...JSON.parse(event.body) };
+    } catch (_e) {
+      return { ...(event.queryStringParameters || {}) };
+    }
+  }
+  if (event.body && typeof event.body === 'object') {
+    return { ...(event.queryStringParameters || {}), ...event.body };
+  }
+  return { ...(event.queryStringParameters || {}), ...event };
 }
 
 function formatResponse(event, statusCode, bodyObj) {
@@ -37,9 +54,9 @@ function formatResponse(event, statusCode, bodyObj) {
   };
 }
 
-function buildXunfeiSignedWssUrl(apiKey, apiSecret) {
+function buildXunfeiSignedWssUrl(apiKey, apiSecret, host = ISE_HOST, path = ISE_PATH) {
   const dateStr = new Date().toUTCString();
-  const signatureOrigin = `host: ${ISE_HOST}\ndate: ${dateStr}\nGET ${ISE_PATH} HTTP/1.1`;
+  const signatureOrigin = `host: ${host}\ndate: ${dateStr}\nGET ${path} HTTP/1.1`;
   const signature = crypto
     .createHmac('sha256', apiSecret)
     .update(signatureOrigin)
@@ -52,10 +69,10 @@ function buildXunfeiSignedWssUrl(apiKey, apiSecret) {
   const params = new URLSearchParams({
     authorization,
     date: dateStr,
-    host: ISE_HOST
+    host
   });
 
-  return `wss://${ISE_HOST}${ISE_PATH}?${params.toString()}`;
+  return `wss://${host}${path}?${params.toString()}`;
 }
 
 exports.main = async (event) => {
@@ -74,12 +91,21 @@ exports.main = async (event) => {
     });
   }
 
+  const input = parseEventInput(event);
+  const action = String(input.action || '').trim().toLowerCase();
+  const service = String(input.service || '').trim().toLowerCase();
+  const isIat = action === 'sign_iat' || service === 'iat';
+  const targetHost = isIat ? IAT_HOST : ISE_HOST;
+  const targetPath = isIat ? IAT_PATH : ISE_PATH;
+  const targetService = isIat ? 'iat' : 'ise';
+
   try {
-    const wssUrl = buildXunfeiSignedWssUrl(apiKey, apiSecret);
+    const wssUrl = buildXunfeiSignedWssUrl(apiKey, apiSecret, targetHost, targetPath);
     return formatResponse(event, 200, {
       ok: true,
       appId,
       wssUrl,
+      service: targetService,
       issuedAt: new Date().toISOString()
     });
   } catch (err) {

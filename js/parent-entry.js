@@ -9,25 +9,26 @@ import {
   saveSettings,
   loadProgress,
   saveProgress,
-  resetAllProgress
-} from './config.js?v=v34';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v34';
-import { loadAnalytics, saveAnalytics, resetAnalytics } from './analytics-manager.js?v=v34';
-import { ParentDashboard } from './parent-dashboard.js?v=v34';
+  resetAllProgress,
+  mergeProgressSafe
+} from './config.js?v=v35';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v35';
+import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe } from './analytics-manager.js?v=v35';
+import { ParentDashboard } from './parent-dashboard.js?v=v35';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v34';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v34';
+} from './cloudbase-bridge.js?v=v35';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v35';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v34';
+} from './engine-fitness-break.js?v=v35';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -97,12 +98,29 @@ class StandaloneParentApp {
     if (typeof cloudDoc.studentLastSeenAt === 'number') this.studentLastSeenAt = cloudDoc.studentLastSeenAt;
     if (typeof cloudDoc.studentLastStage === 'string') this.studentLastStage = cloudDoc.studentLastStage;
 
-    // 孩子学情与进度始终以云端为准（绝不拿手机端空本地反向覆盖云端！）
-    if (cloudDoc.progress && typeof cloudDoc.progress === 'object' && Object.keys(cloudDoc.progress).length > 0) {
-      this.progress = saveProgress(cloudDoc.progress);
-    }
-    if (cloudDoc.analytics && typeof cloudDoc.analytics === 'object' && Object.keys(cloudDoc.analytics).length > 0) {
-      this.analytics = saveAnalytics(cloudDoc.analytics);
+    // 孩子学情与进度：检查重置代际，防旧缓存诈尸；同代际下做无损合并
+    const cloudResetSeq = Number(cloudDoc.progressResetSeq ?? cloudDoc.progress?.resetSeq ?? 0);
+    const localResetSeq = Number(this.progress.resetSeq || 0);
+    if (cloudResetSeq > localResetSeq) {
+      this.progress = resetAllProgress(cloudResetSeq);
+      this.analytics = resetAnalytics();
+      if (cloudDoc.progress && typeof cloudDoc.progress === 'object' && Object.keys(cloudDoc.progress).length > 0) {
+        const mergedAfterReset = mergeProgressSafe(this.progress, cloudDoc.progress);
+        mergedAfterReset.resetSeq = cloudResetSeq;
+        this.progress = saveProgress(mergedAfterReset, { preserveTimestamp: true });
+      }
+      if (cloudDoc.analytics && typeof cloudDoc.analytics === 'object' && Object.keys(cloudDoc.analytics).length > 0) {
+        this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, cloudDoc.analytics));
+      }
+    } else {
+      if (cloudDoc.progress && typeof cloudDoc.progress === 'object' && Object.keys(cloudDoc.progress).length > 0) {
+        const mergedProg = mergeProgressSafe(this.progress, cloudDoc.progress);
+        mergedProg.resetSeq = Math.max(localResetSeq, cloudResetSeq);
+        this.progress = saveProgress(mergedProg, { preserveTimestamp: true });
+      }
+      if (cloudDoc.analytics && typeof cloudDoc.analytics === 'object' && Object.keys(cloudDoc.analytics).length > 0) {
+        this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, cloudDoc.analytics));
+      }
     }
 
       const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
@@ -538,22 +556,32 @@ class StandaloneParentApp {
     document.getElementById('btn-sp-save')?.addEventListener('click', handleSaveAllSettings);
     document.getElementById('btn-sp-save-basic')?.addEventListener('click', handleSaveAllSettings);
 
-    document.getElementById('btn-sp-reset')?.addEventListener('click', () => {
+    document.getElementById('btn-sp-reset')?.addEventListener('click', async () => {
       const msg = document.getElementById('sp-reset-msg');
       if (!this.resetConfirmPending) {
         this.resetConfirmPending = true;
         if (msg) msg.textContent = '请再次点击“重置”按钮确认清空全部星星与学情记录。';
         return;
       }
-      this.progress = resetAllProgress();
+      const nextLocalSeq = Number(this.progress.resetSeq || 0) + 1;
+      this.progress = resetAllProgress(nextLocalSeq);
       this.analytics = resetAnalytics();
       this.resetConfirmPending = false;
-      this.pendingSyncPromise = resetStudentProgressInCloudBase({
+      const syncTask = resetStudentProgressInCloudBase({
         settings: this.settings,
         progress: this.progress,
         analytics: this.analytics
       });
-      if (msg) msg.textContent = '✅ 全部进度与学情统计已清空！';
+      this.pendingSyncPromise = syncTask;
+      const res = await syncTask;
+      if (this.pendingSyncPromise === syncTask) this.pendingSyncPromise = null;
+      if (res && Number(res.progressResetSeq || 0) > 0) {
+        this.progress.resetSeq = Number(res.progressResetSeq);
+        saveProgress(this.progress, { preserveTimestamp: true });
+      }
+      if (msg) msg.textContent = res && res.mode === 'cloudbase'
+        ? '✅ 全部进度与学情统计已清空并同步云端！'
+        : '✅ 全部进度与学情统计已清空！';
       this.dashboard.open('overview');
     });
   }

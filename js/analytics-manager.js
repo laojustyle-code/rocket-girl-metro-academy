@@ -499,3 +499,76 @@ export function computeLearningReport(analytics, progress, stages, allQuestCatal
     adviceLines
   };
 }
+
+function maxIsoStr(a, b) {
+  const sa = typeof a === 'string' ? a : '';
+  const sb = typeof b === 'string' ? b : '';
+  if (!sa) return sb || null;
+  if (!sb) return sa;
+  return sa >= sb ? sa : sb;
+}
+
+/**
+ * 多端学情无损合并纯函数（与云函数 rg-state-sync 内实现保持完全同构）
+ */
+export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
+  const a = localAna && typeof localAna === 'object' ? localAna : {};
+  const b = remoteAna && typeof remoteAna === 'object' ? remoteAna : {};
+
+  const qa = a.quests && typeof a.quests === 'object' ? a.quests : {};
+  const qb = b.quests && typeof b.quests === 'object' ? b.quests : {};
+  const quests = {};
+  for (const qid of new Set([...Object.keys(qa), ...Object.keys(qb)])) {
+    const rA = qa[qid];
+    const rB = qb[qid];
+    if (!rA) { quests[qid] = { ...rB }; continue; }
+    if (!rB) { quests[qid] = { ...rA }; continue; }
+    const aIso = String(rA.lastAttemptAt || '');
+    const bIso = String(rB.lastAttemptAt || '');
+    const newer = bIso >= aIso ? rB : rA;
+    const whMap = new Map();
+    for (const item of [...(Array.isArray(rA.wrongHistory) ? rA.wrongHistory : []), ...(Array.isArray(rB.wrongHistory) ? rB.wrongHistory : [])]) {
+      if (!item || typeof item !== 'object') continue;
+      const key = `${item.ts || ''}|${item.answer || ''}`;
+      if (!whMap.has(key)) whMap.set(key, item);
+    }
+    const wrongHistory = [...whMap.values()]
+      .sort((x, y) => String(x.ts || '').localeCompare(String(y.ts || '')))
+      .slice(-8);
+
+    quests[qid] = {
+      ...rA,
+      ...rB,
+      attempts: Math.max(Number(rA.attempts || 0), Number(rB.attempts || 0)),
+      wrongCount: Math.max(Number(rA.wrongCount || 0), Number(rB.wrongCount || 0)),
+      solved: Boolean(rA.solved || rB.solved),
+      firstTrySolved: Boolean(rA.firstTrySolved || rB.firstTrySolved),
+      usedHint: Boolean(rA.usedHint || rB.usedHint),
+      revealedAnswer: Boolean(rA.revealedAnswer || rB.revealedAnswer),
+      totalTimeSec: Math.max(Number(rA.totalTimeSec || 0), Number(rB.totalTimeSec || 0)),
+      lastDurationSec: Number(newer.lastDurationSec || 0),
+      lastAttemptAt: maxIsoStr(rA.lastAttemptAt, rB.lastAttemptAt),
+      solvedAt: maxIsoStr(rA.solvedAt, rB.solvedAt),
+      wrongHistory
+    };
+  }
+
+  const dtA = a.dailyTime && typeof a.dailyTime === 'object' ? a.dailyTime : {};
+  const dtB = b.dailyTime && typeof b.dailyTime === 'object' ? b.dailyTime : {};
+  const dailyTime = {};
+  for (const d of new Set([...Object.keys(dtA), ...Object.keys(dtB)])) {
+    dailyTime[d] = Math.max(Number(dtA[d] || 0), Number(dtB[d] || 0));
+  }
+
+  const logMap = new Map();
+  for (const log of [...(Array.isArray(a.writingLogs) ? a.writingLogs : []), ...(Array.isArray(b.writingLogs) ? b.writingLogs : [])]) {
+    if (!log || typeof log !== 'object') continue;
+    const key = log.id ? String(log.id) : `${log.questId || ''}|${log.createdAt || ''}`;
+    if (!logMap.has(key)) logMap.set(key, log);
+  }
+  const writingLogs = [...logMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 30);
+
+  return { quests, dailyTime, writingLogs };
+}

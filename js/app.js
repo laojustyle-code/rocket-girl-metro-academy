@@ -11,54 +11,58 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress,
+  mergeProgressSafe,
+  hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v34';
+} from './config.js?v=v35';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v34';
+} from './curriculum-stages.js?v=v35';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v34';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v34';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v34';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v34';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v34';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v34';
-import { HanziSealEngine } from './engine-hanzi.js?v=v34';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v34';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v34';
+} from './asset-manager.js?v=v35';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v35';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v35';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v35';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v35';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v35';
+import { HanziSealEngine } from './engine-hanzi.js?v=v35';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v35';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v35';
 import {
   loadAnalytics,
+  saveAnalytics,
   resetAnalytics,
+  mergeAnalyticsSafe,
   recordQuestEvent,
   recordWritingLog,
   formatStandardAnswer
-} from './analytics-manager.js?v=v34';
-import { ParentDashboard } from './parent-dashboard.js?v=v34';
+} from './analytics-manager.js?v=v35';
+import { ParentDashboard } from './parent-dashboard.js?v=v35';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v34';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v34';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v34';
-import { HeroBaseModal } from './hero-base-ui.js?v=v34';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v34';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v34';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v34';
-import { getGemByStageId } from './episodes-story.js?v=v34';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v34';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v34';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v34';
+} from './cloudbase-bridge.js?v=v35';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v35';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v35';
+import { HeroBaseModal } from './hero-base-ui.js?v=v35';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v35';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v35';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v35';
+import { getGemByStageId } from './episodes-story.js?v=v35';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v35';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v35';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v35';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -137,7 +141,7 @@ class RocketGirlAcademyApp {
           this.progress.holidayGiftClaimed[giftKey] = true;
           this.progress.energy = (this.progress.energy || 0) + Number(holiday.giftEnergy || 50);
           saveProgress(this.progress);
-          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+          this.pushStudentProgressMerged(this.currentStage?.id || '');
           const energyEl = document.getElementById('hud-total-energy');
           if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
           playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
@@ -190,7 +194,7 @@ class RocketGirlAcademyApp {
         if (!this.progress.watchedEpisodes.includes(stageId)) {
           this.progress.watchedEpisodes.push(stageId);
           saveProgress(this.progress);
-          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+          this.pushStudentProgressMerged(this.currentStage?.id || '');
         }
       }
     });
@@ -254,7 +258,7 @@ class RocketGirlAcademyApp {
           polishedSentence: review.polishedSentence,
           source: review.source
         });
-        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
       },
       onToast: (m) => this.showToast(m)
     });
@@ -267,7 +271,7 @@ class RocketGirlAcademyApp {
         this.updateMapHudStats?.();
         const energyEl = document.getElementById('hud-total-energy');
         if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
-        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
       },
       onPracticeLaunch: (stageId = 'stage1', opts = {}) => {
         const stCfg = CURRICULUM_STAGES.find((s) => s.id === stageId) || CURRICULUM_STAGES[0];
@@ -359,7 +363,7 @@ class RocketGirlAcademyApp {
       onAutoMistake: (res) => this.handleAutoMistake(res),
       onWritingLogged: (entry) => {
         recordWritingLog(this.analytics, entry);
-        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
       }
     });
 
@@ -379,7 +383,7 @@ class RocketGirlAcademyApp {
       onAutoMistake: (res) => this.handleAutoMistake(res),
       onWritingLogged: (entry) => {
         recordWritingLog(this.analytics, entry);
-        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
       }
     });
 
@@ -471,10 +475,125 @@ class RocketGirlAcademyApp {
     });
   }
 
-  async syncSettingsFromCloud() {
+  /**
+   * 统一多端进度上报（附带 resetSeq 代际保护，并接收云端合并后的权威快照写回本地）
+   */
+  async pushStudentProgressMerged(currentStageId = '') {
+    const res = await syncStudentProgressToCloudBase({
+      settings: this.settings,
+      progress: this.progress,
+      analytics: this.analytics,
+      currentStageId: currentStageId || this.currentStage?.id || ''
+    });
+    if (!res || !res.ok || res.mode !== 'cloudbase') return res;
+
+    if (res.staleReset) {
+      const serverSeq = Number(res.progressResetSeq || 0);
+      this.progress = resetAllProgress(serverSeq);
+      this.analytics = resetAnalytics();
+      if (res.progress && typeof res.progress === 'object' && Object.keys(res.progress).length > 0) {
+        const merged = mergeProgressSafe(this.progress, res.progress);
+        merged.resetSeq = serverSeq;
+        this.progress = saveProgress(merged, { preserveTimestamp: true });
+      }
+      if (res.analytics && typeof res.analytics === 'object') {
+        this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, res.analytics));
+      }
+      this.refreshProgressViewsIfIdle();
+      this.showToast('🔄 家长已重置最新进度，已同步为新起点！');
+      return res;
+    }
+
+    if (res.progress && typeof res.progress === 'object' && Object.keys(res.progress).length > 0) {
+      const merged = mergeProgressSafe(this.progress, res.progress);
+      merged.resetSeq = Math.max(Number(this.progress.resetSeq || 0), Number(res.progressResetSeq || 0));
+      if (hasProgressMeaningfulDiff(this.progress, merged)) {
+        this.progress = saveProgress(merged, { preserveTimestamp: true });
+        this.refreshProgressViewsIfIdle();
+      } else {
+        this.progress.resetSeq = merged.resetSeq;
+      }
+    }
+    if (res.analytics && typeof res.analytics === 'object') {
+      this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, res.analytics));
+    }
+    return res;
+  }
+
+  refreshProgressViewsIfIdle() {
+    const energyEl = document.getElementById('hud-total-energy');
+    if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
+    const inMapView = !document.getElementById('map-view')?.classList.contains('hidden');
+    const inDungeon = !document.getElementById('dungeon-map-overlay')?.classList.contains('hidden');
+    const inCombat = !document.getElementById('combat-view')?.classList.contains('hidden');
+    if (inMapView && !inDungeon && !inCombat) {
+      this.renderMapView();
+    } else if (inDungeon && !inCombat && this.currentStage && this.fullStageQuestList.length > 0) {
+      this.dungeonMap?.open(this.currentStage, this.fullStageQuestList, {
+        isUpgradeMode: this.stagePlayMode === 'upgrade',
+        upgradeMeta: this.currentUpgradeBank
+      });
+    }
+  }
+
+  /**
+   * 合并云端拉取的 progress & analytics（含 resetSeq 重置代际保护与离线差异补推）
+   */
+  applyRemoteProgressAndAnalytics(cloudDoc, { refreshUi = true, pushLocalDiff = true } = {}) {
+    if (!cloudDoc || typeof cloudDoc !== 'object') return { changed: false, pushed: false };
+    const cloudResetSeq = Number(cloudDoc.progressResetSeq ?? cloudDoc.progress?.resetSeq ?? 0);
+    const localResetSeq = Number(this.progress.resetSeq || 0);
+    const cloudProg = cloudDoc.progress && typeof cloudDoc.progress === 'object' ? cloudDoc.progress : {};
+    const cloudAna = cloudDoc.analytics && typeof cloudDoc.analytics === 'object' ? cloudDoc.analytics : {};
+
+    if (cloudResetSeq > localResetSeq) {
+      this.progress = resetAllProgress(cloudResetSeq);
+      this.analytics = resetAnalytics();
+      if (Object.keys(cloudProg).length > 0) {
+        const afterReset = mergeProgressSafe(this.progress, cloudProg);
+        afterReset.resetSeq = cloudResetSeq;
+        this.progress = saveProgress(afterReset, { preserveTimestamp: true });
+      }
+      if (Object.keys(cloudAna).length > 0) {
+        this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, cloudAna));
+      }
+      if (refreshUi) this.refreshProgressViewsIfIdle();
+      return { changed: true, pushed: false, resetApplied: true };
+    }
+
+    const beforeProg = this.progress;
+    const mergedProg = mergeProgressSafe(beforeProg, cloudProg);
+    mergedProg.resetSeq = Math.max(localResetSeq, cloudResetSeq);
+    const mergedAna = mergeAnalyticsSafe(this.analytics, cloudAna);
+
+    const localNeedsUpdate = hasProgressMeaningfulDiff(beforeProg, mergedProg);
+    const cloudNeedsUpdate = Object.keys(beforeProg || {}).length > 0 && hasProgressMeaningfulDiff(cloudProg, mergedProg);
+
+    if (localNeedsUpdate) {
+      this.progress = saveProgress(mergedProg, { preserveTimestamp: true });
+      this.analytics = saveAnalytics(mergedAna);
+      if (refreshUi) {
+        this.refreshProgressViewsIfIdle();
+        this.showToast('☁️ 已同步其他设备的最新闯关进度！');
+      }
+    } else if (Object.keys(cloudAna).length > 0) {
+      this.analytics = saveAnalytics(mergedAna);
+    }
+
+    if (pushLocalDiff && cloudNeedsUpdate) {
+      this.pushStudentProgressMerged(this.currentStage?.id || '').catch(() => {});
+    }
+    return { changed: localNeedsUpdate, pushed: cloudNeedsUpdate, resetApplied: false };
+  }
+
+  async syncSettingsFromCloud({ syncProgress = true, refreshUi = true } = {}) {
     this.settings = loadSettings();
     const cloudDoc = await pullStateFromCloudBase(this.settings);
     if (!cloudDoc) return false;
+
+    if (syncProgress) {
+      this.applyRemoteProgressAndAnalytics(cloudDoc, { refreshUi, pushLocalDiff: true });
+    }
 
     const cloudTs = Number(cloudDoc.settingsUpdatedAt || 0);
     const cloudSeq = Number(cloudDoc.commandSeq || 0);
@@ -1366,7 +1485,7 @@ class RocketGirlAcademyApp {
         this.progress.upgradedCompletedQuests[sId] = [];
       }
       saveProgress(this.progress);
-      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      this.pushStudentProgressMerged(this.currentStage?.id || '');
       this.showToast(`👑 总指挥官二周目通关！【${gem.nameCn}】已加冕皇冠徽章！`, 4800);
     } else if (!this.progress.clearedZones.includes(sId)) {
       this.progress.clearedZones.push(sId);
@@ -1386,7 +1505,7 @@ class RocketGirlAcademyApp {
         }
       }
       saveProgress(this.progress);
-      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      this.pushStudentProgressMerged(this.currentStage?.id || '');
       if (newlyUnlockedAllies.length > 0) {
         this.showToast(`🎉 通关喜报！免费解锁新客串超英：${newlyUnlockedAllies.join('、')}！`, 4800);
       }
@@ -1809,7 +1928,7 @@ class RocketGirlAcademyApp {
             durationSec: elapsedSec
           });
           this.markQuestSolved(solvedQ.id);
-          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+          this.pushStudentProgressMerged(this.currentStage?.id || '');
           this.updateCombatMeters();
           this.renderSubjectTabs();
         },
@@ -2191,7 +2310,7 @@ class RocketGirlAcademyApp {
       }
       this.correctCombo += count;
       this.battleCharge += count;
-      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      this.pushStudentProgressMerged(this.currentStage?.id || '');
       this.renderSubjectTabs();
       this.updateCombatMeters();
       this.showFeedback(true, `⚡ 连对 ${count} 道数学题！超级激光眼一次性轰击反派！太阳能 +${count * 25}！`);
@@ -2336,7 +2455,7 @@ class RocketGirlAcademyApp {
 
       this.markQuestSolved(q.id);
       if (!this.inReplayGateMode) {
-        syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
       }
       this.renderSubjectTabs();
       this.showFeedback(
@@ -2525,7 +2644,7 @@ class RocketGirlAcademyApp {
     if (artSlot) {
       artSlot.innerHTML = `
         <div class="victory-duo-wrap">
-          <img src="assets/img/hero_haley_idle.webp?v=v34" alt="Super Haley" class="victory-haley-img" />
+          <img src="assets/img/hero_haley_idle.webp?v=v35" alt="Super Haley" class="victory-haley-img" />
           <div class="victory-gem-burst" style="background:${gem.grad};box-shadow:0 0 36px ${gem.glow};">${isUp ? '👑' : ''}${gem.icon}</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="victory-roxy-img" />
         </div>
@@ -2559,7 +2678,7 @@ class RocketGirlAcademyApp {
       this.progress.energy = (this.progress.energy || 0) + 40;
       this.fitnessBonusRage = Math.min(75, (this.fitnessBonusRage || 0) + 35);
       saveProgress(this.progress);
-      syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+      this.pushStudentProgressMerged(this.currentStage?.id || '');
       this.showToast('⚡ 体能充能成功！+40 太阳能 & 下场 Boss 开局怒气 +35%！', 3400);
     }
     if (res && res.action === 'save_exit') {
@@ -2654,7 +2773,7 @@ class RocketGirlAcademyApp {
         if (res && res.bonusEnergy > 0) {
           this.progress.energy = (this.progress.energy || 0) + res.bonusEnergy;
           saveProgress(this.progress);
-          syncStudentProgressToCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics, currentStageId: this.currentStage?.id || '' });
+          this.pushStudentProgressMerged(this.currentStage?.id || '');
           this.showToast(`⚡ 激战嘉奖 +${res.bonusEnergy} 太阳能量！可去“英雄基地”解锁新武器与机甲霸王龙！`);
         }
         resolve();
@@ -2701,6 +2820,27 @@ class RocketGirlAcademyApp {
         'en-US',
         true
       );
+    });
+
+    document.getElementById('btn-map-cloud-sync')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-map-cloud-sync');
+      if (btn) btn.classList.add('is-syncing');
+      try {
+        const ok = await this.syncSettingsFromCloud({ syncProgress: true, refreshUi: false });
+        if (ok) {
+          await this.pushStudentProgressMerged(this.currentStage?.id || '');
+        }
+        this.renderMapView();
+        const clearedCnt = (this.progress.clearedZones || []).filter((id) => id.startsWith('stage')).length;
+        this.showToast(
+          ok
+            ? `☁️ 进度已同步！当前已夺回 ${clearedCnt} / ${CURRICULUM_STAGES.length} 颗宝石`
+            : '📱 当前为本机进度，联网后会自动同步哦！',
+          2800
+        );
+      } finally {
+        if (btn) btn.classList.remove('is-syncing');
+      }
     });
 
     document.getElementById('btn-sound-toggle')?.addEventListener('click', () => {
@@ -3055,17 +3195,22 @@ class RocketGirlAcademyApp {
       }
     });
 
-    document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
+    document.getElementById('btn-reset-progress')?.addEventListener('click', async () => {
       const msg = document.getElementById('reset-confirm-msg');
       if (!this.resetConfirmPending) {
         this.resetConfirmPending = true;
         if (msg) msg.textContent = '请再次点击“重置”确认清空所有星星和太阳能记录。';
         return;
       }
-      this.progress = resetAllProgress();
+      const nextLocalSeq = Number(this.progress.resetSeq || 0) + 1;
+      this.progress = resetAllProgress(nextLocalSeq);
       this.analytics = resetAnalytics();
       this.resetConfirmPending = false;
-      resetStudentProgressInCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      const res = await resetStudentProgressInCloudBase({ settings: this.settings, progress: this.progress, analytics: this.analytics });
+      if (res && Number(res.progressResetSeq || 0) > 0) {
+        this.progress.resetSeq = Number(res.progressResetSeq);
+        saveProgress(this.progress, { preserveTimestamp: true });
+      }
       if (msg) msg.textContent = '✅ 全部学习进度与学情统计已重置！';
       this.parentDashboard.open('overview');
       this.renderMapView();

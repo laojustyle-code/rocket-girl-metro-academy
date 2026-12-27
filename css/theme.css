@@ -8242,3 +8242,183 @@ html.immersive-expand .fb-topbar {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* ============================================================================
+   v35 多端进度同步微按钮 + 讯飞 IAT 实时同步字幕 & 选句重说卡片
+   ============================================================================ */
+.hud-sync-mini-btn {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 216, 255, 0.72);
+  background: rgba(14, 42, 92, 0.92);
+  color: #e1f5fe;
+  font-size: 0.68rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.hud-sync-mini-btn:hover {
+  border-color: #ffd54f;
+  transform: scale(1.08);
+}
+.hud-sync-mini-btn.is-syncing {
+  animation: rgSpinSync 0.9s linear infinite;
+}
+@keyframes rgSpinSync {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.cn-sub-action {
+  min-height: 36px !important;
+  padding: 5px 12px !important;
+  font-size: 0.86rem !important;
+}
+.cn-big-action.is-live-rec {
+  background: linear-gradient(135deg, #e53935, #ff7043) !important;
+  border-color: #ffea00 !important;
+  box-shadow: 0 0 18px rgba(255, 82, 82, 0.65) !important;
+  animation: rgPulseRec 1.2s ease-in-out infinite;
+}
+@keyframes rgPulseRec {
+  0%, 100% { box-shadow: 0 0 12px rgba(255, 82, 82, 0.52); }
+  50% { box-shadow: 0 0 26px rgba(255, 213, 79, 0.85); }
+}
+.cn-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cn-edit-toggle-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 216, 255, 0.5);
+  background: rgba(25, 118, 210, 0.25);
+  color: #e1f5fe;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cn-edit-toggle-btn:hover {
+  border-color: #ffd54f;
+  color: #fff3c4;
+}
+.cn-live-caption {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(18, 44, 92, 0.88);
+  border: 1.5px solid rgba(255, 138, 128, 0.75);
+  color: #fff8e1;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.42;
+  min-height: 44px;
+}
+.cn-live-dot,
+.cn-sent-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5252;
+  box-shadow: 0 0 8px #ff5252;
+  flex-shrink: 0;
+  margin-top: 6px;
+  animation: rgDotBlink 0.9s ease-in-out infinite;
+}
+.cn-sent-rec-dot {
+  margin-top: 0;
+}
+@keyframes rgDotBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.cn-sent-list {
+  max-height: 168px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 2px;
+}
+.cn-sent-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(14, 30, 66, 0.86);
+  border: 1.5px solid rgba(128, 216, 255, 0.28);
+  color: #e8f1ff;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.cn-sent-item:hover {
+  border-color: rgba(128, 216, 255, 0.65);
+  background: rgba(20, 44, 92, 0.92);
+}
+.cn-sent-item.is-selected {
+  border-color: #ffd54f;
+  background: rgba(255, 193, 7, 0.16);
+  box-shadow: 0 0 10px rgba(255, 213, 79, 0.25);
+}
+.cn-sent-item.is-recording-target {
+  border-color: #ff5252;
+  background: rgba(229, 57, 53, 0.2);
+}
+.cn-sent-num {
+  color: #ffd54f;
+  font-weight: 900;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.cn-sent-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+.cn-sent-listening {
+  color: #ffcdd2;
+  font-style: normal;
+  font-weight: 800;
+}
+.cn-sent-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cn-sent-mini-btn {
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(128, 216, 255, 0.45);
+  background: rgba(3, 169, 244, 0.2);
+  color: #e1f5fe;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cn-sent-mini-btn:hover {
+  border-color: #ffd54f;
+  background: rgba(255, 193, 7, 0.25);
+  color: #fffde7;
+}
+.cn-sent-mini-btn.is-del {
+  padding: 2px 6px;
+  border-color: rgba(255, 138, 128, 0.42);
+  background: rgba(211, 47, 47, 0.2);
+  color: #ffcdd2;
+}

@@ -9,10 +9,10 @@
 //      对齐 1–7 关（每关 1 写句子 + 1 小作文），支持筛选、拍照整段 OCR、文本核对、AI 四维批改与范文解锁
 // ============================================================================
 
-import { playSfx } from './asset-manager.js?v=v34';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v34';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v34';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v34';
+import { playSfx } from './asset-manager.js?v=v35';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v35';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v35';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v35';
 
 export const WRITING_WORKSHOP_URL = 'data/writing/cn_writing_workshop.json';
 

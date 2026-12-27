@@ -94,6 +94,195 @@ function normalizeDocId(rawId) {
   return cleaned.slice(0, 64) || 'default_family';
 }
 
+function uniqStrList(a, b, mustInclude = []) {
+  const out = [];
+  const seen = new Set();
+  for (const list of [mustInclude, a, b]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const s = String(item || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    }
+  }
+  return out;
+}
+
+function mergeStageArrayMap(mapA, mapB) {
+  const out = {};
+  const a = mapA && typeof mapA === 'object' ? mapA : {};
+  const b = mapB && typeof mapB === 'object' ? mapB : {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    out[k] = uniqStrList(a[k], b[k]);
+  }
+  return out;
+}
+
+function countTotalSolvedItems(prog) {
+  let n = 0;
+  for (const m of [prog.completedQuests, prog.upgradedCompletedQuests]) {
+    if (!m || typeof m !== 'object') continue;
+    for (const arr of Object.values(m)) {
+      if (Array.isArray(arr)) n += arr.length;
+    }
+  }
+  return n;
+}
+
+function mergeProgressSafe(existingProg = {}, incomingProg = {}) {
+  const a = existingProg && typeof existingProg === 'object' ? existingProg : {};
+  const b = incomingProg && typeof incomingProg === 'object' ? incomingProg : {};
+  const aHas = Object.keys(a).length > 0;
+  const bHas = Object.keys(b).length > 0;
+  const aTs = Number(a.updatedAt || 0);
+  const bTs = Number(b.updatedAt || 0);
+
+  const clearedZones = uniqStrList(a.clearedZones, b.clearedZones);
+  const watchedEpisodes = uniqStrList(a.watchedEpisodes, b.watchedEpisodes);
+  const writingCompleted = uniqStrList(a.writingCompleted, b.writingCompleted);
+  const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
+  const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
+  const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
+  const upgradedCompletedQuests = mergeStageArrayMap(a.upgradedCompletedQuests, b.upgradedCompletedQuests);
+
+  const stageMasteryCount = {};
+  const mcA = a.stageMasteryCount && typeof a.stageMasteryCount === 'object' ? a.stageMasteryCount : {};
+  const mcB = b.stageMasteryCount && typeof b.stageMasteryCount === 'object' ? b.stageMasteryCount : {};
+  for (const k of new Set([...Object.keys(mcA), ...Object.keys(mcB)])) {
+    stageMasteryCount[k] = Math.max(Number(mcA[k] || 0), Number(mcB[k] || 0));
+  }
+
+  const holidayGiftClaimed = {};
+  const hgA = a.holidayGiftClaimed && typeof a.holidayGiftClaimed === 'object' ? a.holidayGiftClaimed : {};
+  const hgB = b.holidayGiftClaimed && typeof b.holidayGiftClaimed === 'object' ? b.holidayGiftClaimed : {};
+  for (const k of new Set([...Object.keys(hgA), ...Object.keys(hgB)])) {
+    holidayGiftClaimed[k] = Boolean(hgA[k] || hgB[k]);
+  }
+
+  const takeoffUnlockedSession = {
+    ...(a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession === 'object' ? a.takeoffUnlockedSession : {}),
+    ...(b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession === 'object' ? b.takeoffUnlockedSession : {})
+  };
+
+  const aEnergy = aHas ? Number(a.energy ?? 120) : 0;
+  const bEnergy = bHas ? Number(b.energy ?? 120) : 0;
+  let energy = Math.max(aEnergy, bEnergy, aHas || bHas ? 0 : 120);
+  if (aHas && bHas) {
+    const aUnlockCnt = uniqStrList(a.unlockedWeapons, [], ['red_heat']).length + uniqStrList(a.unlockedAllies, [], ['ultra_nova', 'wukong']).length;
+    const bUnlockCnt = uniqStrList(b.unlockedWeapons, [], ['red_heat']).length + uniqStrList(b.unlockedAllies, [], ['ultra_nova', 'wukong']).length;
+    const aSolvedCnt = countTotalSolvedItems(a);
+    const bSolvedCnt = countTotalSolvedItems(b);
+    if (bUnlockCnt > aUnlockCnt && bTs >= aTs && bSolvedCnt >= aSolvedCnt) {
+      energy = bEnergy;
+    } else if (aUnlockCnt > bUnlockCnt && aTs >= bTs && aSolvedCnt >= bSolvedCnt) {
+      energy = aEnergy;
+    }
+  }
+
+  const newer = bTs > aTs ? b : a;
+  const older = bTs > aTs ? a : b;
+  const rawEqW = newer.equippedWeapon || older.equippedWeapon || 'red_heat';
+  const equippedWeapon = unlockedWeapons.includes(rawEqW) ? rawEqW : 'red_heat';
+  const rawEqA = newer.equippedAlly || older.equippedAlly || 'wukong';
+  const equippedAlly = unlockedAllies.includes(rawEqA) ? rawEqA : unlockedAllies[0] || 'wukong';
+  const allyBlindBox = typeof newer.allyBlindBox === 'boolean'
+    ? newer.allyBlindBox
+    : typeof older.allyBlindBox === 'boolean'
+    ? older.allyBlindBox
+    : true;
+
+  return {
+    energy,
+    completedQuests,
+    clearedZones,
+    watchedEpisodes,
+    takeoffUnlockedSession,
+    unlockedWeapons,
+    equippedWeapon,
+    unlockedAllies,
+    equippedAlly,
+    allyBlindBox,
+    stageMasteryCount,
+    upgradedCompletedQuests,
+    holidayGiftClaimed,
+    writingCompleted,
+    resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
+    updatedAt: Math.max(aTs, bTs)
+  };
+}
+
+function maxIso(a, b) {
+  const sa = typeof a === 'string' ? a : '';
+  const sb = typeof b === 'string' ? b : '';
+  if (!sa) return sb || null;
+  if (!sb) return sa;
+  return sa >= sb ? sa : sb;
+}
+
+function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
+  const a = existingAna && typeof existingAna === 'object' ? existingAna : {};
+  const b = incomingAna && typeof incomingAna === 'object' ? incomingAna : {};
+
+  const qa = a.quests && typeof a.quests === 'object' ? a.quests : {};
+  const qb = b.quests && typeof b.quests === 'object' ? b.quests : {};
+  const quests = {};
+  for (const qid of new Set([...Object.keys(qa), ...Object.keys(qb)])) {
+    const rA = qa[qid];
+    const rB = qb[qid];
+    if (!rA) { quests[qid] = { ...rB }; continue; }
+    if (!rB) { quests[qid] = { ...rA }; continue; }
+    const aIso = String(rA.lastAttemptAt || '');
+    const bIso = String(rB.lastAttemptAt || '');
+    const newer = bIso >= aIso ? rB : rA;
+    const whMap = new Map();
+    for (const item of [...(Array.isArray(rA.wrongHistory) ? rA.wrongHistory : []), ...(Array.isArray(rB.wrongHistory) ? rB.wrongHistory : [])]) {
+      if (!item || typeof item !== 'object') continue;
+      const key = `${item.ts || ''}|${item.answer || ''}`;
+      if (!whMap.has(key)) whMap.set(key, item);
+    }
+    const wrongHistory = [...whMap.values()]
+      .sort((x, y) => String(x.ts || '').localeCompare(String(y.ts || '')))
+      .slice(-8);
+
+    quests[qid] = {
+      ...rA,
+      ...rB,
+      attempts: Math.max(Number(rA.attempts || 0), Number(rB.attempts || 0)),
+      wrongCount: Math.max(Number(rA.wrongCount || 0), Number(rB.wrongCount || 0)),
+      solved: Boolean(rA.solved || rB.solved),
+      firstTrySolved: Boolean(rA.firstTrySolved || rB.firstTrySolved),
+      usedHint: Boolean(rA.usedHint || rB.usedHint),
+      revealedAnswer: Boolean(rA.revealedAnswer || rB.revealedAnswer),
+      totalTimeSec: Math.max(Number(rA.totalTimeSec || 0), Number(rB.totalTimeSec || 0)),
+      lastDurationSec: Number(newer.lastDurationSec || 0),
+      lastAttemptAt: maxIso(rA.lastAttemptAt, rB.lastAttemptAt),
+      solvedAt: maxIso(rA.solvedAt, rB.solvedAt),
+      wrongHistory
+    };
+  }
+
+  const dtA = a.dailyTime && typeof a.dailyTime === 'object' ? a.dailyTime : {};
+  const dtB = b.dailyTime && typeof b.dailyTime === 'object' ? b.dailyTime : {};
+  const dailyTime = {};
+  for (const d of new Set([...Object.keys(dtA), ...Object.keys(dtB)])) {
+    dailyTime[d] = Math.max(Number(dtA[d] || 0), Number(dtB[d] || 0));
+  }
+
+  const logMap = new Map();
+  for (const log of [...(Array.isArray(a.writingLogs) ? a.writingLogs : []), ...(Array.isArray(b.writingLogs) ? b.writingLogs : [])]) {
+    if (!log || typeof log !== 'object') continue;
+    const key = log.id ? String(log.id) : `${log.questId || ''}|${log.createdAt || ''}`;
+    if (!logMap.has(key)) logMap.set(key, log);
+  }
+  const writingLogs = [...logMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 30);
+
+  return { quests, dailyTime, writingLogs };
+}
+
 async function readExistingDoc(col, docId) {
   try {
     const res = await col.doc(docId).get();
@@ -145,10 +334,12 @@ exports.main = async (event) => {
     const existing = await readExistingDoc(col, docId);
 
     if (action === 'pull') {
+      const serverResetSeq = Number((existing && existing.progressResetSeq) || 0);
       return formatResponse(event, 200, {
         ok: true,
         docId,
         doc: existing,
+        progressResetSeq: serverResetSeq,
         serverTime: nowMs,
         source: 'cloudbase_fn:rg-state-sync'
       });
@@ -165,6 +356,7 @@ exports.main = async (event) => {
       };
       const writeMode = await safeMergeWrite(col, docId, existing, updateData, {
         ...updateData,
+        progressResetSeq: 0,
         progress: {},
         analytics: {}
       });
@@ -181,15 +373,45 @@ exports.main = async (event) => {
     }
 
     if (action === 'patch_student') {
+      const serverResetSeq = Number((existing && existing.progressResetSeq) || 0);
+      const rawClientSeq = input.clientResetSeq !== undefined && input.clientResetSeq !== null
+        ? input.clientResetSeq
+        : (input.progress && input.progress.resetSeq);
+      const clientResetSeq = Number(rawClientSeq || 0);
+
+      // 重置代际保护：若家长已执行过重置（serverResetSeq > clientResetSeq），严禁旧设备离线缓存反向污染云端
+      if (existing && serverResetSeq > clientResetSeq) {
+        return formatResponse(event, 200, {
+          ok: true,
+          action,
+          staleReset: true,
+          docId,
+          progressResetSeq: serverResetSeq,
+          progress: existing.progress || {},
+          analytics: existing.analytics || { quests: {}, dailyTime: {}, writingLogs: [] },
+          serverTime: nowMs,
+          commandSeq: Number(existing.commandSeq || 0),
+          source: 'cloudbase_fn:rg-state-sync'
+        });
+      }
+
       const updateData = {
         studentLastSeenAt: nowMs,
+        progressResetSeq: serverResetSeq,
         updatedAt: nowIso
       };
+      let mergedProgress = (existing && existing.progress) || {};
+      let mergedAnalytics = (existing && existing.analytics) || { quests: {}, dailyTime: {}, writingLogs: [] };
+
       if (input.progress && typeof input.progress === 'object') {
-        updateData.progress = input.progress;
+        mergedProgress = mergeProgressSafe(existing && existing.progress, input.progress);
+        mergedProgress.resetSeq = serverResetSeq;
+        mergedProgress.updatedAt = Math.max(Number(mergedProgress.updatedAt || 0), Number(input.progress.updatedAt || 0));
+        updateData.progress = mergedProgress;
       }
       if (input.analytics && typeof input.analytics === 'object') {
-        updateData.analytics = input.analytics;
+        mergedAnalytics = mergeAnalyticsSafe(existing && existing.analytics, input.analytics);
+        updateData.analytics = mergedAnalytics;
       }
       if (typeof input.currentStageId === 'string') {
         updateData.studentLastStage = input.currentStageId;
@@ -202,15 +424,20 @@ exports.main = async (event) => {
         missionTargetStageIds: ['stage1'],
         settingsUpdatedAt: 0,
         commandSeq: 0,
+        progressResetSeq: serverResetSeq,
         ...updateData,
         progress: updateData.progress || {},
-        analytics: updateData.analytics || {}
+        analytics: updateData.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
       });
       return formatResponse(event, 200, {
         ok: true,
         action,
+        staleReset: false,
         docId,
         writeMode,
+        progressResetSeq: serverResetSeq,
+        progress: mergedProgress,
+        analytics: mergedAnalytics,
         serverTime: nowMs,
         commandSeq: Number((existing && existing.commandSeq) || 0),
         source: 'cloudbase_fn:rg-state-sync'
@@ -218,9 +445,17 @@ exports.main = async (event) => {
     }
 
     if (action === 'reset_student') {
+      const nextResetSeq = Number((existing && existing.progressResetSeq) || 0) + 1;
+      const baseProg = input.progress && typeof input.progress === 'object' ? { ...input.progress } : {};
+      baseProg.resetSeq = nextResetSeq;
+      baseProg.updatedAt = nowMs;
+      const baseAna = input.analytics && typeof input.analytics === 'object'
+        ? input.analytics
+        : { quests: {}, dailyTime: {}, writingLogs: [] };
       const resetData = {
-        progress: input.progress && typeof input.progress === 'object' ? input.progress : {},
-        analytics: input.analytics && typeof input.analytics === 'object' ? input.analytics : {},
+        progressResetSeq: nextResetSeq,
+        progress: baseProg,
+        analytics: baseAna,
         updatedAt: nowIso
       };
       const writeMode = await safeMergeWrite(col, docId, existing, resetData, {
@@ -235,6 +470,9 @@ exports.main = async (event) => {
         action,
         docId,
         writeMode,
+        progressResetSeq: nextResetSeq,
+        progress: baseProg,
+        analytics: baseAna,
         serverTime: nowMs,
         commandSeq: Number((existing && existing.commandSeq) || 0),
         source: 'cloudbase_fn:rg-state-sync'

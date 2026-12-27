@@ -442,7 +442,9 @@ export const DEFAULT_PROGRESS = {
   stageMasteryCount: {},
   upgradedCompletedQuests: {},
   holidayGiftClaimed: {},
-  writingCompleted: []
+  writingCompleted: [],
+  resetSeq: 0,
+  updatedAt: 0
 };
 
 function expandLegacyFitnessIds(ids) {
@@ -490,30 +492,210 @@ export function loadProgress() {
     return {
       ...structuredCloneSafe(DEFAULT_PROGRESS),
       ...parsed,
-      completedQuests: parsed.completedQuests || {},
-      stageMasteryCount: parsed.stageMasteryCount || {},
-      upgradedCompletedQuests: parsed.upgradedCompletedQuests || {},
-      holidayGiftClaimed: parsed.holidayGiftClaimed || {},
-      writingCompleted: Array.isArray(parsed.writingCompleted) ? parsed.writingCompleted : []
+      completedQuests: parsed.completedQuests && typeof parsed.completedQuests === 'object' ? parsed.completedQuests : {},
+      clearedZones: Array.isArray(parsed.clearedZones) ? parsed.clearedZones : [],
+      watchedEpisodes: Array.isArray(parsed.watchedEpisodes) ? parsed.watchedEpisodes : [],
+      takeoffUnlockedSession: parsed.takeoffUnlockedSession && typeof parsed.takeoffUnlockedSession === 'object' ? parsed.takeoffUnlockedSession : {},
+      unlockedWeapons: Array.isArray(parsed.unlockedWeapons) && parsed.unlockedWeapons.length > 0 ? parsed.unlockedWeapons : ['red_heat'],
+      unlockedAllies: Array.isArray(parsed.unlockedAllies) && parsed.unlockedAllies.length > 0 ? parsed.unlockedAllies : ['ultra_nova', 'wukong'],
+      stageMasteryCount: parsed.stageMasteryCount && typeof parsed.stageMasteryCount === 'object' ? parsed.stageMasteryCount : {},
+      upgradedCompletedQuests: parsed.upgradedCompletedQuests && typeof parsed.upgradedCompletedQuests === 'object' ? parsed.upgradedCompletedQuests : {},
+      holidayGiftClaimed: parsed.holidayGiftClaimed && typeof parsed.holidayGiftClaimed === 'object' ? parsed.holidayGiftClaimed : {},
+      writingCompleted: Array.isArray(parsed.writingCompleted) ? parsed.writingCompleted : [],
+      resetSeq: Number(parsed.resetSeq || 0),
+      updatedAt: Number(parsed.updatedAt || 0)
     };
   } catch (_err) {
     return structuredCloneSafe(DEFAULT_PROGRESS);
   }
 }
 
-export function saveProgress(progress) {
+export function saveProgress(progress, opts = {}) {
+  const next = progress && typeof progress === 'object' ? progress : structuredCloneSafe(DEFAULT_PROGRESS);
+  next.resetSeq = Number(next.resetSeq || 0);
+  if (!opts || !opts.preserveTimestamp) {
+    next.updatedAt = Date.now();
+  } else {
+    next.updatedAt = Number(next.updatedAt || 0);
+  }
   try {
-    window.localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(progress));
+    window.localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(next));
   } catch (_err) {
     // Ignore storage errors
   }
-  return progress;
+  return next;
 }
 
-export function resetAllProgress() {
+export function resetAllProgress(resetSeq = 0) {
   const fresh = structuredCloneSafe(DEFAULT_PROGRESS);
-  saveProgress(fresh);
+  fresh.resetSeq = Number(resetSeq || 0);
+  fresh.updatedAt = Date.now();
+  saveProgress(fresh, { preserveTimestamp: true });
   return fresh;
+}
+
+function uniqStrList(a, b, mustInclude = []) {
+  const out = [];
+  const seen = new Set();
+  for (const list of [mustInclude, a, b]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const s = String(item || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    }
+  }
+  return out;
+}
+
+function mergeStageArrayMap(mapA, mapB) {
+  const out = {};
+  const a = mapA && typeof mapA === 'object' ? mapA : {};
+  const b = mapB && typeof mapB === 'object' ? mapB : {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    out[k] = uniqStrList(a[k], b[k]);
+  }
+  return out;
+}
+
+function countTotalSolvedItems(prog) {
+  let n = 0;
+  for (const m of [prog.completedQuests, prog.upgradedCompletedQuests]) {
+    if (!m || typeof m !== 'object') continue;
+    for (const arr of Object.values(m)) {
+      if (Array.isArray(arr)) n += arr.length;
+    }
+  }
+  return n;
+}
+
+/**
+ * 多端进度无损合并纯函数（与云函数 rg-state-sync 内实现保持完全同构）
+ */
+export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
+  const base = structuredCloneSafe(DEFAULT_PROGRESS);
+  const a = localProg && typeof localProg === 'object' ? localProg : {};
+  const b = remoteProg && typeof remoteProg === 'object' ? remoteProg : {};
+
+  const aHas = Object.keys(a).length > 0;
+  const bHas = Object.keys(b).length > 0;
+  const aTs = Number(a.updatedAt || 0);
+  const bTs = Number(b.updatedAt || 0);
+
+  const clearedZones = uniqStrList(a.clearedZones, b.clearedZones);
+  const watchedEpisodes = uniqStrList(a.watchedEpisodes, b.watchedEpisodes);
+  const writingCompleted = uniqStrList(a.writingCompleted, b.writingCompleted);
+  const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
+  const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
+  const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
+  const upgradedCompletedQuests = mergeStageArrayMap(a.upgradedCompletedQuests, b.upgradedCompletedQuests);
+
+  const stageMasteryCount = {};
+  const mcA = a.stageMasteryCount && typeof a.stageMasteryCount === 'object' ? a.stageMasteryCount : {};
+  const mcB = b.stageMasteryCount && typeof b.stageMasteryCount === 'object' ? b.stageMasteryCount : {};
+  for (const k of new Set([...Object.keys(mcA), ...Object.keys(mcB)])) {
+    stageMasteryCount[k] = Math.max(Number(mcA[k] || 0), Number(mcB[k] || 0));
+  }
+
+  const holidayGiftClaimed = {};
+  const hgA = a.holidayGiftClaimed && typeof a.holidayGiftClaimed === 'object' ? a.holidayGiftClaimed : {};
+  const hgB = b.holidayGiftClaimed && typeof b.holidayGiftClaimed === 'object' ? b.holidayGiftClaimed : {};
+  for (const k of new Set([...Object.keys(hgA), ...Object.keys(hgB)])) {
+    holidayGiftClaimed[k] = Boolean(hgA[k] || hgB[k]);
+  }
+
+  const takeoffUnlockedSession = {
+    ...(a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession === 'object' ? a.takeoffUnlockedSession : {}),
+    ...(b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession === 'object' ? b.takeoffUnlockedSession : {})
+  };
+
+  const aEnergy = aHas ? Number(a.energy ?? base.energy) : 0;
+  const bEnergy = bHas ? Number(b.energy ?? base.energy) : 0;
+  let energy = Math.max(aEnergy, bEnergy, aHas || bHas ? 0 : base.energy);
+  if (aHas && bHas) {
+    const aUnlockCnt = uniqStrList(a.unlockedWeapons, [], ['red_heat']).length + uniqStrList(a.unlockedAllies, [], ['ultra_nova', 'wukong']).length;
+    const bUnlockCnt = uniqStrList(b.unlockedWeapons, [], ['red_heat']).length + uniqStrList(b.unlockedAllies, [], ['ultra_nova', 'wukong']).length;
+    const aSolvedCnt = countTotalSolvedItems(a);
+    const bSolvedCnt = countTotalSolvedItems(b);
+    if (bUnlockCnt > aUnlockCnt && bTs >= aTs && bSolvedCnt >= aSolvedCnt) {
+      energy = bEnergy;
+    } else if (aUnlockCnt > bUnlockCnt && aTs >= bTs && aSolvedCnt >= bSolvedCnt) {
+      energy = aEnergy;
+    }
+  }
+
+  const newer = bTs > aTs ? b : a;
+  const older = bTs > aTs ? a : b;
+  const rawEqW = newer.equippedWeapon || older.equippedWeapon || 'red_heat';
+  const equippedWeapon = unlockedWeapons.includes(rawEqW) ? rawEqW : 'red_heat';
+  const rawEqA = newer.equippedAlly || older.equippedAlly || 'wukong';
+  const equippedAlly = unlockedAllies.includes(rawEqA) ? rawEqA : unlockedAllies[0] || 'wukong';
+  const allyBlindBox = typeof newer.allyBlindBox === 'boolean'
+    ? newer.allyBlindBox
+    : typeof older.allyBlindBox === 'boolean'
+    ? older.allyBlindBox
+    : true;
+
+  return {
+    energy,
+    completedQuests,
+    clearedZones,
+    watchedEpisodes,
+    takeoffUnlockedSession,
+    unlockedWeapons,
+    equippedWeapon,
+    unlockedAllies,
+    equippedAlly,
+    allyBlindBox,
+    stageMasteryCount,
+    upgradedCompletedQuests,
+    holidayGiftClaimed,
+    writingCompleted,
+    resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
+    updatedAt: Math.max(aTs, bTs)
+  };
+}
+
+function stableSetKey(arr) {
+  return [...new Set((Array.isArray(arr) ? arr : []).map((x) => String(x)))].sort().join('|');
+}
+
+function stableStageMapKey(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return '';
+  return Object.keys(mapObj)
+    .sort()
+    .map((k) => `${k}:${stableSetKey(mapObj[k])}`)
+    .join(';');
+}
+
+function stableNumMapKey(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return '';
+  return Object.keys(mapObj)
+    .sort()
+    .map((k) => `${k}:${Number(mapObj[k] || 0)}`)
+    .join(';');
+}
+
+/**
+ * 判断两份进度在业务意义上是否有实质差异（决定是否刷新 UI 或反向补推云端）
+ */
+export function hasProgressMeaningfulDiff(beforeProg = {}, afterProg = {}) {
+  const a = beforeProg && typeof beforeProg === 'object' ? beforeProg : {};
+  const b = afterProg && typeof afterProg === 'object' ? afterProg : {};
+  if (Number(a.resetSeq || 0) !== Number(b.resetSeq || 0)) return true;
+  if (Number(a.energy ?? 0) !== Number(b.energy ?? 0)) return true;
+  if (stableSetKey(a.clearedZones) !== stableSetKey(b.clearedZones)) return true;
+  if (stableSetKey(a.watchedEpisodes) !== stableSetKey(b.watchedEpisodes)) return true;
+  if (stableSetKey(a.writingCompleted) !== stableSetKey(b.writingCompleted)) return true;
+  if (stableSetKey(a.unlockedWeapons) !== stableSetKey(b.unlockedWeapons)) return true;
+  if (stableSetKey(a.unlockedAllies) !== stableSetKey(b.unlockedAllies)) return true;
+  if (stableStageMapKey(a.completedQuests) !== stableStageMapKey(b.completedQuests)) return true;
+  if (stableStageMapKey(a.upgradedCompletedQuests) !== stableStageMapKey(b.upgradedCompletedQuests)) return true;
+  if (stableNumMapKey(a.stageMasteryCount) !== stableNumMapKey(b.stageMasteryCount)) return true;
+  return false;
 }
 
 function structuredCloneSafe(obj) {
