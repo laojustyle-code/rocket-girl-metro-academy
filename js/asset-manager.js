@@ -4,8 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v35';
-import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v35';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v36';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v36';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
@@ -145,7 +145,7 @@ export function mountSmartImage(container, baseKey, altText = '', fitMode = 'con
   if (!container) return;
 
   const spec = resolveImageSpec(baseKey);
-  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v35`;
+  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?v=v36`;
 
   // Fast path: if hero sprite is already mounted with the same file, only switch CSS pose classes cleanly
   const existingStage = container.querySelector('.smart-sprite-wrap');

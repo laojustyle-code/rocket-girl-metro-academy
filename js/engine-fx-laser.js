@@ -3,8 +3,8 @@
 // Shockwave Sparks & H.264 MP4 Cutscene Director Player
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v35';
-import { playSfx } from './asset-manager.js?v=v35';
+import { ASSET_PATHS } from './config.js?v=v36';
+import { playSfx } from './asset-manager.js?v=v36';
 
 const missingVideoCache = new Set();
 

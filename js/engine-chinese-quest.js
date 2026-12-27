@@ -8,17 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v35';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v36';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
   evaluateOralExpressionWithAI,
   matchPromptWordUsed
-} from './api-deepseek.js?v=v35';
-import { renderStoryIllustrationSvg } from './story-illustrations.js?v=v35';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v35';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v35';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v35';
+} from './api-deepseek.js?v=v36';
+import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v36';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v36';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v36';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v36';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -515,7 +515,7 @@ export class ChineseQuestEngine {
 
       <div class="quest-card-panel cn-simple-split">
         <div class="cn-simple-art">
-          <div class="story-illustration-frame">${renderStoryIllustrationSvg(q.sceneKey)}</div>
+          <div class="story-illustration-frame" role="button" tabindex="0" aria-label="点击放大查看插图">${renderStoryIllustrationSvg(q.sceneKey)}</div>
           ${this.renderOralFeedbackHtml(evalRes)}
         </div>
 
@@ -606,6 +606,8 @@ export class ChineseQuestEngine {
     document.getElementById('btn-story-sample')?.addEventListener('click', () => {
       playVoice(null, q.sampleStory, 'zh-CN', this.getSettings().sfxEnabled);
     });
+
+    bindStoryArtZoom(this.stageEl, cleanQuestDisplayTitle(q.title, false));
 
     bindScaffoldToggle(
       this.stageEl,
@@ -1452,7 +1454,7 @@ export class ChineseQuestEngine {
 
       <div class="quest-card-panel cn-simple-split">
         <div class="cn-simple-art">
-          <div class="story-illustration-frame">${renderWritingIllustrationSvg(q.sceneKey)}</div>
+          <div class="story-illustration-frame" role="button" tabindex="0" aria-label="点击放大查看插图">${renderWritingIllustrationSvg(q.sceneKey)}</div>
           ${rev ? this.renderStrictWritingFeedbackHtml(rev) : ''}
           ${
             showSample
@@ -1520,6 +1522,8 @@ export class ChineseQuestEngine {
       this.pwShowSample = true;
       this.render();
     });
+
+    bindStoryArtZoom(this.stageEl, cleanQuestDisplayTitle(q.title, false));
 
     const ta = document.getElementById('pw-textarea');
     ta?.addEventListener('input', () => {

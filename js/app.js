@@ -15,27 +15,27 @@ import {
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v35';
+} from './config.js?v=v36';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v35';
+} from './curriculum-stages.js?v=v36';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v35';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v35';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v35';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v35';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v35';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v35';
-import { HanziSealEngine } from './engine-hanzi.js?v=v35';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v35';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v35';
+} from './asset-manager.js?v=v36';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v36';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v36';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v36';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v36';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v36';
+import { HanziSealEngine } from './engine-hanzi.js?v=v36';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v36';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v36';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -44,25 +44,25 @@ import {
   recordQuestEvent,
   recordWritingLog,
   formatStandardAnswer
-} from './analytics-manager.js?v=v35';
-import { ParentDashboard } from './parent-dashboard.js?v=v35';
+} from './analytics-manager.js?v=v36';
+import { ParentDashboard } from './parent-dashboard.js?v=v36';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v35';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v35';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v35';
-import { HeroBaseModal } from './hero-base-ui.js?v=v35';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v35';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v35';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v35';
-import { getGemByStageId } from './episodes-story.js?v=v35';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v35';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v35';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v35';
+} from './cloudbase-bridge.js?v=v36';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v36';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v36';
+import { HeroBaseModal } from './hero-base-ui.js?v=v36';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v36';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v36';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v36';
+import { getGemByStageId } from './episodes-story.js?v=v36';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v36';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v36';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v36';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -2644,7 +2644,7 @@ class RocketGirlAcademyApp {
     if (artSlot) {
       artSlot.innerHTML = `
         <div class="victory-duo-wrap">
-          <img src="assets/img/hero_haley_idle.webp?v=v35" alt="Super Haley" class="victory-haley-img" />
+          <img src="assets/img/hero_haley_idle.webp?v=v36" alt="Super Haley" class="victory-haley-img" />
           <div class="victory-gem-burst" style="background:${gem.grad};box-shadow:0 0 36px ${gem.glow};">${isUp ? '👑' : ''}${gem.icon}</div>
           <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="victory-roxy-img" />
         </div>

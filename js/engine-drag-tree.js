@@ -7,7 +7,7 @@
 //   Stage 4: Statistical Table with Stylus "正" Tally Pad + Numeric Verification
 // ============================================================================
 
-import { renderItemSvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle } from './asset-manager.js?v=v35';
+import { renderItemSvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle } from './asset-manager.js?v=v36';
 
 export class DragTreeEngine {
   constructor({ stageEl, subNavEl, fx, getSettings, onStageAdvance, onMissionComplete, onWrongAttempt, onAutoSolve, onAutoMistake }) {

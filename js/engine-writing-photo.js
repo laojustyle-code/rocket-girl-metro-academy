@@ -9,10 +9,11 @@
 //      对齐 1–7 关（每关 1 写句子 + 1 小作文），支持筛选、拍照整段 OCR、文本核对、AI 四维批改与范文解锁
 // ============================================================================
 
-import { playSfx } from './asset-manager.js?v=v35';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v35';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v35';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v35';
+import { playSfx } from './asset-manager.js?v=v36';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v36';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v36';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v36';
+import { bindStoryArtZoom } from './story-illustrations.js?v=v36';
 
 export const WRITING_WORKSHOP_URL = 'data/writing/cn_writing_workshop.json';
 
@@ -492,7 +493,7 @@ export class WritingWorkshopModal {
         <div class="ww-editor-grid">
           <!-- 左栏：彩色情景图 + 四要素 + 句型魔法棒 + 好词库 + 范文 -->
           <section class="ww-editor-left">
-            <div class="ww-scene-frame">${renderWritingIllustrationSvg(q.sceneKey)}</div>
+            <div class="ww-scene-frame" role="button" tabindex="0" aria-label="点击放大查看插图">${renderWritingIllustrationSvg(q.sceneKey)}</div>
             <div class="ww-guide-box">
               <div class="ww-guide-title">🎯 写作小任务：${q.promptCn}</div>
               <div class="ww-pattern-line">🪄 <strong>句型魔法棒：</strong>${q.patternTip}</div>
@@ -593,6 +594,8 @@ export class WritingWorkshopModal {
       this.previewPhotoUrl = '';
       this.render();
     });
+
+    bindStoryArtZoom(this.overlayEl, q.title || '');
 
     this.overlayEl.querySelectorAll('[data-ww-word]').forEach((btn) => {
       btn.addEventListener('click', () => {

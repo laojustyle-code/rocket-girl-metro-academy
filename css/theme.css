@@ -8422,3 +8422,173 @@ html.immersive-expand .fb-topbar {
   background: rgba(211, 47, 47, 0.2);
   color: #ffcdd2;
 }
+
+/* ============================================================================
+   v36 高清 3D 绘本插画与全屏点击放大灯箱
+   ============================================================================ */
+.story-illustration-frame,
+.ww-scene-frame {
+  position: relative;
+  cursor: zoom-in;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.story-illustration-frame:hover,
+.ww-scene-frame:hover {
+  border-color: #ffe082;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 0 0 2px rgba(255, 213, 79, 0.35);
+}
+.story-illustration-frame:focus-visible,
+.ww-scene-frame:focus-visible {
+  outline: 3px solid #ffd54f;
+  outline-offset: 2px;
+}
+.story-hd-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 420 / 270;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+  transition: transform 0.28s ease;
+}
+.story-illustration-frame:hover .story-hd-img,
+.ww-scene-frame:hover .story-hd-img {
+  transform: scale(1.025);
+}
+.cn-simple-art .story-illustration-frame {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 2.5px solid rgba(255, 213, 79, 0.72);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+.cn-simple-art .story-illustration-frame .story-hd-img {
+  width: auto;
+  max-width: 100%;
+  max-height: 236px;
+  aspect-ratio: 420 / 270;
+  object-fit: cover;
+}
+.ww-card-thumb .story-hd-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ww-card-thumb .story-zoom-badge {
+  display: none !important;
+}
+.ww-scene-frame {
+  max-height: 310px;
+}
+.ww-scene-frame .story-hd-img {
+  width: 100%;
+  height: 100%;
+  max-height: 306px;
+  object-fit: cover;
+}
+.story-zoom-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 20, 46, 0.78);
+  border: 1.5px solid rgba(255, 213, 79, 0.8);
+  color: #ffe082;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.is-img-fallback::after {
+  content: "🖼️ 插画加载中，请刷新重试";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 16px;
+  color: #ffe082;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.is-img-fallback .story-hd-img,
+.is-img-fallback .story-zoom-badge {
+  display: none !important;
+}
+
+.story-art-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 10, 24, 0.88);
+  backdrop-filter: blur(8px);
+  animation: storyLightboxFade 0.18s ease-out;
+}
+@keyframes storyLightboxFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.story-lightbox-card {
+  position: relative;
+  max-width: min(94vw, 1120px);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(16, 34, 72, 0.96), rgba(8, 18, 40, 0.98));
+  border: 2.5px solid rgba(255, 213, 79, 0.78);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.story-lightbox-img {
+  max-width: min(90vw, 1080px);
+  max-height: 76vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+  display: block;
+}
+.story-lightbox-caption {
+  max-width: 90%;
+  text-align: center;
+  color: #fff3c4;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.story-lightbox-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2px solid #ffe082;
+  background: #d32f2f;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.story-lightbox-close:hover {
+  background: #ef5350;
+  transform: scale(1.06);
+}
+@media (max-width: 640px) {
+  .story-art-lightbox { padding: 12px; }
+  .story-lightbox-card { padding: 10px; border-radius: 16px; }
+  .story-lightbox-close { top: 8px; right: 8px; }
+  .story-lightbox-caption { font-size: 0.9rem; }
+}

@@ -114,6 +114,24 @@ def check_references() -> None:
             if hu and not (ROOT / hu).exists():
                 missing.append(f"engine-holiday-egg.js -> {hu}")
 
+    # 检查 v36 全部 28 幅看图说话/写话绘本插画 assets/img/stories/*.webp
+    story_art_keys = []
+    for mod_name in ("story-illustrations.js", "writing-illustrations.js"):
+        mod_path = ROOT / "js" / mod_name
+        if mod_path.exists():
+            mod_text = mod_path.read_text(encoding="utf-8")
+            keys = re.findall(r"file:\s*'([a-z0-9_]+)'", mod_text)
+            story_art_keys.extend(keys)
+            for k in keys:
+                wp = ASSETS / "img" / "stories" / f"{k}.webp"
+                if not wp.exists():
+                    missing.append(f"{mod_name} -> assets/img/stories/{k}.webp")
+    if story_art_keys:
+        if len(story_art_keys) != 28 or len(set(story_art_keys)) != 28:
+            print(f"  [FAIL] 绘本插画引用数量异常: total={len(story_art_keys)}, unique={len(set(story_art_keys))}")
+            raise SystemExit(1)
+        print(f"  [PASS] 看图说话/写话 3D 绘本插画校验：共 {len(story_art_keys)} 幅引用已核验（assets/img/stories/*.webp）！")
+
     if missing:
         print("发现缺失引用:")
         for m in missing:
@@ -255,13 +273,14 @@ def check_references() -> None:
 
 def main() -> None:
     imgs = list_category("图片 assets/img/", ASSETS / "img", (".webp", ".png", ".jpg", ".jpeg"))
+    story_imgs = list_category("绘本插画 assets/img/stories/", ASSETS / "img" / "stories", (".webp",)) if (ASSETS / "img" / "stories").exists() else []
     vids = list_category("视频 assets/video/", ASSETS / "video", (".mp4",))
     ep_vids = list_category("整集动画片 assets/video/episodes/", ASSETS / "video" / "episodes", (".mp4",)) if (ASSETS / "video" / "episodes").exists() else []
     fit_vids = list_category("街舞示范 assets/video/fitness/", ASSETS / "video" / "fitness", (".mp4",)) if (ASSETS / "video" / "fitness").exists() else []
     hol_vids = list_category("节日彩蛋 assets/video/holidays/", ASSETS / "video" / "holidays", (".mp4",)) if (ASSETS / "video" / "holidays").exists() else []
     voices = list_category("英文配音 assets/audio/voice/", ASSETS / "audio" / "voice", (".mp3",))
     sfx = list_category("游戏音效 assets/audio/sfx/", ASSETS / "audio" / "sfx", (".mp3",))
-    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 街舞示范 {len(fit_vids)} 个 | 节日彩蛋 {len(hol_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(vids) + len(ep_vids) + len(fit_vids) + len(hol_vids) + len(voices) + len(sfx)} 个")
+    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 绘本插画 {len(story_imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 街舞示范 {len(fit_vids)} 个 | 节日彩蛋 {len(hol_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(story_imgs) + len(vids) + len(ep_vids) + len(fit_vids) + len(hol_vids) + len(voices) + len(sfx)} 个")
     check_references()
 
 
