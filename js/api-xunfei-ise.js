@@ -286,6 +286,19 @@ export class XunfeiIseRecorder {
       return;
     }
 
+    // 在点击手势同步阶段提前创建并唤醒 AudioContext，防 iOS Safari / 微信内置浏览器在 await 后挂起静音
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      try {
+        this.audioCtx = new Ctx();
+        if (this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      } catch (_ctxErr) {
+        this.audioCtx = null;
+      }
+    }
+
     try {
       let activeAppId = '';
       let wssUrl = '';
@@ -309,14 +322,22 @@ export class XunfeiIseRecorder {
 
       // 若云函数尚未配置环境变量且本地也没填密钥，则平滑降级到模拟体验
       if (!wssUrl || !activeAppId) {
+        if (this.audioCtx) {
+          try { this.audioCtx.close(); } catch (_e) {}
+          this.audioCtx = null;
+        }
         this.runMockSession('auto_high', onStatus, onResult, '云端讯飞尚未配置环境变量 → 自动切换模拟声波体验');
         return;
       }
 
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      this.audioCtx = new Ctx();
+      if (!this.audioCtx && Ctx) {
+        this.audioCtx = new Ctx();
+      }
+      if (this.audioCtx && this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+        await this.audioCtx.resume();
+      }
       const source = this.audioCtx.createMediaStreamSource(this.stream);
       this.processor = this.audioCtx.createScriptProcessor(4096, 1, 1);
 
@@ -647,9 +668,30 @@ export class XunfeiIseRecorder {
     const hasLocalKeys = Boolean(settings && settings.xfAppId && settings.xfApiKey && settings.xfApiSecret);
     const hasCloudProxy = hasCloudXunfeiProxy(settings);
     const canTryIat = !window.__CANVAS_PREVIEW__ && (hasCloudProxy || hasLocalKeys);
+    const Ctx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+
+    const releaseUnusedAudioCtx = () => {
+      if (this.audioCtx) {
+        try { this.audioCtx.close(); } catch (_e) {}
+        this.audioCtx = null;
+      }
+    };
+
+    // 在点击手势同步阶段提前创建并唤醒 AudioContext，防 iOS Safari / 微信内置浏览器在 await 后挂起静音
+    if (canTryIat && Ctx && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        this.audioCtx = new Ctx();
+        if (this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      } catch (_ctxErr) {
+        this.audioCtx = null;
+      }
+    }
 
     // 尝试申请麦克风（优先带降噪回声消除约束，兼容老设备自动回退 { audio: true }）
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      releaseUnusedAudioCtx();
       const okRec = startBrowserSpeechFallback();
       return { mode: okRec ? 'web_speech' : 'timer_only', speechSupported: okRec, engine: this.storyEngine };
     }
@@ -662,6 +704,7 @@ export class XunfeiIseRecorder {
       try {
         this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (_micErr) {
+        releaseUnusedAudioCtx();
         this.storyLastError = '麦克风未打开';
         if (onStatus) onStatus('🎙️ 麦克风没打开哦，请在提示里点“允许”，或直接点“✏️ 改字”输入。');
         return { mode: 'timer_only', speechSupported: false, engine: 'none' };
@@ -682,6 +725,7 @@ export class XunfeiIseRecorder {
     }
 
     // 通道 1：首选讯飞 IAT 实时流式听写（国内平板 / 微信 / iOS / Android 均稳定）
+    let staleIatNotice = '';
     if (canTryIat) {
       let activeAppId = '';
       let wssUrl = '';
@@ -689,8 +733,15 @@ export class XunfeiIseRecorder {
         if (onStatus) onStatus('🎙️ 正在打开耳朵听你说…');
         const cloudAuth = await fetchXunfeiIatCloudAuth(settings);
         if (cloudAuth && cloudAuth.ok && cloudAuth.wssUrl && cloudAuth.appId) {
-          activeAppId = cloudAuth.appId;
-          wssUrl = cloudAuth.wssUrl;
+          const urlStr = String(cloudAuth.wssUrl);
+          if (urlStr.includes('iat-api.xfyun.cn')) {
+            activeAppId = cloudAuth.appId;
+            wssUrl = urlStr;
+          } else {
+            // 防呆拦截：线上 rg-xunfei-auth 若尚未升级到 v35 会误返回 ise-api.xfyun.cn
+            staleIatNotice = '云端语音听写服务待更新，已尝试备用听写';
+            this.storyLastError = staleIatNotice;
+          }
         }
       }
       if (!wssUrl && hasLocalKeys) {
@@ -700,9 +751,10 @@ export class XunfeiIseRecorder {
 
       if (wssUrl && activeAppId && this.active) {
         try {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) throw new Error('AudioContext unavailable');
-          this.audioCtx = new Ctx();
+          if (!this.audioCtx) {
+            if (!Ctx) throw new Error('AudioContext unavailable');
+            this.audioCtx = new Ctx();
+          }
           if (this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
             await this.audioCtx.resume();
           }
@@ -856,8 +908,14 @@ export class XunfeiIseRecorder {
       }
     }
 
-    // 通道 2：备用浏览器 SpeechRecognition
-    const okFallback = startBrowserSpeechFallback();
+    // 通道 2：备用浏览器 SpeechRecognition（先释放未用到的预创建 AudioContext）
+    releaseUnusedAudioCtx();
+    const okFallback = startBrowserSpeechFallback(
+      staleIatNotice ? `🎙️ ${staleIatNotice}…` : ''
+    );
+    if (!okFallback && staleIatNotice && onStatus) {
+      onStatus(`🎙️ ${staleIatNotice}，可以先点“✏️ 改字”输入想说的话哦！`);
+    }
     return {
       mode: okFallback ? 'web_speech' : (this.mediaRecorder ? 'mic' : 'timer_only'),
       speechSupported: okFallback,
