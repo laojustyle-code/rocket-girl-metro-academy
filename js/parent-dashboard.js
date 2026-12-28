@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v37';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v38';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v37';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v37';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v37';
-import { getGemByStageId } from './episodes-story.js?v=v37';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v37';
+} from './analytics-manager.js?v=v38';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v38';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v38';
+import { getGemByStageId } from './episodes-story.js?v=v38';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v38';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -344,25 +344,29 @@ export class ParentDashboard {
         `;
       }).join('');
 
-      const dev = this.getDeviceStatus ? this.getDeviceStatus() : { isCloudConfigured: false, syncChannel: '', studentLastSeenAt: 0 };
+      const dev = this.getDeviceStatus ? this.getDeviceStatus() : { isCloudConfigured: false, syncChannel: '', studentLastSeenAt: 0, dbReadBlocked: false };
       const agoSec = dev.studentLastSeenAt > 0 ? Math.max(0, Math.round((Date.now() - dev.studentLastSeenAt) / 1000)) : 9999;
-      const isTabletOnline = dev.studentLastSeenAt > 0 && agoSec <= 90;
+      const isTabletOnline = dev.studentLastSeenAt > 0 && agoSec <= 180;
       const onlineLabel = !isTabletOnline
         ? '⚪ 等待平板连线'
-        : agoSec <= 10
+        : agoSec <= 20
         ? '🟢 平板在线（刚刚）'
         : `🟢 平板在线（${agoSec}秒前）`;
       const channelLabel =
-        dev.syncChannel === 'fn:rg-state-sync'
+        dev.syncChannel === 'db_direct'
+          ? '☁️ 低耗直读同步'
+          : dev.syncChannel === 'fn:rg-state-sync'
           ? '☁️ 原子同步'
-          : dev.syncChannel === 'db_direct'
-          ? '☁️ 云端直连'
           : '☁️ 云端连线';
+      const costTipHtml =
+        dev.isCloudConfigured && dev.dbReadBlocked
+          ? `<div class="pl-sync-line idle" id="pg-cost-saving-tip" style="font-size:0.8rem;line-height:1.45;color:#ffd54f;border:1px solid rgba(255,213,79,0.28);background:rgba(255,213,79,0.08);border-radius:10px;padding:6px 10px;">💡 省资源点建议：在腾讯云 CloudBase 数据库把 <code>rg_academy_state</code> 设为“所有用户可读、仅管理端可写”可省 90%+ 云函数点数</div>`
+          : '';
       const deviceBannerHtml = dev.isCloudConfigured
         ? `<div class="pl-device-line online">
             <span>📱 遥控平板 · ${channelLabel}</span>
             <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${onlineLabel}</span>
-          </div>`
+          </div>${costTipHtml}`
         : `<div class="pl-device-line local">
             <span>💻 当前为单机本地模式（打开线上正式网址即可手机远程遥控平板）</span>
           </div>`;
@@ -372,10 +376,10 @@ export class ParentDashboard {
           ? `<div class="pl-sync-line syncing">⏳ 正在推送指令到云端...</div>`
           : this.lastSyncState === 'cloud_ok'
           ? `<div class="pl-sync-line ok">${
-              dev.syncChannel === 'fn:rg-state-sync'
+              dev.syncChannel === 'fn:rg-state-sync' || dev.syncChannel === 'db_direct'
                 ? status.frozen
-                  ? '☁️ 云函数原子送达 · 孩子平板 2–3 秒内自动冰封锁屏'
-                  : '☁️ 云函数原子送达 · 孩子平板 2–3 秒内自动生效'
+                  ? '☁️ 指令已送达云端 · 孩子平板数秒内自动冰封锁屏'
+                  : '☁️ 指令已送达云端 · 孩子平板数秒内自动生效'
                 : status.frozen
                 ? '☁️ 冻结指令已送达云端（建议部署 rg-state-sync 开启最强跨设备同步）'
                 : '☁️ 指令已送达云端（建议部署 rg-state-sync 开启最强跨设备同步）'

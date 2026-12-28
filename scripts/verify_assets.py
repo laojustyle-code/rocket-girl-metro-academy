@@ -280,16 +280,23 @@ def check_references() -> None:
                 raise SystemExit(1)
         print(f"  [PASS] 英语进阶挑战包校验通过：{len(eqs)} 题（{len(spells)} 组拼写共 {spell_words} 词 + {len(speaks)} 题口语造句）！")
 
-    # 校验防缓存版本号全站统一（覆盖 index.html、parent.html 与全部 JS）
+    # 校验防缓存版本号全站统一（代码 ?v= 统一为 v38，重型媒体长缓存 ?mv= 统一为 m1）
     ver_tags = set()
+    media_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]
     for p in [*html_pages, *js_files]:
-        for v in re.findall(r"\?v=(v\d+)", p.read_text(encoding="utf-8")):
+        txt = p.read_text(encoding="utf-8")
+        for v in re.findall(r"\?v=(v\d+)", txt):
             ver_tags.add(v)
+        for mv in re.findall(r"\?mv=(m\d+)", txt):
+            media_tags.add(mv)
     if len(ver_tags) != 1:
-        print(f"  [FAIL] 发现不统一的防缓存版本号: {sorted(ver_tags)}")
+        print(f"  [FAIL] 发现不统一的代码防缓存版本号: {sorted(ver_tags)}")
         raise SystemExit(1)
-    print(f"  [PASS] 全站静态资源与 ES Module 防缓存版本号 100% 统一为 {next(iter(ver_tags))}！")
+    if len(media_tags) != 1:
+        print(f"  [FAIL] 发现不统一的媒体长缓存版本号: {sorted(media_tags)}")
+        raise SystemExit(1)
+    print(f"  [PASS] 全站代码防缓存版本号统一为 {next(iter(ver_tags))}，重型媒体长缓存版本号统一为 {next(iter(media_tags))}！")
 
 
 def main() -> None:

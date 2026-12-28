@@ -6,10 +6,10 @@
 // - 若该集尚未制作 Flow 真视频：自动无缝运行 3D 电影场景 + 7 种 Canvas 特效 + 多角色配音剧场
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v37';
-import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v37';
-import { playSfx, stopVoice } from './asset-manager.js?v=v37';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v37';
+import { ASSET_PATHS } from './config.js?v=v38';
+import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v38';
+import { playSfx, stopVoice } from './asset-manager.js?v=v38';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v38';
 
 export class EpisodeCinemaEngine {
   constructor({ overlayEl, getSettings, getProgress, onMarkWatched }) {
@@ -98,11 +98,11 @@ export class EpisodeCinemaEngine {
         <video
           id="cinema-movie-video"
           class="cinema-movie-video"
-          src="${ep.videoUrl}?v=v37"
+          src="${ep.videoUrl}?mv=m1"
           poster="${gem.sceneImg}"
           playsinline
           webkit-playsinline
-          preload="auto"
+          preload="metadata"
         ></video>
 
         <!-- 浏览器拦截有声自动播放时的大号启动遮罩 -->
@@ -365,7 +365,7 @@ export class EpisodeCinemaEngine {
             <span class="cinema-actor-tag">🚀 ROXY</span>
           </div>
           <div id="cinema-actor-haley" class="cinema-actor actor-haley hidden">
-            <img id="cinema-haley-img" src="assets/img/hero_haley_idle.webp?v=v37" alt="Super Haley" />
+            <img id="cinema-haley-img" src="assets/img/hero_haley_idle.webp?mv=m1" alt="Super Haley" />
             <span class="cinema-actor-tag haley-tag">🦸‍♂️ SUPER HALEY</span>
           </div>
           <div id="cinema-actor-villain" class="cinema-actor actor-villain hidden">
@@ -636,7 +636,7 @@ export class EpisodeCinemaEngine {
         roxy?.classList.remove('hidden');
         haley?.classList.remove('hidden');
         haley?.classList.add('is-arriving', 'is-speaking');
-        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_fly.webp?v=v37';
+        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_fly.webp?mv=m1';
         villain?.classList.remove('hidden');
         if (roxyHp) roxyHp.style.width = '65%';
         break;
@@ -645,7 +645,7 @@ export class EpisodeCinemaEngine {
         roxy?.classList.remove('hidden');
         roxy?.classList.add('is-speaking');
         haley?.classList.remove('hidden');
-        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_idle.webp?v=v37';
+        if (haleyImg) haleyImg.src = 'assets/img/hero_haley_idle.webp?mv=m1';
         villain?.classList.remove('hidden');
         if (roxyHp) roxyHp.style.width = '100%';
         break;

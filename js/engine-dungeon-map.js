@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v37';
-import { getGemByStageId } from './episodes-story.js?v=v37';
-import { playSfx, playVoice } from './asset-manager.js?v=v37';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v37';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v37';
+import { ASSET_PATHS } from './config.js?v=v38';
+import { getGemByStageId } from './episodes-story.js?v=v38';
+import { playSfx, playVoice } from './asset-manager.js?v=v38';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v38';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v38';
 
 export const DUNGEON_GEARS = [
   {
@@ -483,7 +483,7 @@ export class DungeonMapView {
           ${locked ? 'data-dm-locked="1"' : ''}>
           ${
             isHere
-              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp?v=v37" alt="Super Haley" /><span>Haley在这</span></div>`
+              ? `<div class="dm-haley-marker"><img src="assets/img/hero_haley_idle.webp?mv=m1" alt="Super Haley" /><span>Haley在这</span></div>`
               : ''
           }
           <div class="dm-node-top">
@@ -505,7 +505,7 @@ export class DungeonMapView {
           <div class="dm-loot-card">
             <span class="zone-pill gold">🎁 宝箱开启 · 实战神装已装配！</span>
             <div class="dm-loot-hero-pair">
-              <img src="assets/img/hero_haley_idle.webp?v=v37" alt="Super Haley" class="dm-loot-haley" />
+              <img src="assets/img/hero_haley_idle.webp?mv=m1" alt="Super Haley" class="dm-loot-haley" />
               <div class="dm-loot-orb">${newlyUnlockedGear.icon}</div>
               <img src="assets/img/rg_idle.webp" alt="Rocket Girl" class="dm-loot-roxy" />
             </div>
@@ -566,7 +566,7 @@ export class DungeonMapView {
             <!-- 列 1：入口（Super Haley & Roxy 营地） -->
             <div class="dm-col dm-col-entry">
               <div class="dm-entry-camp">
-                <img src="assets/img/hero_haley_idle.webp?v=v37" alt="Super Haley" class="dm-camp-haley" />
+                <img src="assets/img/hero_haley_idle.webp?mv=m1" alt="Super Haley" class="dm-camp-haley" />
                 <img src="assets/img/rg_idle.webp" alt="Roxy" class="dm-camp-roxy" />
                 <div class="dm-camp-label">🚀 英雄潜入点<br/><small>Haley & Roxy</small></div>
               </div>

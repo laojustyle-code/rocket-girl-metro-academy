@@ -4,7 +4,7 @@
 // - 同时提供全屏看图灯箱 openStoryArtLightbox / bindStoryArtZoom，方便孩子放大找细节
 // ============================================================================
 
-const STORY_ART_VERSION = 'v37';
+const STORY_ART_VERSION = 'm1';
 
 export const STORY_ILLUSTRATION_META = {
   pond_tadpoles: { file: 'story_pond_tadpoles', alt: '春天荷塘里两只小蝌蚪游向荷叶上的青蛙妈妈' },
@@ -37,7 +37,7 @@ export function getStoryIllustrationMeta(sceneKey) {
 
 export function renderStoryIllustrationSvg(sceneKey) {
   const meta = getStoryIllustrationMeta(sceneKey);
-  const src = `assets/img/stories/${meta.file}.webp?v=${STORY_ART_VERSION}`;
+  const src = `assets/img/stories/${meta.file}.webp?mv=${STORY_ART_VERSION}`;
   const alt = escapeAttr(meta.alt);
   return `<img class="story-hd-img" src="${src}" alt="${alt}" loading="eager" decoding="async" data-story-zoom-src="${src}" data-story-zoom-alt="${alt}" onerror="this.onerror=null;this.closest('.story-illustration-frame,.ww-scene-frame,.ww-card-thumb')?.classList.add('is-img-fallback');" /><span class="story-zoom-badge" aria-hidden="true">🔍 点图放大看细节</span>`;
 }

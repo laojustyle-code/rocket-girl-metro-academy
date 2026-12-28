@@ -11,24 +11,25 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v37';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v37';
-import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe } from './analytics-manager.js?v=v37';
-import { ParentDashboard } from './parent-dashboard.js?v=v37';
+} from './config.js?v=v38';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v38';
+import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe } from './analytics-manager.js?v=v38';
+import { ParentDashboard } from './parent-dashboard.js?v=v38';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
-  getCloudBaseStatusText
-} from './cloudbase-bridge.js?v=v37';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v37';
+  getCloudBaseStatusText,
+  getCloudReadMode
+} from './cloudbase-bridge.js?v=v38';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v38';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v37';
+} from './engine-fitness-break.js?v=v38';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -42,10 +43,13 @@ class StandaloneParentApp {
     this.resetConfirmPending = false;
     this.pendingSyncPromise = null;
     this.remotePollTimer = null;
+    this.remotePollPaused = false;
+    this.lastParentInteractionAt = Date.now();
     this.lastLocalParentWriteAt = 0;
     this.studentLastSeenAt = 0;
     this.studentLastStage = '';
     this.syncChannel = '';
+    this.dbReadBlocked = false;
 
     this.dashboard = new ParentDashboard({
       getSettings: () => this.settings,
@@ -53,7 +57,8 @@ class StandaloneParentApp {
         isCloudConfigured: Boolean((this.settings.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim() && typeof window.cloudbase !== 'undefined'),
         syncChannel: this.syncChannel,
         studentLastSeenAt: this.studentLastSeenAt,
-        studentLastStage: this.studentLastStage
+        studentLastStage: this.studentLastStage,
+        dbReadBlocked: Boolean(this.dbReadBlocked)
       }),
       saveSettingsAndApply: async (patch) => {
         const stampedPatch = { ...patch, settingsUpdatedAt: Date.now() };
@@ -95,6 +100,7 @@ class StandaloneParentApp {
   applyCloudDocSafely(cloudDoc) {
     if (!cloudDoc) return;
     if (cloudDoc._syncChannel) this.syncChannel = cloudDoc._syncChannel;
+    if (typeof cloudDoc._dbReadBlocked === 'boolean') this.dbReadBlocked = cloudDoc._dbReadBlocked;
     if (typeof cloudDoc.studentLastSeenAt === 'number') this.studentLastSeenAt = cloudDoc.studentLastSeenAt;
     if (typeof cloudDoc.studentLastStage === 'string') this.studentLastStage = cloudDoc.studentLastStage;
 
@@ -182,18 +188,73 @@ class StandaloneParentApp {
 
   startRemoteMonitor() {
     if (this.remotePollTimer) {
-      window.clearInterval(this.remotePollTimer);
+      window.clearTimeout(this.remotePollTimer);
+      this.remotePollTimer = null;
     }
-    this.remotePollTimer = window.setInterval(() => {
-      if (document.hidden) return;
-      this.pullAndRefreshRemote();
-    }, 5000);
+    this.remotePollPaused = false;
+    this.lastParentInteractionAt = Date.now();
+
+    const scheduleNext = () => {
+      if (this.remotePollTimer) {
+        window.clearTimeout(this.remotePollTimer);
+        this.remotePollTimer = null;
+      }
+      if (document.getElementById('parent-dashboard-screen')?.classList.contains('hidden')) return;
+      if (Date.now() - (this.lastParentInteractionAt || 0) > 5 * 60 * 1000) {
+        this.remotePollPaused = true;
+        return;
+      }
+      const delayMs = getCloudReadMode().dbDirectReadVerified ? 15000 : 25000;
+      this.remotePollTimer = window.setTimeout(async () => {
+        this.remotePollTimer = null;
+        if (document.getElementById('parent-dashboard-screen')?.classList.contains('hidden')) return;
+        if (!document.hidden) {
+          await this.pullAndRefreshRemote();
+        }
+        scheduleNext();
+      }, delayMs);
+    };
+
+    const wakeMonitor = () => {
+      this.lastParentInteractionAt = Date.now();
+      if (this.remotePollPaused && !document.hidden) {
+        this.remotePollPaused = false;
+        this.pullAndRefreshRemote();
+        scheduleNext();
+      } else if (!this.remotePollTimer && !document.hidden) {
+        scheduleNext();
+      }
+    };
+
+    scheduleNext();
+
     if (!this.remoteFocusBound) {
       this.remoteFocusBound = true;
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) this.pullAndRefreshRemote();
+        if (!document.hidden) {
+          this.lastParentInteractionAt = Date.now();
+          this.remotePollPaused = false;
+          this.pullAndRefreshRemote();
+          scheduleNext();
+        }
       });
-      window.addEventListener('focus', () => this.pullAndRefreshRemote());
+      window.addEventListener('focus', () => {
+        if (!document.hidden) {
+          this.lastParentInteractionAt = Date.now();
+          this.remotePollPaused = false;
+          this.pullAndRefreshRemote();
+          scheduleNext();
+        }
+      });
+      let lastStamp = 0;
+      const onInteract = () => {
+        const now = Date.now();
+        if (now - lastStamp < 3000) return;
+        lastStamp = now;
+        wakeMonitor();
+      };
+      document.addEventListener('pointerdown', onInteract, { passive: true });
+      document.addEventListener('keydown', onInteract, { passive: true });
     }
   }
 
@@ -467,7 +528,7 @@ class StandaloneParentApp {
 
     document.getElementById('btn-standalone-lock')?.addEventListener('click', () => {
       if (this.remotePollTimer) {
-        window.clearInterval(this.remotePollTimer);
+        window.clearTimeout(this.remotePollTimer);
         this.remotePollTimer = null;
       }
       window.sessionStorage.removeItem(SESSION_AUTH_KEY);

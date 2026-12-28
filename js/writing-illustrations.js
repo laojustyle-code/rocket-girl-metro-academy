@@ -4,7 +4,7 @@
 // - 画面清晰呈现时间天气、地点道具、人物动作与数量细节，便于孩子观察落笔
 // ============================================================================
 
-const WRITING_ART_VERSION = 'v37';
+const WRITING_ART_VERSION = 'm1';
 
 export const WRITING_ILLUSTRATION_META = {
   ws1_park_kite: { file: 'writing_ws1_park_kite', alt: '春天的草坪上两个小朋友兴高采烈地放蝴蝶风筝' },
@@ -37,7 +37,7 @@ export function getWritingIllustrationMeta(sceneKey) {
 
 export function renderWritingIllustrationSvg(sceneKey) {
   const meta = getWritingIllustrationMeta(sceneKey);
-  const src = `assets/img/stories/${meta.file}.webp?v=${WRITING_ART_VERSION}`;
+  const src = `assets/img/stories/${meta.file}.webp?mv=${WRITING_ART_VERSION}`;
   const alt = escapeAttr(meta.alt);
   return `<img class="story-hd-img" src="${src}" alt="${alt}" loading="eager" decoding="async" data-story-zoom-src="${src}" data-story-zoom-alt="${alt}" onerror="this.onerror=null;this.closest('.story-illustration-frame,.ww-scene-frame,.ww-card-thumb')?.classList.add('is-img-fallback');" /><span class="story-zoom-badge" aria-hidden="true">🔍 点图放大看细节</span>`;
 }

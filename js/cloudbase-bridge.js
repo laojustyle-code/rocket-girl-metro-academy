@@ -3,12 +3,19 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v37';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v37';
+import { mergeProgressSafe } from './config.js?v=v38';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v38';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
 let lastCloudBaseError = '';
+let dbDirectReadVerified = false;
+let dbDirectReadBlocked = false;
+let lastPullChannel = '';
+
+export function getCloudReadMode() {
+  return { dbDirectReadVerified, dbDirectReadBlocked, lastPullChannel };
+}
 
 export const PARENT_CONTROL_KEYS = [
   'playAllowed',
@@ -553,15 +560,78 @@ export async function syncStateToCloudBase({ settings, progress, analytics }) {
 }
 
 /**
- * 拉取云端最新家庭文档（优先走管理员云函数 rg-state-sync，降级直连数据库并兼容 pgdoc 返回格式）
+ * 拉取云端最新家庭文档（读写分离省点模式）：
+ * - 通道 1（默认优先）：客户端直连数据库 doc.get()（几乎免费，完全不唤醒 1 GB 云函数 V2）
+ * - 通道 2（安全回退）：仅在无 database 接口或首次直读返回空/抛错（如安全规则未放开只读）时回退 rg-state-sync
  */
+function isValidFamilyStateDoc(doc) {
+  return Boolean(
+    doc &&
+      typeof doc === 'object' &&
+      (typeof doc.playAllowed === 'boolean' ||
+        doc.commandSeq !== undefined ||
+        (doc.progress && typeof doc.progress === 'object'))
+  );
+}
+
 export async function pullStateFromCloudBase(settings = {}) {
   if (!readLocalEnvConfigured(settings)) return null;
   const app = await ensureCloudBaseApp(settings);
   if (!app) return null;
   const docId = getFamilyDocId(settings);
 
-  // 通道 1：管理员云函数 rg-state-sync
+  // 通道 1：客户端直连数据库（低耗优先，不唤醒 1 GB 云函数 V2）
+  let dbTriedAndMissed = false;
+  if (typeof app.database === 'function' && !dbDirectReadBlocked) {
+    try {
+      const db = app.database();
+      const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+      if (isValidFamilyStateDoc(doc)) {
+        dbDirectReadVerified = true;
+        lastPullChannel = 'db_direct';
+        return {
+          ...doc,
+          _syncChannel: 'db_direct',
+          _dbReadBlocked: false,
+          _serverTime: Date.now()
+        };
+      }
+      if (dbDirectReadVerified) {
+        lastPullChannel = 'db_direct';
+        return null;
+      }
+      dbTriedAndMissed = true;
+    } catch (_err) {
+      const reApp = await ensureCloudBaseApp(settings, true);
+      if (reApp && typeof reApp.database === 'function') {
+        try {
+          const db = reApp.database();
+          const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+          if (isValidFamilyStateDoc(doc)) {
+            dbDirectReadVerified = true;
+            lastPullChannel = 'db_direct';
+            return {
+              ...doc,
+              _syncChannel: 'db_direct',
+              _dbReadBlocked: false,
+              _serverTime: Date.now()
+            };
+          }
+          if (dbDirectReadVerified) {
+            lastPullChannel = 'db_direct';
+            return null;
+          }
+          dbTriedAndMissed = true;
+        } catch (_err2) {
+          dbTriedAndMissed = true;
+        }
+      } else {
+        dbTriedAndMissed = true;
+      }
+    }
+  }
+
+  // 通道 2：安全回退至管理员云函数 rg-state-sync
   if (typeof app.callFunction === 'function') {
     try {
       const fnRes = await app.callFunction({
@@ -570,39 +640,27 @@ export async function pullStateFromCloudBase(settings = {}) {
       });
       const data = fnRes && fnRes.result ? fnRes.result : null;
       if (data && data.ok && data.doc && typeof data.doc === 'object') {
+        if (dbTriedAndMissed) {
+          dbDirectReadBlocked = true;
+        }
+        lastPullChannel = 'fn:rg-state-sync';
         return {
           ...data.doc,
           _syncChannel: 'fn:rg-state-sync',
+          _dbReadBlocked: dbDirectReadBlocked,
           _serverTime: Number(data.serverTime || Date.now())
         };
       }
       if (data && data.ok && data.doc === null) {
+        lastPullChannel = 'fn:rg-state-sync';
         return null;
       }
     } catch (_err) {
-      // 平滑降级直连数据库
+      return null;
     }
   }
 
-  // 通道 2：直连数据库（失败时自动重登重试 1 次）
-  if (typeof app.database !== 'function') return null;
-  try {
-    const db = app.database();
-    const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
-    return doc ? { ...doc, _syncChannel: 'db_direct', _fnFallback: true } : null;
-  } catch (_err) {
-    const reApp = await ensureCloudBaseApp(settings, true);
-    if (reApp && typeof reApp.database === 'function') {
-      try {
-        const db = reApp.database();
-        const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
-        return doc ? { ...doc, _syncChannel: 'db_direct', _fnFallback: true } : null;
-      } catch (_err2) {
-        return null;
-      }
-    }
-    return null;
-  }
+  return null;
 }
 
 export function hasCloudBaseSdkEnv(settings = {}) {
