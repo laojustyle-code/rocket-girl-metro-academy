@@ -11,25 +11,25 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v39';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v39';
-import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v39';
-import { ParentDashboard } from './parent-dashboard.js?v=v39';
+} from './config.js?v=v40';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v40';
+import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v40';
+import { ParentDashboard } from './parent-dashboard.js?v=v40';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v39';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v39';
+} from './cloudbase-bridge.js?v=v40';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v40';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v39';
+} from './engine-fitness-break.js?v=v40';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -422,7 +422,7 @@ class StandaloneParentApp {
     setVal('sp-cinema-skip', s.cinemaSkipRule || 'after_45s');
     setVal('sp-fitness-mode', s.fitnessBreakMode || 'every_room');
     setVal('sp-fitness-sec', String(s.fitnessDurationSec || 18));
-    setVal('sp-tutor-persona', s.tutorPersona || 'roxy');
+    setVal('sp-tutor-persona', s.tutorPersona || 'dad');
     setVal('sp-tutor-custom-name', s.tutorCustomName || '');
     const tvEl = document.getElementById('sp-tutor-voice');
     if (tvEl) tvEl.checked = s.tutorVoiceEnabled !== false;
@@ -603,7 +603,7 @@ class StandaloneParentApp {
         fitnessBreakMode: document.getElementById('sp-fitness-mode')?.value || 'every_room',
         fitnessDurationSec: parseInt(document.getElementById('sp-fitness-sec')?.value || '18', 10) || 18,
         fitnessEnabledIds: checkedFitIds.length > 0 ? checkedFitIds : DEFAULT_FITNESS_IDS,
-        tutorPersona: document.getElementById('sp-tutor-persona')?.value || 'roxy',
+        tutorPersona: document.getElementById('sp-tutor-persona')?.value || 'dad',
         tutorCustomName: (document.getElementById('sp-tutor-custom-name')?.value || '').trim().slice(0, 12),
         tutorVoiceEnabled: document.getElementById('sp-tutor-voice')
           ? Boolean(document.getElementById('sp-tutor-voice').checked)

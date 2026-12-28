@@ -15,27 +15,27 @@ import {
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v39';
+} from './config.js?v=v40';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v39';
+} from './curriculum-stages.js?v=v40';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v39';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v39';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v39';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v39';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v39';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v39';
-import { HanziSealEngine } from './engine-hanzi.js?v=v39';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v39';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v39';
+} from './asset-manager.js?v=v40';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v40';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v40';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v40';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v40';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v40';
+import { HanziSealEngine } from './engine-hanzi.js?v=v40';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v40';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v40';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -47,9 +47,9 @@ import {
   recordTutorLog,
   recordBugReport,
   formatStandardAnswer
-} from './analytics-manager.js?v=v39';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v39';
-import { ParentDashboard } from './parent-dashboard.js?v=v39';
+} from './analytics-manager.js?v=v40';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v40';
+import { ParentDashboard } from './parent-dashboard.js?v=v40';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -57,17 +57,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v39';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v39';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v39';
-import { HeroBaseModal } from './hero-base-ui.js?v=v39';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v39';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v39';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v39';
-import { getGemByStageId } from './episodes-story.js?v=v39';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v39';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v39';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v39';
+} from './cloudbase-bridge.js?v=v40';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v40';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v40';
+import { HeroBaseModal } from './hero-base-ui.js?v=v40';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v40';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v40';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v40';
+import { getGemByStageId } from './episodes-story.js?v=v40';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v40';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v40';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v40';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },

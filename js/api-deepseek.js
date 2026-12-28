@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v39';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v40';
 
 // ============================================================================
 // v39：多角色学习辅导者（DeepSeek 极度耐心温柔启发 + Bug 自动识别归纳）
@@ -30,7 +30,7 @@ export const TUTOR_PERSONA_PROFILES = {
     id: 'dad',
     defaultName: '爸爸',
     roleTitle: '陪学好爸爸',
-    avatar: '',
+    avatar: 'assets/img/tutor_dad_3d.webp?mv=m1',
     icon: '👨',
     toneHint: '你是超级有耐心、温和沉稳又带一点幽默感的爸爸，永远不急躁不说教，像和儿子并肩闯关一样慢慢帮他理清思路。'
   },
@@ -45,7 +45,7 @@ export const TUTOR_PERSONA_PROFILES = {
 };
 
 export function resolveTutorPersona(settings = {}) {
-  const pid = TUTOR_PERSONA_PROFILES[settings && settings.tutorPersona] ? settings.tutorPersona : 'roxy';
+  const pid = TUTOR_PERSONA_PROFILES[settings && settings.tutorPersona] ? settings.tutorPersona : 'dad';
   const base = TUTOR_PERSONA_PROFILES[pid];
   const custom = String((settings && settings.tutorCustomName) || '').trim().slice(0, 12);
   return {

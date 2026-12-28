@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v39';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v40';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v39';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v39';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v39';
-import { getGemByStageId } from './episodes-story.js?v=v39';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v39';
+} from './analytics-manager.js?v=v40';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v40';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v40';
+import { getGemByStageId } from './episodes-story.js?v=v40';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v40';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 

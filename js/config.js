@@ -45,7 +45,8 @@ export const ASSET_PATHS = {
     ep_scene_stage4: 'ep_scene_stage4',
     ep_scene_stage5: 'ep_scene_stage5',
     ep_scene_stage6: 'ep_scene_stage6',
-    ep_scene_stage7: 'ep_scene_stage7'
+    ep_scene_stage7: 'ep_scene_stage7',
+    tutor_dad_3d: 'tutor_dad_3d'
   },
   videos: {
     laserCut: 'fx_laser_cut.mp4',
@@ -185,6 +186,10 @@ export const IMAGE_FALLBACK_RULES = {
     file: 'mayor_call.webp',
     poseClass: 'mayor-avatar-hd',
     fallbackSvgOnly: false
+  },
+  tutor_dad_3d: {
+    file: 'tutor_dad_3d.webp',
+    poseClass: ''
   }
 };
 
@@ -377,7 +382,7 @@ export const DEFAULT_SETTINGS = {
     'sit_ups',
     'rocket_jacks_eye'
   ],
-  tutorPersona: 'roxy', // 家长指定的唯一学习辅导者：'roxy' | 'teacher' | 'dad' | 'mom'
+  tutorPersona: 'dad', // 家长指定的唯一学习辅导者：'roxy' | 'teacher' | 'dad' | 'mom'
   tutorCustomName: '', // 家长自定义称呼（如“王老师”“爸爸”）
   tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启

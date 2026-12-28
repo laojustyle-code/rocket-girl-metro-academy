@@ -5,8 +5,8 @@
 // - 严格互斥释放麦克风、零禁词、极温柔口语语音朗读
 // ============================================================================
 
-import { resolveTutorPersona, chatWithStudyTutor } from './api-deepseek.js?v=v39';
-import { stopVoice } from './asset-manager.js?v=v39';
+import { resolveTutorPersona, chatWithStudyTutor } from './api-deepseek.js?v=v40';
+import { stopVoice } from './asset-manager.js?v=v40';
 
 function esc(str) {
   return String(str ?? '')

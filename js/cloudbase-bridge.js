@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v39';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v39';
+import { mergeProgressSafe } from './config.js?v=v40';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v40';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -88,7 +88,7 @@ export function extractParentControlFields(settings = {}) {
       : defaultFitness,
     tutorPersona: ['roxy', 'teacher', 'dad', 'mom'].includes(settings.tutorPersona)
       ? settings.tutorPersona
-      : 'roxy',
+      : 'dad',
     tutorCustomName: String(settings.tutorCustomName || '').trim().slice(0, 12),
     tutorVoiceEnabled: settings.tutorVoiceEnabled !== false
   };
