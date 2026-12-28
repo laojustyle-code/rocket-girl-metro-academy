@@ -3,9 +3,9 @@
 // 双通道重开门禁（家长同意 / 自主破关热身）与多模态情报卡 & 思维脚手架组件
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v40';
-import { playSfx } from './asset-manager.js?v=v40';
-import { getGemByStageId } from './episodes-story.js?v=v40';
+import { ASSET_PATHS } from './config.js?v=v41';
+import { playSfx } from './asset-manager.js?v=v41';
+import { getGemByStageId } from './episodes-story.js?v=v41';
 
 const UPGRADE_BANK_CACHE = {};
 
@@ -113,7 +113,7 @@ export async function loadStageUpgradeBank(stageId) {
   if (!stageId) return null;
   if (UPGRADE_BANK_CACHE[stageId]) return UPGRADE_BANK_CACHE[stageId];
   try {
-    const resp = await fetch(`data/upgrade/${stageId}_upgrade.json?v=v40`);
+    const resp = await fetch(`data/upgrade/${stageId}_upgrade.json?v=v41`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     UPGRADE_BANK_CACHE[stageId] = data;
@@ -140,19 +140,21 @@ export function buildReplayGateQuests({ stageCfg, baseQuestList = [], upgradeBan
   const qRecs = (analytics && analytics.quests) || {};
   const warmupPool = ((upgradeBank && upgradeBank.warmupPool) || []).map(decorateUpgradeQuest);
 
-  // 扫描本关所有历史错题（答错过 / 触发提示 / 揭晓过答案）
+  // 扫描本关所有历史错题（答错过 / 触发提示 / 揭晓过答案 / 爸爸助攻尚未独立拿金星）
   const wrongCandidates = [];
   for (const q of baseQuestList) {
     if (!q || !q.id) continue;
     const rec = qRecs[q.id];
     if (!rec) continue;
-    const hasMistake = Number(rec.wrongCount || 0) > 0 || Boolean(rec.usedHint) || Boolean(rec.revealedAnswer);
+    const needsAssistRetry = Boolean(rec.tutorAssisted && !rec.independentStar);
+    const hasMistake = Number(rec.wrongCount || 0) > 0 || Boolean(rec.usedHint) || Boolean(rec.revealedAnswer) || needsAssistRetry;
     if (!hasMistake) continue;
     const severity =
       (rec.revealedAnswer ? 10 : 0) +
       Number(rec.wrongCount || 0) * 3 +
-      (rec.usedHint ? 2 : 0);
-    wrongCandidates.push({ quest: q, rec, severity });
+      (rec.usedHint ? 2 : 0) +
+      (needsAssistRetry ? 3 : 0);
+    wrongCandidates.push({ quest: q, rec, severity, needsAssistRetry });
   }
 
   wrongCandidates.sort((a, b) => b.severity - a.severity);

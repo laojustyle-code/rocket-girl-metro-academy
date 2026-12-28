@@ -61,6 +61,9 @@ function ensureQuestRecord(analytics, stage, quest, nowIso = new Date().toISOStr
       lastDurationSec: 0,
       firstActionSec: 0,
       tutorCount: 0,
+      tutorAssisted: false,
+      independentStar: false,
+      earlyTutorClicks: 0,
       skipCount: 0,
       wrongHistory: [],
       events: [],
@@ -72,6 +75,9 @@ function ensureQuestRecord(analytics, stage, quest, nowIso = new Date().toISOStr
   if (!Array.isArray(rec.events)) rec.events = [];
   if (typeof rec.firstActionSec !== 'number') rec.firstActionSec = 0;
   if (typeof rec.tutorCount !== 'number') rec.tutorCount = 0;
+  if (typeof rec.tutorAssisted !== 'boolean') rec.tutorAssisted = false;
+  if (typeof rec.independentStar !== 'boolean') rec.independentStar = false;
+  if (typeof rec.earlyTutorClicks !== 'number') rec.earlyTutorClicks = 0;
   if (typeof rec.skipCount !== 'number') rec.skipCount = 0;
   if (stage) {
     rec.stageId = stage.id;
@@ -97,6 +103,8 @@ export function recordQuestTimelineEvent(analytics, { stage, quest, type, elapse
     }
   } else if (type === 'tutor') {
     rec.tutorCount = (rec.tutorCount || 0) + 1;
+  } else if (type === 'tutor_early') {
+    rec.earlyTutorClicks = (rec.earlyTutorClicks || 0) + 1;
   } else if (type === 'skip') {
     rec.skipCount = (rec.skipCount || 0) + 1;
   }
@@ -131,6 +139,9 @@ export function recordTutorLog(analytics, entry = {}) {
     userText: String(entry.userText || '').slice(0, 260),
     reply: String(entry.reply || '').slice(0, 320),
     isBug: Boolean(entry.isBug),
+    elapsedSec: Math.max(0, Math.round(Number(entry.elapsedSec || 0))),
+    scaffoldStep: Math.max(0, Math.round(Number(entry.scaffoldStep || 0))),
+    earlyGuard: Boolean(entry.earlyGuard),
     source: String(entry.source || ''),
     createdAt: new Date().toISOString()
   };
@@ -234,7 +245,8 @@ export function recordQuestEvent(analytics, payload) {
     quest,
     eventType, // 'wrong' | 'solve' | 'hint' | 'reveal'
     wrongAnswer = '',
-    durationSec = 0
+    durationSec = 0,
+    assistedByTutor = false
   } = payload;
 
   if (!quest || !quest.id) return analytics;
@@ -268,12 +280,29 @@ export function recordQuestEvent(analytics, payload) {
     rec.events.push({ t: 'reveal', at: nowIso, d: safeSec, v: '看讲解' });
   } else if (eventType === 'solve') {
     rec.attempts += 1;
-    if (!rec.solved && rec.wrongCount === 0 && !rec.usedHint && !rec.revealedAnswer) {
+    const isAssisted = Boolean(assistedByTutor);
+    const hadAssistBefore = Boolean(rec.tutorAssisted);
+    if (isAssisted) {
+      rec.tutorAssisted = true;
+    }
+    if (!rec.solved && rec.wrongCount === 0 && !rec.usedHint && !rec.revealedAnswer && !isAssisted) {
       rec.firstTrySolved = true;
+    }
+    let solveDetail = '通关';
+    if (!isAssisted && !rec.revealedAnswer) {
+      rec.independentStar = true;
+      solveDetail = hadAssistBefore ? '复盘赢回金星' : '独立金星';
+    } else if (isAssisted) {
+      solveDetail = '爸爸助攻通关';
     }
     rec.solved = true;
     rec.solvedAt = nowIso;
-    rec.events.push({ t: 'solve', at: nowIso, d: safeSec, v: rec.firstTrySolved ? '一次答对' : '通关' });
+    rec.events.push({
+      t: 'solve',
+      at: nowIso,
+      d: safeSec,
+      v: rec.firstTrySolved ? '独立一次答对' : solveDetail
+    });
   }
   if (rec.events.length > 12) {
     rec.events = rec.events.slice(-12);
@@ -512,6 +541,9 @@ export function computeLearningReport(analytics, progress, stages, allQuestCatal
   let totalWrong = 0;
   let totalHints = 0;
   let totalReveals = 0;
+  let independentSolvedCount = 0;
+  let tutorAssistedSolvedCount = 0;
+  let earlyTutorTotal = 0;
 
   for (const item of allQuestCatalog) {
     const subj = subjStats[item.subject] || subjStats.math;
@@ -519,9 +551,22 @@ export function computeLearningReport(analytics, progress, stages, allQuestCatal
 
     const rec = qRecords[item.quest.id];
     const isSolved = completedSet.has(item.quest.id) || Boolean(rec && rec.solved);
+    if (rec && rec.earlyTutorClicks) {
+      earlyTutorTotal += Number(rec.earlyTutorClicks || 0);
+    }
     if (isSolved) {
       subj.solved += 1;
       totalSolved += 1;
+      const isIndep = Boolean(
+        rec && rec.independentStar
+      ) || Boolean(
+        !rec || (!rec.tutorAssisted && !rec.revealedAnswer && !(Number(rec.tutorCount || 0) > 0))
+      );
+      if (isIndep) {
+        independentSolvedCount += 1;
+      } else if (rec && rec.tutorAssisted) {
+        tutorAssistedSolvedCount += 1;
+      }
     }
 
     if (rec && (rec.attempts > 0 || rec.totalTimeSec > 0 || isSolved)) {
@@ -558,6 +603,7 @@ export function computeLearningReport(analytics, progress, stages, allQuestCatal
   weakQuests.sort((a, b) => b.severity - a.severity);
 
   const firstTryRate = totalAttempted > 0 ? Math.round((totalFirstTry / totalAttempted) * 100) : 0;
+  const independentRate = totalSolved > 0 ? Math.round((independentSolvedCount / totalSolved) * 100) : 0;
   const avgSecPerQuest = totalAttempted > 0 ? Math.round(totalTimeSec / totalAttempted) : 0;
 
   // 各关掌握进度
@@ -618,6 +664,10 @@ export function computeLearningReport(analytics, progress, stages, allQuestCatal
     totalWrong,
     totalHints,
     totalReveals,
+    independentSolvedCount,
+    tutorAssistedSolvedCount,
+    independentRate,
+    earlyTutorTotal,
     totalTimeSec,
     todayTimeSec,
     avgSecPerQuest,
@@ -692,6 +742,9 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
       lastDurationSec: Number(newer.lastDurationSec || 0),
       firstActionSec,
       tutorCount: Math.max(Number(rA.tutorCount || 0), Number(rB.tutorCount || 0)),
+      tutorAssisted: Boolean(rA.tutorAssisted || rB.tutorAssisted),
+      independentStar: Boolean(rA.independentStar || rB.independentStar),
+      earlyTutorClicks: Math.max(Number(rA.earlyTutorClicks || 0), Number(rB.earlyTutorClicks || 0)),
       skipCount: Math.max(Number(rA.skipCount || 0), Number(rB.skipCount || 0)),
       lastAttemptAt: maxIsoStr(rA.lastAttemptAt, rB.lastAttemptAt),
       solvedAt: maxIsoStr(rA.solvedAt, rB.solvedAt),

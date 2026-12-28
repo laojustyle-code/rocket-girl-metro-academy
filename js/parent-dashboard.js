@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v40';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v41';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v40';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v40';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v40';
-import { getGemByStageId } from './episodes-story.js?v=v40';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v40';
+} from './analytics-manager.js?v=v41';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v41';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v41';
+import { getGemByStageId } from './episodes-story.js?v=v41';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v41';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -884,6 +884,7 @@ export class ParentDashboard {
       <div class="parent-kpi-grid">
         <div class="parent-kpi-card"><small>总完成进度</small><strong>${report.totalSolved} / ${report.totalCatalog}</strong></div>
         <div class="parent-kpi-card"><small>一次答对率</small><strong>${report.firstTryRate}%</strong></div>
+        <div class="parent-kpi-card"><small>⭐ 独立解题率</small><strong>${report.independentRate}%</strong><div style="font-size:0.7rem;color:#90caf9;margin-top:2px;">独立 ${report.independentSolvedCount} · 爸爸助攻 ${report.tutorAssistedSolvedCount}</div></div>
         <div class="parent-kpi-card"><small>今日学习时长</small><strong>${formatDuration(report.todayTimeSec)}</strong></div>
         <div class="parent-kpi-card"><small>累计总耗时</small><strong>${formatDuration(report.totalTimeSec)}</strong></div>
         <div class="parent-kpi-card"><small>单题平均耗时</small><strong>${formatDuration(report.avgSecPerQuest)}</strong></div>
@@ -955,11 +956,18 @@ export class ParentDashboard {
                       bug: ['🐞 报小故障', 'gold']
                     };
                     const [moodLabel, moodCls] = moodMap[tl.mood] || moodMap.calm;
+                    const stepBadge = !tl.isBug && Number(tl.scaffoldStep || 0) > 0
+                      ? `<span class="zone-pill" style="margin-left:4px;">第 ${Number(tl.scaffoldStep)} 阶</span>`
+                      : '';
+                    const elapSec = Number(tl.elapsedSec || 0);
+                    const elapBadge = elapSec > 0
+                      ? `<span class="zone-pill ${elapSec < 15 ? 'danger-pill' : ''}" style="margin-left:4px;">进题 +${elapSec}s ${elapSec < 15 ? '急着求助' : '思考后求助'}</span>`
+                      : '';
                     return `
                       <article class="parent-writing-card">
                         <div class="pwc-head">
                           <div>
-                            <span class="zone-pill ${moodCls}">${moodLabel}</span>
+                            <span class="zone-pill ${moodCls}">${moodLabel}</span>${stepBadge}${elapBadge}
                             <strong style="margin-left:6px;color:#fff;">${escapeHtml(tl.stageTag || '')} · ${escapeHtml(cleanQuestDisplayTitle(tl.questTitle || tl.questId, false))}</strong>
                           </div>
                           <span class="pwc-score">${escapeHtml(tl.personaName || '导师')} · ${escapeHtml((tl.createdAt || '').replace('T', ' ').slice(5, 16))}</span>
@@ -1155,9 +1163,13 @@ export class ParentDashboard {
         const rec = qRecords[item.quest.id];
         const solved = completedSet.has(item.quest.id) || Boolean(rec && rec.solved);
         const statusBadge = solved
-          ? rec && rec.firstTrySolved
-            ? '<span class="zone-pill gold">⭐ 一次全对</span>'
-            : '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">✓ 已掌握</span>'
+          ? rec && rec.tutorAssisted && rec.independentStar
+            ? '<span class="zone-pill gold">⭐ 复盘赢回金星</span>'
+            : rec && rec.tutorAssisted && !rec.independentStar
+            ? '<span class="zone-pill" style="border-color:#ffd54f;color:#ffe082;">🤝 爸爸助攻</span>'
+            : rec && rec.firstTrySolved
+            ? '<span class="zone-pill gold">⭐ 独立一次全对</span>'
+            : '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">⭐ 独立金星</span>'
           : rec && rec.attempts > 0
           ? '<span class="zone-pill danger-pill">⏳ 挑战中</span>'
           : '<span style="color:#78909c;">未开始</span>';
@@ -1178,6 +1190,7 @@ export class ParentDashboard {
           hint: '提示',
           reveal: '讲解',
           tutor: '问导师',
+          tutor_early: '15秒内点爸爸',
           skip: '切走',
           solve: '过关'
         };

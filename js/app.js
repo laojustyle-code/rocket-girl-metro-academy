@@ -15,27 +15,27 @@ import {
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v40';
+} from './config.js?v=v41';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v40';
+} from './curriculum-stages.js?v=v41';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v40';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v40';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v40';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v40';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v40';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v40';
-import { HanziSealEngine } from './engine-hanzi.js?v=v40';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v40';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v40';
+} from './asset-manager.js?v=v41';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v41';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v41';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v41';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v41';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v41';
+import { HanziSealEngine } from './engine-hanzi.js?v=v41';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v41';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v41';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -47,9 +47,9 @@ import {
   recordTutorLog,
   recordBugReport,
   formatStandardAnswer
-} from './analytics-manager.js?v=v40';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v40';
-import { ParentDashboard } from './parent-dashboard.js?v=v40';
+} from './analytics-manager.js?v=v41';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v41';
+import { ParentDashboard } from './parent-dashboard.js?v=v41';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -57,17 +57,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v40';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v40';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v40';
-import { HeroBaseModal } from './hero-base-ui.js?v=v40';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v40';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v40';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v40';
-import { getGemByStageId } from './episodes-story.js?v=v40';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v40';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v40';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v40';
+} from './cloudbase-bridge.js?v=v41';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v41';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v41';
+import { HeroBaseModal } from './hero-base-ui.js?v=v41';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v41';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v41';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v41';
+import { getGemByStageId } from './episodes-story.js?v=v41';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v41';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v41';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v41';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -334,30 +334,48 @@ class RocketGirlAcademyApp {
       iseRecorder: this.iseRecorder,
       getSettings: () => this.settings,
       getRuntimeErrors: () => this.recentRuntimeErrors.slice(-3),
-      onTutorExchange: ({ stage, quest, persona, userText, result }) => {
-        if (quest && quest.id) {
-          const elapsed = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
+      onTutorExchange: ({ stage, quest, persona, userText, result, elapsedSec = 0, scaffoldStep = 1 }) => {
+        const isBugRes = Boolean(result?.isBug);
+        const safeElapsed = Number.isFinite(Number(elapsedSec))
+          ? Math.max(0, Math.round(Number(elapsedSec)))
+          : (this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0);
+        if (quest && quest.id && !isBugRes) {
           recordQuestTimelineEvent(this.analytics, {
             stage: stage || this.currentStage,
             quest,
             type: 'tutor',
-            elapsedSec: elapsed,
-            detail: userText.slice(0, 40)
+            elapsedSec: safeElapsed,
+            detail: `第${scaffoldStep || 1}阶·${userText.slice(0, 30)}`
           });
         }
         recordTutorLog(this.analytics, {
           questId: quest?.id || '',
           stageTag: stage?.shortTag || this.currentStage?.shortTag || '',
           questTitle: quest?.title || quest?.char || quest?.id || '',
-          personaId: persona?.id || 'roxy',
-          personaName: persona?.displayName || 'Roxy',
+          personaId: persona?.id || 'dad',
+          personaName: persona?.displayName || '爸爸',
           mood: result?.mood || 'calm',
           userText,
           reply: result?.reply || '',
-          isBug: Boolean(result?.isBug),
+          isBug: isBugRes,
+          elapsedSec: safeElapsed,
+          scaffoldStep: isBugRes ? 0 : (scaffoldStep || 1),
+          earlyGuard: false,
           source: result?.source || ''
         });
         this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+      },
+      onEarlyGuardTap: ({ stage, quest, elapsedSec = 0 }) => {
+        if (quest && quest.id) {
+          recordQuestTimelineEvent(this.analytics, {
+            stage: stage || this.currentStage,
+            quest,
+            type: 'tutor_early',
+            elapsedSec: Math.max(0, Math.round(Number(elapsedSec || 0))),
+            detail: '15秒内先找爸爸'
+          });
+          this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+        }
       },
       onBugReported: ({ stage, quest, category, summary, userText, runtimeErrors }) => {
         recordBugReport(this.analytics, {
@@ -2205,12 +2223,14 @@ class RocketGirlAcademyApp {
         solvedIds: solvedSet,
         onItemSolve: (solvedQ) => {
           const elapsedSec = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
+          const assistedByTutor = Boolean(this.studyTutor?.hasAcademicAssistForCurrentQuest());
           this.questStartTs = Date.now();
           recordQuestEvent(this.analytics, {
             stage: this.currentStage,
             quest: solvedQ,
             eventType: 'solve',
-            durationSec: elapsedSec
+            durationSec: elapsedSec,
+            assistedByTutor
           });
           this.markQuestSolved(solvedQ.id);
           this.scheduleStudentProgressPush(this.currentStage?.id || '');
@@ -2375,6 +2395,7 @@ class RocketGirlAcademyApp {
         durationSec: elapsedSec
       });
     }
+    this.studyTutor?.notifyWrongAttempt(this.lastWrongDetail);
 
     if (speakRoxyReminder) {
       this.remindRoxyThinkAgain();
@@ -2721,12 +2742,16 @@ class RocketGirlAcademyApp {
       this.correctCombo += 1;
 
       const rewardPerQ = this.stagePlayMode === 'upgrade' ? 50 : this.inReplayGateMode ? 0 : 25;
+      const assistedByTutor = Boolean(this.studyTutor?.hasAcademicAssistForCurrentQuest());
+      const qWrongStreak = this.questWrongStreaks[q.id] || 0;
+      const tutorPersonaName = this.studyTutor?.getPersona?.()?.displayName || '爸爸';
       if (!this.inReplayGateMode) {
         recordQuestEvent(this.analytics, {
           stage: this.currentStage,
           quest: q,
           eventType: 'solve',
-          durationSec: elapsedSec
+          durationSec: elapsedSec,
+          assistedByTutor
         });
       }
 
@@ -2735,12 +2760,17 @@ class RocketGirlAcademyApp {
         this.scheduleStudentProgressPush(this.currentStage?.id || '');
       }
       this.renderSubjectTabs();
+      const honorBanner = assistedByTutor
+        ? `🤝 ${tutorPersonaName}助攻通关！一起把难题拿下真棒！太阳能 +${rewardPerQ}！`
+        : qWrongStreak > 0
+        ? `⭐ 独立金星！没放弃靠自己算出来太厉害了！太阳能 +${rewardPerQ}！`
+        : `⭐ 独立金星！靠自己想出来太棒了！太阳能 +${rewardPerQ}！`;
       this.showFeedback(
         true,
         customMsg ||
           (this.inReplayGateMode
             ? `🔑 门禁热身突破！进度 ${this.replayGateSolvedIds.size} / ${this.questList.length}`
-            : `⚡ 热射线精准命中！太阳能 +${rewardPerQ}！`)
+            : honorBanner)
       );
 
       // 1. 题目完成！立刻切换至大片演出模式（点亮背景、收起答题面板，尽情欣赏激光与 Roxy 飞行动作）

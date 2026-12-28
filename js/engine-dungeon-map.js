@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v40';
-import { getGemByStageId } from './episodes-story.js?v=v40';
-import { playSfx, playVoice } from './asset-manager.js?v=v40';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v40';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v40';
+import { ASSET_PATHS } from './config.js?v=v41';
+import { getGemByStageId } from './episodes-story.js?v=v41';
+import { playSfx, playVoice } from './asset-manager.js?v=v41';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v41';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v41';
 
 export const DUNGEON_GEARS = [
   {

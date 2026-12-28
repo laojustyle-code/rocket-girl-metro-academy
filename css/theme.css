@@ -1286,7 +1286,7 @@ body {
 
 .parent-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -8908,6 +8908,32 @@ html.immersive-expand .fb-topbar {
   transform: translateY(-2px);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.54), 0 0 18px rgba(128, 216, 255, 0.45);
 }
+.study-tutor-fab.is-quiet {
+  opacity: 0.54;
+  padding: 4px;
+  gap: 0;
+  transform: scale(0.86);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.study-tutor-fab.is-quiet:hover {
+  opacity: 0.88;
+  transform: scale(0.94);
+}
+.study-tutor-fab.is-quiet .st-fab-label {
+  display: none;
+}
+.study-tutor-fab.is-warm-glow {
+  border-color: #ffd54f;
+  animation: stWarmGlow 2.4s ease-in-out infinite;
+}
+@keyframes stWarmGlow {
+  0%, 100% {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 12px rgba(255, 213, 79, 0.32);
+  }
+  50% {
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 24px rgba(255, 213, 79, 0.72);
+  }
+}
 .st-fab-avatar {
   width: 38px;
   height: 38px;
@@ -9074,6 +9100,11 @@ html.immersive-expand .fb-topbar {
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+}
+.st-quick-chip.is-soft-locked {
+  opacity: 0.62;
+  border-style: dashed;
+  border-color: rgba(176, 198, 226, 0.48);
 }
 .st-quick-chip.is-bug {
   border-color: rgba(255, 213, 79, 0.55);

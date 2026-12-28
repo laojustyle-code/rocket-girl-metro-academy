@@ -4,8 +4,8 @@
 // TTS Fallback, WebAudio SFX Fallback, and Curriculum Vector SVG Renderer
 // ============================================================================
 
-import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v40';
-import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v40';
+import { ASSET_PATHS, IMAGE_FALLBACK_RULES } from './config.js?v=v41';
+import { hasCloudXunfeiProxy } from './cloudbase-bridge.js?v=v41';
 
 const missingImageCache = new Set();
 const missingAudioCache = new Set();
