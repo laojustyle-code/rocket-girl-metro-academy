@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v41';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v42';
 
 // ============================================================================
 // v39：多角色学习辅导者（DeepSeek 极度耐心温柔启发 + Bug 自动识别归纳）
@@ -109,9 +109,78 @@ function escapeRegExp(str) {
 }
 
 /**
+ * 提取字形保密题型（写字/听写/英语拼写）中绝不可在学生屏幕暴露的目标字词
+ */
+export function extractSecretWordTokens(quest = {}) {
+  const q = quest && typeof quest === 'object' ? quest : {};
+  const qType = String(q.type || '');
+  const zhTokens = new Set();
+  const enTokens = new Set();
+
+  if (qType === 'hanzi_write') {
+    const ch = String(q.char || '').trim();
+    if (ch && /[\u4e00-\u9fa5]/.test(ch)) zhTokens.add(ch);
+    const word = String(q.word || '').trim();
+    if (word.length >= 2 && /[\u4e00-\u9fa5]/.test(word)) zhTokens.add(word);
+  } else if (qType === 'word_dictation' && Array.isArray(q.words)) {
+    for (const item of q.words) {
+      const w = String((item && item.word) || '').trim();
+      if (!w) continue;
+      if (/[\u4e00-\u9fa5]/.test(w)) {
+        zhTokens.add(w);
+        for (const ch of Array.from(w)) {
+          if (/[\u4e00-\u9fa5]/.test(ch)) zhTokens.add(ch);
+        }
+      }
+    }
+  } else if (qType === 'spell_en' && Array.isArray(q.words)) {
+    for (const item of q.words) {
+      const w = String((item && item.word) || '').trim();
+      if (/^[A-Za-z]{2,}$/.test(w)) enTokens.add(w);
+    }
+    if (typeof q._activeSpellWord === 'string' && /^[A-Za-z]{2,}$/.test(q._activeSpellWord.trim())) {
+      enTokens.add(q._activeSpellWord.trim());
+    }
+  } else if (qType === 'choice_en' && Array.isArray(q.fillBlanks)) {
+    for (const item of q.fillBlanks) {
+      const w = String((item && item.word) || '').trim();
+      if (/^[A-Za-z]{2,}$/.test(w)) enTokens.add(w);
+    }
+    if (typeof q._activeSpellWord === 'string' && /^[A-Za-z]{2,}$/.test(q._activeSpellWord.trim())) {
+      enTokens.add(q._activeSpellWord.trim());
+    }
+  }
+
+  return {
+    zhTokens: [...zhTokens].sort((a, b) => b.length - a.length),
+    enTokens: [...enTokens].sort((a, b) => b.length - a.length)
+  };
+}
+
+/**
+ * 学生端防泄字遮蔽：语音提问字幕 / 用户气泡 / 展示区隐去目标汉字与目标英语单词
+ */
+export function maskSecretTextForStudent(rawText, quest = {}) {
+  let text = String(rawText || '');
+  if (!text) return text;
+  const { zhTokens, enTokens } = extractSecretWordTokens(quest);
+  for (const tok of zhTokens) {
+    if (!tok) continue;
+    text = text.split(tok).join('☐'.repeat(tok.length));
+  }
+  for (const word of enTokens) {
+    if (word.length < 2) continue;
+    const re = new RegExp(`\\b${escapeRegExp(word)}\\b`, 'gi');
+    text = text.replace(re, `${word[0]}${'_'.repeat(word.length - 1)}`);
+  }
+  return text;
+}
+
+/**
  * 代码级防答案泄露兜底（绝不依赖模型自觉）：
  * - 数学计算/应用题：遮蔽最终数字答案（不误伤题干中原本已出现的已知数字）
  * - 英语拼写题：遮蔽完整拼写目标词，仅保留首字母和下划线
+ * - 汉字书写/看拼音写词：严禁直接写出目标汉字，替换为「这个字」
  * - 选择题：拦截直接说出选项字母的嘴瓢表述
  */
 export function sanitizeTutorReplyForLeak(replyText, { quest = {}, standardAnswer = '' } = {}) {
@@ -160,7 +229,18 @@ export function sanitizeTutorReplyForLeak(replyText, { quest = {}, standardAnswe
     }
   }
 
-  // 2. 英语拼写完整单词拦截
+  // 2. 汉字书写 / 听写词语目标字形拦截（严禁写出答案汉字本身）
+  if (qType === 'hanzi_write' || qType === 'word_dictation') {
+    const { zhTokens } = extractSecretWordTokens(q);
+    for (const tok of zhTokens) {
+      if (tok && text.includes(tok)) {
+        text = text.split(tok).join(tok.length >= 2 ? '这个词' : '这个字');
+        leaked = true;
+      }
+    }
+  }
+
+  // 3. 英语拼写完整单词拦截
   if (qType === 'spell_en' && Array.isArray(q.words)) {
     const targetWords = q.words
       .map((w) => String((w && w.word) || '').trim())
@@ -176,7 +256,7 @@ export function sanitizeTutorReplyForLeak(replyText, { quest = {}, standardAnswe
     }
   }
 
-  // 3. 选择题直接报选项字母拦截
+  // 4. 选择题直接报选项字母拦截
   if (['choice_card', 'choice_en', 'logic_choice'].includes(qType)) {
     const choiceRe = /(选|答案是|正确选项是|应该选|选填)\s*[A-Da-d](?![A-Za-z])/g;
     if (choiceRe.test(text)) {
@@ -185,21 +265,27 @@ export function sanitizeTutorReplyForLeak(replyText, { quest = {}, standardAnswe
     }
   }
 
-  if (leaked && !/(亲手|小秘密)/.test(text.slice(-36))) {
+  if (leaked && !/(亲手|小秘密|这个字|这个词)/.test(text.slice(-36))) {
     text = `${text.trim()} 最后这一步留给 Super Haley 亲手算出来最帅啦！`;
   }
   return { text, leaked };
 }
 
-function buildScaffoldInstruction(stepNum = 1) {
+function buildScaffoldInstruction(stepNum = 1, quest = {}) {
   const s = Math.max(1, Math.min(3, Math.round(Number(stepNum) || 1)));
+  const qType = String((quest && quest.type) || '');
+  if (qType === 'hanzi_write' || qType === 'word_dictation') {
+    if (s === 1) return '【第1阶】绝不打出目标字本身！只用偏旁部首和结构口头说“上面/左边是什么，下面/右边是什么”。';
+    if (s === 2) return '【第2阶】绝不打出目标字！改用生活中常见的相似部件或笔顺口诀提醒怎么写。';
+    return '【第3阶】绝不打出目标字！逐笔口头提示关键易错笔画，最后让孩子在本子上亲手写出来。';
+  }
   if (s === 1) {
-    return '【当前第 1 阶 · 温柔读题拆条件】先给一句真诚的肯定与鼓励，只帮孩子圈出题目里的已知条件或关键词，以 1 个 5 秒钟能回答的轻松小问题结尾，绝不讲算式、绝不讲选项或拼写。';
+    return '【第1阶】只圈出题干里最关键的条件，再问一个5秒就能答的小问题，绝不给算式或答案。';
   }
   if (s === 2) {
-    return '【当前第 2 阶 · 同类小例子/生活类比示范】先表扬孩子还在坚持动脑筋，绝对不要直接计算原题！改举一个数字更小的同类小例子演示方法（英语只给首字母或音节拆分，语文引他回原文找线索句），再轻轻引导他回到原题迈出第一步。';
+    return '【第2阶】绝不算原题！举一个极小数字的同类小例子（英语只给首字母/音节），再引导回原题。';
   }
-  return '【当前第 3 阶 · 陪走前半步留最后一脚】狠狠夸奖孩子不轻言放弃的勇气，陪他把第一步思路理顺，但严格把最后一步结果留给孩子亲手算出或选出。如果孩子撒娇让你直接说答案，笑着说“哈哈，爸爸直接说了这颗宝石就归爸爸不归 Super Haley 啦，最后这一下你来搞定最帅！”';
+  return '【第3阶】理清第一步，最后一步留给孩子亲手完成；要答案就笑说“说了宝石归爸爸啦”。';
 }
 
 function buildLocalGentleFallback({ persona, quest, userText, quickIntent, scaffoldStep = 1 }) {
@@ -260,6 +346,7 @@ export async function chatWithStudyTutor({
   userText = '',
   quickIntent = '',
   standardAnswer = '',
+  subContextText = '',
   scaffoldStep = 1,
   settings = {}
 }) {
@@ -269,16 +356,17 @@ export async function chatWithStudyTutor({
     quickIntent === 'report_bug'
       ? '这里好像卡住了，有点小问题'
       : quickIntent === 'hint'
-      ? '可以给我一个小提示吗？'
-      : '这道题我没太看懂'
+      ? '给个小提示'
+      : '这里没太看懂'
   );
 
   const qSummary = [
+    subContextText ? `【当前正在做的这一小题】${subContextText}` : '',
     stage ? `${stage.shortTag}·${stage.title}` : '',
     quest.title || quest.char || '',
     quest.promptEn || '',
     quest.promptCn || quest.storyPrompt || quest.storyCn || quest.expression || quest.questionText || ''
-  ].filter(Boolean).join(' | ').slice(0, 320);
+  ].filter(Boolean).join(' | ').slice(0, 360);
 
   const wrongText = (Array.isArray(wrongHistory) ? wrongHistory : [])
     .slice(-4)
@@ -286,24 +374,26 @@ export async function chatWithStudyTutor({
     .filter(Boolean)
     .join('、') || '暂无';
 
-  const scaffoldInstruction = buildScaffoldInstruction(safeStep);
+  const scaffoldInstruction = buildScaffoldInstruction(safeStep, quest);
+  const isSecretZh = quest && (quest.type === 'hanzi_write' || quest.type === 'word_dictation');
 
   const sysPrompt = [
-    `你的名字叫“${persona.displayName}”（身份：${persona.roleTitle}）。${persona.toneHint}`,
-    '你正在陪伴一位小学二年级（约 7–8 岁）的孩子做题。请严格遵守以下 4 条温柔守则：',
-    '1.【情绪接住与鼓励优先】不管孩子是卡住、写错、烦躁还是委屈，都先用一句暖暖的赞美接住情绪、肯定他的坚持与思考。绝对禁止出现“你怎么不会”“很简单”“快点”“粗心”“不对”“错了”等任何带批评或催促意味的词。',
-    '2.【启发绝不剧透】你可以参考下方“仅供内部核验的标准答案”来检查方向，但绝对不能直接说出最终答案数字、完整英文拼写单词、选择项字母或整句标准答案！每次只给 1 个二年级孩子 10 秒钟就能动手完成的小线索，并以 1 个温柔轻松的引导小问题结尾。',
+    `你是“${persona.displayName}”（${persona.roleTitle}）。${persona.toneHint}`,
+    '陪二年级孩子做题，严格遵守：',
+    '1.【超简短不啰嗦】reply 严格 1～2 句短口语，16～42 个汉字封顶！半句温暖肯定 + 立刻点出当前这一小步，不要客套寒暄、不要 Markdown 或列表。',
+    '2.【紧扣当前小题绝不剧透】只针对【当前正在做的这一小题】指导，严禁说出答案数字、完整英文词、选项字母或整句标准答案！' + (isSecretZh ? '严禁在回复中打出目标汉字本身，只能用偏旁/结构口头描述怎么写！' : ''),
     scaffoldInstruction,
-    '3.【短句温柔口语】回复控制在 40～95 个汉字之间，像在孩子耳边轻声聊天，不要使用 Markdown、星号、编号列表，方便直接语音朗读。',
-    '4.【自动识别小故障】如果孩子说页面点不了、卡住、没声音、识别不到、麦克风坏了、黑屏、题目好像有错，或者传入意图是 report_bug，请把 isBug 设为 true，归纳 bugCategory（交互卡顿/语音麦克风/题面疑问/识别异常之一）和 40 字以内的 bugSummary；reply 里要温柔安抚“这不是你的错，已经记下来交给爸爸妈妈去修，可以先点下一题继续哦”。',
-    '请只输出严格 JSON（不要加多余解释）：{"reply":"温柔口语回复","mood":"calm|confused|frustrated|bug","isBug":false,"bugCategory":"","bugSummary":""}'
+    '3.【禁用批评词】绝不说“不对/错了/粗心/快点/很简单”。',
+    '4.【识别故障】若说卡住/点不了/没声音/坏了或意图为 report_bug，设 isBug:true 并归类 bugCategory 与 40 字内 bugSummary，reply 简短安抚“不是你的错，已记下交给爸妈修”。',
+    '只输出严格 JSON：{"reply":"16-42字温柔短句","mood":"calm|confused|frustrated|bug","isBug":false,"bugCategory":"","bugSummary":""}'
   ].join('\n');
 
   const ctxMsg = [
+    subContextText ? `【当前焦点小题】${subContextText}` : '',
     `【当前题目】${qSummary || '当前闯关题'}`,
     `【当前辅导阶梯】第 ${safeStep} 阶（共 3 阶）`,
     `【孩子刚才的错答】${wrongText}`,
-    standardAnswer ? `【仅供内部核验，严禁直接剧透】${String(standardAnswer).slice(0, 160)}` : '',
+    standardAnswer ? `【仅供内部核验，严禁剧透】${String(standardAnswer).slice(0, 140)}` : '',
     quickIntent ? `【快捷按钮意图】${quickIntent}` : ''
   ].filter(Boolean).join('\n');
 
@@ -344,8 +434,8 @@ export async function chatWithStudyTutor({
         },
         body: JSON.stringify({
           model,
-          temperature: 0.65,
-          max_tokens: 260,
+          temperature: 0.6,
+          max_tokens: 150,
           messages
         }),
         signal: controller.signal
@@ -364,7 +454,7 @@ export async function chatWithStudyTutor({
   }
 
   // 通道 2：通过现有 CloudBase 云函数 rg-ocr-proxy (mode='tutor_chat') 复用服务端 DeepSeek Key
-  const cbDs = await callCloudBaseDeepSeekTutor({ messages, maxTokens: 260, settings });
+  const cbDs = await callCloudBaseDeepSeekTutor({ messages, maxTokens: 150, settings });
   if (cbDs.ok && cbDs.text) {
     return finalizeTutorResult({ ...parseTutorJsonResponse(cbDs.text, safeUserText, quickIntent), source: cbDs.source });
   }

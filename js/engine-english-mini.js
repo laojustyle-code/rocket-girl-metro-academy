@@ -6,9 +6,9 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v41';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v41';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v41';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v42';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v42';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v42';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -19,7 +19,7 @@ function escapeHtml(str) {
 }
 
 export class EnglishMiniEngine {
-  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake }) {
+  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onActiveSubQuestChange }) {
     this.stageEl = stageEl;
     this.subNavEl = subNavEl;
     this.fx = fx;
@@ -28,6 +28,7 @@ export class EnglishMiniEngine {
     this.onAutoPass = onAutoPass;
     this.onWrongAttempt = onWrongAttempt;
     this.onAutoMistake = onAutoMistake;
+    this.onActiveSubQuestChange = onActiveSubQuestChange || null;
 
     this.zoneData = null;
     this.activeModuleIdx = 0;
@@ -69,6 +70,15 @@ export class EnglishMiniEngine {
     this.speakStatus = '';
     this.speakDone = false;
     this.speakAudioUrl = null;
+
+    // v42 choice_en -> fillBlanks spelling state
+    this.fillBlankIdx = 0;
+    this.fillValues = [];
+    this.fillWrongAttempts = 0;
+    this.fillHintLevel = 0;
+    this.fillErr = false;
+    this.fillFeedback = '';
+    this.fillKeyHandler = null;
   }
 
   destroy() {
@@ -83,6 +93,10 @@ export class EnglishMiniEngine {
     if (this.spellKeyHandler) {
       document.removeEventListener('keydown', this.spellKeyHandler);
       this.spellKeyHandler = null;
+    }
+    if (this.fillKeyHandler) {
+      document.removeEventListener('keydown', this.fillKeyHandler);
+      this.fillKeyHandler = null;
     }
     if (this.speakAudioUrl) {
       try { URL.revokeObjectURL(this.speakAudioUrl); } catch (_e) {}
@@ -181,6 +195,14 @@ export class EnglishMiniEngine {
     this.speakStatus = '';
     this.speakDone = false;
 
+    const fbs = Array.isArray(quest.fillBlanks) ? quest.fillBlanks : [];
+    this.fillBlankIdx = 0;
+    this.fillValues = fbs.map(() => '');
+    this.fillWrongAttempts = 0;
+    this.fillHintLevel = 0;
+    this.fillErr = false;
+    this.fillFeedback = '';
+
     this.render();
     this.playQuestAudio();
   }
@@ -211,6 +233,10 @@ export class EnglishMiniEngine {
     if (this.spellKeyHandler && q.type !== 'spell_en') {
       document.removeEventListener('keydown', this.spellKeyHandler);
       this.spellKeyHandler = null;
+    }
+    if (this.fillKeyHandler && !(q.type === 'choice_en' && Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0)) {
+      document.removeEventListener('keydown', this.fillKeyHandler);
+      this.fillKeyHandler = null;
     }
     switch (q.type) {
       case 'pair_match':
@@ -654,6 +680,177 @@ export class EnglishMiniEngine {
   }
 
   renderChoiceEn(q) {
+    if (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0) {
+      const blanks = q.fillBlanks;
+      if (!Array.isArray(this.fillValues) || this.fillValues.length !== blanks.length) {
+        this.fillValues = blanks.map(() => '');
+      }
+      const fIdx = Math.max(0, Math.min(blanks.length - 1, this.fillBlankIdx));
+      const cur = blanks[fIdx];
+      const target = String(cur.word || '').toLowerCase().trim();
+      const parts = String(q.fillTemplate || q.question || '').split('___');
+      let sentHtml = '';
+      for (let i = 0; i < parts.length; i++) {
+        sentHtml += escapeHtml(parts[i]);
+        if (i < blanks.length) {
+          const typed = String(this.fillValues[i] || '').toUpperCase();
+          const len = String(blanks[i].word || '').length;
+          const display = typed || '_'.repeat(Math.max(3, Math.min(10, len)));
+          sentHtml += `<button type="button" class="en-fill-slot ${fIdx === i ? 'is-focused' : ''} ${this.fillErr && typed.toLowerCase() !== String(blanks[i].word || '').toLowerCase() ? 'is-err' : ''}" data-ef-slot="${i}">${escapeHtml(display)}</button>`;
+        }
+      }
+      const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+      const allFilled = blanks.every((_, i) => String(this.fillValues[i] || '').trim().length > 0);
+      const hintLine =
+        this.fillHintLevel >= 2
+          ? `<div class="en-spell-syllable">Chunks: <strong>${escapeHtml(cur.syllables || target)}</strong> (${target.length} letters)</div>`
+          : this.fillHintLevel === 1
+          ? `<div class="en-spell-syllable">Starts with: <strong>${target[0].toUpperCase()}</strong> (${target.length} letters)</div>`
+          : '';
+
+      this.stageEl.innerHTML = `
+        ${this.audioHeaderHtml(q)}
+        <div class="quest-card-panel en-spell-board">
+          <div class="en-fill-sentence">${sentHtml}</div>
+          <div class="en-spell-clue-row">
+            <div class="en-spell-clue">Blank ${fIdx + 1}/${blanks.length}: ${escapeHtml(cur.clue || '')}</div>
+            <div class="en-spell-clue-actions">
+              <button type="button" id="btn-ef-hint" class="tool-btn">💡 Hint</button>
+              <button type="button" id="btn-ef-clear" class="tool-btn">↺ Clear</button>
+              <button type="button" id="btn-ef-check" class="tool-btn primary-fire-btn" ${allFilled ? '' : 'disabled'}>✓ Check</button>
+            </div>
+          </div>
+          ${hintLine}
+          ${this.fillFeedback ? `<div class="en-spell-fb ${this.fillErr ? 'is-err' : 'is-ok'}">${escapeHtml(this.fillFeedback)}</div>` : ''}
+          <div class="en-qwerty-wrap">
+            ${rows
+              .map(
+                (row, rIdx) => `
+                <div class="en-qwerty-row">
+                  ${Array.from(row)
+                    .map((ch) => `<button type="button" class="en-key-btn" data-ef-key="${ch.toLowerCase()}">${ch}</button>`)
+                    .join('')}
+                  ${rIdx === 2 ? '<button type="button" class="en-key-btn is-del" data-ef-key="DEL">⌫</button><button type="button" class="en-key-btn is-go" data-ef-key="NEXT">↦</button>' : ''}
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      this.bindListenBtn();
+
+      if (this.onActiveSubQuestChange && cur) {
+        this.onActiveSubQuestChange({
+          quest: { ...q, _activeSpellWord: cur.word },
+          subContextText: `英语填空拼写第 ${fIdx + 1}/${blanks.length} 空，提示：“${cur.clue || ''}”（${target.length} 个字母）`,
+          standardAnswer: blanks.map((b, bi) => `空${bi + 1}: ${b.word}（${b.syllables || b.word}）`).join('；'),
+          anchorSelector: '.en-fill-sentence'
+        });
+      }
+
+      const checkAll = () => {
+        if (this.solvedTriggered) return;
+        const ok = blanks.every(
+          (b, i) => String(this.fillValues[i] || '').toLowerCase().trim() === String(b.word || '').toLowerCase().trim()
+        );
+        if (ok) {
+          this.fillErr = false;
+          this.fillFeedback = `✓ Awesome! ${blanks.map((b) => b.word.toUpperCase()).join(' / ')}`;
+          playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          this.scheduleAutoCheck(false);
+        } else {
+          this.fillWrongAttempts += 1;
+          this.fillErr = true;
+          if (this.fillWrongAttempts >= 2) this.fillHintLevel = 2;
+          else if (this.fillWrongAttempts >= 1) this.fillHintLevel = Math.max(this.fillHintLevel, 1);
+          this.fillFeedback = 'Check the spelling of each blank and press Check again!';
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          if (this.onWrongAttempt) this.onWrongAttempt(`English fill miss: ${this.fillValues.join('/')}`);
+        }
+      };
+
+      const handleFillKey = (key) => {
+        if (this.solvedTriggered) return;
+        const curVal = String(this.fillValues[fIdx] || '');
+        if (key === 'DEL') {
+          this.fillValues[fIdx] = curVal.slice(0, -1);
+          this.fillErr = false;
+          this.fillFeedback = '';
+          this.render();
+          return;
+        }
+        if (key === 'NEXT') {
+          if (blanks.length > 1) {
+            this.fillBlankIdx = (fIdx + 1) % blanks.length;
+            this.render();
+          } else if (allFilled) {
+            checkAll();
+          }
+          return;
+        }
+        if (/^[a-z]$/.test(key) && curVal.length < Math.max(12, target.length + 2)) {
+          this.fillValues[fIdx] = curVal + key;
+          this.fillErr = false;
+          this.fillFeedback = '';
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          if (this.fillValues[fIdx].length === target.length && blanks.length > 1) {
+            const nextEmpty = this.fillValues.findIndex((v, i) => i !== fIdx && !String(v || '').trim());
+            if (nextEmpty >= 0) this.fillBlankIdx = nextEmpty;
+          }
+          this.render();
+        }
+      };
+
+      this.stageEl.querySelectorAll('[data-ef-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.fillBlankIdx = Number(btn.getAttribute('data-ef-slot'));
+          this.render();
+        });
+      });
+      this.stageEl.querySelectorAll('[data-ef-key]').forEach((btn) => {
+        btn.addEventListener('click', () => handleFillKey(btn.getAttribute('data-ef-key')));
+      });
+      document.getElementById('btn-ef-hint')?.addEventListener('click', () => {
+        this.fillHintLevel = Math.min(2, this.fillHintLevel + 1);
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+      document.getElementById('btn-ef-clear')?.addEventListener('click', () => {
+        this.fillValues[fIdx] = '';
+        this.fillErr = false;
+        this.fillFeedback = '';
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+      document.getElementById('btn-ef-check')?.addEventListener('click', checkAll);
+
+      if (this.fillKeyHandler) document.removeEventListener('keydown', this.fillKeyHandler);
+      this.fillKeyHandler = (e) => {
+        if (!this.quest || this.quest.type !== 'choice_en' || !Array.isArray(this.quest.fillBlanks)) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleFillKey('DEL');
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (blanks.every((_, i) => String(this.fillValues[i] || '').trim().length > 0)) checkAll();
+          else handleFillKey('NEXT');
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          handleFillKey('NEXT');
+        } else if (/^[a-zA-Z]$/.test(e.key)) {
+          e.preventDefault();
+          handleFillKey(e.key.toLowerCase());
+        }
+      };
+      document.addEventListener('keydown', this.fillKeyHandler);
+      return;
+    }
+
     this.stageEl.innerHTML = `
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel">
@@ -902,6 +1099,15 @@ export class EnglishMiniEngine {
     this.stageEl.querySelectorAll('[data-spell-key]').forEach((btn) => {
       btn.addEventListener('click', () => handleSpellInput(btn.getAttribute('data-spell-key')));
     });
+
+    if (this.onActiveSubQuestChange && cur) {
+      this.onActiveSubQuestChange({
+        quest: { ...q, _activeSpellWord: cur.word },
+        subContextText: `英语拼写第 ${this.spellIdx + 1}/${words.length} 词，释义：“${cur.clue}”（${len} 个字母）`,
+        standardAnswer: `${cur.word}（${cur.syllables || cur.word}）`,
+        anchorSelector: '.en-spell-clue'
+      });
+    }
 
     if (this.spellKeyHandler) document.removeEventListener('keydown', this.spellKeyHandler);
     this.spellKeyHandler = (e) => {
@@ -1259,6 +1465,17 @@ export class EnglishMiniEngine {
     }
 
     if (q.type === 'choice_en') {
+      if (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0) {
+        const allOk = q.fillBlanks.every(
+          (b, i) => String(this.fillValues[i] || '').toLowerCase().trim() === String(b.word || '').toLowerCase().trim()
+        );
+        if (allOk) return { ok: true, message: '⚡ Perfect spelling!' };
+        return {
+          ok: false,
+          wrongAnswer: `fill=${this.fillValues.join('/')}`,
+          message: 'Check the spelling of each blank!'
+        };
+      }
       if (this.choiceValue === q.answer) return { ok: true, message: '⚡ Spot on!' };
       return { ok: false, wrongAnswer: this.choiceValue || 'none', message: 'Try another answer!' };
     }

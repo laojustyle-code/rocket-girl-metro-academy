@@ -117,15 +117,41 @@
       "challenge": true,
       "title": "四单元 · 连续两次转向推理",
       "facing": "E",
-      "scenarioCn": "🔥 思维进阶：火箭女孩先面向【东】站立，接着先向右转一次，然后再向后转（掉头）一次。现在她面向哪个方向？",
+      "scenarioCn": "🔥 思维进阶：火箭女孩先面向【东】站立，接着先向右转一次，然后再向后转（掉头）一次。请分别填出两次转向后的方向：",
       "options": [
-        { "id": "N", "label": "面向 北 (N)" },
-        { "id": "S", "label": "面向 南 (S)" },
-        { "id": "W", "label": "面向 西 (W)" },
-        { "id": "E", "label": "面向 东 (E)" }
+        {
+          "id": "N",
+          "label": "面向 北 (N)"
+        },
+        {
+          "id": "S",
+          "label": "面向 南 (S)"
+        },
+        {
+          "id": "W",
+          "label": "面向 西 (W)"
+        },
+        {
+          "id": "E",
+          "label": "面向 东 (E)"
+        }
       ],
       "answer": "N",
-      "local_hint": "Turn step by step! 面向东向右转就面向南，再向后转掉头，南的对面是哪儿？"
+      "local_hint": "Turn step by step! 面向东向右转就面向南，再向后转掉头，南的对面是哪儿？",
+      "fillBlanks": [
+        {
+          "id": "b1",
+          "prefix": "先向右转后，面向",
+          "suffix": "面",
+          "answer": "南"
+        },
+        {
+          "id": "b2",
+          "prefix": "再向后转（掉头）后，现在面向",
+          "suffix": "面",
+          "answer": "北"
+        }
+      ]
     },
     {
       "id": "mc_u5_01",

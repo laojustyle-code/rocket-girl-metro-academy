@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v41';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v42';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v41';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v41';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v41';
-import { getGemByStageId } from './episodes-story.js?v=v41';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v41';
+} from './analytics-manager.js?v=v42';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v42';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v42';
+import { getGemByStageId } from './episodes-story.js?v=v42';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v42';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -904,6 +904,22 @@ export class ParentDashboard {
             ${weakHtml}
           </div>
         </div>
+      </div>
+
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>🏮 单元古诗背诵档案（每单元 4 首 · 共 24 首山水画盲背）</h3>
+          <span class="zone-pill gold">已背 ${new Set(Array.isArray(this.getProgress().poemMasteredIds) ? this.getProgress().poemMasteredIds : []).size} / 24 首</span>
+        </div>
+        ${
+          !(Array.isArray(this.getProgress().poemHistory) && this.getProgress().poemHistory.length > 0)
+            ? `<div style="color:#90caf9;font-size:0.86rem;">孩子进入未通关迷宫房前完成「看画背古诗」（每单元 4 首）后，这里会自动记录背过的诗名、日期与提示次数。</div>`
+            : `<div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${(this.getProgress().poemHistory || []).slice(0, 24).map((ph) =>
+                  `<span class="zone-pill" style="border-color:#ffd54f;color:#ffe082;">《${escapeHtml(ph.title || ph.poemId)}》· ${escapeHtml(ph.date || '')}${Number(ph.hintLevel || 0) === 0 ? ' ⭐无提示' : ` · 提示${ph.hintLevel}次`}</span>`
+                ).join('')}
+              </div>`
+        }
       </div>
 
       <div class="settings-panel" style="gap:10px;margin-bottom:14px;">

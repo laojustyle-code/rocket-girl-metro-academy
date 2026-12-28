@@ -280,7 +280,47 @@ def check_references() -> None:
                 raise SystemExit(1)
         print(f"  [PASS] 英语进阶挑战包校验通过：{len(eqs)} 题（{len(spells)} 组拼写共 {spell_words} 词 + {len(speaks)} 题口语造句）！")
 
-    # 校验防缓存版本号全站统一（代码 ?v= 统一为 v38，重型媒体长缓存 ?mv= 统一为 m1）
+    # 校验 v42 诗画破门古诗山水画包 data/daily_poems_pack.json（24 首 + stage2~stage7 房间映射）
+    dp_path = ROOT / "data" / "daily_poems_pack.json"
+    if dp_path.exists():
+        dd = json.loads(dp_path.read_text(encoding="utf-8"))
+        dps = dd.get("poems") or []
+        if len(dps) != 24:
+            print(f"  [FAIL] daily_poems_pack.json 应含 24 首古诗，实际 {len(dps)} 首")
+            raise SystemExit(1)
+        dp_ids = set()
+        dp_missing_imgs = []
+        for pm in dps:
+            pid = pm.get("id")
+            if not pid or pid in dp_ids:
+                print(f"  [FAIL] daily_poems_pack.json 重复/缺失 ID: {pid}")
+                raise SystemExit(1)
+            dp_ids.add(pid)
+            art = pm.get("artImg") or ""
+            if not (ROOT / art).exists():
+                dp_missing_imgs.append(art)
+            if not pm.get("imageCues") or len(pm.get("lines") or []) < 4:
+                print(f"  [FAIL] 古诗字段不完整: {pid}")
+                raise SystemExit(1)
+        sr_map = dd.get("stageRoomMap") or {}
+        mapped_pids = []
+        for st_key in ("stage2", "stage3", "stage4", "stage5", "stage6", "stage7"):
+            rooms_m = sr_map.get(st_key) or {}
+            for rm_key in ("room1", "room2", "room3", "room4"):
+                pid = rooms_m.get(rm_key)
+                if pid not in dp_ids:
+                    print(f"  [FAIL] stageRoomMap 缺失或无效诗 ID: {st_key}.{rm_key} -> {pid}")
+                    raise SystemExit(1)
+                mapped_pids.append(pid)
+        if len(set(mapped_pids)) != 24:
+            print(f"  [FAIL] stageRoomMap 应覆盖 24 首不重复古诗，实际去重 {len(set(mapped_pids))}")
+            raise SystemExit(1)
+        if dp_missing_imgs:
+            print(f"  [FAIL] 古诗山水画缺失: {dp_missing_imgs}")
+            raise SystemExit(1)
+        print(f"  [PASS] 诗画破门题库校验通过：{len(dps)} 首古诗 + 24 间房一对一映射 + {len(dps)} 幅山水画全部齐全！")
+
+    # 校验防缓存版本号全站统一（代码 ?v= 统一，重型媒体长缓存 ?mv= 统一为 m1）
     ver_tags = set()
     media_tags = set()
     html_pages = [p for p in (ROOT / "index.html", ROOT / "parent.html") if p.exists()]
@@ -302,13 +342,14 @@ def check_references() -> None:
 def main() -> None:
     imgs = list_category("图片 assets/img/", ASSETS / "img", (".webp", ".png", ".jpg", ".jpeg"))
     story_imgs = list_category("绘本插画 assets/img/stories/", ASSETS / "img" / "stories", (".webp",)) if (ASSETS / "img" / "stories").exists() else []
+    poem_imgs = list_category("古诗山水画 assets/img/poems/", ASSETS / "img" / "poems", (".webp",)) if (ASSETS / "img" / "poems").exists() else []
     vids = list_category("视频 assets/video/", ASSETS / "video", (".mp4",))
     ep_vids = list_category("整集动画片 assets/video/episodes/", ASSETS / "video" / "episodes", (".mp4",)) if (ASSETS / "video" / "episodes").exists() else []
     fit_vids = list_category("街舞示范 assets/video/fitness/", ASSETS / "video" / "fitness", (".mp4",)) if (ASSETS / "video" / "fitness").exists() else []
     hol_vids = list_category("节日彩蛋 assets/video/holidays/", ASSETS / "video" / "holidays", (".mp4",)) if (ASSETS / "video" / "holidays").exists() else []
     voices = list_category("英文配音 assets/audio/voice/", ASSETS / "audio" / "voice", (".mp3",))
     sfx = list_category("游戏音效 assets/audio/sfx/", ASSETS / "audio" / "sfx", (".mp3",))
-    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 绘本插画 {len(story_imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 街舞示范 {len(fit_vids)} 个 | 节日彩蛋 {len(hol_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(story_imgs) + len(vids) + len(ep_vids) + len(fit_vids) + len(hol_vids) + len(voices) + len(sfx)} 个")
+    print(f"\n总计生成资产: 图片 {len(imgs)} 个 | 绘本插画 {len(story_imgs)} 个 | 古诗画 {len(poem_imgs)} 个 | 过场视频 {len(vids)} 个 | 整集电影 {len(ep_vids)} 个 | 街舞示范 {len(fit_vids)} 个 | 节日彩蛋 {len(hol_vids)} 个 | 语音 {len(voices)} 个 | 音效 {len(sfx)} 个 | 合计 {len(imgs) + len(story_imgs) + len(poem_imgs) + len(vids) + len(ep_vids) + len(fit_vids) + len(hol_vids) + len(voices) + len(sfx)} 个")
     check_references()
 
 

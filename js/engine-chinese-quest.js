@@ -8,17 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v41';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v42';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
   evaluateOralExpressionWithAI,
   matchPromptWordUsed
-} from './api-deepseek.js?v=v41';
-import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v41';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v41';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v41';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v41';
+} from './api-deepseek.js?v=v42';
+import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v42';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v42';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v42';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v42';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -61,7 +61,7 @@ export function joinChineseSentences(list) {
 }
 
 export class ChineseQuestEngine {
-  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onWritingLogged }) {
+  constructor({ stageEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onWritingLogged, onActiveSubQuestChange }) {
     this.stageEl = stageEl;
     this.fx = fx;
     this.iseRecorder = iseRecorder;
@@ -70,6 +70,7 @@ export class ChineseQuestEngine {
     this.onWrongAttempt = onWrongAttempt;
     this.onAutoMistake = onAutoMistake;
     this.onWritingLogged = onWritingLogged;
+    this.onActiveSubQuestChange = onActiveSubQuestChange || null;
 
     this.quest = null;
     this.selectedChoice = null;
@@ -133,6 +134,14 @@ export class ChineseQuestEngine {
     this.pwDone = false;
     this.pwAttempts = 0;
     this.pwShowSample = false;
+
+    // v42 防蒙猜填空状态（choice_card.fillSpec 与 reading_comprehension.fill）
+    this.cnFillValues = [];
+    this.cnFillFocusIdx = 0;
+    this.cnFillFeedback = '';
+    this.cnFillErr = false;
+    this.readFillValues = {};
+    this.readFillFocusIdx = {};
 
     this.autoCheckTimer = null;
     this.solvedTriggered = false;
@@ -246,6 +255,15 @@ export class ChineseQuestEngine {
     this.pwDone = false;
     this.pwAttempts = 0;
     this.pwShowSample = false;
+
+    this.cnFillValues = (quest && quest.fillSpec && Array.isArray(quest.fillSpec.blanks))
+      ? quest.fillSpec.blanks.map(() => '')
+      : [];
+    this.cnFillFocusIdx = 0;
+    this.cnFillFeedback = '';
+    this.cnFillErr = false;
+    this.readFillValues = {};
+    this.readFillFocusIdx = {};
 
     this.scaffoldOpen = false;
     this.render();
@@ -1018,6 +1036,16 @@ export class ChineseQuestEngine {
       this.dictText = e.target.value;
     });
     document.getElementById('btn-dict-check')?.addEventListener('click', handleDictCheck);
+    if (this.onActiveSubQuestChange) {
+      const pending = words.filter((w) => resMap.get(w.word) !== true);
+      const targetList = pending.length > 0 ? pending : words;
+      this.onActiveSubQuestChange({
+        quest: q,
+        subContextText: `看拼音写词语，当前待核对：${targetList.map((w) => `${w.pinyin}（${w.context || ''}）`).join('；')}`,
+        standardAnswer: targetList.map((w) => `${w.word}（${w.tip || ''}）`).join('；'),
+        anchorSelector: '.cn-dict-card:not(.is-ok)'
+      });
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -1029,6 +1057,54 @@ export class ChineseQuestEngine {
     const circNums = ['①', '②', '③', '④', '⑤', '⑥'];
     const doneCnt = this.readAnswers.filter(Boolean).length;
     const isOral = cur && cur.kind === 'oral';
+    const isReadFill = cur && cur.kind === 'fill';
+    if (isReadFill) {
+      const blanks = Array.isArray(cur.blanks) ? cur.blanks : [];
+      if (!Array.isArray(this.readFillValues[this.readSubIdx]) || this.readFillValues[this.readSubIdx].length !== blanks.length) {
+        this.readFillValues[this.readSubIdx] = blanks.map(() => '');
+      }
+      if (typeof this.readFillFocusIdx[this.readSubIdx] !== 'number') {
+        this.readFillFocusIdx[this.readSubIdx] = 0;
+      }
+    }
+
+    const buildReadFillHtml = () => {
+      const blanks = Array.isArray(cur?.blanks) ? cur.blanks : [];
+      const vals = this.readFillValues[this.readSubIdx] || blanks.map(() => '');
+      const fIdx = Math.max(0, Math.min(blanks.length - 1, Number(this.readFillFocusIdx[this.readSubIdx] || 0)));
+      const parts = String(cur?.template || '').split('___');
+      let tplHtml = '';
+      for (let i = 0; i < parts.length; i++) {
+        tplHtml += escapeHtml(parts[i]);
+        if (i < blanks.length) {
+          const v = vals[i] || '';
+          tplHtml += `<button type="button" class="cn-fill-slot ${fIdx === i ? 'is-focused' : ''} ${v ? 'is-filled' : ''}" data-rf-slot="${i}">${v ? escapeHtml(v) : '　　'}</button>`;
+        }
+      }
+      const allFilled = blanks.length > 0 && vals.every((v) => String(v || '').trim().length > 0);
+      return `
+        <div class="cn-fill-sentence">${tplHtml}</div>
+        <div class="cn-fill-input-row">
+          <span class="cn-fill-lbl">第 ${fIdx + 1} 空输入：</span>
+          <input id="rf-direct-input" type="text" class="cn-fill-input" value="${escapeHtml(vals[fIdx] || '')}" placeholder="可直接打字，或点下方词块" />
+          <button type="button" id="btn-rf-clear" class="tool-btn clear-btn" style="min-height:38px;padding:4px 10px;font-size:0.84rem;">↺ 清空</button>
+        </div>
+        ${
+          Array.isArray(cur?.chipPool) && cur.chipPool.length > 0
+            ? `<div class="cn-fill-chip-wrap">
+                <span class="cn-fill-chip-lbl">词块辅助袋（点选填入第 ${fIdx + 1} 空）：</span>
+                <div class="cn-fill-chip-pool">
+                  ${cur.chipPool.map((ch) => `<button type="button" class="cn-fill-chip-btn" data-rf-chip="${escapeHtml(ch)}">${escapeHtml(ch)}</button>`).join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        <div class="cn-oral-submit-row" style="margin-top:8px;">
+          <button type="button" id="btn-rf-submit" class="tool-btn primary-fire-btn" style="min-height:46px;min-width:160px;" ${allFilled ? '' : 'disabled'}>⚡ 核对这一题</button>
+        </div>
+        ${this.readFeedback ? `<div class="cn-read-fb">${escapeHtml(this.readFeedback)}</div>` : ''}
+      `;
+    };
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel story-header-compact">
@@ -1141,6 +1217,8 @@ export class ChineseQuestEngine {
                     ${this.renderOralFeedbackHtml(this.readOralResult)}
                   `;
                 })()
+              : isReadFill
+              ? buildReadFillHtml()
               : `
                 <div class="choice-list cn-read-choices">
                   ${((cur && cur.options) || [])
@@ -1165,6 +1243,19 @@ export class ChineseQuestEngine {
       </div>
     `;
 
+    if (this.onActiveSubQuestChange && cur) {
+      this.onActiveSubQuestChange({
+        quest: q,
+        subContextText: `短文阅读第 ${this.readSubIdx + 1}/${subs.length} 小题：${cur.prompt}${cur.template ? ` ${cur.template}` : ''}`,
+        standardAnswer: isOral
+          ? (cur.sampleAnswer || (cur.keyPoints || []).join('、'))
+          : isReadFill
+          ? (cur.blanks || []).map((b, bi) => `空${bi + 1}:${b.answer}`).join('、') + (cur.explanation ? `（${cur.explanation}）` : '')
+          : `${cur.answer || ''} ${cur.explanation || ''}`,
+        anchorSelector: isReadFill ? '.cn-fill-slot.is-focused' : '.cn-subq-prompt'
+      });
+    }
+
     this.stageEl.querySelectorAll('[data-read-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-read-jump'));
@@ -1176,6 +1267,100 @@ export class ChineseQuestEngine {
         }
       });
     });
+
+    if (isReadFill && cur) {
+      const blanks = Array.isArray(cur.blanks) ? cur.blanks : [];
+      const vals = this.readFillValues[this.readSubIdx] || blanks.map(() => '');
+      const fIdx = Math.max(0, Math.min(blanks.length - 1, Number(this.readFillFocusIdx[this.readSubIdx] || 0)));
+      const normalizeFill = (s) => String(s || '').trim().replace(/\s+/g, '');
+
+      this.stageEl.querySelectorAll('[data-rf-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-rf-slot'));
+          this.readFillFocusIdx[this.readSubIdx] = idx;
+          this.render();
+        });
+      });
+
+      const directInput = document.getElementById('rf-direct-input');
+      directInput?.addEventListener('input', () => {
+        vals[fIdx] = directInput.value;
+        this.readFillValues[this.readSubIdx] = vals;
+        const submitBtn = document.getElementById('btn-rf-submit');
+        if (submitBtn) submitBtn.disabled = !vals.every((v) => String(v || '').trim().length > 0);
+        const slotEl = this.stageEl.querySelector(`[data-rf-slot="${fIdx}"]`);
+        if (slotEl) {
+          slotEl.textContent = directInput.value || '　　';
+          slotEl.classList.toggle('is-filled', Boolean(directInput.value.trim()));
+        }
+      });
+      directInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const nextEmpty = vals.findIndex((v, i) => i !== fIdx && !String(v || '').trim());
+          if (nextEmpty >= 0) {
+            this.readFillFocusIdx[this.readSubIdx] = nextEmpty;
+            this.render();
+          } else if (vals.every((v) => String(v || '').trim().length > 0)) {
+            document.getElementById('btn-rf-submit')?.click();
+          }
+        }
+      });
+
+      this.stageEl.querySelectorAll('[data-rf-chip]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chipVal = btn.getAttribute('data-rf-chip') || '';
+          vals[fIdx] = chipVal;
+          this.readFillValues[this.readSubIdx] = vals;
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          const nextEmpty = vals.findIndex((v, i) => i > fIdx && !String(v || '').trim());
+          const anyEmpty = nextEmpty >= 0 ? nextEmpty : vals.findIndex((v) => !String(v || '').trim());
+          if (anyEmpty >= 0) this.readFillFocusIdx[this.readSubIdx] = anyEmpty;
+          this.render();
+        });
+      });
+
+      document.getElementById('btn-rf-clear')?.addEventListener('click', () => {
+        this.readFillValues[this.readSubIdx] = blanks.map(() => '');
+        this.readFillFocusIdx[this.readSubIdx] = 0;
+        this.readFeedback = '';
+        this.render();
+      });
+
+      document.getElementById('btn-rf-submit')?.addEventListener('click', () => {
+        const allMatch = blanks.every((b, bi) => {
+          const userVal = normalizeFill(vals[bi]);
+          const accepted = [b.answer, ...(Array.isArray(b.accept) ? b.accept : [])].map(normalizeFill);
+          return Boolean(userVal) && accepted.includes(userVal);
+        });
+        if (allMatch) {
+          this.readAnswers[this.readSubIdx] = true;
+          this.readFeedback = `✅ 答对啦！${cur.explanation || ''}`;
+          playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+          const allDone = this.readAnswers.every(Boolean);
+          this.render();
+          if (allDone) {
+            this.scheduleAutoCheck(false);
+          } else {
+            window.setTimeout(() => {
+              const nextIdx = this.readAnswers.findIndex((ok) => !ok);
+              if (nextIdx >= 0 && this.quest && this.quest.type === 'reading_comprehension') {
+                this.readSubIdx = nextIdx;
+                this.readSelected = null;
+                this.readFeedback = '';
+                this.render();
+              }
+            }, 680);
+          }
+        } else {
+          this.readFeedback = '💡 有空不太贴合原文哦，再读一遍左边短文修改一下再核对吧！';
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          if (this.onWrongAttempt) this.onWrongAttempt(`阅读第 ${this.readSubIdx + 1} 填空未全对`);
+        }
+      });
+      return;
+    }
 
     if (!isOral && cur) {
       this.stageEl.querySelectorAll('[data-read-opt]').forEach((btn) => {
@@ -1820,6 +2005,150 @@ export class ChineseQuestEngine {
   // --------------------------------------------------------------------------
   renderChoiceCard(q) {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
+    if (q.fillSpec && Array.isArray(q.fillSpec.blanks) && q.fillSpec.blanks.length > 0) {
+      const spec = q.fillSpec;
+      const blanks = spec.blanks;
+      if (!Array.isArray(this.cnFillValues) || this.cnFillValues.length !== blanks.length) {
+        this.cnFillValues = blanks.map(() => '');
+      }
+      const fIdx = Math.max(0, Math.min(blanks.length - 1, this.cnFillFocusIdx));
+      const parts = String(spec.template || '').split('___');
+      let tplHtml = '';
+      for (let i = 0; i < parts.length; i++) {
+        tplHtml += escapeHtml(parts[i]);
+        if (i < blanks.length) {
+          const val = this.cnFillValues[i] || '';
+          tplHtml += `<button type="button" class="cn-fill-slot ${fIdx === i ? 'is-focused' : ''} ${val ? 'is-filled' : ''} ${this.cnFillErr && !val ? 'is-err' : ''}" data-cnf-slot="${i}">${val ? escapeHtml(val) : '　　'}</button>`;
+        }
+      }
+      const allFilled = this.cnFillValues.every((v) => String(v || '').trim().length > 0);
+      const isToneOnly = spec.mode === 'tone_only';
+
+      this.stageEl.innerHTML = `
+        <div class="quest-card-panel">
+          <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
+          <div class="cn-fill-sentence is-large" style="margin-top:8px;">${tplHtml}</div>
+          ${intelHtml}
+        </div>
+
+        <div class="quest-card-panel cn-fill-work-panel">
+          ${
+            isToneOnly
+              ? ''
+              : `<div class="cn-fill-input-row">
+                  <span class="cn-fill-lbl">第 ${fIdx + 1} 空输入：</span>
+                  <input id="cnf-direct-input" type="text" class="cn-fill-input" value="${escapeHtml(this.cnFillValues[fIdx] || '')}" placeholder="可直接手打汉字/词语，或点下方词块" />
+                </div>`
+          }
+          <div class="cn-fill-chip-wrap">
+            <span class="cn-fill-chip-lbl">${escapeHtml(spec.chipLabel || '点选填入')}（当前聚焦第 ${fIdx + 1} / ${blanks.length} 空）：</span>
+            <div class="cn-fill-chip-pool ${isToneOnly ? 'is-tone-grid' : ''}">
+              ${(spec.chipPool || [])
+                .map((ch) => `<button type="button" class="cn-fill-chip-btn ${isToneOnly ? 'is-tone-btn' : ''}" data-cnf-chip="${escapeHtml(ch)}">${escapeHtml(ch)}</button>`)
+                .join('')}
+            </div>
+          </div>
+          <div class="cn-fill-actions">
+            <button type="button" id="btn-cnf-submit" class="tool-btn primary-fire-btn" style="min-height:48px;min-width:170px;" ${allFilled ? '' : 'disabled'}>⚡ 核对答案</button>
+            <button type="button" id="btn-cnf-clear" class="tool-btn clear-btn" style="min-height:46px;">↺ 清空重填</button>
+            ${this.cnFillFeedback ? `<span class="cn-fill-fb ${this.cnFillErr ? 'is-err' : 'is-ok'}">${escapeHtml(this.cnFillFeedback)}</span>` : ''}
+          </div>
+        </div>
+      `;
+
+      if (this.onActiveSubQuestChange) {
+        this.onActiveSubQuestChange({
+          quest: q,
+          subContextText: `语文填空（聚焦第 ${fIdx + 1}/${blanks.length} 空）：${spec.template}`,
+          standardAnswer: blanks.map((b, bi) => `空${bi + 1}:${b.answer}`).join('、'),
+          anchorSelector: '.cn-fill-slot.is-focused'
+        });
+      }
+
+      bindScaffoldToggle(
+        this.stageEl,
+        () => {
+          this.scaffoldOpen = !this.scaffoldOpen;
+          this.render();
+        },
+        () => this.getSettings().sfxEnabled
+      );
+
+      this.stageEl.querySelectorAll('[data-cnf-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.cnFillFocusIdx = Number(btn.getAttribute('data-cnf-slot'));
+          this.cnFillErr = false;
+          this.render();
+        });
+      });
+
+      const directEl = document.getElementById('cnf-direct-input');
+      directEl?.addEventListener('input', () => {
+        this.cnFillValues[fIdx] = directEl.value;
+        this.cnFillErr = false;
+        this.cnFillFeedback = '';
+        const slotEl = this.stageEl.querySelector(`[data-cnf-slot="${fIdx}"]`);
+        if (slotEl) {
+          slotEl.textContent = directEl.value || '　　';
+          slotEl.classList.toggle('is-filled', Boolean(directEl.value.trim()));
+        }
+        const subBtn = document.getElementById('btn-cnf-submit');
+        if (subBtn) subBtn.disabled = !this.cnFillValues.every((v) => String(v || '').trim().length > 0);
+      });
+      directEl?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const nextEmpty = this.cnFillValues.findIndex((v, i) => i !== fIdx && !String(v || '').trim());
+          if (nextEmpty >= 0) {
+            this.cnFillFocusIdx = nextEmpty;
+            this.render();
+          } else if (this.cnFillValues.every((v) => String(v || '').trim().length > 0)) {
+            document.getElementById('btn-cnf-submit')?.click();
+          }
+        }
+      });
+
+      this.stageEl.querySelectorAll('[data-cnf-chip]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-cnf-chip') || '';
+          this.cnFillValues[fIdx] = val;
+          this.cnFillErr = false;
+          this.cnFillFeedback = '';
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          const nextEmpty = this.cnFillValues.findIndex((v, i) => i > fIdx && !String(v || '').trim());
+          const anyEmpty = nextEmpty >= 0 ? nextEmpty : this.cnFillValues.findIndex((v) => !String(v || '').trim());
+          if (anyEmpty >= 0) this.cnFillFocusIdx = anyEmpty;
+          this.render();
+        });
+      });
+
+      document.getElementById('btn-cnf-clear')?.addEventListener('click', () => {
+        this.cnFillValues = blanks.map(() => '');
+        this.cnFillFocusIdx = 0;
+        this.cnFillFeedback = '';
+        this.cnFillErr = false;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+      });
+
+      document.getElementById('btn-cnf-submit')?.addEventListener('click', () => {
+        if (this.solvedTriggered) return;
+        const res = this.validate();
+        if (res.ok) {
+          this.cnFillErr = false;
+          this.cnFillFeedback = '🎉 全部填对啦！';
+          this.scheduleAutoCheck(false);
+        } else {
+          this.cnFillErr = true;
+          this.cnFillFeedback = res.message || '再仔细读一遍检查哪个空不太对哦！';
+          playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          if (this.onWrongAttempt) this.onWrongAttempt(res.wrongAnswer || '填空未全对');
+        }
+      });
+      return;
+    }
+
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div class="quest-headline is-sub-label">${cleanQuestDisplayTitle(q.title, false)}</div>
@@ -1933,6 +2262,20 @@ export class ChineseQuestEngine {
     }
 
     if (q.type === 'choice_card') {
+      if (q.fillSpec && Array.isArray(q.fillSpec.blanks) && q.fillSpec.blanks.length > 0) {
+        const norm = (s) => String(s || '').trim().replace(/\s+/g, '');
+        const allOk = q.fillSpec.blanks.every((b, bi) => {
+          const userVal = norm(this.cnFillValues[bi]);
+          const accepted = [b.answer, ...(Array.isArray(b.accept) ? b.accept : [])].map(norm);
+          return Boolean(userVal) && accepted.includes(userVal);
+        });
+        if (allOk) return { ok: true, message: '⚡ 填空全部精准命中！' };
+        return {
+          ok: false,
+          wrongAnswer: `fill=${this.cnFillValues.join('/')}`,
+          message: '有空还没填准确哦，再读一遍句子修改试试！'
+        };
+      }
       if (this.selectedChoice === q.answer) return { ok: true, message: '⚡ 答对啦！' };
       return { ok: false, wrongAnswer: `picked=${this.selectedChoice || 'none'}`, message: '再仔细读一遍题目要求，重新选一次吧！' };
     }

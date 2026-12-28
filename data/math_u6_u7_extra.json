@@ -10,13 +10,33 @@
       "promptCn": "中国古代“洛书”三阶幻方：每一横行、每一竖列、两条对角线上的 3 个数之和都等于 15，请填出空缺的数字！",
       "magicSum": 15,
       "grid": [
-        [4, 9, 2],
-        [3, 5, 7],
-        [8, 1, 6]
+        [
+          4,
+          9,
+          2
+        ],
+        [
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          1,
+          6
+        ]
       ],
       "blanks": [
-        { "r": 0, "c": 1, "answer": 9 },
-        { "r": 2, "c": 2, "answer": 6 }
+        {
+          "r": 0,
+          "c": 1,
+          "answer": 9
+        },
+        {
+          "r": 2,
+          "c": 2,
+          "answer": 6
+        }
       ],
       "local_hint": "Keep trying! 每行加起来都是 15：第一行 4+()+2=15，第三行 8+1+()=15！"
     },
@@ -27,14 +47,38 @@
       "promptCn": "能量幻方解密：每一横行、竖列与两条对角线上的 3 个数之和都等于 18，填出 3 个神秘数字！",
       "magicSum": 18,
       "grid": [
-        [5, 10, 3],
-        [4, 6, 8],
-        [9, 2, 7]
+        [
+          5,
+          10,
+          3
+        ],
+        [
+          4,
+          6,
+          8
+        ],
+        [
+          9,
+          2,
+          7
+        ]
       ],
       "blanks": [
-        { "r": 0, "c": 0, "answer": 5 },
-        { "r": 1, "c": 1, "answer": 6 },
-        { "r": 2, "c": 1, "answer": 2 }
+        {
+          "r": 0,
+          "c": 0,
+          "answer": 5
+        },
+        {
+          "r": 1,
+          "c": 1,
+          "answer": 6
+        },
+        {
+          "r": 2,
+          "c": 1,
+          "answer": 2
+        }
       ],
       "local_hint": "Think smart! 第一行 ()+10+3=18；第二行 4+()+8=18；第三行 9+()+7=18！"
     },
@@ -62,35 +106,65 @@
       "id": "u6_dot_01",
       "type": "dot_array",
       "title": "数学广场 · 点图与数（正方形数 1）",
-      "questionText": "观察这个 4 行、每行 4 个点的正方形点图（平方数），选择正确算式并算出总点数：",
+      "questionText": "观察这个 4 行、每行 4 个点的正方形点图（平方数），写出乘法算式并算出总点数：",
       "groups": 4,
       "perGroup": 4,
       "extra": 0,
       "options": [
-        { "id": "a", "label": "4 × 4" },
-        { "id": "b", "label": "4 + 4" },
-        { "id": "c", "label": "4 × 3" }
+        {
+          "id": "a",
+          "label": "4 × 4"
+        },
+        {
+          "id": "b",
+          "label": "4 + 4"
+        },
+        {
+          "id": "c",
+          "label": "4 × 3"
+        }
       ],
       "answerChoice": "a",
       "answerNumber": 16,
-      "local_hint": "Square number! 4个4相加写作 4×4，用口诀“四四十六”算出点数！"
+      "local_hint": "Square number! 4个4相加写作 4×4，用口诀“四四十六”算出点数！",
+      "fillEquation": {
+        "mode": "mul",
+        "a": 4,
+        "b": 4,
+        "answer": 16
+      }
     },
     {
       "id": "u6_dot_02",
       "type": "dot_array",
       "title": "数学广场 · 点图与数（正方形数 2）",
-      "questionText": "正方形点图的点数规律是 1, 4, 9, 16... 请看 5×5 点图，选出算式并填出下一个正方形数：",
+      "questionText": "正方形点图规律是 1, 4, 9, 16… 请看 5×5 点图，写出乘法算式并填出下一个正方形数：",
       "groups": 5,
       "perGroup": 5,
       "extra": 0,
       "options": [
-        { "id": "a", "label": "5 × 5" },
-        { "id": "b", "label": "5 + 5" },
-        { "id": "c", "label": "5 × 4" }
+        {
+          "id": "a",
+          "label": "5 × 5"
+        },
+        {
+          "id": "b",
+          "label": "5 + 5"
+        },
+        {
+          "id": "c",
+          "label": "5 × 4"
+        }
       ],
       "answerChoice": "a",
       "answerNumber": 25,
-      "local_hint": "Five by five! 5行每行5个点是 5×5，口诀“五五二十五”！"
+      "local_hint": "Five by five! 5行每行5个点是 5×5，口诀“五五二十五”！",
+      "fillEquation": {
+        "mode": "mul",
+        "a": 5,
+        "b": 5,
+        "answer": 25
+      }
     },
     {
       "id": "u7_rev_01",
@@ -117,13 +191,37 @@
       "type": "matrix_fill",
       "title": "期末冲刺：6·7·9 高频乘法综合矩阵",
       "promptEn": "Complete the final multiplication matrix!",
-      "rows": [6, 7, 9],
-      "cols": [4, 7, 8],
+      "rows": [
+        6,
+        7,
+        9
+      ],
+      "cols": [
+        4,
+        7,
+        8
+      ],
       "blanks": [
-        { "r": 0, "c": 2, "answer": 48 },
-        { "r": 1, "c": 1, "answer": 49 },
-        { "r": 2, "c": 0, "answer": 36 },
-        { "r": 2, "c": 2, "answer": 72 }
+        {
+          "r": 0,
+          "c": 2,
+          "answer": 48
+        },
+        {
+          "r": 1,
+          "c": 1,
+          "answer": 49
+        },
+        {
+          "r": 2,
+          "c": 0,
+          "answer": 36
+        },
+        {
+          "r": 2,
+          "c": 2,
+          "answer": 72
+        }
       ],
       "local_hint": "Final chant check! 六八、七七、四九、八九这四句口诀记牢了吗？"
     },
@@ -133,8 +231,16 @@
       "title": "期末冲刺：人民币购物与找零",
       "promptEn": "Final shopping check!",
       "items": [
-        { "name": "火箭文具盒", "priceText": "18元", "svg": "box" },
-        { "name": "超英故事书", "priceText": "15元", "svg": "book" }
+        {
+          "name": "火箭文具盒",
+          "priceText": "18元",
+          "svg": "box"
+        },
+        {
+          "name": "超英故事书",
+          "priceText": "15元",
+          "svg": "book"
+        }
       ],
       "walletText": "钱包里有 50元",
       "totalLabel": "两件商品一共要多少元？",
@@ -152,8 +258,19 @@
       "storyCn": "火箭女孩收集了 34 颗红星，收集的蓝星比红星多 18 颗。她一共收集了多少颗星星？",
       "diagram": {
         "mode": "compare_sum",
-        "barA": { "label": "红星", "valText": "34颗", "widthPct": 52, "color": "#ff5252" },
-        "barB": { "label": "蓝星", "valText": "? 颗", "widthPct": 80, "color": "#29b6f6", "diffText": "比红星多 18 颗" },
+        "barA": {
+          "label": "红星",
+          "valText": "34颗",
+          "widthPct": 52,
+          "color": "#ff5252"
+        },
+        "barB": {
+          "label": "蓝星",
+          "valText": "? 颗",
+          "widthPct": 80,
+          "color": "#29b6f6",
+          "diffText": "比红星多 18 颗"
+        },
         "totalLabel": "一共 ? 颗"
       },
       "step1Label": "第 1 步：蓝星有几颗？",
@@ -169,14 +286,38 @@
       "promptCn": "最后一道数学封印！每一横行、竖列、对角线上的 3 个数之和都等于 15，解开所有空格！",
       "magicSum": 15,
       "grid": [
-        [2, 7, 6],
-        [9, 5, 1],
-        [4, 3, 8]
+        [
+          2,
+          7,
+          6
+        ],
+        [
+          9,
+          5,
+          1
+        ],
+        [
+          4,
+          3,
+          8
+        ]
       ],
       "blanks": [
-        { "r": 0, "c": 2, "answer": 6 },
-        { "r": 1, "c": 0, "answer": 9 },
-        { "r": 2, "c": 1, "answer": 3 }
+        {
+          "r": 0,
+          "c": 2,
+          "answer": 6
+        },
+        {
+          "r": 1,
+          "c": 0,
+          "answer": 9
+        },
+        {
+          "r": 2,
+          "c": 1,
+          "answer": 3
+        }
       ],
       "local_hint": "Every line = 15! 2+7+()=15，()+5+1=15，4+()+8=15，算完记得横竖斜都验算！"
     }

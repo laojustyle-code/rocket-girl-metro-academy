@@ -35,7 +35,8 @@ const PARENT_WHITELIST_KEYS = [
   'fitnessEnabledIds',
   'tutorPersona',
   'tutorCustomName',
-  'tutorVoiceEnabled'
+  'tutorVoiceEnabled',
+  'dailyPoemEnabled'
 ];
 
 let cachedDb = null;
@@ -145,6 +146,27 @@ function mergeProgressSafe(existingProg = {}, incomingProg = {}) {
   const clearedZones = uniqStrList(a.clearedZones, b.clearedZones);
   const watchedEpisodes = uniqStrList(a.watchedEpisodes, b.watchedEpisodes);
   const writingCompleted = uniqStrList(a.writingCompleted, b.writingCompleted);
+  const poemMasteredIds = uniqStrList(a.poemMasteredIds, b.poemMasteredIds);
+  const poemRoomCompleted = {};
+  const prA = a.poemRoomCompleted && typeof a.poemRoomCompleted === 'object' ? a.poemRoomCompleted : {};
+  const prB = b.poemRoomCompleted && typeof b.poemRoomCompleted === 'object' ? b.poemRoomCompleted : {};
+  for (const k of new Set([...Object.keys(prA), ...Object.keys(prB)])) {
+    const va = typeof prA[k] === 'string' ? prA[k].trim() : '';
+    const vb = typeof prB[k] === 'string' ? prB[k].trim() : '';
+    if (va || vb) poemRoomCompleted[k] = va || vb;
+  }
+  const pDateA = typeof a.poemDailyCompletedDate === 'string' ? a.poemDailyCompletedDate : '';
+  const pDateB = typeof b.poemDailyCompletedDate === 'string' ? b.poemDailyCompletedDate : '';
+  const poemDailyCompletedDate = pDateA >= pDateB ? pDateA : pDateB;
+  const poemHistMap = new Map();
+  for (const item of [...(Array.isArray(a.poemHistory) ? a.poemHistory : []), ...(Array.isArray(b.poemHistory) ? b.poemHistory : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = `${item.date || ''}|${item.poemId || ''}|${item.roomSlotKey || ''}`;
+    if (!poemHistMap.has(key)) poemHistMap.set(key, item);
+  }
+  const poemHistory = [...poemHistMap.values()]
+    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')))
+    .slice(0, 40);
   const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
   const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
   const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
@@ -211,6 +233,10 @@ function mergeProgressSafe(existingProg = {}, incomingProg = {}) {
     upgradedCompletedQuests,
     holidayGiftClaimed,
     writingCompleted,
+    poemDailyCompletedDate,
+    poemMasteredIds,
+    poemRoomCompleted,
+    poemHistory,
     resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
     updatedAt: Math.max(aTs, bTs)
   };

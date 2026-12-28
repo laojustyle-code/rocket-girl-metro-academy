@@ -347,6 +347,18 @@ export function formatStandardAnswer(quest) {
         explanation: `根据口诀“${q.chant}”，交换两个因数的位置写出两道不同的乘法算式。`
       };
     case 'dot_array': {
+      if (q.fillEquation) {
+        const fe = q.fillEquation;
+        const eqStr = fe.mode === 'mul_add'
+          ? `${fe.a}×${fe.b}+${fe.extra}=${fe.answer}`
+          : fe.mode === 'mul_sub'
+          ? `${fe.a}×${fe.b}-${fe.sub}=${fe.answer}`
+          : `${fe.a}×${fe.b}=${fe.answer}`;
+        return {
+          shortAnswer: eqStr,
+          explanation: hint || '看点阵图每排几个、有几整排以及多出/少掉的数量列式计算。'
+        };
+      }
       const opt = (q.options || []).find((o) => o.id === q.answerChoice);
       return {
         shortAnswer: `算式选【${opt ? opt.label : q.answerChoice}】，总数 = ${q.answerNumber}`,
@@ -388,6 +400,12 @@ export function formatStandardAnswer(quest) {
       };
     }
     case 'facing_compass': {
+      if (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0) {
+        return {
+          shortAnswer: q.fillBlanks.map((b, i) => `空${i + 1}：${b.answer}`).join('；'),
+          explanation: hint || '面向北方时左西右东，转身时顺时针右转、逆时针左转。'
+        };
+      }
       const opt = (q.options || []).find((o) => o.id === q.answer);
       return {
         shortAnswer: opt ? opt.label : q.answer,
@@ -429,12 +447,17 @@ export function formatStandardAnswer(quest) {
         if (sq.kind === 'oral') {
           return `${idx + 1}.(口答) ${sq.sampleAnswer || (sq.keyPoints || []).join('、')}`;
         }
+        if (sq.kind === 'fill') {
+          const ansText = (sq.blanks || []).map((b) => b.answer).join(' / ');
+          return `${idx + 1}.(填空) ${ansText}`;
+        }
         const opt = (sq.options || []).find((o) => o.id === sq.answer);
         return `${idx + 1}.${String(sq.answer || '').toUpperCase()}(${opt ? opt.text : ''})`;
       }).join('；');
+      const hasFill = (q.subQuestions || []).some((sq) => sq.kind === 'fill');
       return {
         shortAnswer: subs,
-        explanation: `《${q.passageTitle || ''}》4 小题（3 选择 + 1 开口说）`
+        explanation: `《${q.passageTitle || ''}》4 小题（${hasFill ? '3 填空 + 1 开口说' : '3 选择 + 1 开口说'}）`
       };
     }
     case 'picture_writing': {
@@ -457,6 +480,12 @@ export function formatStandardAnswer(quest) {
       };
     }
     case 'choice_card': {
+      if (q.fillSpec && Array.isArray(q.fillSpec.blanks)) {
+        return {
+          shortAnswer: `填空：${q.fillSpec.blanks.map((b) => b.answer).join(' / ')}`,
+          explanation: hint || ''
+        };
+      }
       const opt = (q.options || []).find((o) => o.id === q.answer);
       return {
         shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : ''}`,
@@ -464,6 +493,12 @@ export function formatStandardAnswer(quest) {
       };
     }
     case 'choice_en': {
+      if (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0) {
+        return {
+          shortAnswer: `拼写填空：${q.fillBlanks.map((b) => b.word).join(' / ')}`,
+          explanation: hint || q.ttsText || ''
+        };
+      }
       const opt = (q.options || []).find((o) => o.id === q.answer);
       return {
         shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : ''}`,

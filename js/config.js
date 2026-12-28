@@ -385,6 +385,7 @@ export const DEFAULT_SETTINGS = {
   tutorPersona: 'dad', // 家长指定的唯一学习辅导者：'roxy' | 'teacher' | 'dad' | 'mom'
   tutorCustomName: '', // 家长自定义称呼（如“王老师”“爸爸”）
   tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
+  dailyPoemEnabled: true, // 每单元 4 首看画背古诗（进每间未通关迷宫房前背 1 首，共 24 首山水画）
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）
   frozenAt: 0,
@@ -451,6 +452,10 @@ export const DEFAULT_PROGRESS = {
   upgradedCompletedQuests: {},
   holidayGiftClaimed: {},
   writingCompleted: [],
+  poemDailyCompletedDate: '',
+  poemMasteredIds: [],
+  poemRoomCompleted: {},
+  poemHistory: [],
   resetSeq: 0,
   updatedAt: 0
 };
@@ -510,6 +515,10 @@ export function loadProgress() {
       upgradedCompletedQuests: parsed.upgradedCompletedQuests && typeof parsed.upgradedCompletedQuests === 'object' ? parsed.upgradedCompletedQuests : {},
       holidayGiftClaimed: parsed.holidayGiftClaimed && typeof parsed.holidayGiftClaimed === 'object' ? parsed.holidayGiftClaimed : {},
       writingCompleted: Array.isArray(parsed.writingCompleted) ? parsed.writingCompleted : [],
+      poemDailyCompletedDate: typeof parsed.poemDailyCompletedDate === 'string' ? parsed.poemDailyCompletedDate : '',
+      poemMasteredIds: Array.isArray(parsed.poemMasteredIds) ? parsed.poemMasteredIds : [],
+      poemRoomCompleted: parsed.poemRoomCompleted && typeof parsed.poemRoomCompleted === 'object' ? parsed.poemRoomCompleted : {},
+      poemHistory: Array.isArray(parsed.poemHistory) ? parsed.poemHistory : [],
       resetSeq: Number(parsed.resetSeq || 0),
       updatedAt: Number(parsed.updatedAt || 0)
     };
@@ -596,6 +605,27 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
   const clearedZones = uniqStrList(a.clearedZones, b.clearedZones);
   const watchedEpisodes = uniqStrList(a.watchedEpisodes, b.watchedEpisodes);
   const writingCompleted = uniqStrList(a.writingCompleted, b.writingCompleted);
+  const poemMasteredIds = uniqStrList(a.poemMasteredIds, b.poemMasteredIds);
+  const poemRoomCompleted = {};
+  const prA = a.poemRoomCompleted && typeof a.poemRoomCompleted === 'object' ? a.poemRoomCompleted : {};
+  const prB = b.poemRoomCompleted && typeof b.poemRoomCompleted === 'object' ? b.poemRoomCompleted : {};
+  for (const k of new Set([...Object.keys(prA), ...Object.keys(prB)])) {
+    const va = typeof prA[k] === 'string' ? prA[k].trim() : '';
+    const vb = typeof prB[k] === 'string' ? prB[k].trim() : '';
+    if (va || vb) poemRoomCompleted[k] = va || vb;
+  }
+  const pDateA = typeof a.poemDailyCompletedDate === 'string' ? a.poemDailyCompletedDate : '';
+  const pDateB = typeof b.poemDailyCompletedDate === 'string' ? b.poemDailyCompletedDate : '';
+  const poemDailyCompletedDate = pDateA >= pDateB ? pDateA : pDateB;
+  const poemHistMap = new Map();
+  for (const item of [...(Array.isArray(a.poemHistory) ? a.poemHistory : []), ...(Array.isArray(b.poemHistory) ? b.poemHistory : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = `${item.date || ''}|${item.poemId || ''}|${item.roomSlotKey || ''}`;
+    if (!poemHistMap.has(key)) poemHistMap.set(key, item);
+  }
+  const poemHistory = [...poemHistMap.values()]
+    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')))
+    .slice(0, 40);
   const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
   const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
   const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
@@ -662,6 +692,10 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
     upgradedCompletedQuests,
     holidayGiftClaimed,
     writingCompleted,
+    poemDailyCompletedDate,
+    poemMasteredIds,
+    poemRoomCompleted,
+    poemHistory,
     resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
     updatedAt: Math.max(aTs, bTs)
   };
@@ -687,6 +721,14 @@ function stableNumMapKey(mapObj) {
     .join(';');
 }
 
+function stableStrMapKey(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return '';
+  return Object.keys(mapObj)
+    .sort()
+    .map((k) => `${k}:${String(mapObj[k] || '')}`)
+    .join(';');
+}
+
 /**
  * 判断两份进度在业务意义上是否有实质差异（决定是否刷新 UI 或反向补推云端）
  */
@@ -698,6 +740,8 @@ export function hasProgressMeaningfulDiff(beforeProg = {}, afterProg = {}) {
   if (stableSetKey(a.clearedZones) !== stableSetKey(b.clearedZones)) return true;
   if (stableSetKey(a.watchedEpisodes) !== stableSetKey(b.watchedEpisodes)) return true;
   if (stableSetKey(a.writingCompleted) !== stableSetKey(b.writingCompleted)) return true;
+  if (stableSetKey(a.poemMasteredIds) !== stableSetKey(b.poemMasteredIds)) return true;
+  if (stableStrMapKey(a.poemRoomCompleted) !== stableStrMapKey(b.poemRoomCompleted)) return true;
   if (stableSetKey(a.unlockedWeapons) !== stableSetKey(b.unlockedWeapons)) return true;
   if (stableSetKey(a.unlockedAllies) !== stableSetKey(b.unlockedAllies)) return true;
   if (stableStageMapKey(a.completedQuests) !== stableStageMapKey(b.completedQuests)) return true;

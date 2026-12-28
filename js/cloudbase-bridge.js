@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v41';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v41';
+import { mergeProgressSafe } from './config.js?v=v42';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v42';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -37,7 +37,8 @@ export const PARENT_CONTROL_KEYS = [
   'fitnessEnabledIds',
   'tutorPersona',
   'tutorCustomName',
-  'tutorVoiceEnabled'
+  'tutorVoiceEnabled',
+  'dailyPoemEnabled'
 ];
 
 export function getLastCloudBaseError() {
@@ -90,7 +91,8 @@ export function extractParentControlFields(settings = {}) {
       ? settings.tutorPersona
       : 'dad',
     tutorCustomName: String(settings.tutorCustomName || '').trim().slice(0, 12),
-    tutorVoiceEnabled: settings.tutorVoiceEnabled !== false
+    tutorVoiceEnabled: settings.tutorVoiceEnabled !== false,
+    dailyPoemEnabled: settings.dailyPoemEnabled !== false
   };
 }
 

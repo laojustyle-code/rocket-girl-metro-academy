@@ -102,6 +102,16 @@
       "title": "Logic Rebuild 3: 《雾在哪里》拟人句辨析",
       "promptEn": "Tap the sentence that writes about Fog as a naughty child (拟人句)!",
       "promptCn": "《雾在哪里》把雾当作淘气的孩子来写，下面哪一句运用了拟人手法？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "把雾当作淘气的孩子写拟人句：“我要把大海藏起来。”雾躲在城市上空___地说着，悠闲地___。",
+        "blanks": [
+          { "answer": "淘气", "accept": ["淘气", "调皮", "顽皮", "得意", "开心"] },
+          { "answer": "散步", "accept": ["散步", "玩耍", "逛街", "走着"] }
+        ],
+        "chipPool": ["淘气", "散步", "弥漫", "漂浮", "下雨", "安静", "飞快", "隐藏", "大笑", "吹风"],
+        "chipLabel": "点选或直接输入拟人词"
+      },
       "options": [
         { "id": "a", "text": "雾把大海藏了起来，海水和船只都看不见了。" },
         { "id": "b", "text": "“我要把大海藏起来。”雾躲在城市上空淘气地说着，悠闲地散步。" },

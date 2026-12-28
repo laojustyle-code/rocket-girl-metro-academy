@@ -136,6 +136,16 @@
       "title": "Polyphone 3: 多音字“种”辨析",
       "promptEn": "Distinguish noun vs verb pronunciation of “种”!",
       "promptCn": "选出正确读音：“农民伯伯把饱满的【种】子【种】进肥沃的田里。”",
+      "fillSpec": {
+        "mode": "tone_only",
+        "template": "农民伯伯把饱满的【种（___）】子【种（___）】进肥沃的田里。",
+        "blanks": [
+          { "answer": "zhǒng", "accept": ["zhǒng"] },
+          { "answer": "zhòng", "accept": ["zhòng"] }
+        ],
+        "chipPool": ["zhōng", "zhóng", "zhǒng", "zhòng"],
+        "chipLabel": "选择正确声调（可重复选用）"
+      },
       "options": [
         { "id": "a", "text": "zhǒng / zhòng" },
         { "id": "b", "text": "zhòng / zhǒng" },
@@ -164,6 +174,17 @@
       "title": "Polyphone 5: 多音字“号”辨析（《寒号鸟》）",
       "promptEn": "Be careful! How is “号” read in “寒号鸟” vs “铜号”?",
       "promptCn": "选出正确读音：“寒【号】鸟在崖缝里冻得悲哀地【号】叫，远处吹响了铜【号】。”",
+      "fillSpec": {
+        "mode": "tone_only",
+        "template": "寒【号（___）】鸟在崖缝里冻得悲哀地【号（___）】叫，远处吹响了铜【号（___）】。",
+        "blanks": [
+          { "answer": "háo", "accept": ["háo"] },
+          { "answer": "háo", "accept": ["háo"] },
+          { "answer": "hào", "accept": ["hào"] }
+        ],
+        "chipPool": ["hāo", "háo", "hǎo", "hào"],
+        "chipLabel": "选择正确声调（可重复选用）"
+      },
       "options": [
         { "id": "a", "text": "hào / háo / hào" },
         { "id": "b", "text": "háo / háo / hào" },
@@ -178,6 +199,16 @@
       "title": "Polyphone 6: 多音字“当”辨析（《寒号鸟》）",
       "promptEn": "Select the right tones for “当”!",
       "promptCn": "选出正确读音：“寒号鸟把喜鹊的劝告【当】作耳旁风，【当】寒冬腊月来临时傻了眼。”",
+      "fillSpec": {
+        "mode": "tone_only",
+        "template": "寒号鸟把喜鹊的劝告【当（___）】作耳旁风，【当（___）】寒冬腊月来临时傻了眼。",
+        "blanks": [
+          { "answer": "dàng", "accept": ["dàng"] },
+          { "answer": "dāng", "accept": ["dāng"] }
+        ],
+        "chipPool": ["dāng", "dáng", "dǎng", "dàng"],
+        "chipLabel": "选择正确声调（可重复选用）"
+      },
       "options": [
         { "id": "a", "text": "dàng / dāng" },
         { "id": "b", "text": "dāng / dàng" },
@@ -207,6 +238,16 @@
       "title": "Dictionary Code 2: 部首查字法数笔画实战",
       "promptEn": "When looking up “桥” by radical, what is its radical and remaining stroke count?",
       "promptCn": "用部首查字法查“桥”字，先查什么部首？除去部首还有几画？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "用部首查字法查“桥”字，先查___部，除去部首再查___画。",
+        "blanks": [
+          { "answer": "木", "accept": ["木", "木字旁"] },
+          { "answer": "6", "accept": ["6", "六"] }
+        ],
+        "chipPool": ["木", "乔", "禾", "亻", "4", "5", "6", "7", "8", "9", "10", "11"],
+        "chipLabel": "点选或输入部首与笔画数"
+      },
       "options": [
         { "id": "a", "text": "先查“木”部（4画），再查除部首外 6 画" },
         { "id": "b", "text": "先查“木”部（4画），再查除部首外 10 画" },
@@ -221,6 +262,16 @@
       "title": "Dictionary Code 3: 独体字查字典规则",
       "promptEn": "How do we find the radical of single-component characters (独体字) like “久” or “失”?",
       "promptCn": "像“久、乎、失”这样不好拆分部首的独体字，用部首查字法一般怎么查？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "像“久、乎、失”这样的独体字，用部首查字法一般查它的第___笔，例如“久、失”都查___部。",
+        "blanks": [
+          { "answer": "1", "accept": ["1", "一", "首"] },
+          { "answer": "丿", "accept": ["丿", "撇"] }
+        ],
+        "chipPool": ["1", "2", "3", "最后一", "一", "丨", "丿", "丶", "乛", "乙"],
+        "chipLabel": "点选或输入规则与笔画"
+      },
       "options": [
         { "id": "a", "text": "查这个字的最后一笔" },
         { "id": "b", "text": "查这个字的第一笔（起笔），如“久、失”都查“丿”部" },
@@ -235,6 +286,16 @@
       "title": "Pictophonetic Code: 《树之歌》形声字规律",
       "promptEn": "Why do 杨, 榕, 梧, 桐, 枫, 松, 柏, 桦, 桂 all share the radical “木”?",
       "promptCn": "《树之歌》里的“杨、桐、枫、松、柏、桂”都是形声字，左边的“木”表示什么？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "“杨、桐、枫、松、柏、桂”都是形声字，左边的“木”是形旁，表示都和___有关；右边的声旁提示___。",
+        "blanks": [
+          { "answer": "树木", "accept": ["树木", "树", "木头", "植物"] },
+          { "answer": "读音", "accept": ["读音", "发音", "声音", "字音"] }
+        ],
+        "chipPool": ["树木", "读音", "花草", "笔画", "水流", "颜色", "动物", "部首", "方向", "季节"],
+        "chipLabel": "点选或直接输入词语"
+      },
       "options": [
         { "id": "a", "text": "形旁表义：表示它们都和树木有关（右边的声旁提示读音）" },
         { "id": "b", "text": "表示这些字全都读 mù" },
@@ -249,6 +310,18 @@
       "title": "Measure Words 1: 《场景歌》海边量词搭配",
       "promptEn": "Select the exact textbook measure words for the seaside scene!",
       "promptCn": "《场景歌》海边美景填空：“一（ ）海鸥，一（ ）沙滩，一（ ）军舰，一（ ）帆船。”",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "《场景歌》海边美景：一___海鸥，一___沙滩，一___军舰，一___帆船。",
+        "blanks": [
+          { "answer": "只", "accept": ["只"] },
+          { "answer": "片", "accept": ["片"] },
+          { "answer": "艘", "accept": ["艘"] },
+          { "answer": "条", "accept": ["条"] }
+        ],
+        "chipPool": ["只", "片", "艘", "条", "方", "块", "孔", "丛", "面", "把", "队", "群"],
+        "chipLabel": "点选或直接输入量词"
+      },
       "options": [
         { "id": "a", "text": "只 / 片 / 艘 / 条" },
         { "id": "b", "text": "条 / 块 / 只 / 艘" },
@@ -263,6 +336,18 @@
       "title": "Measure Words 2: 《场景歌》乡村与公园量词",
       "promptEn": "Pick the accurate measure words for pond, stone bridge, and bamboo!",
       "promptCn": "《场景歌》填空：“一（ ）鱼塘，一（ ）稻田，一（ ）石桥，一（ ）翠竹。”",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "《场景歌》乡村与公园：一___鱼塘，一___稻田，一___石桥，一___翠竹。",
+        "blanks": [
+          { "answer": "方", "accept": ["方"] },
+          { "answer": "块", "accept": ["块"] },
+          { "answer": "孔", "accept": ["孔"] },
+          { "answer": "丛", "accept": ["丛"] }
+        ],
+        "chipPool": ["只", "片", "艘", "条", "方", "块", "孔", "丛", "面", "把", "队", "群"],
+        "chipLabel": "点选或直接输入量词"
+      },
       "options": [
         { "id": "a", "text": "方 / 块 / 孔 / 丛" },
         { "id": "b", "text": "个 / 片 / 座 / 棵" },
@@ -277,6 +362,18 @@
       "title": "Measure Words 3: 《场景歌》少先队出游量词",
       "promptEn": "Match the measure words for flag, bugle, Young Pioneers, and laughter!",
       "promptCn": "《场景歌》第四节：“一（ ）队旗，一（ ）铜号，一（ ）‘红领巾’，一（ ）欢笑。”",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "《场景歌》少先队出游：一___队旗，一___铜号，一___“红领巾”，一___欢笑。",
+        "blanks": [
+          { "answer": "面", "accept": ["面"] },
+          { "answer": "把", "accept": ["把"] },
+          { "answer": "队", "accept": ["队"] },
+          { "answer": "片", "accept": ["片"] }
+        ],
+        "chipPool": ["只", "片", "艘", "条", "方", "块", "孔", "丛", "面", "把", "队", "群"],
+        "chipLabel": "点选或直接输入量词"
+      },
       "options": [
         { "id": "a", "text": "面 / 把 / 队 / 片" },
         { "id": "b", "text": "张 / 支 / 群 / 阵" },
@@ -291,6 +388,16 @@
       "title": "Speech Idioms 1: 带“言/语”的四字词语（园地五）",
       "promptEn": "Which “言/语” idiom means talking quietly to oneself?",
       "promptCn": "种葫芦的人盯着小葫芦，自己对自己小声说话，应该用哪个四字词语？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "种葫芦的人盯着小葫芦，自己对自己小声说话，这个成语是：___言___语。",
+        "blanks": [
+          { "answer": "自", "accept": ["自"] },
+          { "answer": "自", "accept": ["自"] }
+        ],
+        "chipPool": ["自", "三", "两", "千", "万", "少", "寡", "豪", "壮", "甜", "蜜", "不"],
+        "chipLabel": "点选或直接输入汉字"
+      },
       "options": [
         { "id": "a", "text": "自言自语" },
         { "id": "b", "text": "豪言壮语" },
@@ -305,6 +412,18 @@
       "title": "Speech Idioms 2: 带“言/语”的四字词语对比",
       "promptEn": "Match 'just two or three sentences' vs 'thousands of words to say'!",
       "promptCn": "“这件事他用（ ）就讲清楚了；久别重逢的亲人心里有（ ）说不完。”依次填：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "这件事他用___言___语就讲清楚了；久别重逢的亲人心里有___言___语说不完。",
+        "blanks": [
+          { "answer": "三", "accept": ["三"] },
+          { "answer": "两", "accept": ["两"] },
+          { "answer": "千", "accept": ["千"] },
+          { "answer": "万", "accept": ["万"] }
+        ],
+        "chipPool": ["自", "三", "两", "千", "万", "少", "寡", "豪", "壮", "甜", "蜜", "不"],
+        "chipLabel": "点选或直接输入汉字"
+      },
       "options": [
         { "id": "a", "text": "三言两语 / 千言万语" },
         { "id": "b", "text": "不言不语 / 少言寡语" },
@@ -319,6 +438,16 @@
       "title": "Speech Idioms 3: 豪言壮语 vs 少言寡语",
       "promptEn": "Pick the idiom describing someone who speaks very little all day!",
       "promptCn": "平时话很少、不爱多说话，在语文园地五中对应的四字词语是：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "平时话很少、不爱多说话，在语文园地五中对应的成语是：___言___语。",
+        "blanks": [
+          { "answer": "少", "accept": ["少"] },
+          { "answer": "寡", "accept": ["寡"] }
+        ],
+        "chipPool": ["自", "三", "两", "千", "万", "少", "寡", "豪", "壮", "甜", "蜜", "不"],
+        "chipLabel": "点选或直接输入汉字"
+      },
       "options": [
         { "id": "a", "text": "少言寡语" },
         { "id": "b", "text": "甜言蜜语" },
@@ -390,6 +519,16 @@
       "title": "Sentence Transform 1: 反问句改陈述句（《我要的是葫芦》）",
       "promptEn": "Change “叶子上的虫还用治？” into a statement without changing its meaning!",
       "promptCn": "把反问句“叶子上的虫还用治？”改成意思不变的陈述句，正确的是：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "把“叶子上的虫还用治？”改成意思不变的陈述句：叶子上的虫___治___",
+        "blanks": [
+          { "answer": "不用", "accept": ["不用", "不需要", "不必", "用不着"] },
+          { "answer": "。", "accept": ["。"] }
+        ],
+        "chipPool": ["不用", "需要", "快去", "必须", "已经", "应该", "？", "。", "！", "，"],
+        "chipLabel": "点选或输入词语与标点"
+      },
       "options": [
         { "id": "a", "text": "叶子上的虫不用治。" },
         { "id": "b", "text": "叶子上的虫需要治。" },
@@ -404,6 +543,16 @@
       "title": "Sentence Transform 2: 反问句改陈述句（《坐井观天》）",
       "promptEn": "Change the Frog's rhetorical question into a statement!",
       "promptCn": "把青蛙说的“天不过井口那么大，还用飞那么远吗？”改成意思相同的陈述句：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "把“天不过井口那么大，还用飞那么远吗？”改成陈述句：天不过井口那么大，___飞那么远___",
+        "blanks": [
+          { "answer": "不用", "accept": ["不用", "不需要", "不必", "用不着"] },
+          { "answer": "。", "accept": ["。"] }
+        ],
+        "chipPool": ["不用", "需要", "快去", "必须", "已经", "应该", "？", "。", "！", "，"],
+        "chipLabel": "点选或输入词语与标点"
+      },
       "options": [
         { "id": "a", "text": "天不过井口那么大，不用飞那么远。" },
         { "id": "b", "text": "天不过井口那么大，要飞那么远。" },
@@ -435,6 +584,16 @@
       "title": "Fable Wisdom 1: 《坐井观天》寓意理解",
       "promptEn": "Why did the Frog think the sky was only as big as the well mouth?",
       "promptCn": "《坐井观天》中青蛙认为天只有井口那么大，这篇寓言告诉我们什么道理？",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "青蛙被井壁挡住视线，告诉我们：看问题要眼界___，不能目光___、自以为是。",
+        "blanks": [
+          { "answer": "开阔", "accept": ["开阔", "宽广", "广阔", "远大"] },
+          { "answer": "短浅", "accept": ["短浅", "狭小", "狭窄"] }
+        ],
+        "chipPool": ["开阔", "短浅", "安全", "轻松", "偷懒", "联系", "结果", "骄傲", "仔细", "拖延"],
+        "chipLabel": "点选或直接输入词语"
+      },
       "options": [
         { "id": "a", "text": "认识事物、看问题要站得高、眼界开阔，不能目光短浅、自以为是" },
         { "id": "b", "text": "住在井底最安全，不要随便跳出去" },
@@ -449,6 +608,16 @@
       "title": "Fable Wisdom 2: 《寒号鸟》寓意理解",
       "promptEn": "Compare the hardworking Magpie and the procrastinating Shivering Bird!",
       "promptCn": "《寒号鸟》中喜鹊早早做窝温暖过冬，寒号鸟“得过且过”最终冻死，告诉我们：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "喜鹊早早筑窝，寒号鸟却一味拖延最终冻死。这告诉我们：美好生活要靠勤劳___，不能___拖延、得过且过。",
+        "blanks": [
+          { "answer": "创造", "accept": ["创造", "努力", "劳动"] },
+          { "answer": "懒惰", "accept": ["懒惰", "偷懒", "怠惰"] }
+        ],
+        "chipPool": ["创造", "懒惰", "等待", "开阔", "联系", "晒太阳", "结果", "短浅", "勤快", "放弃"],
+        "chipLabel": "点选或直接输入词语"
+      },
       "options": [
         { "id": "a", "text": "美好的生活要靠辛勤劳动创造，不能懒惰拖延、得过且过" },
         { "id": "b", "text": "冬天太冷了，怎么准备都没有用" },
@@ -463,6 +632,16 @@
       "title": "Fable Wisdom 3: 《我要的是葫芦》寓意理解",
       "promptEn": "Why did all the little gourds turn yellow and fall off?",
       "promptCn": "《我要的是葫芦》里种葫芦的人只要葫芦、不治叶子上的蚜虫，结果葫芦都落了。这告诉我们：",
+      "fillSpec": {
+        "mode": "text_or_chip",
+        "template": "种葫芦的人只要葫芦不治叶子上的蚜虫，结果葫芦都落了。这告诉我们：事物之间是有密切___的，不能只看___不管过程。",
+        "blanks": [
+          { "answer": "联系", "accept": ["联系", "关系"] },
+          { "answer": "结果", "accept": ["结果", "葫芦"] }
+        ],
+        "chipPool": ["联系", "结果", "距离", "开阔", "过程", "葫芦", "蚜虫", "懒惰", "运气", "创造"],
+        "chipLabel": "点选或直接输入词语"
+      },
       "options": [
         { "id": "a", "text": "事物之间是有密切联系的，不能只盯着结果而不管叶子和过程" },
         { "id": "b", "text": "葫芦生来就很容易掉下来，和蚜虫无关" },

@@ -13,13 +13,37 @@
       "type": "matrix_fill",
       "title": "Reactor Grid 1: 2 · 4 · 5 · 8 Multiplication Table",
       "promptEn": "Fill in the 4 missing products in the multiplication power grid!",
-      "rows": [2, 4, 5],
-      "cols": [4, 5, 8],
+      "rows": [
+        2,
+        4,
+        5
+      ],
+      "cols": [
+        4,
+        5,
+        8
+      ],
       "blanks": [
-        { "r": 0, "c": 2, "answer": 16 },
-        { "r": 1, "c": 0, "answer": 16 },
-        { "r": 1, "c": 1, "answer": 20 },
-        { "r": 2, "c": 2, "answer": 40 }
+        {
+          "r": 0,
+          "c": 2,
+          "answer": 16
+        },
+        {
+          "r": 1,
+          "c": 0,
+          "answer": 16
+        },
+        {
+          "r": 1,
+          "c": 1,
+          "answer": 20
+        },
+        {
+          "r": 2,
+          "c": 2,
+          "answer": 40
+        }
       ],
       "local_hint": "Check row × col! 看清横行和竖列的因数：二八、四四、四五、五八各是多少？"
     },
@@ -28,13 +52,37 @@
       "type": "matrix_fill",
       "title": "Reactor Grid 2: 3 · 6 · 9 Multiple Matrix",
       "promptEn": "Complete the 3-6-9 Reactor Matrix (notice the diagonal square number)!",
-      "rows": [3, 6, 9],
-      "cols": [3, 6, 9],
+      "rows": [
+        3,
+        6,
+        9
+      ],
+      "cols": [
+        3,
+        6,
+        9
+      ],
       "blanks": [
-        { "r": 0, "c": 1, "answer": 18 },
-        { "r": 1, "c": 1, "answer": 36 },
-        { "r": 1, "c": 2, "answer": 54 },
-        { "r": 2, "c": 0, "answer": 27 }
+        {
+          "r": 0,
+          "c": 1,
+          "answer": 18
+        },
+        {
+          "r": 1,
+          "c": 1,
+          "answer": 36
+        },
+        {
+          "r": 1,
+          "c": 2,
+          "answer": 54
+        },
+        {
+          "r": 2,
+          "c": 0,
+          "answer": 27
+        }
       ],
       "local_hint": "Use 3-6-9 chants! 回想三六、六六、六九、三九的口诀，9的积个位十位和是9！"
     },
@@ -43,13 +91,37 @@
       "type": "matrix_fill",
       "title": "Reactor Grid 3: 7 · 8 · 9 High-Energy Core",
       "promptEn": "Crack the high-level 7, 8, 9 multiplication cells!",
-      "rows": [7, 8, 9],
-      "cols": [6, 7, 8],
+      "rows": [
+        7,
+        8,
+        9
+      ],
+      "cols": [
+        6,
+        7,
+        8
+      ],
       "blanks": [
-        { "r": 0, "c": 1, "answer": 49 },
-        { "r": 0, "c": 2, "answer": 56 },
-        { "r": 1, "c": 0, "answer": 48 },
-        { "r": 2, "c": 1, "answer": 63 }
+        {
+          "r": 0,
+          "c": 1,
+          "answer": 49
+        },
+        {
+          "r": 0,
+          "c": 2,
+          "answer": 56
+        },
+        {
+          "r": 1,
+          "c": 0,
+          "answer": 48
+        },
+        {
+          "r": 2,
+          "c": 1,
+          "answer": 63
+        }
       ],
       "local_hint": "Almost got it! 忘了7×8可以用7×7加7推算，六八、七九再核对一遍！"
     },
@@ -94,15 +166,30 @@
       "groups": 4,
       "perGroup": 6,
       "extra": 0,
-      "questionText": "4 行能量核，每行 6 个（表示 4 个 6 相加），一共有多少个？",
+      "questionText": "4 行能量核，每行 6 个（表示 4 个 6 相加），请写出乘法算式并算出总数：",
       "options": [
-        { "id": "a", "label": "4 + 6 = 10" },
-        { "id": "b", "label": "6 × 4 = 24" },
-        { "id": "c", "label": "6 × 3 = 18" }
+        {
+          "id": "a",
+          "label": "4 + 6 = 10"
+        },
+        {
+          "id": "b",
+          "label": "6 × 4 = 24"
+        },
+        {
+          "id": "c",
+          "label": "6 × 3 = 18"
+        }
       ],
       "answerChoice": "b",
       "answerNumber": 24,
-      "local_hint": "Count groups! 每份6个，有4份，是4个6相加，用乘法算每份数×份数！"
+      "local_hint": "Count groups! 每份6个，有4份，是4个6相加，用乘法算每份数×份数！",
+      "fillEquation": {
+        "mode": "mul",
+        "a": 6,
+        "b": 4,
+        "answer": 24
+      }
     },
     {
       "id": "z3_q08",
@@ -112,15 +199,31 @@
       "groups": 3,
       "perGroup": 5,
       "extra": 2,
-      "questionText": "前 3 排每排 5 个，第 4 排只有 2 个，一共多少个能量核？",
+      "questionText": "前 3 排每排 5 个，第 4 排只有 2 个，请写出乘加算式并算出总数：",
       "options": [
-        { "id": "a", "label": "5 × 3 + 2" },
-        { "id": "b", "label": "5 × 4 + 2" },
-        { "id": "c", "label": "5 + 3 + 2" }
+        {
+          "id": "a",
+          "label": "5 × 3 + 2"
+        },
+        {
+          "id": "b",
+          "label": "5 × 4 + 2"
+        },
+        {
+          "id": "c",
+          "label": "5 + 3 + 2"
+        }
       ],
       "answerChoice": "a",
       "answerNumber": 17,
-      "local_hint": "Full rows first! 先算3排完整的5个（5×3），再加上多出来的2个！"
+      "local_hint": "Full rows first! 先算3排完整的5个（5×3），再加上多出来的2个！",
+      "fillEquation": {
+        "mode": "mul_add",
+        "a": 5,
+        "b": 3,
+        "extra": 2,
+        "answer": 17
+      }
     },
     {
       "id": "z3_q09",
@@ -130,15 +233,31 @@
       "groups": 4,
       "perGroup": 4,
       "extra": 3,
-      "questionText": "前 4 排每排 4 个，第 5 排有 3 个（比 5 个 4 少 1），哪个乘减算式正确？",
+      "questionText": "前 4 排每排 4 个，第 5 排有 3 个（比 5 个 4 少 1），请写出乘减算式并算出总数：",
       "options": [
-        { "id": "a", "label": "4 × 5 - 1" },
-        { "id": "b", "label": "4 × 4 - 1" },
-        { "id": "c", "label": "5 × 5 - 1" }
+        {
+          "id": "a",
+          "label": "4 × 5 - 1"
+        },
+        {
+          "id": "b",
+          "label": "4 × 4 - 1"
+        },
+        {
+          "id": "c",
+          "label": "5 × 5 - 1"
+        }
       ],
       "answerChoice": "a",
       "answerNumber": 19,
-      "local_hint": "Suppose all full! 假设5排全满是5个4，再减去最后1排缺少的1个！"
+      "local_hint": "Suppose all full! 假设5排全满是5个4，再减去最后1排缺少的1个！",
+      "fillEquation": {
+        "mode": "mul_sub",
+        "a": 4,
+        "b": 5,
+        "sub": 1,
+        "answer": 19
+      }
     },
     {
       "id": "z3_q10",
@@ -268,8 +387,19 @@
       "storyCn": "学院有女教师 24 名，男教师比女教师少 6 名。男、女教师一共有多少名？",
       "diagram": {
         "mode": "compare_sum",
-        "barA": { "label": "女教师", "valText": "24名", "widthPct": 82, "color": "#29b6f6" },
-        "barB": { "label": "男教师", "valText": "?名", "diffText": "少6名", "widthPct": 60, "color": "#26a69a" },
+        "barA": {
+          "label": "女教师",
+          "valText": "24名",
+          "widthPct": 82,
+          "color": "#29b6f6"
+        },
+        "barB": {
+          "label": "男教师",
+          "valText": "?名",
+          "diffText": "少6名",
+          "widthPct": 60,
+          "color": "#26a69a"
+        },
         "totalLabel": "一共 ? 名"
       },
       "step1Label": "Step 1 男教师人数 =",
@@ -286,8 +416,19 @@
       "storyCn": "基地有红机甲 18 台，蓝机甲比红机甲多 9 台。两种机甲一共有多少台？",
       "diagram": {
         "mode": "compare_sum",
-        "barA": { "label": "红机甲", "valText": "18台", "widthPct": 56, "color": "#ef5350" },
-        "barB": { "label": "蓝机甲", "valText": "?台", "diffText": "多9台", "widthPct": 84, "color": "#42a5f5" },
+        "barA": {
+          "label": "红机甲",
+          "valText": "18台",
+          "widthPct": 56,
+          "color": "#ef5350"
+        },
+        "barB": {
+          "label": "蓝机甲",
+          "valText": "?台",
+          "diffText": "多9台",
+          "widthPct": 84,
+          "color": "#42a5f5"
+        },
         "totalLabel": "一共 ? 台"
       },
       "step1Label": "Step 1 蓝机甲台数 =",
@@ -306,9 +447,21 @@
         "mode": "whole_parts",
         "totalText": "原有 50 架",
         "parts": [
-          { "label": "先飞走 22架", "widthPct": 44, "color": "#ff7043" },
-          { "label": "又飞走 15架", "widthPct": 30, "color": "#ffa726" },
-          { "label": "还剩 ?架", "widthPct": 26, "color": "#66bb6a" }
+          {
+            "label": "先飞走 22架",
+            "widthPct": 44,
+            "color": "#ff7043"
+          },
+          {
+            "label": "又飞走 15架",
+            "widthPct": 30,
+            "color": "#ffa726"
+          },
+          {
+            "label": "还剩 ?架",
+            "widthPct": 26,
+            "color": "#66bb6a"
+          }
         ]
       },
       "step1Label": "Step 1 先飞走后剩 =",

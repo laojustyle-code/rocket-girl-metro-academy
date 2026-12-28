@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v41';
-import { getGemByStageId } from './episodes-story.js?v=v41';
-import { playSfx, playVoice } from './asset-manager.js?v=v41';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v41';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v41';
+import { ASSET_PATHS } from './config.js?v=v42';
+import { getGemByStageId } from './episodes-story.js?v=v42';
+import { playSfx, playVoice } from './asset-manager.js?v=v42';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v42';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v42';
 
 export const DUNGEON_GEARS = [
   {
@@ -476,6 +476,13 @@ export class DungeonMapView {
           <span class="dm-sp-prog">${r.done}/${r.total}</span>
         </div>
       `;
+      const poemRoomDoneMap = prog.poemRoomCompleted && typeof prog.poemRoomCompleted === 'object' ? prog.poemRoomCompleted : {};
+      const poemEnabled = this.getSettings ? this.getSettings().dailyPoemEnabled !== false : true;
+      const showPoemTag = poemEnabled && !this.isUpgradeMode && st.id !== 'stage1' && !r.cleared;
+      const poemRoomOpened = Boolean(poemRoomDoneMap[`${st.id}:${r.key}`]);
+      const poemTagHtml = showPoemTag
+        ? `<div class="dm-room-poem-pill ${poemRoomOpened ? 'is-open' : ''}">${poemRoomOpened ? '🏮 诗门已开' : '🏮 进房背1首诗'}</div>`
+        : '';
       return `
         <button type="button"
           class="dm-node-card ${r.cleared ? 'is-cleared' : locked ? 'is-locked' : 'is-available'} ${isHere ? 'has-haley' : ''}"
@@ -492,6 +499,7 @@ export class DungeonMapView {
           </div>
           <div class="dm-node-title">${r.title}</div>
           ${subjHtml}
+          ${poemTagHtml}
           <div class="dm-node-bar"><div style="width:${pct}%"></div></div>
           <div class="dm-node-loot">${r.gear.icon} ${r.cleared ? '已获：' : '宝箱：'}${r.gear.name}</div>
         </button>

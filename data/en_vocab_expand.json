@@ -99,10 +99,14 @@
       "id": "ev_s7_fruit_riddle",
       "type": "choice_en",
       "title": "Superhero Fruit Riddle",
-      "promptEn": "Read and listen to Roxy's English riddle, then pick the fruit!",
+      "promptEn": "Listen to Roxy's English riddle and spell the fruit!",
       "audio": "ev_s7_fruit_riddle.mp3",
       "ttsText": "I am prickly outside, sweet and golden yellow inside, and I wear a spiky green crown on my head! What fruit am I?",
       "question": "Prickly outside, sweet yellow inside, wearing a green crown. What fruit am I?",
+      "fillTemplate": "Prickly outside, sweet yellow inside, wearing a green crown. I am a ___!",
+      "fillBlanks": [
+        { "word": "pineapple", "syllables": "pine-ap-ple", "clue": "酸甜的热带水果（中文：菠萝）" }
+      ],
       "options": [
         { "id": "a", "text": "Avocado" },
         { "id": "b", "text": "Pineapple" },

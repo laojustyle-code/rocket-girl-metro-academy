@@ -156,8 +156,13 @@
           "audio": "en_u9_05.mp3",
           "ttsText": "What do you smell? I smell pretty flowers.",
           "title": "Sense Dialogue",
-          "promptEn": "Choose the reply that matches the verb in the question!",
+          "promptEn": "Listen to the dialogue and spell the two missing words!",
           "question": "— What do you smell in the park?",
+          "fillTemplate": "— What do you smell in the park? — I ___ pretty ___.",
+          "fillBlanks": [
+            { "word": "smell", "syllables": "sm-ell", "clue": "动词：闻到（与问句呼应）" },
+            { "word": "flowers", "syllables": "flow-ers", "clue": "复数：花朵" }
+          ],
           "options": [
             { "id": "a", "text": "I smell pretty flowers." },
             { "id": "b", "text": "I hear sweet roses." },
@@ -222,8 +227,12 @@
           "audio": "en_rev_03.mp3",
           "ttsText": "Can I have a go? Yes, of course. But you should do a warm-up.",
           "title": "Sports Safety",
-          "promptEn": "Choose the best modal verb for safety advice!",
+          "promptEn": "Listen and spell the missing modal verb for safety advice!",
           "question": "— Can I have a go?  — Yes, of course. But you ___ do a warm-up!",
+          "fillTemplate": "— Can I have a go? — Yes, of course. But you ___ do a warm-up!",
+          "fillBlanks": [
+            { "word": "should", "syllables": "shoul-d", "clue": "表示“应该”的情态动词" }
+          ],
           "options": [
             { "id": "a", "text": "should" },
             { "id": "b", "text": "mustn't" },
@@ -238,8 +247,13 @@
           "audio": "en_rev_04.mp3",
           "ttsText": "You can play ping-pong very well. Let's play football!",
           "title": "Playing Sports",
-          "promptEn": "Watch 'can', 'let's', and articles before ball games!",
+          "promptEn": "Listen and spell the two missing words (no 'the' before ball games)!",
           "question": "You can ___ very well! Let's ___ together!",
+          "fillTemplate": "You can ___ ping-pong very well! Let's play ___ together!",
+          "fillBlanks": [
+            { "word": "play", "syllables": "pl-ay", "clue": "动词原形：打/踢（球）" },
+            { "word": "football", "syllables": "foot-ball", "clue": "足球（合成词）" }
+          ],
           "options": [
             { "id": "a", "text": "play ping-pong / play football" },
             { "id": "b", "text": "play the ping-pong / play the football" },
@@ -339,8 +353,13 @@
           "audio": "en_rev_08.mp3",
           "ttsText": "The sun goes down at night. The moon comes out.",
           "title": "Sky Log",
-          "promptEn": "Complete the nightfall sentence!",
+          "promptEn": "Listen and complete the nightfall sentence by spelling!",
           "question": "At night, the sun ___ and the moon ___.",
+          "fillTemplate": "At night, the sun goes ___ and the moon comes ___.",
+          "fillBlanks": [
+            { "word": "down", "syllables": "d-own", "clue": "太阳落“下”" },
+            { "word": "out", "syllables": "ou-t", "clue": "月亮“出”来" }
+          ],
           "options": [
             { "id": "a", "text": "goes down / comes out" },
             { "id": "b", "text": "rises up / hides away" },

@@ -11,25 +11,25 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v41';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v41';
-import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v41';
-import { ParentDashboard } from './parent-dashboard.js?v=v41';
+} from './config.js?v=v42';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v42';
+import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v42';
+import { ParentDashboard } from './parent-dashboard.js?v=v42';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v41';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v41';
+} from './cloudbase-bridge.js?v=v42';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v42';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v41';
+} from './engine-fitness-break.js?v=v42';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -176,6 +176,7 @@ class StandaloneParentApp {
     }
     if (typeof cloudDoc.tutorCustomName === 'string') patch.tutorCustomName = cloudDoc.tutorCustomName;
     if (typeof cloudDoc.tutorVoiceEnabled === 'boolean') patch.tutorVoiceEnabled = cloudDoc.tutorVoiceEnabled;
+    if (typeof cloudDoc.dailyPoemEnabled === 'boolean') patch.dailyPoemEnabled = cloudDoc.dailyPoemEnabled;
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
     if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
@@ -438,6 +439,8 @@ class StandaloneParentApp {
     if (tv) tv.textContent = String(s.speechTolerance ?? 8);
     const cbStatus = document.getElementById('sp-cb-status');
     if (cbStatus) cbStatus.textContent = getCloudBaseStatusText(s);
+    const dpEl = document.getElementById('sp-daily-poem-enabled');
+    if (dpEl) dpEl.checked = s.dailyPoemEnabled !== false;
     const tk = document.getElementById('sp-takeoff-enabled');
     if (tk) tk.checked = Boolean(s.enableTakeoff);
 
@@ -610,6 +613,9 @@ class StandaloneParentApp {
           : true,
         missionDurationMin: nextDur,
         missionOrderNote: nextNote,
+        dailyPoemEnabled: document.getElementById('sp-daily-poem-enabled')
+          ? Boolean(document.getElementById('sp-daily-poem-enabled').checked)
+          : true,
         enableTakeoff: Boolean(document.getElementById('sp-takeoff-enabled')?.checked)
       };
       if (patch.playAllowed && patch.missionDurationMin !== this.settings.missionDurationMin) {
