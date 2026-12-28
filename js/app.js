@@ -15,37 +15,41 @@ import {
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId
-} from './config.js?v=v38';
+} from './config.js?v=v39';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v38';
+} from './curriculum-stages.js?v=v39';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v38';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v38';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v38';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v38';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v38';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v38';
-import { HanziSealEngine } from './engine-hanzi.js?v=v38';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v38';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v38';
+} from './asset-manager.js?v=v39';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v39';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v39';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v39';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v39';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v39';
+import { HanziSealEngine } from './engine-hanzi.js?v=v39';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v39';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v39';
 import {
   loadAnalytics,
   saveAnalytics,
   resetAnalytics,
   mergeAnalyticsSafe,
   recordQuestEvent,
+  recordQuestTimelineEvent,
   recordWritingLog,
+  recordTutorLog,
+  recordBugReport,
   formatStandardAnswer
-} from './analytics-manager.js?v=v38';
-import { ParentDashboard } from './parent-dashboard.js?v=v38';
+} from './analytics-manager.js?v=v39';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v39';
+import { ParentDashboard } from './parent-dashboard.js?v=v39';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -53,17 +57,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v38';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v38';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v38';
-import { HeroBaseModal } from './hero-base-ui.js?v=v38';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v38';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v38';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v38';
-import { getGemByStageId } from './episodes-story.js?v=v38';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v38';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v38';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v38';
+} from './cloudbase-bridge.js?v=v39';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v39';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v39';
+import { HeroBaseModal } from './hero-base-ui.js?v=v39';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v39';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v39';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v39';
+import { getGemByStageId } from './episodes-story.js?v=v39';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v39';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v39';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v39';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -120,6 +124,22 @@ class RocketGirlAcademyApp {
     this.progressPushDebounceTimer = null;
     this.progressPushPendingStageId = '';
     this.userActivityBound = false;
+    this.questFirstInputCaptured = false;
+    this.questStageInputBound = false;
+    this.lastActiveQuestRef = null;
+    this.lastActiveQuestSolved = false;
+    this.recentRuntimeErrors = [];
+
+    window.addEventListener('error', (e) => {
+      const msg = String(e?.message || 'runtime error').slice(0, 140);
+      this.recentRuntimeErrors.push(msg);
+      if (this.recentRuntimeErrors.length > 5) this.recentRuntimeErrors = this.recentRuntimeErrors.slice(-5);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const msg = String(e?.reason?.message || e?.reason || 'unhandled promise').slice(0, 140);
+      this.recentRuntimeErrors.push(msg);
+      if (this.recentRuntimeErrors.length > 5) this.recentRuntimeErrors = this.recentRuntimeErrors.slice(-5);
+    });
     this.lastWrongDetail = '';
     this.resetConfirmPending = false;
     this.isAnimatingAttack = false;
@@ -307,6 +327,75 @@ class RocketGirlAcademyApp {
     this.stageEl = document.getElementById('quest-stage');
     this.subNavEl = document.getElementById('sub-navigation-pills');
     this.subNavBar = document.getElementById('sub-navigation-bar');
+
+    this.studyTutor = new StudyTutorDrawer({
+      fabEl: document.getElementById('btn-open-study-tutor'),
+      drawerEl: document.getElementById('study-tutor-drawer'),
+      iseRecorder: this.iseRecorder,
+      getSettings: () => this.settings,
+      getRuntimeErrors: () => this.recentRuntimeErrors.slice(-3),
+      onTutorExchange: ({ stage, quest, persona, userText, result }) => {
+        if (quest && quest.id) {
+          const elapsed = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
+          recordQuestTimelineEvent(this.analytics, {
+            stage: stage || this.currentStage,
+            quest,
+            type: 'tutor',
+            elapsedSec: elapsed,
+            detail: userText.slice(0, 40)
+          });
+        }
+        recordTutorLog(this.analytics, {
+          questId: quest?.id || '',
+          stageTag: stage?.shortTag || this.currentStage?.shortTag || '',
+          questTitle: quest?.title || quest?.char || quest?.id || '',
+          personaId: persona?.id || 'roxy',
+          personaName: persona?.displayName || 'Roxy',
+          mood: result?.mood || 'calm',
+          userText,
+          reply: result?.reply || '',
+          isBug: Boolean(result?.isBug),
+          source: result?.source || ''
+        });
+        this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+      },
+      onBugReported: ({ stage, quest, category, summary, userText, runtimeErrors }) => {
+        recordBugReport(this.analytics, {
+          questId: quest?.id || '',
+          stageId: stage?.id || this.currentStage?.id || '',
+          stageTag: stage?.shortTag || this.currentStage?.shortTag || '',
+          questTitle: quest?.title || quest?.char || quest?.id || '',
+          category,
+          summary,
+          userText,
+          runtimeErrors
+        });
+        this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+      }
+    });
+
+    if (this.stageEl && !this.questStageInputBound) {
+      this.questStageInputBound = true;
+      const onFirstInput = () => {
+        if (this.questFirstInputCaptured) return;
+        const q = this.currentQuest();
+        if (!q || !q.id || !this.questStartTs) return;
+        const inCombat = !document.getElementById('combat-view')?.classList.contains('hidden');
+        if (!inCombat) return;
+        this.questFirstInputCaptured = true;
+        const elapsed = Math.max(1, Math.round((Date.now() - this.questStartTs) / 1000));
+        recordQuestTimelineEvent(this.analytics, {
+          stage: this.currentStage,
+          quest: q,
+          type: 'first_input',
+          elapsedSec: elapsed,
+          detail: `首思 ${elapsed}s`
+        });
+      };
+      this.stageEl.addEventListener('pointerdown', onFirstInput, { passive: true });
+      this.stageEl.addEventListener('keydown', onFirstInput, { passive: true });
+      this.stageEl.addEventListener('input', onFirstInput, { passive: true });
+    }
 
     this.dragTreeEngine = new DragTreeEngine({
       stageEl: this.stageEl,
@@ -671,10 +760,16 @@ class RocketGirlAcademyApp {
     if (Array.isArray(cloudDoc.fitnessEnabledIds) && cloudDoc.fitnessEnabledIds.length > 0) {
       patch.fitnessEnabledIds = cloudDoc.fitnessEnabledIds;
     }
+    if (['roxy', 'teacher', 'dad', 'mom'].includes(cloudDoc.tutorPersona)) {
+      patch.tutorPersona = cloudDoc.tutorPersona;
+    }
+    if (typeof cloudDoc.tutorCustomName === 'string') patch.tutorCustomName = cloudDoc.tutorCustomName;
+    if (typeof cloudDoc.tutorVoiceEnabled === 'boolean') patch.tutorVoiceEnabled = cloudDoc.tutorVoiceEnabled;
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
     if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
       this.settings = saveSettings({ ...this.settings, ...patch });
+      this.studyTutor?.refreshPersona();
     }
     return true;
   }
@@ -850,6 +945,7 @@ class RocketGirlAcademyApp {
     this.iseRecorder?.stop();
     this.episodeCinema?.stop();
     this.dungeonMap?.close();
+    this.studyTutor?.setVisible(false);
     this.battleMinigame?.stop();
     this.heroBaseModal?.close();
     this.writingWorkshop?.close();
@@ -1241,6 +1337,7 @@ class RocketGirlAcademyApp {
     stopVoice();
     this.stopPlayGateTimers();
     this.hideStudentLockScreen();
+    this.studyTutor?.setVisible(false);
     document.getElementById('mayor-dispatch-overlay')?.classList.add('hidden');
     this.cancelActiveIntro();
     this.clearIdleCheerTimer();
@@ -1344,6 +1441,7 @@ class RocketGirlAcademyApp {
     this.mathPadEngine.toggleScratchpad(false);
     this.episodeCinema?.stop();
     this.dungeonMap?.close();
+    this.studyTutor?.setVisible(false);
     this.stagePlayMode = 'normal';
     this.inReplayGateMode = false;
     this.currentUpgradeBank = null;
@@ -2024,11 +2122,26 @@ class RocketGirlAcademyApp {
   }
 
   loadCurrentQuest() {
+    // 隐形时间线：若上一题停留 >=5 秒且尚未答对就被切走，静默记录一次 skip
+    if (this.lastActiveQuestRef && !this.lastActiveQuestSolved && this.questStartTs > 0) {
+      const staySec = Math.round((Date.now() - this.questStartTs) / 1000);
+      if (staySec >= 5) {
+        recordQuestTimelineEvent(this.analytics, {
+          stage: this.currentStage,
+          quest: this.lastActiveQuestRef,
+          type: 'skip',
+          elapsedSec: staySec,
+          detail: `停留 ${staySec}s 后切走`
+        });
+      }
+    }
+
     this.wrongStreak = 0;
     this.questWrongStreaks = {};
     this.currentMathBatch = [];
     this.lastWrongDetail = '';
     this.questStartTs = Date.now();
+    this.questFirstInputCaptured = false;
     this.hideFeedback();
     this.hideHintBox();
     this.hideRevealAnswerBox();
@@ -2047,9 +2160,31 @@ class RocketGirlAcademyApp {
     this.englishEngine.destroy();
 
     const q = this.currentQuest();
-    if (!q || !this.currentStage) return;
+    if (!q || !this.currentStage) {
+      this.studyTutor?.setVisible(false);
+      this.lastActiveQuestRef = null;
+      return;
+    }
 
     const solvedSet = new Set(this.progress.completedQuests[this.currentStage.id] || []);
+    this.lastActiveQuestRef = q;
+    this.lastActiveQuestSolved = solvedSet.has(q.id);
+    recordQuestTimelineEvent(this.analytics, {
+      stage: this.currentStage,
+      quest: q,
+      type: 'enter',
+      elapsedSec: 0,
+      detail: '进入题目'
+    });
+    const stdAns = formatStandardAnswer(q);
+    const qRec = this.analytics?.quests?.[q.id];
+    this.studyTutor?.setContext({
+      stage: this.currentStage,
+      quest: q,
+      standardAnswer: `${stdAns.shortAnswer || ''} ${stdAns.explanation || ''}`.trim(),
+      wrongHistory: qRec?.wrongHistory || []
+    });
+    this.studyTutor?.setVisible(true);
     const batch = this.collectMathBatchStartingAt(this.questIdx);
     const footerEl = document.getElementById('hud-submit-footer');
     const footerTipEl = document.getElementById('submit-footer-tip');
@@ -3004,6 +3139,8 @@ class RocketGirlAcademyApp {
       if (this.currentStage && this.fullStageQuestList && this.fullStageQuestList.length > 0) {
         stopVoice();
         this.iseRecorder.stop();
+        this.studyTutor?.setVisible(false);
+        this.lastActiveQuestRef = null;
         document.getElementById('combat-view')?.classList.add('hidden');
         this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
           isUpgradeMode: this.stagePlayMode === 'upgrade',

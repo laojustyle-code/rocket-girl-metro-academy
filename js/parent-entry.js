@@ -11,25 +11,25 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v38';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v38';
-import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe } from './analytics-manager.js?v=v38';
-import { ParentDashboard } from './parent-dashboard.js?v=v38';
+} from './config.js?v=v39';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v39';
+import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v39';
+import { ParentDashboard } from './parent-dashboard.js?v=v39';
 import {
   syncParentControlToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v38';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v38';
+} from './cloudbase-bridge.js?v=v39';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v39';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v38';
+} from './engine-fitness-break.js?v=v39';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -79,6 +79,10 @@ class StandaloneParentApp {
       },
       getProgress: () => this.progress,
       getAnalytics: () => this.analytics,
+      onToggleBugResolved: (bugId) => {
+        this.analytics = toggleBugReportResolved(this.analytics, bugId);
+        return this.analytics;
+      },
       fetchAllSources: () => this.fetchAllSources(),
       getSourceCache: () => this.sourceCache,
       onToast: (m) => this.showToast(m)
@@ -167,6 +171,11 @@ class StandaloneParentApp {
     if (Array.isArray(cloudDoc.fitnessEnabledIds) && cloudDoc.fitnessEnabledIds.length > 0) {
       patch.fitnessEnabledIds = cloudDoc.fitnessEnabledIds;
     }
+    if (['roxy', 'teacher', 'dad', 'mom'].includes(cloudDoc.tutorPersona)) {
+      patch.tutorPersona = cloudDoc.tutorPersona;
+    }
+    if (typeof cloudDoc.tutorCustomName === 'string') patch.tutorCustomName = cloudDoc.tutorCustomName;
+    if (typeof cloudDoc.tutorVoiceEnabled === 'boolean') patch.tutorVoiceEnabled = cloudDoc.tutorVoiceEnabled;
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
     if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
@@ -413,6 +422,10 @@ class StandaloneParentApp {
     setVal('sp-cinema-skip', s.cinemaSkipRule || 'after_45s');
     setVal('sp-fitness-mode', s.fitnessBreakMode || 'every_room');
     setVal('sp-fitness-sec', String(s.fitnessDurationSec || 18));
+    setVal('sp-tutor-persona', s.tutorPersona || 'roxy');
+    setVal('sp-tutor-custom-name', s.tutorCustomName || '');
+    const tvEl = document.getElementById('sp-tutor-voice');
+    if (tvEl) tvEl.checked = s.tutorVoiceEnabled !== false;
     setVal('sp-mission-duration', String(s.missionDurationMin || 0));
     setVal(
       'sp-order-note',
@@ -590,6 +603,11 @@ class StandaloneParentApp {
         fitnessBreakMode: document.getElementById('sp-fitness-mode')?.value || 'every_room',
         fitnessDurationSec: parseInt(document.getElementById('sp-fitness-sec')?.value || '18', 10) || 18,
         fitnessEnabledIds: checkedFitIds.length > 0 ? checkedFitIds : DEFAULT_FITNESS_IDS,
+        tutorPersona: document.getElementById('sp-tutor-persona')?.value || 'roxy',
+        tutorCustomName: (document.getElementById('sp-tutor-custom-name')?.value || '').trim().slice(0, 12),
+        tutorVoiceEnabled: document.getElementById('sp-tutor-voice')
+          ? Boolean(document.getElementById('sp-tutor-voice').checked)
+          : true,
         missionDurationMin: nextDur,
         missionOrderNote: nextNote,
         enableTakeoff: Boolean(document.getElementById('sp-takeoff-enabled')?.checked)

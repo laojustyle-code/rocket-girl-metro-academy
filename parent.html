@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071022" />
-  <link rel="manifest" href="manifest.json?v=v38" />
+  <link rel="manifest" href="manifest.json?v=v39" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v38" />
+  <link rel="stylesheet" href="css/theme.css?v=v39" />
   <style>
     html.parent-scroll-page,
     html.parent-scroll-page body {
@@ -325,7 +325,7 @@
       <section class="parent-pager-page" data-page-idx="2">
         <div class="parent-pager-inner">
           <div class="pp-page-toolbar">
-            <h2>📝 逐题作答明细与标准答案（177 基础题）</h2>
+            <h2>📝 逐题作答明细、行为时间线与标准答案</h2>
           </div>
           <div id="parent-pane-details"></div>
         </div>
@@ -363,6 +363,31 @@
                 </label>
               </div>
               <div id="sp-fitness-list" class="sp-fitness-list"></div>
+            </div>
+
+            <!-- 卡片 1.5：v39 孩子专属学习辅导者（家长唯一指定） -->
+            <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(128,216,255,0.4);background:rgba(15,38,78,0.68);">
+              <h3>🧑‍🏫 孩子专属学习辅导者（DeepSeek 温柔陪学）</h3>
+              <p class="settings-note">家长在此指定唯一陪伴角色（学生端不可自行切换）。孩子卡住、恼怒或遇到小 Bug 时可随时开口提问；后台会自动保留对话与 Bug 清单。</p>
+              <div class="parent-grid">
+                <label class="field-row">
+                  <span>指定辅导角色（唯一）</span>
+                  <select id="sp-tutor-persona">
+                    <option value="roxy">🦸‍♀️ Roxy（火箭女孩搭档）</option>
+                    <option value="teacher">👩‍🏫 学校老师（温和耐心引导）</option>
+                    <option value="dad">👨 爸爸（沉稳陪闯关）</option>
+                    <option value="mom">👩 妈妈（温柔接住情绪）</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>自定义称呼（可选，如“王老师”“乐乐爸爸”）</span>
+                  <input id="sp-tutor-custom-name" type="text" maxlength="12" placeholder="留空则使用默认称呼" />
+                </label>
+              </div>
+              <label class="field-row checkbox-row" style="margin-top:8px;">
+                <input id="sp-tutor-voice" type="checkbox" checked />
+                <span>导师回复后默认温柔语音朗读给孩子听</span>
+              </label>
             </div>
 
             <!-- 卡片 2：限时防沉迷 & 市长表扬语（从第 1 屏迁出，保持首页极简） -->
@@ -530,6 +555,6 @@
     </footer>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v38"></script>
+  <script type="module" src="js/parent-entry.js?v=v39"></script>
 </body>
 </html>

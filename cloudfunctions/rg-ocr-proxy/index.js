@@ -206,7 +206,68 @@ exports.main = async (event) => {
   }
 
   const body = parsePayload(event);
-  const mode = String(body.mode || 'char').trim().toLowerCase() === 'passage' ? 'passage' : 'char';
+  const rawMode = String(body.mode || 'char').trim().toLowerCase();
+  const baseUrl = rawBase.startsWith('http') ? rawBase : `https://${rawBase}`;
+
+  // --------------------------------------------------------------------------
+  // 模式 0（v39 新增，向后兼容）：学习辅导者温柔启发对话（复用 OCR_API_KEY 调 DeepSeek）
+  // --------------------------------------------------------------------------
+  if (rawMode === 'tutor_chat') {
+    const rawMsgs = Array.isArray(body.messages) ? body.messages : [];
+    const safeMsgs = rawMsgs
+      .filter((m) => m && typeof m === 'object' && typeof m.content === 'string' && m.content.trim())
+      .slice(-12)
+      .map((m) => ({
+        role: m.role === 'system' || m.role === 'assistant' ? m.role : 'user',
+        content: String(m.content).slice(0, 1200)
+      }));
+    if (safeMsgs.length === 0) {
+      return formatResponse(event, 400, { ok: false, mode: 'tutor_chat', reason: 'Empty messages' });
+    }
+    const chatUrl = baseUrl.endsWith('/v1') ? `${baseUrl}/chat/completions` : `${baseUrl}/chat/completions`;
+    const chatModel = (process.env.DEEPSEEK_CHAT_MODEL || 'deepseek-chat').trim();
+    const maxTokens = Math.max(80, Math.min(360, Number(body.maxTokens) || 260));
+    try {
+      const resp = await postJson(
+        chatUrl,
+        { Authorization: `Bearer ${apiKey}` },
+        { model: chatModel, temperature: 0.65, max_tokens: maxTokens, messages: safeMsgs }
+      );
+      if (resp.status < 200 || resp.status >= 300) {
+        return formatResponse(event, 200, {
+          ok: false,
+          mode: 'tutor_chat',
+          reason: `Upstream HTTP ${resp.status}`
+        });
+      }
+      const data = JSON.parse(resp.text);
+      const rawContent =
+        data &&
+        data.choices &&
+        data.choices[0] &&
+        data.choices[0].message &&
+        data.choices[0].message.content
+          ? String(data.choices[0].message.content).trim()
+          : '';
+      if (!rawContent) {
+        return formatResponse(event, 200, { ok: false, mode: 'tutor_chat', reason: 'Empty tutor content' });
+      }
+      return formatResponse(event, 200, {
+        ok: true,
+        mode: 'tutor_chat',
+        text: rawContent,
+        source: `cloudbase_deepseek:${chatModel}`
+      });
+    } catch (err) {
+      return formatResponse(event, 200, {
+        ok: false,
+        mode: 'tutor_chat',
+        reason: err && err.message ? err.message : 'Tutor chat proxy failed'
+      });
+    }
+  }
+
+  const mode = rawMode === 'passage' ? 'passage' : 'char';
   const imageDataUrl = String(body.imageDataUrl || '');
   const expectedChar = String(body.expectedChar || '').trim().slice(0, 4);
   const expectedWord = String(body.expectedWord || '').trim().slice(0, 20);
@@ -224,8 +285,6 @@ exports.main = async (event) => {
       reason: 'Missing expectedChar for char OCR mode'
     });
   }
-
-  const baseUrl = rawBase.startsWith('http') ? rawBase : `https://${rawBase}`;
 
   // --------------------------------------------------------------------------
   // 通道 1（首选）：DeepSeek 官方 /v1/tools/ocr multipart 接口

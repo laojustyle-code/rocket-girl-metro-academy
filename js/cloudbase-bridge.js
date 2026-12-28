@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v38';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v38';
+import { mergeProgressSafe } from './config.js?v=v39';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v39';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -34,7 +34,10 @@ export const PARENT_CONTROL_KEYS = [
   'cinemaSkipRule',
   'fitnessBreakMode',
   'fitnessDurationSec',
-  'fitnessEnabledIds'
+  'fitnessEnabledIds',
+  'tutorPersona',
+  'tutorCustomName',
+  'tutorVoiceEnabled'
 ];
 
 export function getLastCloudBaseError() {
@@ -82,7 +85,12 @@ export function extractParentControlFields(settings = {}) {
     fitnessDurationSec: Number(settings.fitnessDurationSec || 18),
     fitnessEnabledIds: Array.isArray(settings.fitnessEnabledIds) && settings.fitnessEnabledIds.length > 0
       ? settings.fitnessEnabledIds
-      : defaultFitness
+      : defaultFitness,
+    tutorPersona: ['roxy', 'teacher', 'dad', 'mom'].includes(settings.tutorPersona)
+      ? settings.tutorPersona
+      : 'roxy',
+    tutorCustomName: String(settings.tutorCustomName || '').trim().slice(0, 12),
+    tutorVoiceEnabled: settings.tutorVoiceEnabled !== false
   };
 }
 
@@ -419,7 +427,7 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
         staleReset: true,
         progressResetSeq: serverResetSeq,
         progress: existingDoc.progress || {},
-        analytics: existingDoc.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
+        analytics: existingDoc.analytics || { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] }
       };
     }
 
@@ -462,7 +470,7 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
         progressResetSeq: serverResetSeq,
         ...studentPatch,
         progress: studentPatch.progress || {},
-        analytics: studentPatch.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
+        analytics: studentPatch.analytics || { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] }
       });
     }
     return {
@@ -833,6 +841,64 @@ export async function callCloudBaseOcrProxy({
   }
 
   return { invoked: false, source: 'unavailable' };
+}
+
+/**
+ * 通过现有 CloudBase 云函数（rg-ocr-proxy）复用服务器端 DeepSeek Key 发起温柔学习辅导对话
+ * - mode = 'tutor_chat'，零前端暴露 Key、零新增环境变量、零新建云函数
+ * @returns {Promise<{ ok: boolean, text: string, source: string }>}
+ */
+export async function callCloudBaseDeepSeekTutor({ messages = [], maxTokens = 260, settings = {} }) {
+  const payload = { mode: 'tutor_chat', messages, maxTokens };
+
+  const app = await ensureCloudBaseApp(settings);
+  if (app && typeof app.callFunction === 'function') {
+    try {
+      const res = await app.callFunction({
+        name: 'rg-ocr-proxy',
+        data: payload
+      });
+      const data = res && res.result ? res.result : null;
+      if (data && data.ok && data.text) {
+        return {
+          ok: true,
+          text: String(data.text).trim(),
+          source: String(data.source || 'cloudbase_deepseek:deepseek-chat')
+        };
+      }
+    } catch (_err) {
+      // 平滑降级到备用通道
+    }
+  }
+
+  const endpoint = (settings.ocrProxyEndpoint || window.__OCR_PROXY_ENDPOINT__ || '').trim();
+  if (endpoint) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 14000);
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.ok && data.text) {
+          return {
+            ok: true,
+            text: String(data.text).trim(),
+            source: String(data.source || 'cloudbase_http_deepseek')
+          };
+        }
+      }
+    } catch (_err) {
+      clearTimeout(timer);
+    }
+  }
+
+  return { ok: false, text: '', source: 'unavailable' };
 }
 
 export function getCloudBaseStatusText(settings = {}) {

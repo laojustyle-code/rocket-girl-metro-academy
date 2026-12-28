@@ -377,6 +377,9 @@ export const DEFAULT_SETTINGS = {
     'sit_ups',
     'rocket_jacks_eye'
   ],
+  tutorPersona: 'roxy', // 家长指定的唯一学习辅导者：'roxy' | 'teacher' | 'dad' | 'mom'
+  tutorCustomName: '', // 家长自定义称呼（如“王老师”“爸爸”）
+  tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）
   frozenAt: 0,

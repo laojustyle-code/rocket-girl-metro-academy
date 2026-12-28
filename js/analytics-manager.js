@@ -10,15 +10,17 @@ export const ANALYTICS_STORAGE_KEY = 'rg_metro_academy_analytics_v1';
 export function loadAnalytics() {
   try {
     const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
-    if (!raw) return { quests: {}, dailyTime: {}, writingLogs: [] };
+    if (!raw) return { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
     const parsed = JSON.parse(raw);
     return {
       quests: parsed.quests && typeof parsed.quests === 'object' ? parsed.quests : {},
       dailyTime: parsed.dailyTime && typeof parsed.dailyTime === 'object' ? parsed.dailyTime : {},
-      writingLogs: Array.isArray(parsed.writingLogs) ? parsed.writingLogs : []
+      writingLogs: Array.isArray(parsed.writingLogs) ? parsed.writingLogs : [],
+      tutorLogs: Array.isArray(parsed.tutorLogs) ? parsed.tutorLogs : [],
+      bugReports: Array.isArray(parsed.bugReports) ? parsed.bugReports : []
     };
   } catch (_err) {
-    return { quests: {}, dailyTime: {}, writingLogs: [] };
+    return { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
   }
 }
 
@@ -32,9 +34,147 @@ export function saveAnalytics(data) {
 }
 
 export function resetAnalytics() {
-  const empty = { quests: {}, dailyTime: {}, writingLogs: [] };
+  const empty = { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
   saveAnalytics(empty);
   return empty;
+}
+
+function ensureQuestRecord(analytics, stage, quest, nowIso = new Date().toISOString()) {
+  const qid = quest.id;
+  if (!analytics.quests[qid]) {
+    analytics.quests[qid] = {
+      questId: qid,
+      stageId: stage ? stage.id : '',
+      stageTag: stage ? stage.shortTag : '',
+      stageTitle: stage ? stage.title : '',
+      subject: quest._subject || 'math',
+      engine: quest._engine || '',
+      questType: quest.type || quest._engine || '',
+      title: quest.title || quest.char || qid,
+      attempts: 0,
+      wrongCount: 0,
+      solved: false,
+      firstTrySolved: false,
+      usedHint: false,
+      revealedAnswer: false,
+      totalTimeSec: 0,
+      lastDurationSec: 0,
+      firstActionSec: 0,
+      tutorCount: 0,
+      skipCount: 0,
+      wrongHistory: [],
+      events: [],
+      lastAttemptAt: nowIso,
+      solvedAt: null
+    };
+  }
+  const rec = analytics.quests[qid];
+  if (!Array.isArray(rec.events)) rec.events = [];
+  if (typeof rec.firstActionSec !== 'number') rec.firstActionSec = 0;
+  if (typeof rec.tutorCount !== 'number') rec.tutorCount = 0;
+  if (typeof rec.skipCount !== 'number') rec.skipCount = 0;
+  if (stage) {
+    rec.stageId = stage.id;
+    rec.stageTag = stage.shortTag;
+    rec.stageTitle = stage.title;
+  }
+  return rec;
+}
+
+/**
+ * 隐形做题行为时间线记录（完全后台静默，不弹出任何提示，不占麦不拍照）
+ * type: 'enter' | 'first_input' | 'wrong' | 'hint' | 'reveal' | 'tutor' | 'skip' | 'solve'
+ */
+export function recordQuestTimelineEvent(analytics, { stage, quest, type, elapsedSec = 0, detail = '' }) {
+  if (!analytics || !quest || !quest.id || !type) return analytics;
+  const nowIso = new Date().toISOString();
+  const rec = ensureQuestRecord(analytics, stage, quest, nowIso);
+  const safeElapsed = Math.max(0, Math.min(3600, Math.round(elapsedSec || 0)));
+
+  if (type === 'first_input' && safeElapsed > 0) {
+    if (!rec.firstActionSec || safeElapsed < rec.firstActionSec) {
+      rec.firstActionSec = safeElapsed;
+    }
+  } else if (type === 'tutor') {
+    rec.tutorCount = (rec.tutorCount || 0) + 1;
+  } else if (type === 'skip') {
+    rec.skipCount = (rec.skipCount || 0) + 1;
+  }
+
+  rec.events.push({
+    t: String(type).slice(0, 16),
+    at: nowIso,
+    d: safeElapsed,
+    v: String(detail || '').slice(0, 80)
+  });
+  if (rec.events.length > 12) {
+    rec.events = rec.events.slice(-12);
+  }
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+/**
+ * 记录一条孩子与学习辅导者的对话存档（最多保留 40 条）
+ */
+export function recordTutorLog(analytics, entry = {}) {
+  if (!analytics) return analytics;
+  if (!Array.isArray(analytics.tutorLogs)) analytics.tutorLogs = [];
+  const log = {
+    id: `tl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    questId: String(entry.questId || ''),
+    stageTag: String(entry.stageTag || ''),
+    questTitle: String(entry.questTitle || '').slice(0, 60),
+    personaId: String(entry.personaId || 'roxy'),
+    personaName: String(entry.personaName || 'Roxy').slice(0, 16),
+    mood: String(entry.mood || 'calm'),
+    userText: String(entry.userText || '').slice(0, 260),
+    reply: String(entry.reply || '').slice(0, 320),
+    isBug: Boolean(entry.isBug),
+    source: String(entry.source || ''),
+    createdAt: new Date().toISOString()
+  };
+  analytics.tutorLogs.unshift(log);
+  if (analytics.tutorLogs.length > 40) analytics.tutorLogs = analytics.tutorLogs.slice(0, 40);
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+/**
+ * 记录一条孩子在辅导对话中反馈的 Bug / 卡顿报告（最多保留 30 条）
+ */
+export function recordBugReport(analytics, entry = {}) {
+  if (!analytics) return analytics;
+  if (!Array.isArray(analytics.bugReports)) analytics.bugReports = [];
+  const report = {
+    id: `bg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    questId: String(entry.questId || ''),
+    stageId: String(entry.stageId || ''),
+    stageTag: String(entry.stageTag || ''),
+    questTitle: String(entry.questTitle || '').slice(0, 60),
+    category: String(entry.category || '交互卡顿').slice(0, 24),
+    summary: String(entry.summary || entry.userText || '').slice(0, 120),
+    userText: String(entry.userText || '').slice(0, 260),
+    runtimeErrors: Array.isArray(entry.runtimeErrors)
+      ? entry.runtimeErrors.slice(-3).map((s) => String(s).slice(0, 140))
+      : [],
+    resolved: false,
+    createdAt: new Date().toISOString()
+  };
+  analytics.bugReports.unshift(report);
+  if (analytics.bugReports.length > 30) analytics.bugReports = analytics.bugReports.slice(0, 30);
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+export function toggleBugReportResolved(analytics, bugId) {
+  if (!analytics || !Array.isArray(analytics.bugReports)) return analytics;
+  const hit = analytics.bugReports.find((b) => b && b.id === bugId);
+  if (hit) {
+    hit.resolved = !hit.resolved;
+    saveAnalytics(analytics);
+  }
+  return analytics;
 }
 
 /**
@@ -103,37 +243,8 @@ export function recordQuestEvent(analytics, payload) {
   const today = getTodayKey();
   const safeSec = Math.max(0, Math.min(600, Math.round(durationSec || 0)));
 
-  if (!analytics.quests[qid]) {
-    analytics.quests[qid] = {
-      questId: qid,
-      stageId: stage ? stage.id : '',
-      stageTag: stage ? stage.shortTag : '',
-      stageTitle: stage ? stage.title : '',
-      subject: quest._subject || 'math',
-      engine: quest._engine || '',
-      questType: quest.type || quest._engine || '',
-      title: quest.title || quest.char || qid,
-      attempts: 0,
-      wrongCount: 0,
-      solved: false,
-      firstTrySolved: false,
-      usedHint: false,
-      revealedAnswer: false,
-      totalTimeSec: 0,
-      lastDurationSec: 0,
-      wrongHistory: [],
-      lastAttemptAt: nowIso,
-      solvedAt: null
-    };
-  }
-
-  const rec = analytics.quests[qid];
+  const rec = ensureQuestRecord(analytics, stage, quest, nowIso);
   rec.lastAttemptAt = nowIso;
-  if (stage) {
-    rec.stageId = stage.id;
-    rec.stageTag = stage.shortTag;
-    rec.stageTitle = stage.title;
-  }
 
   if (safeSec > 0) {
     rec.totalTimeSec = (rec.totalTimeSec || 0) + safeSec;
@@ -148,10 +259,13 @@ export function recordQuestEvent(analytics, payload) {
       rec.wrongHistory = (rec.wrongHistory || []).slice(-7);
       rec.wrongHistory.push({ answer: String(wrongAnswer).slice(0, 80), ts: nowIso });
     }
+    rec.events.push({ t: 'wrong', at: nowIso, d: safeSec, v: String(wrongAnswer || '答错').slice(0, 80) });
   } else if (eventType === 'hint') {
     rec.usedHint = true;
+    rec.events.push({ t: 'hint', at: nowIso, d: safeSec, v: '启发提示' });
   } else if (eventType === 'reveal') {
     rec.revealedAnswer = true;
+    rec.events.push({ t: 'reveal', at: nowIso, d: safeSec, v: '看讲解' });
   } else if (eventType === 'solve') {
     rec.attempts += 1;
     if (!rec.solved && rec.wrongCount === 0 && !rec.usedHint && !rec.revealedAnswer) {
@@ -159,6 +273,10 @@ export function recordQuestEvent(analytics, payload) {
     }
     rec.solved = true;
     rec.solvedAt = nowIso;
+    rec.events.push({ t: 'solve', at: nowIso, d: safeSec, v: rec.firstTrySolved ? '一次答对' : '通关' });
+  }
+  if (rec.events.length > 12) {
+    rec.events = rec.events.slice(-12);
   }
 
   saveAnalytics(analytics);
@@ -547,6 +665,20 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
       .sort((x, y) => String(x.ts || '').localeCompare(String(y.ts || '')))
       .slice(-8);
 
+    const evMap = new Map();
+    for (const ev of [...(Array.isArray(rA.events) ? rA.events : []), ...(Array.isArray(rB.events) ? rB.events : [])]) {
+      if (!ev || typeof ev !== 'object') continue;
+      const key = `${ev.at || ''}|${ev.t || ''}|${ev.v || ''}`;
+      if (!evMap.has(key)) evMap.set(key, ev);
+    }
+    const events = [...evMap.values()]
+      .sort((x, y) => String(x.at || '').localeCompare(String(y.at || '')))
+      .slice(-12);
+
+    const faA = Number(rA.firstActionSec || 0);
+    const faB = Number(rB.firstActionSec || 0);
+    const firstActionSec = faA > 0 && faB > 0 ? Math.min(faA, faB) : Math.max(faA, faB, 0);
+
     quests[qid] = {
       ...rA,
       ...rB,
@@ -558,9 +690,13 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
       revealedAnswer: Boolean(rA.revealedAnswer || rB.revealedAnswer),
       totalTimeSec: Math.max(Number(rA.totalTimeSec || 0), Number(rB.totalTimeSec || 0)),
       lastDurationSec: Number(newer.lastDurationSec || 0),
+      firstActionSec,
+      tutorCount: Math.max(Number(rA.tutorCount || 0), Number(rB.tutorCount || 0)),
+      skipCount: Math.max(Number(rA.skipCount || 0), Number(rB.skipCount || 0)),
       lastAttemptAt: maxIsoStr(rA.lastAttemptAt, rB.lastAttemptAt),
       solvedAt: maxIsoStr(rA.solvedAt, rB.solvedAt),
-      wrongHistory
+      wrongHistory,
+      events
     };
   }
 
@@ -581,5 +717,30 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
     .slice(0, 30);
 
-  return { quests, dailyTime, writingLogs };
+  const tutorMap = new Map();
+  for (const item of [...(Array.isArray(a.tutorLogs) ? a.tutorLogs : []), ...(Array.isArray(b.tutorLogs) ? b.tutorLogs : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.id ? String(item.id) : `${item.questId || ''}|${item.createdAt || ''}`;
+    if (!tutorMap.has(key)) tutorMap.set(key, item);
+  }
+  const tutorLogs = [...tutorMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 40);
+
+  const bugMap = new Map();
+  for (const item of [...(Array.isArray(a.bugReports) ? a.bugReports : []), ...(Array.isArray(b.bugReports) ? b.bugReports : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.id ? String(item.id) : `${item.questId || ''}|${item.createdAt || ''}`;
+    if (!bugMap.has(key)) {
+      bugMap.set(key, { ...item });
+    } else {
+      const prev = bugMap.get(key);
+      bugMap.set(key, { ...prev, ...item, resolved: Boolean(prev.resolved || item.resolved) });
+    }
+  }
+  const bugReports = [...bugMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 30);
+
+  return { quests, dailyTime, writingLogs, tutorLogs, bugReports };
 }

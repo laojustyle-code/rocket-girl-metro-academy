@@ -2,16 +2,16 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v38';
+import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v39';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v38';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v38';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v38';
-import { getGemByStageId } from './episodes-story.js?v=v38';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v38';
+} from './analytics-manager.js?v=v39';
+import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v39';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v39';
+import { getGemByStageId } from './episodes-story.js?v=v39';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v39';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -31,6 +31,7 @@ export class ParentDashboard {
     onQuickLaunchStudent,
     getProgress,
     getAnalytics,
+    onToggleBugResolved,
     fetchAllSources,
     getSourceCache,
     onToast
@@ -41,6 +42,7 @@ export class ParentDashboard {
     this.onQuickLaunchStudent = onQuickLaunchStudent;
     this.getProgress = getProgress;
     this.getAnalytics = getAnalytics;
+    this.onToggleBugResolved = onToggleBugResolved || null;
     this.fetchAllSources = fetchAllSources;
     this.getSourceCache = getSourceCache;
     this.onToast = onToast;
@@ -934,6 +936,82 @@ export class ParentDashboard {
         }
       </div>
 
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>💬 孩子与学习辅导者的对话记录</h3>
+          <span class="zone-pill gold">${((this.getAnalytics().tutorLogs || []).length)} 条对话</span>
+        </div>
+        ${
+          (this.getAnalytics().tutorLogs || []).length === 0
+            ? `<div style="color:#90caf9;font-size:0.86rem;">暂无辅导对话。孩子做题卡壳、有情绪或遇到问题时，点开右下角辅导头像即可开口求助，全程会静默同步到这里。</div>`
+            : `<div class="parent-writing-list">
+                ${(this.getAnalytics().tutorLogs || [])
+                  .slice(0, 20)
+                  .map((tl) => {
+                    const moodMap = {
+                      calm: ['🙂 平静求助', ''],
+                      confused: ['🤔 没想明白', ''],
+                      frustrated: ['😢 有点着急/恼怒', 'danger-pill'],
+                      bug: ['🐞 报小故障', 'gold']
+                    };
+                    const [moodLabel, moodCls] = moodMap[tl.mood] || moodMap.calm;
+                    return `
+                      <article class="parent-writing-card">
+                        <div class="pwc-head">
+                          <div>
+                            <span class="zone-pill ${moodCls}">${moodLabel}</span>
+                            <strong style="margin-left:6px;color:#fff;">${escapeHtml(tl.stageTag || '')} · ${escapeHtml(cleanQuestDisplayTitle(tl.questTitle || tl.questId, false))}</strong>
+                          </div>
+                          <span class="pwc-score">${escapeHtml(tl.personaName || '导师')} · ${escapeHtml((tl.createdAt || '').replace('T', ' ').slice(5, 16))}</span>
+                        </div>
+                        <blockquote class="pwc-text">🧒 孩子说：${escapeHtml(tl.userText || '')}</blockquote>
+                        <div class="pwc-praise">🧑‍🏫 ${escapeHtml(tl.personaName || '导师')}回复：${escapeHtml(tl.reply || '')}</div>
+                      </article>`;
+                  })
+                  .join('')}
+              </div>`
+        }
+      </div>
+
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>🐞 孩子报告的系统 Bug / 卡顿清单</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="zone-pill ${(this.getAnalytics().bugReports || []).some((b) => !b.resolved) ? 'danger-pill' : ''}">
+              未处理 ${(this.getAnalytics().bugReports || []).filter((b) => !b.resolved).length} 条
+            </span>
+            <button type="button" id="btn-parent-copy-bugs" class="tool-btn" style="min-height:34px;padding:4px 10px;font-size:0.78rem;">📋 复制未处理 Bug 给开发者</button>
+          </div>
+        </div>
+        ${
+          (this.getAnalytics().bugReports || []).length === 0
+            ? `<div style="color:#90caf9;font-size:0.86rem;">暂无系统 Bug 反馈，体验很顺畅！</div>`
+            : `<div class="parent-writing-list">
+                ${(this.getAnalytics().bugReports || [])
+                  .slice(0, 20)
+                  .map(
+                    (bg) => `
+                    <article class="parent-writing-card ${bg.resolved ? 'is-bug-resolved' : ''}">
+                      <div class="pwc-head">
+                        <div>
+                          <span class="zone-pill ${bg.resolved ? '' : 'danger-pill'}">${bg.resolved ? '✅ 已处理' : `🐞 ${escapeHtml(bg.category || '卡顿')}`}</span>
+                          <strong style="margin-left:6px;color:#fff;">${escapeHtml(bg.stageTag || '')} · ${escapeHtml(cleanQuestDisplayTitle(bg.questTitle || bg.questId, false))}</strong>
+                        </div>
+                        <button type="button" class="tool-btn" data-toggle-bug="${escapeHtml(bg.id)}" style="min-height:30px;padding:2px 10px;font-size:0.75rem;">
+                          ${bg.resolved ? '恢复未处理' : '标记已处理'}
+                        </button>
+                      </div>
+                      <blockquote class="pwc-text">${escapeHtml(bg.summary || bg.userText || '')}</blockquote>
+                      ${bg.userText && bg.userText !== bg.summary ? `<div class="pwc-polish">孩子原话：${escapeHtml(bg.userText)}</div>` : ''}
+                      ${Array.isArray(bg.runtimeErrors) && bg.runtimeErrors.length > 0 ? `<div class="pwc-polish" style="color:#ffab91;">附带报错：${escapeHtml(bg.runtimeErrors.join(' | '))}</div>` : ''}
+                      <div style="font-size:0.72rem;color:#90caf9;margin-top:4px;">题号：${escapeHtml(bg.questId || '')} · ${escapeHtml((bg.createdAt || '').replace('T', ' ').slice(0, 16))}</div>
+                    </article>`
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
+
       <div class="settings-panel" style="gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
           <h3>🧠 掌握情况综合分析与辅导建议</h3>
@@ -949,6 +1027,38 @@ export class ParentDashboard {
         )}</div>
       </div>
     `;
+
+    document.getElementById('btn-parent-copy-bugs')?.addEventListener('click', async () => {
+      const openBugs = (this.getAnalytics().bugReports || []).filter((b) => !b.resolved);
+      if (openBugs.length === 0) {
+        if (this.onToast) this.onToast('✅ 当前没有未处理的 Bug 反馈！');
+        return;
+      }
+      const txt = openBugs
+        .map(
+          (b, idx) =>
+            `${idx + 1}. [${b.category}] ${b.stageTag} ${b.questTitle} (ID: ${b.questId})\n   孩子原话：${b.userText}\n   时间：${b.createdAt}${
+              Array.isArray(b.runtimeErrors) && b.runtimeErrors.length > 0 ? `\n   运行报错：${b.runtimeErrors.join(' | ')}` : ''
+            }`
+        )
+        .join('\n\n');
+      try {
+        await navigator.clipboard.writeText(txt);
+        if (this.onToast) this.onToast(`📋 已复制 ${openBugs.length} 条未处理 Bug 清单！`);
+      } catch (_err) {
+        if (this.onToast) this.onToast('⚠️ 浏览器限制剪贴板，请长按文本复制。');
+      }
+    });
+
+    pane.querySelectorAll('[data-toggle-bug]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-toggle-bug');
+        if (bid && this.onToggleBugResolved) {
+          this.onToggleBugResolved(bid);
+          this.renderOverviewTab();
+        }
+      });
+    });
 
     document.getElementById('btn-parent-ai-report')?.addEventListener('click', async () => {
       if (this.aiLoading) return;
@@ -1060,6 +1170,33 @@ export class ParentDashboard {
                 .join('；')
             : '—';
 
+        const evs = rec && Array.isArray(rec.events) ? rec.events : [];
+        const evLabel = {
+          enter: '进题',
+          first_input: '首思落笔',
+          wrong: '错答',
+          hint: '提示',
+          reveal: '讲解',
+          tutor: '问导师',
+          skip: '切走',
+          solve: '过关'
+        };
+        const timelineHtml = evs.length > 0
+          ? `<details class="pd-timeline-box">
+               <summary>🔍 行为时间线（${evs.length} 步）</summary>
+               <ol class="pd-timeline-list">
+                 ${evs
+                   .map(
+                     (ev) =>
+                       `<li><span class="pd-tl-time">+${Number(ev.d || 0)}s</span> <strong>${evLabel[ev.t] || escapeHtml(ev.t)}</strong>${
+                         ev.v ? `：${escapeHtml(ev.v)}` : ''
+                       }</li>`
+                   )
+                   .join('')}
+               </ol>
+             </details>`
+          : '';
+
         return `
           <tr>
             <td style="white-space:nowrap;"><strong>${item.stageTag}</strong><br/><small style="color:#90caf9;">${SUBJECT_CN[item.subject]} #${item.indexInStage}</small></td>
@@ -1072,9 +1209,15 @@ export class ParentDashboard {
             <td style="white-space:nowrap;">
               尝试 ${rec ? rec.attempts : 0} / 错 <strong style="color:${rec && rec.wrongCount > 0 ? '#ff8a80' : '#b9f6ca'};">${rec ? rec.wrongCount : 0}</strong><br/>
               <small style="color:#90caf9;">耗时 ${formatDuration(rec ? rec.totalTimeSec : 0)}</small>
+              ${rec && rec.firstActionSec > 0 ? `<br/><small style="color:#80d8ff;">首思 ${rec.firstActionSec}秒</small>` : ''}
+              ${rec && rec.tutorCount > 0 ? `<br/><small style="color:#ffd54f;">💬 问导师 ${rec.tutorCount} 次</small>` : ''}
+              ${rec && rec.skipCount > 0 ? `<br/><small style="color:#ffab91;">⏭ 跳过 ${rec.skipCount} 次</small>` : ''}
               ${rec && rec.revealedAnswer ? '<br/><small style="color:#ffd54f;">已看答案</small>' : rec && rec.usedHint ? '<br/><small style="color:#80d8ff;">已看提示</small>' : ''}
             </td>
-            <td style="color:#ffcdd2;max-width:170px;">${wrongText}</td>
+            <td style="color:#ffcdd2;min-width:215px;max-width:280px;">
+              <div>${wrongText}</div>
+              ${timelineHtml}
+            </td>
             <td style="color:#b9f6ca;max-width:260px;">
               <strong>${escapeHtml(item.stdAnswer.shortAnswer)}</strong>
               ${item.stdAnswer.explanation ? `<div style="color:#90caf9;font-size:0.74rem;margin-top:2px;">${escapeHtml(item.stdAnswer.explanation)}</div>` : ''}

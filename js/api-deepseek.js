@@ -3,7 +3,278 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy } from './cloudbase-bridge.js?v=v38';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v39';
+
+// ============================================================================
+// v39：多角色学习辅导者（DeepSeek 极度耐心温柔启发 + Bug 自动识别归纳）
+// ============================================================================
+
+export const TUTOR_PERSONA_PROFILES = {
+  roxy: {
+    id: 'roxy',
+    defaultName: 'Roxy',
+    roleTitle: '火箭女孩搭档',
+    avatar: 'assets/img/rg_idle.webp?mv=m1',
+    icon: '🦸‍♀️',
+    toneHint: "你是火箭女孩 Roxy，Super Haley 最亲密、最耐心的超英好朋友，说话轻快温暖，偶尔加一句超简短亲切英文鼓励（如 It's okay!），从不催促。"
+  },
+  teacher: {
+    id: 'teacher',
+    defaultName: '老师',
+    roleTitle: '学校温柔老师',
+    avatar: '',
+    icon: '👩‍🏫',
+    toneHint: '你是小学二年级特别温和耐心、从不发脾气的学校老师，声音柔柔的，习惯先表扬孩子敢提问，再把题目拆成最小一步带他看清条件。'
+  },
+  dad: {
+    id: 'dad',
+    defaultName: '爸爸',
+    roleTitle: '陪学好爸爸',
+    avatar: '',
+    icon: '👨',
+    toneHint: '你是超级有耐心、温和沉稳又带一点幽默感的爸爸，永远不急躁不说教，像和儿子并肩闯关一样慢慢帮他理清思路。'
+  },
+  mom: {
+    id: 'mom',
+    defaultName: '妈妈',
+    roleTitle: '温柔好妈妈',
+    avatar: '',
+    icon: '👩',
+    toneHint: '你是极其温柔细腻、特别会接住孩子委屈和着急情绪的妈妈，先轻声安抚让他放松下来，再一步步陪他找到答案线索。'
+  }
+};
+
+export function resolveTutorPersona(settings = {}) {
+  const pid = TUTOR_PERSONA_PROFILES[settings && settings.tutorPersona] ? settings.tutorPersona : 'roxy';
+  const base = TUTOR_PERSONA_PROFILES[pid];
+  const custom = String((settings && settings.tutorCustomName) || '').trim().slice(0, 12);
+  return {
+    ...base,
+    displayName: custom || base.defaultName
+  };
+}
+
+function detectLocalBugIntent(text = '', quickIntent = '') {
+  if (quickIntent === 'report_bug') return true;
+  return /(bug|卡住|卡死|点不了|没反应|没声音|播不了|打不开|黑屏|白屏|乱码|识别不到|麦克风|听不到|题目错|答案错|坏掉|闪退|出错|报错)/i.test(String(text || ''));
+}
+
+function detectLocalMood(text = '', isBug = false) {
+  if (isBug) return 'bug';
+  if (/(好难|烦|生气|气死|不想做|放弃|讨厌|不会|哭|着急|太难|笨|糟|崩溃)/.test(String(text || ''))) {
+    return 'frustrated';
+  }
+  if (/(不懂|啥意思|什么意思|怎么|为什么|不明白|提示|\?)/.test(String(text || ''))) {
+    return 'confused';
+  }
+  return 'calm';
+}
+
+function parseTutorJsonResponse(rawText = '', userText = '', quickIntent = '') {
+  const cleaned = String(rawText || '').trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[0]);
+      const reply = String(parsed.reply || '').trim();
+      if (reply) {
+        const isBug = Boolean(parsed.isBug) || detectLocalBugIntent(userText, quickIntent);
+        const mood = ['calm', 'confused', 'frustrated', 'bug'].includes(parsed.mood)
+          ? parsed.mood
+          : detectLocalMood(userText, isBug);
+        return {
+          reply: reply.slice(0, 220),
+          mood,
+          isBug,
+          bugCategory: isBug ? String(parsed.bugCategory || '交互卡顿').slice(0, 24) : '',
+          bugSummary: isBug ? String(parsed.bugSummary || userText || '孩子反馈当前题目存在异常').slice(0, 80) : ''
+        };
+      }
+    } catch (_err) {
+      // 忽略 JSON 解析异常，走纯文本兜底
+    }
+  }
+  const isBug = detectLocalBugIntent(userText, quickIntent);
+  return {
+    reply: cleaned.replace(/^```json|```$/g, '').trim().slice(0, 220),
+    mood: detectLocalMood(userText, isBug),
+    isBug,
+    bugCategory: isBug ? '交互卡顿' : '',
+    bugSummary: isBug ? String(userText || '孩子反馈当前题目存在异常').slice(0, 80) : ''
+  };
+}
+
+function buildLocalGentleFallback({ persona, quest, userText, quickIntent }) {
+  const name = persona.displayName;
+  const isBug = detectLocalBugIntent(userText, quickIntent);
+  const mood = detectLocalMood(userText, isBug);
+  if (isBug) {
+    return {
+      reply: `别着急呀，${name}抱抱你！这不是你的问题，是小系统调皮啦。我已经帮你记下来交给爸爸妈妈去修，你可以先点右上角的下一题继续玩哦！`,
+      mood: 'bug',
+      isBug: true,
+      bugCategory: /(声音|麦克风|听不到|识别)/.test(userText) ? '语音麦克风' : /(题|答案)/.test(userText) ? '题面疑问' : '交互卡顿',
+      bugSummary: String(userText || '孩子点击反馈当前题目卡住/异常').slice(0, 80),
+      source: 'local_gentle'
+    };
+  }
+  const rawHint = String((quest && quest.local_hint) || '').trim();
+  const cleanHint = rawHint.replace(/^[A-Za-z0-9\s!.,'?-]+(?=\s*[\u4e00-\u9fff])/, '').trim();
+  if (mood === 'frustrated') {
+    return {
+      reply: `先深呼吸一下，${name}就在这儿陪着你呢，难一点完全没关系！${cleanHint ? `我们只看一个小线索：${cleanHint}` : '我们先把题目里最关键的两个词圈出来，好吗？'} 你觉得第一步要先看哪里呢？`,
+      mood,
+      isBug: false,
+      bugCategory: '',
+      bugSummary: '',
+      source: 'local_gentle'
+    };
+  }
+  return {
+    reply: `愿意开口问问题真的太棒啦！${cleanHint ? `${name}偷偷给你一个小提示：${cleanHint}` : '我们放慢一点，把题目里的数字或关键词轻声读一遍，看看它想问我们什么。'} 你愿意先猜第一步试试看吗？`,
+    mood,
+    isBug: false,
+    bugCategory: '',
+    bugSummary: '',
+    source: 'local_gentle'
+  };
+}
+
+/**
+ * 与家长指定的唯一学习辅导者对话（优先 DeepSeek API + 极度耐心温柔启发提示词）
+ * 优先级：① 家长本地 dsApiKey 直调 DeepSeek → ② 现有 rg-ocr-proxy (mode='tutor_chat') → ③ CloudBase AI+ → ④ 本地温柔兜底
+ */
+export async function chatWithStudyTutor({
+  quest = {},
+  stage = null,
+  wrongHistory = [],
+  history = [],
+  userText = '',
+  quickIntent = '',
+  standardAnswer = '',
+  settings = {}
+}) {
+  const persona = resolveTutorPersona(settings);
+  const safeUserText = String(userText || '').trim() || (
+    quickIntent === 'report_bug'
+      ? '这里好像卡住了，有点小问题'
+      : quickIntent === 'hint'
+      ? '可以给我一个小提示吗？'
+      : '这道题我没太看懂'
+  );
+
+  const qSummary = [
+    stage ? `${stage.shortTag}·${stage.title}` : '',
+    quest.title || quest.char || '',
+    quest.promptEn || '',
+    quest.promptCn || quest.storyPrompt || quest.storyCn || quest.expression || quest.questionText || ''
+  ].filter(Boolean).join(' | ').slice(0, 320);
+
+  const wrongText = (Array.isArray(wrongHistory) ? wrongHistory : [])
+    .slice(-4)
+    .map((h) => (typeof h === 'string' ? h : h?.answer || ''))
+    .filter(Boolean)
+    .join('、') || '暂无';
+
+  const sysPrompt = [
+    `你的名字叫“${persona.displayName}”（身份：${persona.roleTitle}）。${persona.toneHint}`,
+    '你正在陪伴一位小学二年级（约 7–8 岁）的孩子做题。请严格遵守以下 4 条温柔守则：',
+    '1.【情绪接住优先】不管孩子是卡住、写错、烦躁还是委屈，都先用一句暖暖的话接住情绪、表扬他愿意说出来。绝对禁止出现“你怎么不会”“很简单”“快点”“粗心”“不对”“错了”等任何带批评或催促意味的词。',
+    '2.【启发绝不剧透】你可以参考下方“仅供内部核验的标准答案”来检查方向，但绝对不能直接说出最终答案、完整算式结果或直接给出整句标准答案！每次只给 1 个二年级孩子 10 秒钟就能动手完成的小线索，并以 1 个温柔轻松的引导小问题结尾。',
+    '3.【短句温柔口语】回复控制在 40～95 个汉字之间，像在孩子耳边轻声聊天，不要使用 Markdown、星号、编号列表，方便直接语音朗读。',
+    '4.【自动识别小故障】如果孩子说页面点不了、卡住、没声音、识别不到、麦克风坏了、黑屏、题目好像有错，或者传入意图是 report_bug，请把 isBug 设为 true，归纳 bugCategory（交互卡顿/语音麦克风/题面疑问/识别异常之一）和 40 字以内的 bugSummary；reply 里要温柔安抚“这不是你的错，已经记下来交给爸爸妈妈去修，可以先点下一题继续哦”。',
+    '请只输出严格 JSON（不要加多余解释）：{"reply":"温柔口语回复","mood":"calm|confused|frustrated|bug","isBug":false,"bugCategory":"","bugSummary":""}'
+  ].join('\n');
+
+  const ctxMsg = [
+    `【当前题目】${qSummary || '当前闯关题'}`,
+    `【孩子刚才的错答】${wrongText}`,
+    standardAnswer ? `【仅供内部核验，严禁直接剧透】${String(standardAnswer).slice(0, 160)}` : '',
+    quickIntent ? `【快捷按钮意图】${quickIntent}` : ''
+  ].filter(Boolean).join('\n');
+
+  const trimmedHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim())
+    .slice(-6)
+    .map((m) => ({ role: m.role, content: String(m.content).slice(0, 220) }));
+
+  const messages = [
+    { role: 'system', content: sysPrompt },
+    { role: 'system', content: ctxMsg },
+    ...trimmedHistory,
+    { role: 'user', content: safeUserText.slice(0, 260) }
+  ];
+
+  // 通道 1：家长本地显式填写的 DeepSeek API Key 直调
+  const apiKey = settings && settings.dsApiKey ? settings.dsApiKey.trim() : '';
+  if (apiKey && !window.__CANVAS_PREVIEW__) {
+    const rawBase = ((settings && settings.dsBaseUrl) || 'https://api.deepseek.com').replace(/\/+$/, '');
+    const endpointUrl = rawBase.startsWith('http')
+      ? (rawBase.endsWith('/v1') ? `${rawBase}/chat/completions` : `${rawBase}/chat/completions`)
+      : `https://${rawBase}/chat/completions`;
+    const model = (settings && settings.dsModel) || 'deepseek-chat';
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 11000);
+    try {
+      const resp = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.65,
+          max_tokens: 260,
+          messages
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = await resp.json();
+        const content = data?.choices?.[0]?.message?.content ? String(data.choices[0].message.content).trim() : '';
+        if (content) {
+          return { ...parseTutorJsonResponse(content, safeUserText, quickIntent), source: `deepseek:${model}` };
+        }
+      }
+    } catch (_err) {
+      clearTimeout(timer);
+    }
+  }
+
+  // 通道 2：通过现有 CloudBase 云函数 rg-ocr-proxy (mode='tutor_chat') 复用服务端 DeepSeek Key
+  const cbDs = await callCloudBaseDeepSeekTutor({ messages, maxTokens: 260, settings });
+  if (cbDs.ok && cbDs.text) {
+    return { ...parseTutorJsonResponse(cbDs.text, safeUserText, quickIntent), source: cbDs.source };
+  }
+
+  // 通道 3：优雅降级至 CloudBase AI+（优先 DeepSeek 内置型号，再退回家长所选型号）
+  const userPromptWithCtx = `${ctxMsg}\n\n${trimmedHistory.map((m) => `${m.role === 'user' ? '孩子' : persona.displayName}：${m.content}`).join('\n')}\n孩子刚刚说：${safeUserText}`;
+  const cbFallbackDs = await callCloudBaseTextAI({
+    systemPrompt: sysPrompt,
+    userPrompt: userPromptWithCtx,
+    settings: { ...settings, cloudbaseAiModel: 'deepseek-v4.1-flash' },
+    maxTokens: 260
+  });
+  if (cbFallbackDs.ok && cbFallbackDs.text) {
+    return { ...parseTutorJsonResponse(cbFallbackDs.text, safeUserText, quickIntent), source: cbFallbackDs.source };
+  }
+  if (settings && settings.cloudbaseAiModel && settings.cloudbaseAiModel !== 'deepseek-v4.1-flash') {
+    const cbFallback = await callCloudBaseTextAI({
+      systemPrompt: sysPrompt,
+      userPrompt: userPromptWithCtx,
+      settings,
+      maxTokens: 260
+    });
+    if (cbFallback.ok && cbFallback.text) {
+      return { ...parseTutorJsonResponse(cbFallback.text, safeUserText, quickIntent), source: cbFallback.source };
+    }
+  }
+
+  // 通道 4：本地极温柔兜底
+  return buildLocalGentleFallback({ persona, quest, userText: safeUserText, quickIntent });
+}
 
 export async function fetchHeuristicHint({ quest, wrongAnswer, settings }) {
   const fallback =

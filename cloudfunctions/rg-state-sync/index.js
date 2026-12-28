@@ -32,7 +32,10 @@ const PARENT_WHITELIST_KEYS = [
   'cinemaSkipRule',
   'fitnessBreakMode',
   'fitnessDurationSec',
-  'fitnessEnabledIds'
+  'fitnessEnabledIds',
+  'tutorPersona',
+  'tutorCustomName',
+  'tutorVoiceEnabled'
 ];
 
 let cachedDb = null;
@@ -246,6 +249,20 @@ function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
       .sort((x, y) => String(x.ts || '').localeCompare(String(y.ts || '')))
       .slice(-8);
 
+    const evMap = new Map();
+    for (const ev of [...(Array.isArray(rA.events) ? rA.events : []), ...(Array.isArray(rB.events) ? rB.events : [])]) {
+      if (!ev || typeof ev !== 'object') continue;
+      const key = `${ev.at || ''}|${ev.t || ''}|${ev.v || ''}`;
+      if (!evMap.has(key)) evMap.set(key, ev);
+    }
+    const events = [...evMap.values()]
+      .sort((x, y) => String(x.at || '').localeCompare(String(y.at || '')))
+      .slice(-12);
+
+    const faA = Number(rA.firstActionSec || 0);
+    const faB = Number(rB.firstActionSec || 0);
+    const firstActionSec = faA > 0 && faB > 0 ? Math.min(faA, faB) : Math.max(faA, faB, 0);
+
     quests[qid] = {
       ...rA,
       ...rB,
@@ -257,9 +274,13 @@ function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
       revealedAnswer: Boolean(rA.revealedAnswer || rB.revealedAnswer),
       totalTimeSec: Math.max(Number(rA.totalTimeSec || 0), Number(rB.totalTimeSec || 0)),
       lastDurationSec: Number(newer.lastDurationSec || 0),
+      firstActionSec,
+      tutorCount: Math.max(Number(rA.tutorCount || 0), Number(rB.tutorCount || 0)),
+      skipCount: Math.max(Number(rA.skipCount || 0), Number(rB.skipCount || 0)),
       lastAttemptAt: maxIso(rA.lastAttemptAt, rB.lastAttemptAt),
       solvedAt: maxIso(rA.solvedAt, rB.solvedAt),
-      wrongHistory
+      wrongHistory,
+      events
     };
   }
 
@@ -280,7 +301,32 @@ function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
     .slice(0, 30);
 
-  return { quests, dailyTime, writingLogs };
+  const tutorMap = new Map();
+  for (const item of [...(Array.isArray(a.tutorLogs) ? a.tutorLogs : []), ...(Array.isArray(b.tutorLogs) ? b.tutorLogs : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.id ? String(item.id) : `${item.questId || ''}|${item.createdAt || ''}`;
+    if (!tutorMap.has(key)) tutorMap.set(key, item);
+  }
+  const tutorLogs = [...tutorMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 40);
+
+  const bugMap = new Map();
+  for (const item of [...(Array.isArray(a.bugReports) ? a.bugReports : []), ...(Array.isArray(b.bugReports) ? b.bugReports : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.id ? String(item.id) : `${item.questId || ''}|${item.createdAt || ''}`;
+    if (!bugMap.has(key)) {
+      bugMap.set(key, { ...item });
+    } else {
+      const prev = bugMap.get(key);
+      bugMap.set(key, { ...prev, ...item, resolved: Boolean(prev.resolved || item.resolved) });
+    }
+  }
+  const bugReports = [...bugMap.values()]
+    .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
+    .slice(0, 30);
+
+  return { quests, dailyTime, writingLogs, tutorLogs, bugReports };
 }
 
 async function readExistingDoc(col, docId) {
@@ -388,7 +434,7 @@ exports.main = async (event) => {
           docId,
           progressResetSeq: serverResetSeq,
           progress: existing.progress || {},
-          analytics: existing.analytics || { quests: {}, dailyTime: {}, writingLogs: [] },
+          analytics: existing.analytics || { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] },
           serverTime: nowMs,
           commandSeq: Number(existing.commandSeq || 0),
           source: 'cloudbase_fn:rg-state-sync'
@@ -401,7 +447,7 @@ exports.main = async (event) => {
         updatedAt: nowIso
       };
       let mergedProgress = (existing && existing.progress) || {};
-      let mergedAnalytics = (existing && existing.analytics) || { quests: {}, dailyTime: {}, writingLogs: [] };
+      let mergedAnalytics = (existing && existing.analytics) || { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
 
       if (input.progress && typeof input.progress === 'object') {
         mergedProgress = mergeProgressSafe(existing && existing.progress, input.progress);
@@ -427,7 +473,7 @@ exports.main = async (event) => {
         progressResetSeq: serverResetSeq,
         ...updateData,
         progress: updateData.progress || {},
-        analytics: updateData.analytics || { quests: {}, dailyTime: {}, writingLogs: [] }
+        analytics: updateData.analytics || { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] }
       });
       return formatResponse(event, 200, {
         ok: true,
@@ -451,7 +497,7 @@ exports.main = async (event) => {
       baseProg.updatedAt = nowMs;
       const baseAna = input.analytics && typeof input.analytics === 'object'
         ? input.analytics
-        : { quests: {}, dailyTime: {}, writingLogs: [] };
+        : { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
       const resetData = {
         progressResetSeq: nextResetSeq,
         progress: baseProg,
