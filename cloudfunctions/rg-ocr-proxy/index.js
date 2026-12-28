@@ -66,9 +66,16 @@ function decodeDataUrl(dataUrl) {
   return { mime, ext, buffer };
 }
 
-function buildMultipartBody(fileInfo) {
+function buildMultipartBody(fileInfo, purpose = 'text_recognition') {
   const boundary = `----RgOcrBoundary${Date.now().toString(16)}${Math.random().toString(16).slice(2, 8)}`;
-  const header = Buffer.from(
+  const safePurpose = String(purpose || 'text_recognition').trim() || 'text_recognition';
+  const purposePart = Buffer.from(
+    `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="purpose"\r\n\r\n` +
+      `${safePurpose}\r\n`,
+    'utf8'
+  );
+  const fileHeader = Buffer.from(
     `--${boundary}\r\n` +
       `Content-Disposition: form-data; name="file"; filename="handwriting.${fileInfo.ext}"\r\n` +
       `Content-Type: ${fileInfo.mime}\r\n\r\n`,
@@ -77,7 +84,7 @@ function buildMultipartBody(fileInfo) {
   const footer = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
   return {
     contentType: `multipart/form-data; boundary=${boundary}`,
-    body: Buffer.concat([header, fileInfo.buffer, footer])
+    body: Buffer.concat([purposePart, fileHeader, fileInfo.buffer, footer])
   };
 }
 
@@ -293,7 +300,8 @@ exports.main = async (event) => {
   if (fileInfo && fileInfo.buffer.length > 0) {
     const ocrUrl = baseUrl.endsWith('/v1') ? `${baseUrl}/tools/ocr` : `${baseUrl}/v1/tools/ocr`;
     try {
-      const mp = buildMultipartBody(fileInfo);
+      const ocrPurpose = (process.env.OCR_PURPOSE || 'text_recognition').trim();
+      const mp = buildMultipartBody(fileInfo, ocrPurpose);
       const resp = await postRaw(
         ocrUrl,
         {
