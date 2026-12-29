@@ -10548,3 +10548,27 @@ html.immersive-expand .fb-topbar {
   background: rgba(41, 98, 178, 0.9);
   border-color: #80d8ff;
 }
+
+/* 学生端「💾 一键保存进度」按钮三态样式 */
+.save-progress-btn {
+  border-color: rgba(0, 230, 118, 0.58) !important;
+  color: #b9f6ca !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.save-progress-btn:hover {
+  background: rgba(0, 200, 83, 0.22) !important;
+  border-color: #00e676 !important;
+}
+.save-progress-btn.is-saving {
+  opacity: 0.85;
+  border-color: #ffd54f !important;
+  color: #ffe082 !important;
+}
+.save-progress-btn.is-saved {
+  background: linear-gradient(135deg, rgba(0, 200, 83, 0.4), rgba(0, 230, 118, 0.3)) !important;
+  border-color: #69f0ae !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 12px rgba(0, 230, 118, 0.45);
+}

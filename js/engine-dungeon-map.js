@@ -380,6 +380,7 @@ export class DungeonMapView {
     onBackToMap,
     onOpenFitnessBreak,
     onOpenWriting,
+    onSaveProgress,
     onAfterLootClosed
   }) {
     this.overlayEl = overlayEl;
@@ -391,6 +392,7 @@ export class DungeonMapView {
     this.onBackToMap = onBackToMap;
     this.onOpenFitnessBreak = onOpenFitnessBreak;
     this.onOpenWriting = onOpenWriting;
+    this.onSaveProgress = onSaveProgress || null;
     this.onAfterLootClosed = onAfterLootClosed;
 
     this.stageCfg = null;
@@ -540,6 +542,7 @@ export class DungeonMapView {
             <button id="btn-dm-back-map" type="button" class="tool-btn clear-btn">🗺️ 返回大都会</button>
             <button id="btn-dm-rewatch" type="button" class="tool-btn">🎬 回看本集英语短片</button>
             <button id="btn-dm-fitness" type="button" class="tool-btn dm-fitness-btn">🏃 体能充能站</button>
+            <button id="btn-dm-save-progress" type="button" class="tool-btn save-progress-btn" data-default-label="💾 保存进度" title="立即保存当前进度到本机与云端">💾 保存进度</button>
             <div class="dm-title-group">
               <span class="cinema-gem-badge" style="background:${gem.grad};">${this.isUpgradeMode ? '👑 ' : ''}${gem.icon} 夺回 ${displayGemName}</span>
               <h2>${
@@ -640,6 +643,10 @@ export class DungeonMapView {
 
     document.getElementById('btn-dm-fitness')?.addEventListener('click', () => {
       if (this.onOpenFitnessBreak) this.onOpenFitnessBreak();
+    });
+
+    document.getElementById('btn-dm-save-progress')?.addEventListener('click', (e) => {
+      if (this.onSaveProgress) this.onSaveProgress(e.currentTarget);
     });
 
     document.getElementById('btn-dm-writing')?.addEventListener('click', () => {

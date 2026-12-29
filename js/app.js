@@ -257,6 +257,9 @@ class RocketGirlAcademyApp {
       onOpenWriting: (stageId) => {
         this.writingWorkshop.open({ stageId });
       },
+      onSaveProgress: () => {
+        this.saveStudentProgressNow();
+      },
       onAfterLootClosed: async ({ clearedCount, earnedGears }) => {
         await this.handleAfterDungeonLoot({ clearedCount, earnedGears });
       },
@@ -808,6 +811,99 @@ class RocketGirlAcademyApp {
       this.analytics = saveAnalytics(mergeAnalyticsSafe(this.analytics, res.analytics));
     }
     return res;
+  }
+
+  countSavedSolvedQuests() {
+    const solvedSet = new Set();
+    for (const mapObj of [this.progress?.completedQuests, this.progress?.upgradedCompletedQuests]) {
+      if (!mapObj || typeof mapObj !== 'object') continue;
+      for (const arr of Object.values(mapObj)) {
+        if (Array.isArray(arr)) {
+          for (const qid of arr) {
+            if (qid) solvedSet.add(String(qid));
+          }
+        }
+      }
+    }
+    return solvedSet.size;
+  }
+
+  /**
+   * 学生端「💾 一键保存进度」统一强保存入口（大都会地图 / 迷宫 / 答题舞台三处共用）
+   * - 立即同步写盘 localStorage，并绕过 2.5s 防抖立刻强推云端合并
+   * - 给出按钮确认态 + 精确到秒的保存结果回执
+   */
+  async saveStudentProgressNow({ pullFirst = false } = {}) {
+    if (this.manualSaveInFlight) return;
+    this.manualSaveInFlight = true;
+    const btns = Array.from(document.querySelectorAll('.save-progress-btn'));
+    const syncIcon = document.getElementById('btn-map-cloud-sync');
+    if (syncIcon) syncIcon.classList.add('is-syncing');
+    if (this.manualSaveResetTimer) {
+      window.clearTimeout(this.manualSaveResetTimer);
+      this.manualSaveResetTimer = null;
+    }
+    btns.forEach((b) => {
+      b.classList.remove('is-saved');
+      b.classList.add('is-saving');
+      b.textContent = '⏳ 保存中…';
+      b.disabled = true;
+    });
+
+    try {
+      // 1) 立即本机落盘（零延迟防丢）
+      this.progress = saveProgress(this.progress);
+      this.analytics = saveAnalytics(this.analytics);
+
+      // 2) 可选先拉远端合并（地图小云朵复用）
+      if (pullFirst) {
+        await this.syncSettingsFromCloud({ syncProgress: true, refreshUi: false });
+      }
+
+      // 3) 立即强推云端（绕过防抖）
+      const res = await this.pushStudentProgressMerged(this.currentStage?.id || '');
+
+      const d = new Date();
+      const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+      const solvedCnt = this.countSavedSolvedQuests();
+      const clearedCnt = (this.progress.clearedZones || []).filter((id) => id.startsWith('stage')).length;
+      const energyVal = Number(this.progress.energy || 0);
+
+      playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled !== false);
+      btns.forEach((b) => {
+        b.classList.remove('is-saving');
+        b.classList.add('is-saved');
+        b.textContent = '✅ 已保存';
+        b.disabled = false;
+      });
+
+      if (res && res.ok && res.mode === 'cloudbase') {
+        this.showToast(`☁️ 进度已保存到云端（${clock}）！已答对 ${solvedCnt} 题 · 💎 ${clearedCnt}/${CURRICULUM_STAGES.length} · ⚡ ${energyVal}`, 3600);
+      } else if (res && res.mode === 'local_only') {
+        this.showToast(`💾 进度已保存到本机（${clock}）！已答对 ${solvedCnt} 题 · ⚡ ${energyVal}`, 3400);
+      } else {
+        this.showToast(`💾 已保存到本机（${clock}），云端同步暂失败请稍后再试`, 3800);
+      }
+
+      if (pullFirst) this.renderMapView();
+
+      this.manualSaveResetTimer = window.setTimeout(() => {
+        this.manualSaveResetTimer = null;
+        document.querySelectorAll('.save-progress-btn').forEach((b) => {
+          b.classList.remove('is-saved');
+          const orig = b.getAttribute('data-default-label') || '💾 保存进度';
+          b.textContent = orig;
+        });
+      }, 2600);
+    } finally {
+      this.manualSaveInFlight = false;
+      if (syncIcon) syncIcon.classList.remove('is-syncing');
+      document.querySelectorAll('.save-progress-btn.is-saving').forEach((b) => {
+        b.classList.remove('is-saving');
+        b.disabled = false;
+        b.textContent = b.getAttribute('data-default-label') || '💾 保存进度';
+      });
+    }
   }
 
   refreshProgressViewsIfIdle() {
@@ -3411,25 +3507,16 @@ class RocketGirlAcademyApp {
       );
     });
 
+    document.getElementById('btn-save-progress-map')?.addEventListener('click', () => {
+      this.saveStudentProgressNow();
+    });
+
+    document.getElementById('btn-save-progress-combat')?.addEventListener('click', () => {
+      this.saveStudentProgressNow();
+    });
+
     document.getElementById('btn-map-cloud-sync')?.addEventListener('click', async () => {
-      const btn = document.getElementById('btn-map-cloud-sync');
-      if (btn) btn.classList.add('is-syncing');
-      try {
-        const ok = await this.syncSettingsFromCloud({ syncProgress: true, refreshUi: false });
-        if (ok) {
-          await this.pushStudentProgressMerged(this.currentStage?.id || '');
-        }
-        this.renderMapView();
-        const clearedCnt = (this.progress.clearedZones || []).filter((id) => id.startsWith('stage')).length;
-        this.showToast(
-          ok
-            ? `☁️ 进度已同步！当前已夺回 ${clearedCnt} / ${CURRICULUM_STAGES.length} 颗宝石`
-            : '📱 当前为本机进度，联网后会自动同步哦！',
-          2800
-        );
-      } finally {
-        if (btn) btn.classList.remove('is-syncing');
-      }
+      await this.saveStudentProgressNow({ pullFirst: true });
     });
 
     document.getElementById('btn-sound-toggle')?.addEventListener('click', () => {
