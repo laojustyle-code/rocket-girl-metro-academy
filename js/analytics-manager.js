@@ -8,19 +8,32 @@
 export const ANALYTICS_STORAGE_KEY = 'rg_metro_academy_analytics_v1';
 
 export function loadAnalytics() {
+  const empty = () => ({
+    quests: {},
+    dailyTime: {},
+    writingLogs: [],
+    tutorLogs: [],
+    bugReports: [],
+    enWordbook: [],
+    cnHardChars: [],
+    homeworkWrongWords: []
+  });
   try {
     const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
-    if (!raw) return { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
+    if (!raw) return empty();
     const parsed = JSON.parse(raw);
     return {
       quests: parsed.quests && typeof parsed.quests === 'object' ? parsed.quests : {},
       dailyTime: parsed.dailyTime && typeof parsed.dailyTime === 'object' ? parsed.dailyTime : {},
       writingLogs: Array.isArray(parsed.writingLogs) ? parsed.writingLogs : [],
       tutorLogs: Array.isArray(parsed.tutorLogs) ? parsed.tutorLogs : [],
-      bugReports: Array.isArray(parsed.bugReports) ? parsed.bugReports : []
+      bugReports: Array.isArray(parsed.bugReports) ? parsed.bugReports : [],
+      enWordbook: Array.isArray(parsed.enWordbook) ? parsed.enWordbook : [],
+      cnHardChars: Array.isArray(parsed.cnHardChars) ? parsed.cnHardChars : [],
+      homeworkWrongWords: Array.isArray(parsed.homeworkWrongWords) ? parsed.homeworkWrongWords : []
     };
   } catch (_err) {
-    return { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
+    return empty();
   }
 }
 
@@ -34,7 +47,16 @@ export function saveAnalytics(data) {
 }
 
 export function resetAnalytics() {
-  const empty = { quests: {}, dailyTime: {}, writingLogs: [], tutorLogs: [], bugReports: [] };
+  const empty = {
+    quests: {},
+    dailyTime: {},
+    writingLogs: [],
+    tutorLogs: [],
+    bugReports: [],
+    enWordbook: [],
+    cnHardChars: [],
+    homeworkWrongWords: []
+  };
   saveAnalytics(empty);
   return empty;
 }
@@ -62,6 +84,7 @@ function ensureQuestRecord(analytics, stage, quest, nowIso = new Date().toISOStr
       firstActionSec: 0,
       tutorCount: 0,
       tutorAssisted: false,
+      dadFullExplained: false,
       independentStar: false,
       earlyTutorClicks: 0,
       skipCount: 0,
@@ -76,6 +99,7 @@ function ensureQuestRecord(analytics, stage, quest, nowIso = new Date().toISOStr
   if (typeof rec.firstActionSec !== 'number') rec.firstActionSec = 0;
   if (typeof rec.tutorCount !== 'number') rec.tutorCount = 0;
   if (typeof rec.tutorAssisted !== 'boolean') rec.tutorAssisted = false;
+  if (typeof rec.dadFullExplained !== 'boolean') rec.dadFullExplained = false;
   if (typeof rec.independentStar !== 'boolean') rec.independentStar = false;
   if (typeof rec.earlyTutorClicks !== 'number') rec.earlyTutorClicks = 0;
   if (typeof rec.skipCount !== 'number') rec.skipCount = 0;
@@ -102,6 +126,10 @@ export function recordQuestTimelineEvent(analytics, { stage, quest, type, elapse
       rec.firstActionSec = safeElapsed;
     }
   } else if (type === 'tutor') {
+    rec.tutorCount = (rec.tutorCount || 0) + 1;
+  } else if (type === 'tutor_full') {
+    rec.tutorAssisted = true;
+    rec.dadFullExplained = true;
     rec.tutorCount = (rec.tutorCount || 0) + 1;
   } else if (type === 'tutor_early') {
     rec.earlyTutorClicks = (rec.earlyTutorClicks || 0) + 1;
@@ -185,6 +213,118 @@ export function toggleBugReportResolved(analytics, bugId) {
     hit.resolved = !hit.resolved;
     saveAnalytics(analytics);
   }
+  return analytics;
+}
+
+/**
+ * 收录一条英语生词本查询记录（按小写 word 去重，递增 lookupCount，保留 mastered 状态）
+ */
+export function recordEnWordLookup(analytics, card = {}) {
+  if (!analytics) return analytics;
+  const rawWord = String(card.word || '').trim();
+  const key = rawWord.toLowerCase();
+  if (!/^[a-z][a-z'-]{1,28}$/i.test(rawWord)) return analytics;
+  if (!Array.isArray(analytics.enWordbook)) analytics.enWordbook = [];
+  const nowMs = Date.now();
+  const existing = analytics.enWordbook.find((x) => x && String(x.word || '').toLowerCase() === key);
+  if (existing) {
+    existing.lookupCount = Math.max(1, Number(existing.lookupCount || 0) + 1);
+    existing.lastLookedAt = nowMs;
+    if (card.phonetic && !existing.phonetic) existing.phonetic = String(card.phonetic).slice(0, 48);
+    if (card.meaning && !existing.meaning) existing.meaning = String(card.meaning).slice(0, 80);
+    if (card.example && !existing.example) existing.example = String(card.example).slice(0, 140);
+    if (card.exampleCn && !existing.exampleCn) existing.exampleCn = String(card.exampleCn).slice(0, 100);
+    if (card.sourceTitle) existing.sourceTitle = String(card.sourceTitle).slice(0, 60);
+  } else {
+    analytics.enWordbook.unshift({
+      word: rawWord.toLowerCase(),
+      phonetic: String(card.phonetic || '').slice(0, 48),
+      meaning: String(card.meaning || '').slice(0, 80),
+      example: String(card.example || '').slice(0, 140),
+      exampleCn: String(card.exampleCn || '').slice(0, 100),
+      lookupCount: 1,
+      firstLookedAt: nowMs,
+      lastLookedAt: nowMs,
+      mastered: false,
+      masteredAt: 0,
+      sourceTitle: String(card.sourceTitle || '').slice(0, 60)
+    });
+    if (analytics.enWordbook.length > 150) {
+      analytics.enWordbook.sort((a, b) => Number(b.lastLookedAt || 0) - Number(a.lastLookedAt || 0));
+      analytics.enWordbook = analytics.enWordbook.slice(0, 150);
+    }
+  }
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+export function toggleEnWordMastered(analytics, word) {
+  if (!analytics || !Array.isArray(analytics.enWordbook)) return analytics;
+  const key = String(word || '').trim().toLowerCase();
+  const hit = analytics.enWordbook.find((x) => x && String(x.word || '').toLowerCase() === key);
+  if (hit) {
+    hit.mastered = !hit.mastered;
+    hit.masteredAt = Date.now();
+    saveAnalytics(analytics);
+  }
+  return analytics;
+}
+
+/**
+ * 收录语文写字难字（进入第 3/4 阶闪卡或笔顺示范自动记入家长端易错字清单）
+ */
+export function recordCnHardChar(analytics, item = {}) {
+  if (!analytics) return analytics;
+  const ch = String(item.char || '').trim().slice(0, 4);
+  if (!ch) return analytics;
+  if (!Array.isArray(analytics.cnHardChars)) analytics.cnHardChars = [];
+  const nowMs = Date.now();
+  const existing = analytics.cnHardChars.find((x) => x && x.char === ch);
+  if (existing) {
+    existing.count = Math.max(1, Number(existing.count || 0) + 1);
+    existing.lastAt = nowMs;
+    if (item.tip) existing.tip = String(item.tip).slice(0, 120);
+  } else {
+    analytics.cnHardChars.unshift({
+      char: ch,
+      pinyin: String(item.pinyin || '').slice(0, 24),
+      word: String(item.word || '').slice(0, 24),
+      tip: String(item.tip || '').slice(0, 120),
+      count: 1,
+      lastAt: nowMs
+    });
+    if (analytics.cnHardChars.length > 100) analytics.cnHardChars = analytics.cnHardChars.slice(0, 100);
+  }
+  saveAnalytics(analytics);
+  return analytics;
+}
+
+/**
+ * 收录每日学校听写错词（供家长端一键再次布置复习听写）
+ */
+export function recordHomeworkWrongWords(analytics, wrongItems = []) {
+  if (!analytics || !Array.isArray(wrongItems) || wrongItems.length === 0) return analytics;
+  if (!Array.isArray(analytics.homeworkWrongWords)) analytics.homeworkWrongWords = [];
+  const nowMs = Date.now();
+  for (const it of wrongItems) {
+    const word = String((typeof it === 'string' ? it : it && it.word) || '').trim().slice(0, 16);
+    if (!word) continue;
+    const hint = String((typeof it === 'object' && it && it.hint) || '').slice(0, 60);
+    const existing = analytics.homeworkWrongWords.find((x) => x && x.word === word);
+    if (existing) {
+      existing.count = Math.max(1, Number(existing.count || 0) + 1);
+      existing.lastAt = nowMs;
+      existing.resolved = false;
+      if (hint && !existing.hint) existing.hint = hint;
+    } else {
+      analytics.homeworkWrongWords.unshift({ word, hint, count: 1, lastAt: nowMs, resolved: false });
+    }
+  }
+  if (analytics.homeworkWrongWords.length > 120) {
+    analytics.homeworkWrongWords.sort((a, b) => Number(b.lastAt || 0) - Number(a.lastAt || 0));
+    analytics.homeworkWrongWords = analytics.homeworkWrongWords.slice(0, 120);
+  }
+  saveAnalytics(analytics);
   return analytics;
 }
 
@@ -778,6 +918,7 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
       firstActionSec,
       tutorCount: Math.max(Number(rA.tutorCount || 0), Number(rB.tutorCount || 0)),
       tutorAssisted: Boolean(rA.tutorAssisted || rB.tutorAssisted),
+      dadFullExplained: Boolean(rA.dadFullExplained || rB.dadFullExplained),
       independentStar: Boolean(rA.independentStar || rB.independentStar),
       earlyTutorClicks: Math.max(Number(rA.earlyTutorClicks || 0), Number(rB.earlyTutorClicks || 0)),
       skipCount: Math.max(Number(rA.skipCount || 0), Number(rB.skipCount || 0)),
@@ -830,5 +971,82 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
     .slice(0, 30);
 
-  return { quests, dailyTime, writingLogs, tutorLogs, bugReports };
+  // 合并英语生词本（按小写 word 去重，mastered 以 masteredAt 更新者为准）
+  const wbMap = new Map();
+  for (const w of [...(Array.isArray(a.enWordbook) ? a.enWordbook : []), ...(Array.isArray(b.enWordbook) ? b.enWordbook : [])]) {
+    if (!w || !w.word) continue;
+    const key = String(w.word).trim().toLowerCase();
+    if (!wbMap.has(key)) {
+      wbMap.set(key, { ...w, word: key });
+    } else {
+      const prev = wbMap.get(key);
+      const useCurMaster = Number(w.masteredAt || 0) >= Number(prev.masteredAt || 0);
+      wbMap.set(key, {
+        ...prev,
+        ...w,
+        word: key,
+        phonetic: w.phonetic || prev.phonetic || '',
+        meaning: w.meaning || prev.meaning || '',
+        example: w.example || prev.example || '',
+        exampleCn: w.exampleCn || prev.exampleCn || '',
+        lookupCount: Math.max(Number(prev.lookupCount || 0), Number(w.lookupCount || 0)),
+        firstLookedAt: Math.min(Number(prev.firstLookedAt || Date.now()), Number(w.firstLookedAt || Date.now())),
+        lastLookedAt: Math.max(Number(prev.lastLookedAt || 0), Number(w.lastLookedAt || 0)),
+        mastered: useCurMaster ? Boolean(w.mastered) : Boolean(prev.mastered),
+        masteredAt: Math.max(Number(prev.masteredAt || 0), Number(w.masteredAt || 0))
+      });
+    }
+  }
+  const enWordbook = [...wbMap.values()]
+    .sort((x, y) => Number(y.lastLookedAt || 0) - Number(x.lastLookedAt || 0))
+    .slice(0, 150);
+
+  // 合并语文难字
+  const hcMap = new Map();
+  for (const c of [...(Array.isArray(a.cnHardChars) ? a.cnHardChars : []), ...(Array.isArray(b.cnHardChars) ? b.cnHardChars : [])]) {
+    if (!c || !c.char) continue;
+    const key = String(c.char).trim();
+    if (!hcMap.has(key)) {
+      hcMap.set(key, { ...c, char: key });
+    } else {
+      const prev = hcMap.get(key);
+      hcMap.set(key, {
+        ...prev,
+        ...c,
+        char: key,
+        count: Math.max(Number(prev.count || 0), Number(c.count || 0)),
+        lastAt: Math.max(Number(prev.lastAt || 0), Number(c.lastAt || 0))
+      });
+    }
+  }
+  const cnHardChars = [...hcMap.values()]
+    .sort((x, y) => Number(y.lastAt || 0) - Number(x.lastAt || 0))
+    .slice(0, 100);
+
+  // 合并学校听写错词
+  const hwMap = new Map();
+  for (const w of [...(Array.isArray(a.homeworkWrongWords) ? a.homeworkWrongWords : []), ...(Array.isArray(b.homeworkWrongWords) ? b.homeworkWrongWords : [])]) {
+    if (!w || !w.word) continue;
+    const key = String(w.word).trim();
+    if (!hwMap.has(key)) {
+      hwMap.set(key, { ...w, word: key });
+    } else {
+      const prev = hwMap.get(key);
+      const newer = Number(w.lastAt || 0) >= Number(prev.lastAt || 0) ? w : prev;
+      hwMap.set(key, {
+        ...prev,
+        ...w,
+        word: key,
+        hint: w.hint || prev.hint || '',
+        count: Math.max(Number(prev.count || 0), Number(w.count || 0)),
+        lastAt: Math.max(Number(prev.lastAt || 0), Number(w.lastAt || 0)),
+        resolved: Boolean(newer.resolved)
+      });
+    }
+  }
+  const homeworkWrongWords = [...hwMap.values()]
+    .sort((x, y) => Number(y.lastAt || 0) - Number(x.lastAt || 0))
+    .slice(0, 120);
+
+  return { quests, dailyTime, writingLogs, tutorLogs, bugReports, enWordbook, cnHardChars, homeworkWrongWords };
 }

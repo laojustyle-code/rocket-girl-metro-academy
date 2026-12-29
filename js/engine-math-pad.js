@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v42';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v42';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v43';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v43';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -633,11 +633,11 @@ export class MathPadEngine {
         ${intelHtml}
         ${
           q.storyPrompt
-            ? `<div class="quest-prompt-cn is-hero-question" style="margin-top:8px;">${q.storyPrompt}</div>`
+            ? `<div class="quest-prompt-cn is-hero-question" data-tutor-stem="1" style="margin-top:8px;">${q.storyPrompt}</div>`
             : ''
         }
         <div class="quest-calc-solo-expr">
-          <span style="font-size:${q.storyPrompt ? '2.15rem' : '2.9rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
+          <span data-tutor-expr="1" style="font-size:${q.storyPrompt ? '2.15rem' : '2.9rem'};font-weight:900;letter-spacing:0.03em;color:#ffffff;">${q.expression}</span>
           ${this.slotHtml('ans')}
         </div>
         ${this.renderKeypadHtml(['ans'])}
@@ -759,7 +759,7 @@ export class MathPadEngine {
     this.stageEl.innerHTML = `
       <div class="quest-card-panel">
         <div class="quest-headline is-primary-question">线段图两步应用题</div>
-        <div class="quest-prompt-cn is-hero-question" style="margin-top:6px;">${q.storyCn}</div>
+        <div class="quest-prompt-cn is-hero-question" data-tutor-stem="1" style="margin-top:6px;">${q.storyCn}</div>
       </div>
 
       <div class="quest-card-panel" style="display:flex;flex-direction:column;gap:14px;">
@@ -1604,16 +1604,16 @@ export class MathPadEngine {
       if (!q.storyPrompt) {
         return `
           <div class="mbc-expr-row is-simple-4up">
-            <span class="mbc-expr">${q.expression}</span>
+            <span class="mbc-expr" data-tutor-expr="1">${q.expression}</span>
             ${this.batchSlotHtml(item, idx, 'ans')}
           </div>
         `;
       }
       return `
         <div class="mbc-title">${cleanTitle}</div>
-        <div class="mbc-story">${q.storyPrompt}</div>
+        <div class="mbc-story" data-tutor-stem="1">${q.storyPrompt}</div>
         <div class="mbc-expr-row">
-          <span class="mbc-expr">${q.expression}</span>
+          <span class="mbc-expr" data-tutor-expr="1">${q.expression}</span>
           ${this.batchSlotHtml(item, idx, 'ans')}
         </div>
       `;
@@ -2008,6 +2008,20 @@ export class MathPadEngine {
         }
       }, delay);
     }
+  }
+
+  focusBatchCardByIndex(idx) {
+    if (!this.batchMode) return null;
+    const i = Number(idx);
+    const item = this.batchItems[i];
+    if (!item) return null;
+    this.activeBatchIdx = i;
+    if (!item.focusedSlot && item.slotOrder && item.slotOrder.length > 0) {
+      item.focusedSlot = item.slotOrder[0];
+    }
+    this._lastEmittedBatchKey = '';
+    this.renderBatch();
+    return item.quest;
   }
 
   emitActiveBatchItem() {

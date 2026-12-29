@@ -14,28 +14,30 @@ import {
   mergeProgressSafe,
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
-  getActiveAssignedStageId
-} from './config.js?v=v42';
+  getActiveAssignedStageId,
+  getLocalDateKey,
+  evaluateHomeworkGate
+} from './config.js?v=v43';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v42';
+} from './curriculum-stages.js?v=v43';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v42';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v42';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v42';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v42';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v42';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v42';
-import { HanziSealEngine } from './engine-hanzi.js?v=v42';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v42';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v42';
+} from './asset-manager.js?v=v43';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v43';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v43';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v43';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v43';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v43';
+import { HanziSealEngine } from './engine-hanzi.js?v=v43';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v43';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v43';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -46,12 +48,16 @@ import {
   recordWritingLog,
   recordTutorLog,
   recordBugReport,
+  recordEnWordLookup,
+  recordCnHardChar,
+  recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v42';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v42';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v42';
-import { ParentDashboard } from './parent-dashboard.js?v=v42';
+} from './analytics-manager.js?v=v43';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v43';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v43';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v43';
+import { ParentDashboard } from './parent-dashboard.js?v=v43';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -59,17 +65,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v42';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v42';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v42';
-import { HeroBaseModal } from './hero-base-ui.js?v=v42';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v42';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v42';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v42';
-import { getGemByStageId } from './episodes-story.js?v=v42';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v42';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v42';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v42';
+} from './cloudbase-bridge.js?v=v43';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v43';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v43';
+import { HeroBaseModal } from './hero-base-ui.js?v=v43';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v43';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v43';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v43';
+import { getGemByStageId } from './episodes-story.js?v=v43';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v43';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v43';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v43';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -391,7 +397,93 @@ class RocketGirlAcademyApp {
           runtimeErrors
         });
         this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+      },
+      onPickTarget: (hit) => {
+        if (!hit) return;
+        if (hit.kind === 'math_batch' && this.mathPadEngine?.batchMode) {
+          this.mathPadEngine.focusBatchCardByIndex(hit.index);
+        } else if (hit.kind === 'cn_read_sub') {
+          this.chineseEngine.readSubIdx = hit.index;
+          this.chineseEngine.render();
+        }
+      },
+      onHardCharRecorded: (item) => {
+        recordCnHardChar(this.analytics, item);
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onMathFullExplained: ({ stage, quest }) => {
+        if (quest && quest.id) {
+          recordQuestTimelineEvent(this.analytics, {
+            stage: stage || this.currentStage,
+            quest,
+            type: 'tutor_full',
+            elapsedSec: this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0,
+            detail: '爸爸第4阶完整讲透'
+          });
+          this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
+        }
+      },
+      onInsertTrainDraft: ({ quest, draftText }) => {
+        if (!draftText) return;
+        if (quest?.type === 'story_picture') {
+          const parts = draftText.split(/[。！？]/).map((s) => s.trim()).filter(Boolean);
+          this.chineseEngine.storySentences = parts.length > 0 ? parts : [draftText];
+          this.chineseEngine.storyTranscript = draftText;
+          this.chineseEngine.render();
+        } else if (quest?.type === 'picture_writing') {
+          this.chineseEngine.pwText = draftText;
+          this.chineseEngine.render();
+        }
+        this.showToast('✨ 句式小火车已填入草稿！');
+      },
+      onSwitchReadMode: (mode) => {
+        const nextMode = mode === 'volume' ? 'volume' : 'iat';
+        this.settings = saveSettings({ ...this.settings, mathReadCheckMode: nextMode });
+        this.showToast(nextMode === 'volume' ? '已切换为本地声波检测读题！' : '已切换为讯飞语音转文字核对读题！');
       }
+    });
+
+    this.dailyHomeworkModal = new DailyHomeworkModal({
+      overlayEl: document.getElementById('daily-homework-overlay'),
+      getSettings: () => this.settings,
+      getProgress: () => this.progress,
+      onItemDone: (todayKey, item, record) => {
+        if (!this.progress.homeworkProgress || typeof this.progress.homeworkProgress !== 'object') {
+          this.progress.homeworkProgress = {};
+        }
+        if (!this.progress.homeworkProgress[todayKey]) this.progress.homeworkProgress[todayKey] = {};
+        const prev = this.progress.homeworkProgress[todayKey][item.id] || {};
+        this.progress.homeworkProgress[todayKey][item.id] = { ...prev, ...record };
+        if (record.done && !prev.done) {
+          this.progress.energy = Number(this.progress.energy || 0) + 40;
+          this.showToast(`🎉 完成「${item.title || '今日作业'}」+40 太阳能！`, 3000);
+        }
+        this.progress = saveProgress(this.progress);
+        this.updateHomeworkHudBadge();
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onAllDone: async () => {
+        this.updateHomeworkHudBadge();
+        const acc = evaluatePlayAccess(this.settings);
+        if (acc.allowed) {
+          this.showToast('🚀 今日学校作业全部完成！发射井已自动解锁！', 3600);
+          window.setTimeout(() => {
+            this.dailyHomeworkModal?.close();
+            this.enterStudentModeWithGate(false);
+          }, 900);
+        } else {
+          this.showToast('✅ 今日学校作业全部完成！等家长开启发射就能出发啦！', 3600);
+        }
+      },
+      onWrongWords: (wrongItems) => {
+        recordHomeworkWrongWords(this.analytics, wrongItems);
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onWritingLogged: (entry) => {
+        recordWritingLog(this.analytics, entry);
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onToast: (m) => this.showToast(m)
     });
 
     if (this.stageEl && !this.questStageInputBound) {
@@ -508,6 +600,10 @@ class RocketGirlAcademyApp {
       onWritingLogged: (entry) => {
         recordWritingLog(this.analytics, entry);
         this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onWordLookup: (card) => {
+        recordEnWordLookup(this.analytics, card);
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
       }
     });
 
@@ -548,6 +644,7 @@ class RocketGirlAcademyApp {
         const eEl = document.getElementById('hud-total-energy');
         if (eEl) eEl.textContent = String(this.progress.energy);
         this.updateDailyPoemBadge();
+    this.updateHomeworkHudBadge();
         this.scheduleStudentProgressPush(this.currentStage?.id || '');
       }
     });
@@ -833,6 +930,19 @@ class RocketGirlAcademyApp {
     if (typeof cloudDoc.tutorCustomName === 'string') patch.tutorCustomName = cloudDoc.tutorCustomName;
     if (typeof cloudDoc.tutorVoiceEnabled === 'boolean') patch.tutorVoiceEnabled = cloudDoc.tutorVoiceEnabled;
     if (typeof cloudDoc.dailyPoemEnabled === 'boolean') patch.dailyPoemEnabled = cloudDoc.dailyPoemEnabled;
+    if (cloudDoc.mathReadCheckMode === 'volume' || cloudDoc.mathReadCheckMode === 'iat') {
+      patch.mathReadCheckMode = cloudDoc.mathReadCheckMode;
+    }
+    if (cloudDoc.dailyHomework && typeof cloudDoc.dailyHomework === 'object') {
+      patch.dailyHomework = {
+        date: String(cloudDoc.dailyHomework.date || ''),
+        updatedAt: Number(cloudDoc.dailyHomework.updatedAt || 0),
+        items: Array.isArray(cloudDoc.dailyHomework.items) ? cloudDoc.dailyHomework.items : []
+      };
+    }
+    if (typeof cloudDoc.homeworkParentConfirmedDate === 'string') {
+      patch.homeworkParentConfirmedDate = cloudDoc.homeworkParentConfirmedDate;
+    }
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
     if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
@@ -909,9 +1019,11 @@ class RocketGirlAcademyApp {
       if (inLockOverlay) {
         await this.syncSettingsFromCloud();
         const acc = evaluatePlayAccess(this.settings);
-        if (acc.allowed) {
+        const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+        if (acc.allowed && hwGate.cleared) {
           await this.enterStudentModeWithGate(false);
         } else {
+          this.showStudentLockScreen(acc.expired, false, acc.frozen, hwGate);
           this.sendStudentHeartbeat(false);
         }
         return;
@@ -924,16 +1036,19 @@ class RocketGirlAcademyApp {
 
       await this.syncSettingsFromCloud();
       const acc = evaluatePlayAccess(this.settings);
-      if (!acc.allowed) {
+      const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+      if (!acc.allowed || !hwGate.cleared) {
         document.getElementById('remote-stage-switch-banner')?.remove();
         this.showToast(
           acc.frozen
             ? '❄️ 家长已一键冻结游戏！先放下平板休息眼睛哦！'
+            : !hwGate.cleared
+            ? '📋 请先完成今日学校作业，再出发闯关哦！'
             : acc.expired
             ? '⏰ 今日超英行动时间到啦，火箭女孩返回基地充电！'
             : '🔒 家长已收队锁定发射井！'
         );
-        this.showStudentLockScreen(acc.expired, true, acc.frozen);
+        this.showStudentLockScreen(acc.expired, true, acc.frozen, hwGate);
         return;
       }
 
@@ -981,8 +1096,10 @@ class RocketGirlAcademyApp {
   async enterStudentModeWithGate(playLockVoice = true) {
     await this.syncSettingsFromCloud();
     const access = evaluatePlayAccess(this.settings);
-    if (!access.allowed) {
-      this.showStudentLockScreen(access.expired, playLockVoice, access.frozen);
+    const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+    this.updateHomeworkHudBadge();
+    if (!access.allowed || !hwGate.cleared) {
+      this.showStudentLockScreen(access.expired, playLockVoice, access.frozen, hwGate);
       return false;
     }
 
@@ -1002,11 +1119,21 @@ class RocketGirlAcademyApp {
     return true;
   }
 
-  showStudentLockScreen(isExpired = false, speak = true, isFrozen = false) {
+  showStudentLockScreen(isExpired = false, speak = true, isFrozen = false, hwGateArg = null) {
     // 冻结或收队前先静默落盘进度，防止丢题
     try {
       saveProgress(this.progress);
     } catch (_e) {}
+
+    const hwGate = hwGateArg || evaluateHomeworkGate(this.settings, this.progress);
+    const hwBtn = document.getElementById('btn-lock-go-homework');
+    if (hwBtn) {
+      const canDoHw = !isFrozen && hwGate.total > 0 && hwGate.pendingItems.length > 0;
+      hwBtn.classList.toggle('hidden', !canDoHw);
+      if (canDoHw) {
+        hwBtn.textContent = `📬 去做今日学校作业（还差 ${hwGate.pendingItems.length} 项）`;
+      }
+    }
 
     this.stopPlayGateTimers();
     stopVoice();
@@ -1074,6 +1201,23 @@ class RocketGirlAcademyApp {
       }
       if (hintEl) {
         hintEl.textContent = '❄️ 已收到家长紧急冻结指令，自动监听解冻信号中（家长一点发射立刻解封）...';
+      }
+      if (hintEl) {
+        hintEl.textContent = '❄️ 已收到家长紧急冻结指令，自动监听解冻信号中（家长一点发射立刻解封）...';
+      }
+    } else if (!hwGate.cleared && this.settings.playAllowed) {
+      if (hwGate.reason === 'pending_homework') {
+        if (tagEl) tagEl.textContent = '📬 校园特派任务 · 每日必做作业';
+        if (titleEl) titleEl.textContent = `先完成今日学校作业（已完成 ${hwGate.doneCount}/${hwGate.total}），发射井即刻自动解锁！`;
+        if (enEl) enEl.textContent = '"Finish your daily school homework first, Super Haley! Then the launch bay opens automatically!"';
+        if (descEl) descEl.innerHTML = '点击上方<strong>「📬 去做今日学校作业」</strong>直接开始听写、听力或写话，做完立刻自动起飞！';
+        if (hintEl) hintEl.textContent = '完成后自动放行大都会主线关卡！';
+      } else {
+        if (tagEl) tagEl.textContent = '📋 今日作业待家长确认';
+        if (titleEl) titleEl.textContent = '等爸爸妈妈确认今日作业已完成就能出发啦！';
+        if (enEl) enEl.textContent = '"Almost ready! Ask Mom or Dad to confirm today\'s homework in Parent Mode."';
+        if (descEl) descEl.innerHTML = '请爸爸妈妈在手机家长端首页点击<strong>「✅ 确认今日作业已完成」</strong>即可立刻放行！';
+        if (hintEl) hintEl.textContent = '📡 正在等待家长确认今日作业状态…';
       }
     } else if (isExpired) {
       if (tagEl) tagEl.textContent = '⏰ 今日超英行动时间已结束 · 发射井自动锁定';
@@ -1160,7 +1304,8 @@ class RocketGirlAcademyApp {
       }
       await this.syncSettingsFromCloud();
       const acc = evaluatePlayAccess(this.settings);
-      if (acc.allowed) {
+      const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+      if (acc.allowed && hwGate.cleared) {
         this.enterStudentModeWithGate(false);
         return;
       }
@@ -1333,6 +1478,14 @@ class RocketGirlAcademyApp {
       } else if (acc.allowed && inLockOverlay) {
         this.enterStudentModeWithGate(false);
       }
+    });
+
+    document.getElementById('btn-lock-go-homework')?.addEventListener('click', () => {
+      if (this.settings.gameFrozen) {
+        this.showToast('❄️ 当前处于家长紧急冻结状态，先休息眼睛哦！');
+        return;
+      }
+      this.dailyHomeworkModal?.open();
     });
 
     document.getElementById('btn-lock-check')?.addEventListener('click', async () => {
@@ -1553,6 +1706,7 @@ class RocketGirlAcademyApp {
     const sfxBtn = document.getElementById('btn-sound-toggle');
     if (sfxBtn) sfxBtn.textContent = this.settings.sfxEnabled ? '🔔 音效：开' : '🔕 音效：关';
     this.updateDailyPoemBadge();
+    this.updateHomeworkHudBadge();
 
     const grid = document.getElementById('zone-cards-grid');
     if (!grid) return;
@@ -1647,8 +1801,9 @@ class RocketGirlAcademyApp {
 
   async requestEnterStage(stageId) {
     const acc = evaluatePlayAccess(this.settings);
-    if (!acc.allowed) {
-      this.showStudentLockScreen(acc.expired, true, acc.frozen);
+    const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+    if (!acc.allowed || !hwGate.cleared) {
+      this.showStudentLockScreen(acc.expired, true, acc.frozen, hwGate);
       return;
     }
 
@@ -3186,6 +3341,19 @@ class RocketGirlAcademyApp {
   // --------------------------------------------------------------------------
   // 全局控制按钮与 2 秒长按家长控制台
   // --------------------------------------------------------------------------
+  updateHomeworkHudBadge() {
+    const btn = document.getElementById('btn-daily-homework-badge');
+    if (!btn) return;
+    const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+    if (hwGate.cleared) {
+      btn.textContent = hwGate.total > 0 ? `✅ 今日作业 ${hwGate.doneCount}/${hwGate.total}` : '✅ 今日作业已完成';
+    } else if (hwGate.total > 0) {
+      btn.textContent = `📋 今日作业 ${hwGate.doneCount}/${hwGate.total}`;
+    } else {
+      btn.textContent = '📋 今日作业';
+    }
+  }
+
   updateDailyPoemBadge() {
     const btn = document.getElementById('btn-daily-poem-badge');
     if (!btn) return;
@@ -3199,6 +3367,14 @@ class RocketGirlAcademyApp {
   }
 
   bindGlobalControls() {
+    document.getElementById('btn-daily-homework-badge')?.addEventListener('click', () => {
+      if (this.settings.gameFrozen) {
+        this.showStudentLockScreen(false, true, true);
+        return;
+      }
+      this.dailyHomeworkModal?.open();
+    });
+
     document.getElementById('btn-daily-poem-badge')?.addEventListener('click', () => {
       const acc = evaluatePlayAccess(this.settings);
       if (!acc.allowed) {
@@ -3635,5 +3811,6 @@ class RocketGirlAcademyApp {
 
 window.addEventListener('DOMContentLoaded', () => {
   const app = new RocketGirlAcademyApp();
+  window.__RG_APP__ = app;
   app.init();
 });

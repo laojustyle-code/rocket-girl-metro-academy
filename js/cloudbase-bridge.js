@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v42';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v42';
+import { mergeProgressSafe } from './config.js?v=v43';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v43';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -38,7 +38,10 @@ export const PARENT_CONTROL_KEYS = [
   'tutorPersona',
   'tutorCustomName',
   'tutorVoiceEnabled',
-  'dailyPoemEnabled'
+  'dailyPoemEnabled',
+  'mathReadCheckMode',
+  'dailyHomework',
+  'homeworkParentConfirmedDate'
 ];
 
 export function getLastCloudBaseError() {
@@ -92,7 +95,17 @@ export function extractParentControlFields(settings = {}) {
       : 'dad',
     tutorCustomName: String(settings.tutorCustomName || '').trim().slice(0, 12),
     tutorVoiceEnabled: settings.tutorVoiceEnabled !== false,
-    dailyPoemEnabled: settings.dailyPoemEnabled !== false
+    dailyPoemEnabled: settings.dailyPoemEnabled !== false,
+    mathReadCheckMode: settings.mathReadCheckMode === 'volume' ? 'volume' : 'iat',
+    dailyHomework:
+      settings.dailyHomework && typeof settings.dailyHomework === 'object'
+        ? {
+            date: String(settings.dailyHomework.date || ''),
+            updatedAt: Number(settings.dailyHomework.updatedAt || 0),
+            items: Array.isArray(settings.dailyHomework.items) ? settings.dailyHomework.items.slice(0, 12) : []
+          }
+        : { date: '', updatedAt: 0, items: [] },
+    homeworkParentConfirmedDate: String(settings.homeworkParentConfirmedDate || '')
   };
 }
 
@@ -916,4 +929,283 @@ export function getCloudBaseStatusText(settings = {}) {
     return `☁️ 已接入云函数代理网关（${model} · 免暴露前端密钥）`;
   }
   return '💻 当前为本地运行态（部署至 WorkBuddy / CloudBase 后自动启用资源点 AI 与云函数免密代理）';
+}
+
+// ============================================================================
+// 今日学校作业媒体双通道存储（CloudBase 云存储 + 本地 IndexedDB 兜底）
+// ============================================================================
+
+const HW_IDB_NAME = 'rg_homework_media_v1';
+const HW_IDB_STORE = 'blobs';
+
+function openHwMediaDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
+    const req = indexedDB.open(HW_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(HW_IDB_STORE)) {
+        db.createObjectStore(HW_IDB_STORE, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+  });
+}
+
+export async function saveLocalHomeworkBlob(key, blob) {
+  try {
+    const db = await openHwMediaDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(HW_IDB_STORE, 'readwrite');
+      tx.objectStore(HW_IDB_STORE).put({ key, blob, savedAt: Date.now() });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error('IDB put failed'));
+    });
+  } catch (_err) {
+    return false;
+  }
+}
+
+export async function loadLocalHomeworkBlobUrl(key) {
+  if (!key) return '';
+  try {
+    const db = await openHwMediaDb();
+    const row = await new Promise((resolve, reject) => {
+      const tx = db.transaction(HW_IDB_STORE, 'readonly');
+      const req = tx.objectStore(HW_IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (row && row.blob) return URL.createObjectURL(row.blob);
+  } catch (_err) {}
+  return '';
+}
+
+export async function deleteLocalHomeworkBlob(key) {
+  if (!key) return;
+  try {
+    const db = await openHwMediaDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(HW_IDB_STORE, 'readwrite');
+      tx.objectStore(HW_IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch (_err) {}
+}
+
+function blobToBase64Pure(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const str = String(reader.result || '');
+      const commaIdx = str.indexOf(',');
+      resolve(commaIdx >= 0 ? str.slice(commaIdx + 1) : str);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Read blob failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function dataUrlToBlob(dataUrl) {
+  const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: m[1] });
+}
+
+/**
+ * 上传学校作业音频或图片：
+ * - 通道 1：客户端 CloudBase uploadFile（支持大文件直传，最快）
+ * - 通道 2：回退管理端云函数 rg-state-sync upload_homework_media（<= 4.5MB，自动 7 天清理）
+ * - 通道 3：无 CloudBase 环境时落盘本机 IndexedDB
+ */
+export async function uploadHomeworkMediaToCloudBase(fileOrDataUrl, { kind = 'audio', settings = {}, onProgress } = {}) {
+  let blob = null;
+  let ext = kind === 'image' ? 'jpg' : 'mp3';
+  if (typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('data:')) {
+    blob = dataUrlToBlob(fileOrDataUrl);
+    if (fileOrDataUrl.startsWith('data:image/png')) ext = 'png';
+    else if (fileOrDataUrl.startsWith('data:image/webp')) ext = 'webp';
+  } else if (fileOrDataUrl && typeof fileOrDataUrl.size === 'number') {
+    blob = fileOrDataUrl;
+    const rawName = String(fileOrDataUrl.name || '');
+    const m = /\.([a-z0-9]+)$/i.exec(rawName);
+    if (m) ext = m[1].toLowerCase();
+  }
+  if (!blob) {
+    return { ok: false, error: '无效的媒体文件' };
+  }
+
+  const localBlobKey = `hw_${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await saveLocalHomeworkBlob(localBlobKey, blob);
+
+  if (!readLocalEnvConfigured(settings)) {
+    return {
+      ok: true,
+      mode: 'local_only',
+      fileId: '',
+      tempUrl: '',
+      tempUrlExpireAt: 0,
+      localBlobKey,
+      size: blob.size,
+      ext
+    };
+  }
+
+  const app = await ensureCloudBaseApp(settings);
+  if (!app) {
+    return {
+      ok: true,
+      mode: 'local_fallback',
+      fileId: '',
+      tempUrl: '',
+      tempUrlExpireAt: 0,
+      localBlobKey,
+      size: blob.size,
+      ext,
+      warning: lastCloudBaseError || 'CloudBase 未就绪，已暂存本机'
+    };
+  }
+
+  const docId = getFamilyDocId(settings);
+  const nowMs = Date.now();
+  const dayStr = new Date(nowMs).toISOString().slice(0, 10);
+  const cloudPath = `homework/${docId}/${kind}/${dayStr}_${nowMs}.${ext}`;
+
+  // 通道 1：客户端直传云存储
+  if (typeof app.uploadFile === 'function') {
+    try {
+      onProgress?.('正在直传云存储…');
+      const upFile = blob instanceof File ? blob : new File([blob], `hw_${nowMs}.${ext}`, { type: blob.type || (kind === 'image' ? 'image/jpeg' : 'audio/mpeg') });
+      const res = await app.uploadFile({
+        cloudPath,
+        filePath: upFile,
+        onUploadProgress: (ev) => {
+          if (ev && ev.total) {
+            const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            onProgress?.(`正在上传 ${pct}%`);
+          }
+        }
+      });
+      const fileId = res && (res.fileID || res.fileId);
+      if (fileId) {
+        let tempUrl = '';
+        if (typeof app.getTempFileURL === 'function') {
+          try {
+            const uRes = await app.getTempFileURL({ fileList: [fileId] });
+            const first = uRes && Array.isArray(uRes.fileList) ? uRes.fileList[0] : null;
+            if (first && first.tempFileURL) tempUrl = first.tempFileURL;
+          } catch (_uErr) {}
+        }
+        return {
+          ok: true,
+          mode: 'cloudbase_direct',
+          fileId,
+          tempUrl,
+          tempUrlExpireAt: tempUrl ? nowMs + 2 * 3600 * 1000 : 0,
+          localBlobKey,
+          size: blob.size,
+          ext
+        };
+      }
+    } catch (_directErr) {
+      // 客户端权限拒绝或不支持时平滑回退到管理员云函数
+    }
+  }
+
+  // 通道 2：回退管理端云函数 rg-state-sync（支持 <= 4.5MB）
+  if (blob.size <= 4_600_000 && typeof app.callFunction === 'function') {
+    try {
+      onProgress?.('正在通过云函数安全上传…');
+      const base64 = await blobToBase64Pure(blob);
+      const fnRes = await app.callFunction({
+        name: 'rg-state-sync',
+        data: { action: 'upload_homework_media', docId, kind, ext, base64 }
+      });
+      const data = fnRes && fnRes.result ? fnRes.result : null;
+      if (data && data.ok && data.fileId) {
+        return {
+          ok: true,
+          mode: 'cloudbase_fn',
+          fileId: data.fileId,
+          tempUrl: data.tempUrl || '',
+          tempUrlExpireAt: Number(data.tempUrlExpireAt || 0),
+          localBlobKey,
+          size: blob.size,
+          ext
+        };
+      }
+      return {
+        ok: false,
+        error: String((data && data.error) || '云函数上传返回失败'),
+        localBlobKey
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: String((err && err.message) || err || '上传异常'),
+        localBlobKey
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    error: blob.size > 4_600_000 ? '文件超过 4.5 MB，请压缩后重试' : '云存储暂不可用',
+    localBlobKey
+  };
+}
+
+export async function resolveHomeworkMediaUrl(item = {}, settings = {}) {
+  if (!item || typeof item !== 'object') return '';
+  if (item.tempUrl && Date.now() < Number(item.tempUrlExpireAt || 0) - 5 * 60 * 1000) {
+    return item.tempUrl;
+  }
+  if (item.fileId && readLocalEnvConfigured(settings)) {
+    const app = await ensureCloudBaseApp(settings);
+    if (app && typeof app.getTempFileURL === 'function') {
+      try {
+        const uRes = await app.getTempFileURL({ fileList: [item.fileId] });
+        const first = uRes && Array.isArray(uRes.fileList) ? uRes.fileList[0] : null;
+        if (first && first.tempFileURL) return first.tempFileURL;
+      } catch (_err) {}
+    }
+    if (app && typeof app.callFunction === 'function') {
+      try {
+        const fnRes = await app.callFunction({
+          name: 'rg-state-sync',
+          data: { action: 'get_media_url', docId: getFamilyDocId(settings), fileIds: [item.fileId] }
+        });
+        const data = fnRes && fnRes.result ? fnRes.result : null;
+        if (data && data.ok && data.urlMap && data.urlMap[item.fileId]) {
+          return data.urlMap[item.fileId];
+        }
+      } catch (_err) {}
+    }
+  }
+  if (item.localBlobKey) {
+    return await loadLocalHomeworkBlobUrl(item.localBlobKey);
+  }
+  return item.tempUrl || '';
+}
+
+export async function deleteHomeworkMediaFiles(item = {}, settings = {}) {
+  if (item && item.localBlobKey) {
+    await deleteLocalHomeworkBlob(item.localBlobKey);
+  }
+  if (item && item.fileId && readLocalEnvConfigured(settings)) {
+    const app = await ensureCloudBaseApp(settings);
+    if (app && typeof app.callFunction === 'function') {
+      try {
+        await app.callFunction({
+          name: 'rg-state-sync',
+          data: { action: 'delete_homework_media', docId: getFamilyDocId(settings), fileIds: [item.fileId] }
+        });
+      } catch (_err) {}
+    }
+  }
 }

@@ -2,16 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId } from './config.js?v=v42';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v43';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v42';
-import { generateDeepSeekLearningAnalysis } from './api-deepseek.js?v=v42';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v42';
-import { getGemByStageId } from './episodes-story.js?v=v42';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v42';
+} from './analytics-manager.js?v=v43';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v43';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v43';
+import { getGemByStageId } from './episodes-story.js?v=v43';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v43';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v43';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v43';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v43';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -32,6 +35,8 @@ export class ParentDashboard {
     getProgress,
     getAnalytics,
     onToggleBugResolved,
+    onToggleWordMastered,
+    onHomeworkAction,
     fetchAllSources,
     getSourceCache,
     onToast
@@ -43,6 +48,8 @@ export class ParentDashboard {
     this.getProgress = getProgress;
     this.getAnalytics = getAnalytics;
     this.onToggleBugResolved = onToggleBugResolved || null;
+    this.onToggleWordMastered = onToggleWordMastered || null;
+    this.onHomeworkAction = onHomeworkAction || null;
     this.fetchAllSources = fetchAllSources;
     this.getSourceCache = getSourceCache;
     this.onToast = onToast;
@@ -58,8 +65,26 @@ export class ParentDashboard {
     this.lastSyncState = 'idle'; // 'idle' | 'syncing' | 'cloud_ok' | 'local_ok' | 'error'
     this.lastSyncError = '';
     this.selectedStageId = '';
-    this.pagerOrder = ['launch', 'overview', 'details', 'basic', 'advanced'];
+    this.pagerOrder = ['launch', 'homework', 'overview', 'details', 'basic', 'advanced'];
     this.pagerScrollTimer = null;
+    this.hwDraftWords = [];
+    this.hwDraftDictTitle = '今日复习词语听写';
+    this.hwDraftGroupSize = 12;
+    this.hwDraftAutoHints = true;
+    this.hwDraftBusy = false;
+    this.hwDraftStatus = '';
+    this.hwAudioFile = null;
+    this.hwAudioTitle = '';
+    this.hwAudioRepeats = 3;
+    this.hwAudioStatus = '';
+    this.hwAudioBusy = false;
+    this.hwWrFile = null;
+    this.hwWrTitle = '今日看图写话';
+    this.hwWrPrompt = '';
+    this.hwWrWords = '';
+    this.hwWrMinChars = 30;
+    this.hwWrBusy = false;
+    this.hwWrStatus = '';
   }
 
   getPagerTrack() {
@@ -94,6 +119,7 @@ export class ParentDashboard {
     this.activeTab = tabName;
     this.syncTabUI({ skipScroll: fromScroll, smooth });
     if (this.activeTab === 'launch') this.renderPlayGateBanner();
+    else if (this.activeTab === 'homework') this.renderHomeworkTab();
     else if (this.activeTab === 'overview') this.renderOverviewTab();
     else if (this.activeTab === 'details') this.renderDetailsTab();
     else if (this.activeTab === 'stages') this.renderStageLocksTab();
@@ -180,7 +206,7 @@ export class ParentDashboard {
       this.updatePagerIndicators();
       return;
     }
-    ['launch', 'overview', 'details', 'stages', 'basic', 'advanced', 'settings'].forEach((t) => {
+    ['launch', 'homework', 'overview', 'details', 'stages', 'basic', 'advanced', 'settings'].forEach((t) => {
       const pane = document.getElementById(`parent-pane-${t}`);
       if (pane) pane.classList.toggle('hidden', this.activeTab !== t);
     });
@@ -190,6 +216,7 @@ export class ParentDashboard {
     this.activeTab = defaultTab;
     this.syncTabUI({ skipScroll: false, smooth: false });
     this.renderPlayGateBanner();
+    this.renderHomeworkTab();
     await this.ensureCatalogLoaded();
     this.renderOverviewTab();
     this.renderDetailsTab();
@@ -396,9 +423,34 @@ export class ParentDashboard {
           ? `<div class="pl-sync-line err">⚠️ 云端同步失败，本机已生效 <button type="button" id="btn-pg-retry-sync" class="pg-mini-btn">重试</button></div>`
           : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑第 4 页改限时/运动）</div>`;
 
+      const hwGate = evaluateHomeworkGate(s, prog);
+      const todayKey = getLocalDateKey();
+      const isParentHwConfirmed = s.homeworkParentConfirmedDate === todayKey;
+      const hwCardHtml = `
+        <div class="pl-hw-gate-card ${hwGate.cleared ? 'is-ok' : 'is-pending'}">
+          <div class="pl-hw-top">
+            <div>
+              <strong>${hwGate.cleared ? '✅ 今日学校作业已过关' : '📋 今日学校作业待完成（每日必做）'}</strong>
+              <small>${
+                isParentHwConfirmed
+                  ? '家长已手动确认今日作业已完成'
+                  : hwGate.total > 0
+                  ? `平台作业进度：${hwGate.doneCount} / ${hwGate.total} 项`
+                  : '今日未布置平台作业，请线下完成后点此确认放行'
+              }</small>
+            </div>
+            <button type="button" id="btn-pl-open-hw-tab" class="pg-mini-btn">布置/管理 →</button>
+          </div>
+          <button type="button" id="btn-pl-confirm-hw" class="pl-hw-confirm-btn ${isParentHwConfirmed ? 'is-confirmed' : ''}">
+            ${isParentHwConfirmed ? '✅ 已确认今日作业完成（点此撤销）' : '✅ 确认今日作业已完成（放行主线）'}
+          </button>
+        </div>
+      `;
+
       host.innerHTML = `
         <div class="pl-ultra-simple">
           ${deviceBannerHtml}
+          ${hwCardHtml}
           <div class="pl-status-pill ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}">
             <span class="lsh-dot ${status.frozen ? 'frozen' : status.allowed ? 'open' : 'locked'}"></span>
             <span>${
@@ -454,8 +506,11 @@ export class ParentDashboard {
       const launchStage = async (stageId, isRepush = false) => {
         const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
         const gObj = getGemByStageId(stObj.id);
-        const stDoneCnt = (completedMap[stObj.id] || []).length;
         const stCleared = clearedSet.has(stObj.id);
+        const curHwGate = evaluateHomeworkGate(this.getSettings(), this.getProgress ? this.getProgress() : {});
+        const hwHintSuffix = curHwGate.cleared
+          ? ''
+          : '（孩子需先完成今日作业或由您点上方「确认今日作业已完成」即可进主线）';
         await this.runSaveWithSyncFeedback(
           {
             playAllowed: true,
@@ -469,11 +524,11 @@ export class ParentDashboard {
             missionDurationMin: draftDur,
             missionGrantedAt: Date.now()
           },
-          isRepush
+          (isRepush
             ? `☁️ 已再次通知孩子平板解锁【${gObj.icon} ${gObj.nameCn}】，4 秒内自动生效！`
             : stCleared
             ? `👑 已解冻并远程批准升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
-            : `🚀 已远程批准发射！平板将解锁【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
+            : `🚀 已远程批准发射！平板将解锁【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`) + hwHintSuffix
         );
       };
 
@@ -499,6 +554,19 @@ export class ParentDashboard {
             missionGrantedAt: 0
           },
           '❄️ 已一键冻结游戏！孩子平板几秒内自动冰封锁定，先休息眼睛啦！'
+        );
+      });
+
+      document.getElementById('btn-pl-open-hw-tab')?.addEventListener('click', () => {
+        this.activateTab('homework', { fromScroll: false, smooth: true });
+      });
+
+      document.getElementById('btn-pl-confirm-hw')?.addEventListener('click', async () => {
+        const curToday = getLocalDateKey();
+        const currentlyOk = this.getSettings().homeworkParentConfirmedDate === curToday;
+        await this.runSaveWithSyncFeedback(
+          { homeworkParentConfirmedDate: currentlyOk ? '' : curToday },
+          currentlyOk ? '已撤销今日作业确认，孩子需先完成作业才能进入主线。' : '✅ 已确认今日学校作业完成，孩子平板已放行主线！'
         );
       });
 
@@ -1036,6 +1104,64 @@ export class ParentDashboard {
         }
       </div>
 
+      <div class="settings-panel" style="gap:10px;border-color:rgba(24,255,255,0.34);background:rgba(10,32,68,0.72);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>📚 英语生词本（孩子点查自动收录 · ${(analytics.enWordbook || []).length} 词）</h3>
+          <span class="zone-pill">${(analytics.enWordbook || []).filter((w) => !w.mastered).length} 词待巩固</span>
+        </div>
+        ${
+          !(analytics.enWordbook || []).length
+            ? `<p style="color:#90caf9;font-size:0.86rem;margin:0;">孩子在英语题里随时点击任意不认识的单词，音标、读音和例句会原地弹出，并自动汇总到这里方便抽考！</p>`
+            : `<div class="wb-grid">
+                ${[...(analytics.enWordbook || [])]
+                  .sort((a, b) => Number(Boolean(a.mastered)) - Number(Boolean(b.mastered)) || Number(b.lookupCount || 0) - Number(a.lookupCount || 0) || Number(b.lastLookedAt || 0) - Number(a.lastLookedAt || 0))
+                  .map(
+                    (wb) => `
+                    <article class="wb-card ${wb.mastered ? 'is-mastered' : ''}">
+                      <div class="wb-card-top">
+                        <div>
+                          <strong class="wb-word">${escapeHtml(wb.word)}</strong>
+                          ${wb.phonetic ? `<span class="wb-phonetic">${escapeHtml(wb.phonetic)}</span>` : ''}
+                        </div>
+                        <span class="zone-pill ${wb.mastered ? '' : 'gold'}">查 ${Number(wb.lookupCount || 1)} 次</span>
+                      </div>
+                      <div class="wb-meaning">${escapeHtml(wb.meaning || '')}</div>
+                      ${wb.example ? `<div class="wb-example">${escapeHtml(wb.example)}${wb.exampleCn ? ` · ${escapeHtml(wb.exampleCn)}` : ''}</div>` : ''}
+                      <div class="wb-actions">
+                        <button type="button" class="mini-tool-btn" data-wb-say="${escapeHtml(wb.word)}">🔊 读一读</button>
+                        <button type="button" class="mini-tool-btn" data-wb-master="${escapeHtml(wb.word)}">${wb.mastered ? '↺ 恢复复习' : '✅ 已掌握'}</button>
+                      </div>
+                    </article>`
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
+
+      ${
+        (analytics.cnHardChars || []).length > 0 || (analytics.homeworkWrongWords || []).filter((x) => !x.resolved).length > 0
+          ? `<div class="settings-panel" style="gap:10px;border-color:rgba(255,213,79,0.34);background:rgba(46,32,12,0.45);">
+              <h3>🧱 语文易错字 &amp; 听写错词本</h3>
+              ${
+                (analytics.cnHardChars || []).length > 0
+                  ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                      <span style="font-size:0.82rem;color:#ffd54f;font-weight:800;">难字闪卡：</span>
+                      ${(analytics.cnHardChars || []).slice(0, 24).map((c) => `<span class="zone-pill gold" title="${escapeHtml(c.tip || '')}">${escapeHtml(c.char)}（${escapeHtml(c.pinyin || '')} · ×${Number(c.count || 1)}）</span>`).join('')}
+                    </div>`
+                  : ''
+              }
+              ${
+                (analytics.homeworkWrongWords || []).filter((x) => !x.resolved).length > 0
+                  ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
+                      <span style="font-size:0.82rem;color:#ffab91;font-weight:800;">听写待复习词：</span>
+                      ${(analytics.homeworkWrongWords || []).filter((x) => !x.resolved).slice(0, 30).map((w) => `<span class="zone-pill" style="border-color:#ff8a80;">${escapeHtml(w.word)} ×${Number(w.count || 1)}</span>`).join('')}
+                    </div>`
+                  : ''
+              }
+            </div>`
+          : ''
+      }
+
       <div class="settings-panel" style="gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
           <h3>🧠 掌握情况综合分析与辅导建议</h3>
@@ -1079,6 +1205,30 @@ export class ParentDashboard {
         const bid = btn.getAttribute('data-toggle-bug');
         if (bid && this.onToggleBugResolved) {
           this.onToggleBugResolved(bid);
+          this.renderOverviewTab();
+        }
+      });
+    });
+
+    pane.querySelectorAll('[data-wb-say]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-wb-say') || '';
+        if (!w || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(w);
+          u.lang = 'en-US';
+          u.rate = 0.9;
+          window.speechSynthesis.speak(u);
+        } catch (_err) {}
+      });
+    });
+
+    pane.querySelectorAll('[data-wb-master]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-wb-master') || '';
+        if (w && this.onToggleWordMastered) {
+          this.onToggleWordMastered(w);
           this.renderOverviewTab();
         }
       });
@@ -1146,6 +1296,371 @@ export class ParentDashboard {
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (this.onToast) this.onToast('✅ 学情周报已下载保存！');
+  }
+
+  // --------------------------------------------------------------------------
+  // 标签页 1.5：📋 今日学校作业布置与验收
+  // --------------------------------------------------------------------------
+  renderHomeworkTab() {
+    const pane = document.getElementById('parent-pane-homework');
+    if (!pane) return;
+    const s = this.getSettings();
+    const prog = this.getProgress() || {};
+    const analytics = this.getAnalytics() || {};
+    const todayKey = getLocalDateKey();
+    const hwObj = s.dailyHomework && s.dailyHomework.date === todayKey ? s.dailyHomework : { date: todayKey, items: [] };
+    const items = Array.isArray(hwObj.items) ? hwObj.items : [];
+    const progDay = (prog.homeworkProgress && prog.homeworkProgress[todayKey]) || {};
+    const wrongPool = (analytics.homeworkWrongWords || []).filter((w) => w && !w.resolved);
+
+    const existingListHtml = items.length === 0
+      ? `<p style="color:#90caf9;font-size:0.86rem;margin:0;">今天还没有布置平台作业。可以在下面 30 秒发布词语听写、英语音频或看图写话！</p>`
+      : `<div class="hw-list-wrap">
+          ${items.map((it) => {
+            const pr = progDay[it.id] || {};
+            const done = Boolean(pr.done);
+            const ico = it.type === 'cn_dictation' ? '🗣️' : it.type === 'en_audio' ? '🎧' : '✍️';
+            const meta = it.type === 'cn_dictation'
+              ? `${(it.words || []).length} 词 · 每组 ${it.groupSize || '全部'}${pr.score !== undefined ? ` · 得分 ${pr.score}` : ''}`
+              : it.type === 'en_audio'
+              ? `目标 ${it.targetRepeats || 3} 遍（自由快进/倍速）· 已完成 ${Number(pr.completedRepeats || 0)} 遍`
+              : `最低 ${it.minChars || 30} 字${pr.score !== undefined ? ` · 得分 ${pr.score}` : ''}`;
+            return `
+              <div class="hw-item-row ${done ? 'is-done' : ''}">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong>${ico} ${escapeHtml(it.title || '今日作业')}</strong>
+                    <span class="zone-pill ${done ? '' : 'gold'}">${done ? '✅ 已完成' : '待完成'}</span>
+                  </div>
+                  <small style="color:#9ec5f8;display:block;margin-top:2px;">${escapeHtml(meta)}</small>
+                  ${Array.isArray(pr.wrongWords) && pr.wrongWords.length > 0 ? `<small style="color:#ffab91;">错词：${escapeHtml(pr.wrongWords.map((x) => (typeof x === 'string' ? x : x.word)).join('、'))}</small>` : ''}
+                </div>
+                <button type="button" class="mini-tool-btn" data-hw-del="${escapeHtml(it.id)}">🗑️ 删</button>
+              </div>
+            `;
+          }).join('')}
+        </div>`;
+
+    pane.innerHTML = `
+      <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(0,230,118,0.36);background:rgba(12,38,62,0.68);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <h3>📅 今日已布置作业（${todayKey}）</h3>
+          <button type="button" id="btn-hw-tab-confirm" class="tool-btn ${s.homeworkParentConfirmedDate === todayKey ? '' : 'primary-fire-btn'}" style="min-height:36px;padding:4px 12px;font-size:0.82rem;">
+            ${s.homeworkParentConfirmedDate === todayKey ? '✅ 已确认今日完成（撤销）' : '✅ 确认今日作业已完成'}
+          </button>
+        </div>
+        ${existingListHtml}
+      </div>
+
+      <div class="parent-grid" style="margin-bottom:14px;">
+        <div class="settings-panel">
+          <h3>🗣️ 发布语文词语报词听写</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="tool-btn primary-fire-btn" style="cursor:pointer;min-height:38px;font-size:0.84rem;">
+              📷 上传群词语图自动识别
+              <input id="inp-hw-dict-img" type="file" accept="image/*" style="display:none;" />
+            </label>
+            ${wrongPool.length > 0 ? `<button type="button" id="btn-hw-load-wrong" class="tool-btn" style="min-height:38px;font-size:0.84rem;">🔄 载入错词 (${wrongPool.length})</button>` : ''}
+          </div>
+          <label class="field-row" style="margin-top:8px;">
+            <span>作业标题</span>
+            <input id="inp-hw-dict-title" type="text" value="${escapeHtml(this.hwDraftDictTitle)}" />
+          </label>
+          <label class="field-row">
+            <span>或直接粘贴词语（空格/换行/逗号分隔）</span>
+            <textarea id="inp-hw-dict-paste" class="ww-textarea" rows="2" placeholder="如：拿手 积极 座椅 推拉..."></textarea>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="btn-hw-dict-parse" class="tool-btn" style="min-height:34px;font-size:0.82rem;">拆分成词表</button>
+            <select id="sel-hw-dict-grp" style="background:#0a1936;color:#fff;border:1px solid rgba(128,216,255,0.35);border-radius:8px;padding:6px 8px;">
+              <option value="0" ${this.hwDraftGroupSize === 0 ? 'selected' : ''}>一次听写全部</option>
+              <option value="8" ${this.hwDraftGroupSize === 8 ? 'selected' : ''}>每组 8 词</option>
+              <option value="12" ${this.hwDraftGroupSize === 12 ? 'selected' : ''}>每组 12 词（推荐）</option>
+            </select>
+            <label style="font-size:0.82rem;color:#c2d6f8;display:flex;align-items:center;gap:4px;">
+              <input id="chk-hw-dict-hints" type="checkbox" ${this.hwDraftAutoHints ? 'checked' : ''} /> 自动补防歧义提示
+            </label>
+          </div>
+          ${this.hwDraftStatus ? `<div style="font-size:0.82rem;color:#ffd54f;">${escapeHtml(this.hwDraftStatus)}</div>` : ''}
+          ${
+            this.hwDraftWords.length > 0
+              ? `<div class="hw-draft-chips">
+                  ${this.hwDraftWords.map((w, i) => `<span class="hw-d-chip">${escapeHtml(w.word)}<button type="button" data-hw-rm-word="${i}">×</button></span>`).join('')}
+                </div>`
+              : ''
+          }
+          <button type="button" id="btn-hw-add-dict" class="tool-btn primary-fire-btn" style="width:100%;margin-top:8px;" ${this.hwDraftBusy ? 'disabled' : ''}>
+            ${this.hwDraftBusy ? '⏳ 正在识别处理…' : `📤 加入今日听写作业（${this.hwDraftWords.length} 词）`}
+          </button>
+        </div>
+
+        <div class="settings-panel">
+          <h3>🎧 发布英语音频听读（可快进/跳跃/倍速）</h3>
+          <label class="tool-btn primary-fire-btn" style="cursor:pointer;min-height:38px;font-size:0.84rem;display:inline-flex;width:fit-content;">
+            🎵 选择群里的 MP3 / M4A 音频
+            <input id="inp-hw-audio-file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display:none;" />
+          </label>
+          ${this.hwAudioFile ? `<div style="font-size:0.82rem;color:#b9f6ca;">已选：${escapeHtml(this.hwAudioFile.name)}（${(this.hwAudioFile.size / (1024 * 1024)).toFixed(2)} MB）</div>` : ''}
+          <label class="field-row" style="margin-top:8px;">
+            <span>作业标题</span>
+            <input id="inp-hw-audio-title" type="text" value="${escapeHtml(this.hwAudioTitle)}" placeholder="如：2A U10 This is me" />
+          </label>
+          <label class="field-row">
+            <span>参考听读遍数</span>
+            <select id="sel-hw-audio-reps">
+              <option value="1" ${this.hwAudioRepeats === 1 ? 'selected' : ''}>1 遍</option>
+              <option value="2" ${this.hwAudioRepeats === 2 ? 'selected' : ''}>2 遍</option>
+              <option value="3" ${this.hwAudioRepeats === 3 ? 'selected' : ''}>3 遍（默认推荐）</option>
+              <option value="5" ${this.hwAudioRepeats === 5 ? 'selected' : ''}>5 遍</option>
+            </select>
+          </label>
+          ${this.hwAudioStatus ? `<div style="font-size:0.82rem;color:#ffd54f;">${escapeHtml(this.hwAudioStatus)}</div>` : ''}
+          <button type="button" id="btn-hw-add-audio" class="tool-btn primary-fire-btn" style="width:100%;margin-top:8px;" ${this.hwAudioBusy ? 'disabled' : ''}>
+            ${this.hwAudioBusy ? '⏳ 正在上传音频…' : '📤 上传并加入今日英语作业'}
+          </button>
+          <small style="color:#90caf9;font-size:0.75rem;">云存储音频 7 天后自动清理，节省个人版资源点。</small>
+        </div>
+      </div>
+
+      <div class="settings-panel">
+        <h3>✍️ 发布看图写话 / 纸面拍照作业</h3>
+        <div class="parent-grid">
+          <label class="field-row">
+            <span>作业标题</span>
+            <input id="inp-hw-wr-title" type="text" value="${escapeHtml(this.hwWrTitle)}" />
+          </label>
+          <label class="field-row">
+            <span>最低字数</span>
+            <input id="inp-hw-wr-min" type="number" min="10" max="200" value="${this.hwWrMinChars}" />
+          </label>
+        </div>
+        <label class="field-row">
+          <span>作业要求说明</span>
+          <input id="inp-hw-wr-prompt" type="text" value="${escapeHtml(this.hwWrPrompt)}" placeholder="如：看图写 3–5 句完整的话，注意标点符号" />
+        </label>
+        <label class="field-row">
+          <span>必用词语（逗号或空格分隔，可选）</span>
+          <input id="inp-hw-wr-words" type="text" value="${escapeHtml(this.hwWrWords)}" placeholder="如：开心 太阳 公交车" />
+        </label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+          <label class="tool-btn" style="cursor:pointer;min-height:38px;font-size:0.84rem;">
+            🖼️ 上传作业图片（可选）
+            <input id="inp-hw-wr-img" type="file" accept="image/*" style="display:none;" />
+          </label>
+          ${this.hwWrFile ? `<span style="font-size:0.82rem;color:#b9f6ca;">已选图片：${escapeHtml(this.hwWrFile.name)}</span>` : ''}
+          <button type="button" id="btn-hw-add-wr" class="tool-btn primary-fire-btn" ${this.hwWrBusy ? 'disabled' : ''}>
+            ${this.hwWrBusy ? '⏳ 上传中…' : '📤 加入今日写话作业'}
+          </button>
+        </div>
+        ${this.hwWrStatus ? `<div style="font-size:0.82rem;color:#ffd54f;margin-top:6px;">${escapeHtml(this.hwWrStatus)}</div>` : ''}
+      </div>
+    `;
+
+    const commitTodayItems = async (nextItems, msg) => {
+      const patch = {
+        dailyHomework: {
+          date: getLocalDateKey(),
+          updatedAt: Date.now(),
+          items: nextItems.slice(0, 12)
+        }
+      };
+      await this.runSaveWithSyncFeedback(patch, msg);
+      this.renderHomeworkTab();
+    };
+
+    pane.querySelector('#btn-hw-tab-confirm')?.addEventListener('click', async () => {
+      const curToday = getLocalDateKey();
+      const currentlyOk = this.getSettings().homeworkParentConfirmedDate === curToday;
+      await this.runSaveWithSyncFeedback(
+        { homeworkParentConfirmedDate: currentlyOk ? '' : curToday },
+        currentlyOk ? '已撤销今日作业确认' : '✅ 已确认今日作业完成，已放行主线！'
+      );
+      this.renderHomeworkTab();
+    });
+
+    pane.querySelectorAll('[data-hw-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-hw-del');
+        const target = items.find((x) => x.id === id);
+        if (target) await deleteHomeworkMediaFiles(target, this.getSettings());
+        const next = items.filter((x) => x.id !== id);
+        await commitTodayItems(next, '🗑️ 已删除该条今日作业');
+      });
+    });
+
+    pane.querySelector('#inp-hw-dict-title')?.addEventListener('input', (e) => { this.hwDraftDictTitle = e.target.value; });
+    pane.querySelector('#sel-hw-dict-grp')?.addEventListener('change', (e) => { this.hwDraftGroupSize = Number(e.target.value || 0); });
+    pane.querySelector('#chk-hw-dict-hints')?.addEventListener('change', (e) => { this.hwDraftAutoHints = Boolean(e.target.checked); });
+    pane.querySelector('#btn-hw-dict-parse')?.addEventListener('click', () => {
+      const txt = pane.querySelector('#inp-hw-dict-paste')?.value || '';
+      const words = parseWordListFromOcrText(txt);
+      this.hwDraftWords = words.map((w) => ({ word: w, hint: '' }));
+      this.hwDraftStatus = words.length > 0 ? `✅ 已拆出 ${words.length} 个词语，确认无误后点下方加入今日作业！` : '未识别到有效词语，请用空格或逗号分隔。';
+      this.renderHomeworkTab();
+    });
+    pane.querySelector('#btn-hw-load-wrong')?.addEventListener('click', () => {
+      this.hwDraftWords = wrongPool.slice(0, 24).map((w) => ({ word: w.word, hint: w.hint || '' }));
+      this.hwDraftDictTitle = '错词巩固报词听写';
+      this.hwDraftStatus = `已载入 ${this.hwDraftWords.length} 个待巩固错词！`;
+      this.renderHomeworkTab();
+    });
+    pane.querySelectorAll('[data-hw-rm-word]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-hw-rm-word'));
+        this.hwDraftWords.splice(idx, 1);
+        this.renderHomeworkTab();
+      });
+    });
+    pane.querySelector('#inp-hw-dict-img')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      this.hwDraftBusy = true;
+      this.hwDraftStatus = '正在识别图片中的复习词语…';
+      this.renderHomeworkTab();
+      try {
+        const proc = await preprocessPhotoForOcr(file, { cropMode: 'landscape', maxWidth: 1200, enhance: true });
+        const ocr = await recognizePassageWithDeepSeek({ imageDataUrl: proc.dataUrl, maxChars: 900, settings: this.getSettings() });
+        const words = parseWordListFromOcrText(ocr?.text || '');
+        if (words.length > 0) {
+          this.hwDraftWords = words.map((w) => ({ word: w, hint: '' }));
+          this.hwDraftStatus = `✅ OCR 已拆出 ${words.length} 个词语！如需微调可点 × 删除。`;
+        } else {
+          this.hwDraftStatus = '⚠️ 未从图片里拆出词语，可改用粘贴文字或换清晰图重试。';
+        }
+      } catch (_err) {
+        this.hwDraftStatus = '⚠️ 图片识别出错，请重试或直接粘贴文字。';
+      }
+      this.hwDraftBusy = false;
+      this.renderHomeworkTab();
+    });
+    pane.querySelector('#btn-hw-add-dict')?.addEventListener('click', async () => {
+      if (this.hwDraftWords.length === 0) {
+        const pasteVal = pane.querySelector('#inp-hw-dict-paste')?.value || '';
+        const parsed = parseWordListFromOcrText(pasteVal);
+        if (parsed.length > 0) this.hwDraftWords = parsed.map((w) => ({ word: w, hint: '' }));
+      }
+      if (this.hwDraftWords.length === 0) {
+        this.hwDraftStatus = '请先上传词语图或粘贴词语！';
+        this.renderHomeworkTab();
+        return;
+      }
+      this.hwDraftBusy = true;
+      let finalWords = this.hwDraftWords.map((w) => ({ ...w }));
+      if (this.hwDraftAutoHints) {
+        this.hwDraftStatus = '正在批量生成防同音歧义提示…';
+        this.renderHomeworkTab();
+        try {
+          const hintMap = await generateDictationHintsBatch(finalWords.map((x) => x.word), this.getSettings());
+          finalWords = finalWords.map((x) => ({ ...x, hint: x.hint || hintMap[x.word] || '' }));
+        } catch (_e) {}
+      }
+      const newItem = {
+        id: `hw_dict_${Date.now()}`,
+        type: 'cn_dictation',
+        title: (this.hwDraftDictTitle || '今日复习词语听写').trim(),
+        words: finalWords,
+        groupSize: Number(this.hwDraftGroupSize || 0),
+        createdAt: Date.now()
+      };
+      this.hwDraftBusy = false;
+      this.hwDraftWords = [];
+      this.hwDraftStatus = '';
+      await commitTodayItems([...items, newItem], `✅ 已发布听写作业（${finalWords.length} 词）！`);
+    });
+
+    pane.querySelector('#inp-hw-audio-title')?.addEventListener('input', (e) => { this.hwAudioTitle = e.target.value; });
+    pane.querySelector('#sel-hw-audio-reps')?.addEventListener('change', (e) => { this.hwAudioRepeats = Number(e.target.value || 3); });
+    pane.querySelector('#inp-hw-audio-file')?.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      this.hwAudioFile = f;
+      if (!this.hwAudioTitle) this.hwAudioTitle = String(f.name || '').replace(/\.[^.]+$/, '').slice(0, 40);
+      this.hwAudioStatus = '';
+      this.renderHomeworkTab();
+    });
+    pane.querySelector('#btn-hw-add-audio')?.addEventListener('click', async () => {
+      if (!this.hwAudioFile) {
+        this.hwAudioStatus = '请先选择一个 MP3 / M4A 音频文件！';
+        this.renderHomeworkTab();
+        return;
+      }
+      this.hwAudioBusy = true;
+      this.hwAudioStatus = '准备上传音频…';
+      this.renderHomeworkTab();
+      const up = await uploadHomeworkMediaToCloudBase(this.hwAudioFile, {
+        kind: 'audio',
+        settings: this.getSettings(),
+        onProgress: (txt) => { this.hwAudioStatus = txt; }
+      });
+      this.hwAudioBusy = false;
+      if (!up || !up.ok) {
+        this.hwAudioStatus = `⚠️ 上传失败：${up?.error || '未知错误'}`;
+        this.renderHomeworkTab();
+        return;
+      }
+      const newItem = {
+        id: `hw_aud_${Date.now()}`,
+        type: 'en_audio',
+        title: (this.hwAudioTitle || '今日英语音频听读').trim(),
+        targetRepeats: Number(this.hwAudioRepeats || 3),
+        fileId: up.fileId || '',
+        tempUrl: up.tempUrl || '',
+        tempUrlExpireAt: Number(up.tempUrlExpireAt || 0),
+        localBlobKey: up.localBlobKey || '',
+        createdAt: Date.now()
+      };
+      this.hwAudioFile = null;
+      this.hwAudioTitle = '';
+      this.hwAudioStatus = '';
+      await commitTodayItems([...items, newItem], '✅ 已发布英语音频听读作业！');
+    });
+
+    pane.querySelector('#inp-hw-wr-title')?.addEventListener('input', (e) => { this.hwWrTitle = e.target.value; });
+    pane.querySelector('#inp-hw-wr-min')?.addEventListener('input', (e) => { this.hwWrMinChars = Math.max(10, Number(e.target.value || 30)); });
+    pane.querySelector('#inp-hw-wr-prompt')?.addEventListener('input', (e) => { this.hwWrPrompt = e.target.value; });
+    pane.querySelector('#inp-hw-wr-words')?.addEventListener('input', (e) => { this.hwWrWords = e.target.value; });
+    pane.querySelector('#inp-hw-wr-img')?.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      this.hwWrFile = f;
+      this.renderHomeworkTab();
+    });
+    pane.querySelector('#btn-hw-add-wr')?.addEventListener('click', async () => {
+      this.hwWrBusy = true;
+      let mediaMeta = { fileId: '', tempUrl: '', tempUrlExpireAt: 0, localBlobKey: '' };
+      if (this.hwWrFile) {
+        this.hwWrStatus = '正在压缩并上传作业图…';
+        this.renderHomeworkTab();
+        try {
+          const proc = await preprocessPhotoForOcr(this.hwWrFile, { cropMode: 'landscape', maxWidth: 960, enhance: false });
+          const up = await uploadHomeworkMediaToCloudBase(proc.dataUrl, { kind: 'image', settings: this.getSettings() });
+          if (up && up.ok) {
+            mediaMeta = {
+              fileId: up.fileId || '',
+              tempUrl: up.tempUrl || '',
+              tempUrlExpireAt: Number(up.tempUrlExpireAt || 0),
+              localBlobKey: up.localBlobKey || ''
+            };
+          }
+        } catch (_e) {}
+      }
+      const newItem = {
+        id: `hw_wr_${Date.now()}`,
+        type: 'cn_writing',
+        title: (this.hwWrTitle || '今日看图写话').trim(),
+        promptCn: (this.hwWrPrompt || '认真观察并写 3–5 句完整的话，拍照交卷批改！').trim(),
+        wordBank: parseWordListFromOcrText(this.hwWrWords || ''),
+        minChars: Number(this.hwWrMinChars || 30),
+        ...mediaMeta,
+        createdAt: Date.now()
+      };
+      this.hwWrBusy = false;
+      this.hwWrFile = null;
+      this.hwWrPrompt = '';
+      this.hwWrWords = '';
+      this.hwWrStatus = '';
+      await commitTodayItems([...items, newItem], '✅ 已发布今日看图写话作业！');
+    });
   }
 
   // --------------------------------------------------------------------------

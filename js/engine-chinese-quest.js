@@ -8,17 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v42';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v43';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
   evaluateOralExpressionWithAI,
   matchPromptWordUsed
-} from './api-deepseek.js?v=v42';
-import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v42';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v42';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v42';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v42';
+} from './api-deepseek.js?v=v43';
+import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v43';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v43';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v43';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v43';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -912,7 +912,7 @@ export class ChineseQuestEngine {
             const checked = resMap.has(item.word);
             const ok = resMap.get(item.word) === true;
             return `
-              <div class="cn-dict-card ${checked ? (ok ? 'is-ok' : 'is-miss') : ''}">
+              <div class="cn-dict-card ${checked ? (ok ? 'is-ok' : 'is-miss') : ''}" data-dict-idx="${idx}">
                 <div class="cn-dict-idx">${idx + 1}</div>
                 <div class="cn-dict-pinyin">${escapeHtml(item.pinyin)}</div>
                 <div class="cn-dict-context">${escapeHtml(item.context)}</div>
@@ -1125,15 +1125,19 @@ export class ChineseQuestEngine {
           <h3 class="cn-passage-title">《${escapeHtml(q.passageTitle || '')}》</h3>
           <div class="cn-passage-body">
             ${(q.paragraphs || [])
-              .map(
-                (p, i) => `<p><span class="cn-para-num">${circNums[i] || `${i + 1}.`}</span>${escapeHtml(p)}</p>`
-              )
+              .map((p, i) => {
+                const sents = String(p || '').match(/[^。！？；]+[。！？；]?/g) || [String(p || '')];
+                const spans = sents
+                  .map((s, si) => `<span class="cn-passage-sent" data-para-idx="${i}" data-sent-idx="${i}_${si}">${escapeHtml(s)}</span>`)
+                  .join('');
+                return `<p><span class="cn-para-num">${circNums[i] || `${i + 1}.`}</span>${spans}</p>`;
+              })
               .join('')}
           </div>
         </article>
 
         <section class="cn-question-pane">
-          <div class="cn-subq-prompt">${escapeHtml(cur ? cur.prompt : '')}</div>
+          <div class="cn-subq-prompt" data-subq-idx="${this.readSubIdx}">${escapeHtml(cur ? cur.prompt : '')}</div>
           ${
             isOral
               ? (() => {

@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v42';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v43';
 
 // ============================================================================
 // v39：多角色学习辅导者（DeepSeek 极度耐心温柔启发 + Bug 自动识别归纳）
@@ -1391,5 +1391,172 @@ export async function evaluateEnglishSpeechWithAI({
     praise: localPraise,
     suggestion: localSuggestion,
     source: 'local_rubric'
+  };
+}
+
+// ============================================================================
+// v43 复用现有 rg-ocr-proxy (mode='tutor_chat') 的 4 项轻量智能辅助
+// ============================================================================
+
+async function callSharedDeepSeekChat(messages, settings = {}, maxTokens = 240) {
+  const apiKey = settings && settings.dsApiKey ? settings.dsApiKey.trim() : '';
+  if (apiKey && !window.__CANVAS_PREVIEW__) {
+    const rawBase = ((settings && settings.dsBaseUrl) || 'https://api.deepseek.com').replace(/\/+$/, '');
+    const endpointUrl = rawBase.startsWith('http')
+      ? `${rawBase}/chat/completions`
+      : `https://${rawBase}/chat/completions`;
+    const model = (settings && settings.dsModel) || 'deepseek-chat';
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 11000);
+    try {
+      const resp = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, temperature: 0.4, max_tokens: maxTokens, messages }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = await resp.json();
+        const text = data?.choices?.[0]?.message?.content ? String(data.choices[0].message.content).trim() : '';
+        if (text) return { ok: true, text, source: `deepseek:${model}` };
+      }
+    } catch (_err) {
+      clearTimeout(timer);
+    }
+  }
+
+  try {
+    const proxyRes = await callCloudBaseDeepSeekTutor({ messages, maxTokens, settings });
+    if (proxyRes && proxyRes.ok && proxyRes.text) {
+      return { ok: true, text: proxyRes.text, source: proxyRes.source || 'cloudbase_deepseek' };
+    }
+  } catch (_err) {}
+
+  return { ok: false, text: '', source: 'unavailable' };
+}
+
+/**
+ * 英语生词点查（未命中本地小学高频词典时调用一次并缓存）
+ */
+export async function lookupEnglishWordWithAI(word, settings = {}) {
+  const clean = String(word || '').trim().toLowerCase().replace(/[^a-z'-]/g, '');
+  if (!clean) return null;
+  const sys =
+    '你是小学二年级英语老师。请解释给定的英语单词，严格只输出 JSON：{"phonetic":"/音标/","meaning":"简洁小学中文释义(1-2个)","example":"1句5-8词极简生活例句","exampleCn":"例句中文"}。不要输出任何多余解释。';
+  const res = await callSharedDeepSeekChat(
+    [
+      { role: 'system', content: sys },
+      { role: 'user', content: clean }
+    ],
+    settings,
+    180
+  );
+  if (res.ok && res.text) {
+    const m = res.text.match(/\{[\s\S]*\}/);
+    if (m) {
+      try {
+        const parsed = JSON.parse(m[0]);
+        if (parsed.meaning) {
+          return {
+            phonetic: String(parsed.phonetic || '').slice(0, 48),
+            meaning: String(parsed.meaning || '').slice(0, 80),
+            example: String(parsed.example || `I know the word ${clean}.`).slice(0, 140),
+            exampleCn: String(parsed.exampleCn || '').slice(0, 100),
+            source: res.source
+          };
+        }
+      } catch (_err) {}
+    }
+  }
+  return null;
+}
+
+/**
+ * 语文看图说话第 3 阶：为未用上的好词生成「别的常见生活场景」短例句（绝不替孩子写本题句子）
+ */
+export async function generateWordUsageInOtherScene(word, currentSceneHint = '', settings = {}) {
+  const clean = String(word || '').trim();
+  if (!clean) return '';
+  const sys =
+    '你是温柔耐心的二年级语文老师。请用给定词语造1句10-18字的小学生生活短例句，必须换一个完全不同的常见生活场景（绝不要使用当前题目里的场景），只输出那一句例句本身，不要引号和多余话。';
+  const usr = `词语：${clean}\n请避开当前题目场景：${String(currentSceneHint || '').slice(0, 60)}`;
+  const res = await callSharedDeepSeekChat(
+    [
+      { role: 'system', content: sys },
+      { role: 'user', content: usr }
+    ],
+    settings,
+    100
+  );
+  if (res.ok && res.text) {
+    return res.text.replace(/^["“'「]+|["”'」]+$/g, '').trim().slice(0, 60);
+  }
+  return '';
+}
+
+/**
+ * 学校作业报词听写：批量生成极短防同音歧义提示（每批 8 词防云函数 maxTokens 截断）
+ */
+export async function generateDictationHintsBatch(words = [], settings = {}) {
+  const list = [...new Set((Array.isArray(words) ? words : []).map((w) => String(w || '').trim()).filter(Boolean))];
+  if (list.length === 0) return {};
+  const resultMap = {};
+  const batchSize = 8;
+  for (let i = 0; i < list.length; i += batchSize) {
+    const chunk = list.slice(i, i + batchSize);
+    const sys =
+      '你是小学二年级语文老师。请为每个词语写一句超短口头听写消歧提示（6-12字，说明哪个字，例如“座椅：座位的座，椅子的椅”）。严格只输出 JSON 对象 {"词语":"短提示"}。';
+    const res = await callSharedDeepSeekChat(
+      [
+        { role: 'system', content: sys },
+        { role: 'user', content: chunk.join('、') }
+      ],
+      settings,
+      320
+    );
+    if (res.ok && res.text) {
+      const m = res.text.match(/\{[\s\S]*\}/);
+      if (m) {
+        try {
+          const parsed = JSON.parse(m[0]);
+          for (const w of chunk) {
+            if (parsed[w]) resultMap[w] = String(parsed[w]).trim().slice(0, 28);
+          }
+        } catch (_err) {}
+      }
+    }
+  }
+  return resultMap;
+}
+
+/**
+ * 数学第 4 阶：完整温柔讲透这道题（仅第 4 阶调用，不经防剧透过滤）
+ */
+export async function explainMathFullWithDad({ quest = {}, stage = null, standardAnswer = '', settings = {} }) {
+  const qText = [
+    stage ? `${stage.shortTag}·${stage.title}` : '',
+    quest.title || '',
+    quest.storyPrompt || quest.promptCn || quest.expression || ''
+  ].filter(Boolean).join(' | ').slice(0, 320);
+
+  const sys =
+    '你是超级耐心温柔的陪学好爸爸。现在孩子已经认真读题、画过关键词并试过思路但还是卡住了，请你用 3-4 句超清晰口语把这道二年级数学题一步步完整讲透（包含算式与得数），最后鼓励他亲手把答案填上。不超过 120 个汉字。';
+  const usr = `题目：${qText}\n参考答案与要点：${String(standardAnswer || '').slice(0, 200)}`;
+  const res = await callSharedDeepSeekChat(
+    [
+      { role: 'system', content: sys },
+      { role: 'user', content: usr }
+    ],
+    settings,
+    240
+  );
+  if (res.ok && res.text) {
+    return { ok: true, text: res.text.slice(0, 260), source: res.source };
+  }
+  return {
+    ok: false,
+    text: `来，爸爸一步一步讲给你听！${String(standardAnswer || '按刚才标出的数字和关系词列式算一下就可以啦').trim()}。弄懂以后亲手把答案填上，这题就过关啦！`,
+    source: 'local_fallback'
   };
 }

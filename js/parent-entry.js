@@ -11,25 +11,33 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v42';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v42';
-import { loadAnalytics, saveAnalytics, resetAnalytics, mergeAnalyticsSafe, toggleBugReportResolved } from './analytics-manager.js?v=v42';
-import { ParentDashboard } from './parent-dashboard.js?v=v42';
+} from './config.js?v=v43';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v43';
+import {
+  loadAnalytics,
+  saveAnalytics,
+  resetAnalytics,
+  mergeAnalyticsSafe,
+  toggleBugReportResolved,
+  toggleEnWordMastered
+} from './analytics-manager.js?v=v43';
+import { ParentDashboard } from './parent-dashboard.js?v=v43';
 import {
   syncParentControlToCloudBase,
+  syncStudentProgressToCloudBase,
   resetStudentProgressInCloudBase,
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v42';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v42';
+} from './cloudbase-bridge.js?v=v43';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v43';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v42';
+} from './engine-fitness-break.js?v=v43';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -81,6 +89,11 @@ class StandaloneParentApp {
       getAnalytics: () => this.analytics,
       onToggleBugResolved: (bugId) => {
         this.analytics = toggleBugReportResolved(this.analytics, bugId);
+        return this.analytics;
+      },
+      onToggleWordMastered: (word) => {
+        this.analytics = toggleEnWordMastered(this.analytics, word);
+        syncStudentProgressToCloudBase({ settings: this.settings, analytics: this.analytics }).catch(() => {});
         return this.analytics;
       },
       fetchAllSources: () => this.fetchAllSources(),
@@ -177,6 +190,19 @@ class StandaloneParentApp {
     if (typeof cloudDoc.tutorCustomName === 'string') patch.tutorCustomName = cloudDoc.tutorCustomName;
     if (typeof cloudDoc.tutorVoiceEnabled === 'boolean') patch.tutorVoiceEnabled = cloudDoc.tutorVoiceEnabled;
     if (typeof cloudDoc.dailyPoemEnabled === 'boolean') patch.dailyPoemEnabled = cloudDoc.dailyPoemEnabled;
+    if (cloudDoc.mathReadCheckMode === 'volume' || cloudDoc.mathReadCheckMode === 'iat') {
+      patch.mathReadCheckMode = cloudDoc.mathReadCheckMode;
+    }
+    if (cloudDoc.dailyHomework && typeof cloudDoc.dailyHomework === 'object') {
+      patch.dailyHomework = {
+        date: String(cloudDoc.dailyHomework.date || ''),
+        updatedAt: Number(cloudDoc.dailyHomework.updatedAt || 0),
+        items: Array.isArray(cloudDoc.dailyHomework.items) ? cloudDoc.dailyHomework.items : []
+      };
+    }
+    if (typeof cloudDoc.homeworkParentConfirmedDate === 'string') {
+      patch.homeworkParentConfirmedDate = cloudDoc.homeworkParentConfirmedDate;
+    }
     if (cloudTs > 0) patch.settingsUpdatedAt = cloudTs;
     if (cloudSeq > 0) patch.commandSeq = cloudSeq;
     if (Object.keys(patch).length > 0) {
@@ -191,6 +217,8 @@ class StandaloneParentApp {
     this.applyCloudDocSafely(cloudDoc);
     if (this.dashboard.activeTab === 'launch') {
       this.dashboard.renderPlayGateBanner();
+    } else if (this.dashboard.activeTab === 'homework') {
+      this.dashboard.renderHomeworkTab();
     } else if (this.dashboard.activeTab === 'overview') {
       this.dashboard.renderOverviewTab();
     }
@@ -425,6 +453,7 @@ class StandaloneParentApp {
     setVal('sp-fitness-sec', String(s.fitnessDurationSec || 18));
     setVal('sp-tutor-persona', s.tutorPersona || 'dad');
     setVal('sp-tutor-custom-name', s.tutorCustomName || '');
+    setVal('sp-math-read-mode', s.mathReadCheckMode === 'volume' ? 'volume' : 'iat');
     const tvEl = document.getElementById('sp-tutor-voice');
     if (tvEl) tvEl.checked = s.tutorVoiceEnabled !== false;
     setVal('sp-mission-duration', String(s.missionDurationMin || 0));
@@ -608,6 +637,7 @@ class StandaloneParentApp {
         fitnessEnabledIds: checkedFitIds.length > 0 ? checkedFitIds : DEFAULT_FITNESS_IDS,
         tutorPersona: document.getElementById('sp-tutor-persona')?.value || 'dad',
         tutorCustomName: (document.getElementById('sp-tutor-custom-name')?.value || '').trim().slice(0, 12),
+        mathReadCheckMode: document.getElementById('sp-math-read-mode')?.value === 'volume' ? 'volume' : 'iat',
         tutorVoiceEnabled: document.getElementById('sp-tutor-voice')
           ? Boolean(document.getElementById('sp-tutor-voice').checked)
           : true,

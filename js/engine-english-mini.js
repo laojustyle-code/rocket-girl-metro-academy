@@ -6,9 +6,10 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v42';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v42';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v42';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v43';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v43';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v43';
+import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v43';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -19,7 +20,7 @@ function escapeHtml(str) {
 }
 
 export class EnglishMiniEngine {
-  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onActiveSubQuestChange }) {
+  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onActiveSubQuestChange, onWordLookup }) {
     this.stageEl = stageEl;
     this.subNavEl = subNavEl;
     this.fx = fx;
@@ -29,6 +30,16 @@ export class EnglishMiniEngine {
     this.onWrongAttempt = onWrongAttempt;
     this.onAutoMistake = onAutoMistake;
     this.onActiveSubQuestChange = onActiveSubQuestChange || null;
+    this.onWordLookup = onWordLookup || null;
+
+    // 绑定英语单词随时直点即查浮层（stopPropagation 防止误触发外层选项按钮）
+    bindEnglishWordTapPopover(this.stageEl, {
+      getSettings: () => this.getSettings(),
+      getQuestTitle: () => (this.quest ? (this.quest.title || this.quest.promptEn || this.quest.id || '').slice(0, 50) : ''),
+      onRecordWord: (card) => {
+        if (this.onWordLookup) this.onWordLookup(card);
+      }
+    });
 
     this.zoneData = null;
     this.activeModuleIdx = 0;
@@ -105,6 +116,7 @@ export class EnglishMiniEngine {
     this.solvedTriggered = false;
     this.selectedDragId = null;
     this.speakRecording = false;
+    closeEnglishWordPopover();
     document.querySelectorAll('.drag-ghost-floating').forEach((g) => g.remove());
     if (this.iseRecorder) this.iseRecorder.stop();
     this.isRecording = false;
@@ -275,7 +287,7 @@ export class EnglishMiniEngine {
     const intelHtml = renderIntelAndScaffoldHtml(q, this.scaffoldOpen);
     return `
       <div class="quest-card-panel en-hero-header">
-        <div class="quest-prompt-en is-hero-question" style="margin:0;flex:1;">${escapeHtml(q.promptEn)}</div>
+        <div class="quest-prompt-en is-hero-question" style="margin:0;flex:1;">${wrapEnglishWordsHtml(q.promptEn)}</div>
         <button type="button" id="btn-en-listen" class="tool-btn" style="flex-shrink:0;">🔊 Listen</button>
       </div>
       ${intelHtml ? `<div class="quest-card-panel">${intelHtml}</div>` : ''}
@@ -311,7 +323,7 @@ export class EnglishMiniEngine {
               return `
                 <button type="button" class="choice-option-btn ${active ? 'selected' : ''}" data-left-id="${p.id}"
                   style="border-color:${linked ? '#00e676' : active ? '#ffea00' : 'rgba(128,216,255,0.4)'};">
-                  <strong>${escapeHtml(p.left)}</strong>
+                  <strong>${wrapEnglishWordsHtml(p.left)}</strong>
                   ${linked ? '<span class="zone-pill gold" style="margin-left:auto;">✓</span>' : ''}
                 </button>
               `;
@@ -327,7 +339,7 @@ export class EnglishMiniEngine {
               return `
                 <button type="button" class="choice-option-btn" data-right-id="${p.id}"
                   style="border-color:${ownerObj ? '#00e676' : 'rgba(128,216,255,0.4)'};">
-                  <span>${escapeHtml(p.right)}</span>
+                  <span>${wrapEnglishWordsHtml(p.right)}</span>
                   ${ownerObj ? `<span class="zone-pill" style="margin-left:auto;">↔ ${escapeHtml(ownerObj.left)}</span>` : ''}
                 </button>
               `;
@@ -377,7 +389,7 @@ export class EnglishMiniEngine {
       <div class="quest-card-panel" style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px;">
         ${getSpeechModeBadgeHtml(this.getSettings())}
         <div style="padding:18px 30px;border-radius:16px;background:rgba(24,255,255,0.12);border:2px solid #18ffff;font-size:2rem;font-weight:900;color:#ffffff;text-align:center;">
-          “${escapeHtml(q.displaySentence)}”
+          “${wrapEnglishWordsHtml(q.displaySentence)}”
         </div>
 
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
@@ -471,7 +483,7 @@ export class EnglishMiniEngine {
       if (hideIcons) {
         return `
           <div class="drag-item-card en-word-only-card" ${locked ? 'data-locked="1"' : `data-en-drag="${it.id}"`}>
-            <span class="en-word-text">${escapeHtml(it.label)}</span>
+            <span class="en-word-text">${wrapEnglishWordsHtml(it.label)}</span>
             ${
               locked
                 ? ''
@@ -482,7 +494,7 @@ export class EnglishMiniEngine {
       return `
         <div class="drag-item-card" ${locked ? 'data-locked="1"' : `data-en-drag="${it.id}"`}>
           ${renderItemSvg(it.svg)}
-          <span class="item-en">${escapeHtml(it.label)}</span>
+          <span class="item-en">${wrapEnglishWordsHtml(it.label)}</span>
         </div>`;
     };
 
@@ -691,7 +703,7 @@ export class EnglishMiniEngine {
       const parts = String(q.fillTemplate || q.question || '').split('___');
       let sentHtml = '';
       for (let i = 0; i < parts.length; i++) {
-        sentHtml += escapeHtml(parts[i]);
+        sentHtml += wrapEnglishWordsHtml(parts[i]);
         if (i < blanks.length) {
           const typed = String(this.fillValues[i] || '').toUpperCase();
           const len = String(blanks[i].word || '').length;
@@ -854,14 +866,14 @@ export class EnglishMiniEngine {
     this.stageEl.innerHTML = `
       ${this.audioHeaderHtml(q)}
       <div class="quest-card-panel">
-        <div style="font-size:1.58rem;font-weight:900;color:#ffd54f;margin-bottom:14px;line-height:1.4;">${escapeHtml(q.question)}</div>
+        <div style="font-size:1.58rem;font-weight:900;color:#ffd54f;margin-bottom:14px;line-height:1.4;">${wrapEnglishWordsHtml(q.question)}</div>
         <div class="choice-list">
           ${q.options
             .map(
               (opt) => `
               <button type="button" class="choice-option-btn ${this.choiceValue === opt.id ? 'selected' : ''}" data-en-opt="${opt.id}">
                 <span class="zone-pill">${opt.id.toUpperCase()}</span>
-                <span>${escapeHtml(opt.text)}</span>
+                <span>${wrapEnglishWordsHtml(opt.text)}</span>
               </button>`
             )
             .join('')}
@@ -974,7 +986,7 @@ export class EnglishMiniEngine {
 
     this.stageEl.innerHTML = `
       <div class="quest-card-panel en-hero-header">
-        <div class="quest-prompt-en is-hero-question" style="margin:0;flex:1;">${escapeHtml(q.promptEn)}</div>
+        <div class="quest-prompt-en is-hero-question" style="margin:0;flex:1;">${wrapEnglishWordsHtml(q.promptEn)}</div>
         <div class="en-spell-dots">${dotsHtml}</div>
         <button type="button" id="btn-en-listen" class="tool-btn" style="flex-shrink:0;">🔊 Listen</button>
       </div>
@@ -1146,7 +1158,7 @@ export class EnglishMiniEngine {
             ${words
               .map((w) => {
                 const hit = matchEnglishTargetWord(liveCombined, w) || (res && Array.isArray(res.usedWords) && res.usedWords.some((u) => String(u).toLowerCase() === w.toLowerCase()));
-                return `<span class="cn-static-word ${hit ? 'is-hit' : ''}" data-en-target-word="${escapeHtml(w)}">${hit ? '✅ ' : ''}${escapeHtml(w)}</span>`;
+                return `<span class="cn-static-word ${hit ? 'is-hit' : ''}" data-en-target-word="${escapeHtml(w)}">${hit ? '✅ ' : ''}${wrapEnglishWordsHtml(w)}</span>`;
               })
               .join('')}
           </div>

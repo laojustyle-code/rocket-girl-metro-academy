@@ -386,6 +386,9 @@ export const DEFAULT_SETTINGS = {
   tutorCustomName: '', // 家长自定义称呼（如“王老师”“爸爸”）
   tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
   dailyPoemEnabled: true, // 每单元 4 首看画背古诗（进每间未通关迷宫房前背 1 首，共 24 首山水画）
+  mathReadCheckMode: 'iat', // 数学第 1 阶读题检测模式：'iat'（讯飞语音转文字核对）| 'volume'（本地声波检测）
+  dailyHomework: { date: '', updatedAt: 0, items: [] }, // 当日学校布置作业（仅存元数据/云存储 fileId）
+  homeworkParentConfirmedDate: '', // 家长确认今日作业已完成的日期（YYYY-MM-DD，次日自动重置）
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）
   frozenAt: 0,
@@ -414,27 +417,64 @@ export function getActiveAssignedStageId(settings = {}) {
 }
 
 /**
- * 统一评估当前是否处于「家长已批准游戏」状态（支持手动开关 + 可选倒计时自动收队）
+ * 获取当前本地自然日键 YYYY-MM-DD（作业每日必做门禁按本地日期重置）
  */
-export function evaluatePlayAccess(settings = {}) {
+export function getLocalDateKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * 评估「今日学校作业」必做门禁状态
+ * 规则：家长点「确认今日作业已完成」即刻放行；或当天平台作业全部完成自动放行；次日 0 点自动重置。
+ */
+export function evaluateHomeworkGate(settings = {}, progress = {}, todayKey = getLocalDateKey()) {
+  const hw = settings && settings.dailyHomework && typeof settings.dailyHomework === 'object'
+    ? settings.dailyHomework
+    : { date: '', items: [] };
+  const items = hw.date === todayKey && Array.isArray(hw.items) ? hw.items : [];
+  const progDay = (progress && progress.homeworkProgress && progress.homeworkProgress[todayKey]) || {};
+  const pendingItems = items.filter((it) => !(progDay[it.id] && progDay[it.id].done));
+  const doneCount = items.length - pendingItems.length;
+
+  if (settings && settings.homeworkParentConfirmedDate === todayKey) {
+    return { cleared: true, reason: 'parent_confirmed', todayKey, total: items.length, doneCount, pendingItems: [] };
+  }
+  if (items.length > 0) {
+    if (pendingItems.length === 0) {
+      return { cleared: true, reason: 'all_done', todayKey, total: items.length, doneCount: items.length, pendingItems: [] };
+    }
+    return { cleared: false, reason: 'pending_homework', todayKey, total: items.length, doneCount, pendingItems };
+  }
+  return { cleared: false, reason: 'await_parent_confirm', todayKey, total: 0, doneCount: 0, pendingItems: [] };
+}
+
+/**
+ * 统一评估当前是否处于「家长已批准游戏」状态（支持手动开关 + 可选倒计时自动收队 + 可选今日作业门禁摘要）
+ */
+export function evaluatePlayAccess(settings = {}, progress = null) {
+  const homeworkGate = progress ? evaluateHomeworkGate(settings, progress) : null;
   if (settings && settings.gameFrozen) {
-    return { allowed: false, frozen: true, expired: false, remainingMin: 0, unlimited: false };
+    return { allowed: false, frozen: true, expired: false, remainingMin: 0, unlimited: false, ...(homeworkGate ? { homeworkGate } : {}) };
   }
   if (!settings || !settings.playAllowed) {
-    return { allowed: false, frozen: false, expired: false, remainingMin: 0, unlimited: false };
+    return { allowed: false, frozen: false, expired: false, remainingMin: 0, unlimited: false, ...(homeworkGate ? { homeworkGate } : {}) };
   }
   const durMin = Number(settings.missionDurationMin || 0);
   const grantedAt = Number(settings.missionGrantedAt || 0);
   if (durMin <= 0 || grantedAt <= 0) {
-    return { allowed: true, frozen: false, expired: false, remainingMin: 0, unlimited: true };
+    return { allowed: true, frozen: false, expired: false, remainingMin: 0, unlimited: true, ...(homeworkGate ? { homeworkGate } : {}) };
   }
   const elapsedMs = Date.now() - grantedAt;
   const totalMs = durMin * 60 * 1000;
   if (elapsedMs >= totalMs) {
-    return { allowed: false, frozen: false, expired: true, remainingMin: 0, unlimited: false };
+    return { allowed: false, frozen: false, expired: true, remainingMin: 0, unlimited: false, ...(homeworkGate ? { homeworkGate } : {}) };
   }
   const remainingMin = Math.max(1, Math.ceil((totalMs - elapsedMs) / 60000));
-  return { allowed: true, frozen: false, expired: false, remainingMin, unlimited: false };
+  return { allowed: true, frozen: false, expired: false, remainingMin, unlimited: false, ...(homeworkGate ? { homeworkGate } : {}) };
 }
 
 export const DEFAULT_PROGRESS = {
@@ -456,6 +496,7 @@ export const DEFAULT_PROGRESS = {
   poemMasteredIds: [],
   poemRoomCompleted: {},
   poemHistory: [],
+  homeworkProgress: {},
   resetSeq: 0,
   updatedAt: 0
 };
@@ -519,6 +560,7 @@ export function loadProgress() {
       poemMasteredIds: Array.isArray(parsed.poemMasteredIds) ? parsed.poemMasteredIds : [],
       poemRoomCompleted: parsed.poemRoomCompleted && typeof parsed.poemRoomCompleted === 'object' ? parsed.poemRoomCompleted : {},
       poemHistory: Array.isArray(parsed.poemHistory) ? parsed.poemHistory : [],
+      homeworkProgress: parsed.homeworkProgress && typeof parsed.homeworkProgress === 'object' ? parsed.homeworkProgress : {},
       resetSeq: Number(parsed.resetSeq || 0),
       updatedAt: Number(parsed.updatedAt || 0)
     };
@@ -565,6 +607,62 @@ function uniqStrList(a, b, mustInclude = []) {
     }
   }
   return out;
+}
+
+function mergeHomeworkProgressMap(mapA, mapB) {
+  const a = mapA && typeof mapA === 'object' ? mapA : {};
+  const b = mapB && typeof mapB === 'object' ? mapB : {};
+  const dates = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .slice(-14);
+  const out = {};
+  for (const d of dates) {
+    const dayA = a[d] && typeof a[d] === 'object' ? a[d] : {};
+    const dayB = b[d] && typeof b[d] === 'object' ? b[d] : {};
+    const dayOut = {};
+    for (const id of new Set([...Object.keys(dayA), ...Object.keys(dayB)])) {
+      const rA = dayA[id] && typeof dayA[id] === 'object' ? dayA[id] : null;
+      const rB = dayB[id] && typeof dayB[id] === 'object' ? dayB[id] : null;
+      if (!rA && !rB) continue;
+      if (!rA) { dayOut[id] = { ...rB }; continue; }
+      if (!rB) { dayOut[id] = { ...rA }; continue; }
+      const newer = Number(rB.doneAt || 0) >= Number(rA.doneAt || 0) ? rB : rA;
+      dayOut[id] = {
+        ...rA,
+        ...rB,
+        done: Boolean(rA.done || rB.done),
+        doneAt: Math.max(Number(rA.doneAt || 0), Number(rB.doneAt || 0)),
+        completedRepeats: Math.max(Number(rA.completedRepeats || 0), Number(rB.completedRepeats || 0)),
+        ...(rA.score !== undefined || rB.score !== undefined
+          ? { score: Math.max(Number(rA.score || 0), Number(rB.score || 0)) }
+          : {}),
+        ...(newer.playbackRate !== undefined ? { playbackRate: Number(newer.playbackRate) } : {}),
+        ...(newer.wrongWords ? { wrongWords: newer.wrongWords } : {}),
+        ...(newer.text ? { text: newer.text } : {})
+      };
+    }
+    if (Object.keys(dayOut).length > 0) out[d] = dayOut;
+  }
+  return out;
+}
+
+function stableHomeworkProgressKey(hp) {
+  if (!hp || typeof hp !== 'object') return '';
+  return Object.keys(hp)
+    .sort()
+    .map((d) => {
+      const day = hp[d] && typeof hp[d] === 'object' ? hp[d] : {};
+      const inner = Object.keys(day)
+        .sort()
+        .map((id) => {
+          const r = day[id] || {};
+          return `${id}:${r.done ? 1 : 0}:${Number(r.completedRepeats || 0)}:${Number(r.score || 0)}`;
+        })
+        .join(',');
+      return `${d}={${inner}}`;
+    })
+    .join(';');
 }
 
 function mergeStageArrayMap(mapA, mapB) {
@@ -626,6 +724,7 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
   const poemHistory = [...poemHistMap.values()]
     .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')))
     .slice(0, 40);
+  const homeworkProgress = mergeHomeworkProgressMap(a.homeworkProgress, b.homeworkProgress);
   const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
   const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
   const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
@@ -696,6 +795,7 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
     poemMasteredIds,
     poemRoomCompleted,
     poemHistory,
+    homeworkProgress,
     resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
     updatedAt: Math.max(aTs, bTs)
   };
@@ -742,6 +842,7 @@ export function hasProgressMeaningfulDiff(beforeProg = {}, afterProg = {}) {
   if (stableSetKey(a.writingCompleted) !== stableSetKey(b.writingCompleted)) return true;
   if (stableSetKey(a.poemMasteredIds) !== stableSetKey(b.poemMasteredIds)) return true;
   if (stableStrMapKey(a.poemRoomCompleted) !== stableStrMapKey(b.poemRoomCompleted)) return true;
+  if (stableHomeworkProgressKey(a.homeworkProgress) !== stableHomeworkProgressKey(b.homeworkProgress)) return true;
   if (stableSetKey(a.unlockedWeapons) !== stableSetKey(b.unlockedWeapons)) return true;
   if (stableSetKey(a.unlockedAllies) !== stableSetKey(b.unlockedAllies)) return true;
   if (stableStageMapKey(a.completedQuests) !== stableStageMapKey(b.completedQuests)) return true;

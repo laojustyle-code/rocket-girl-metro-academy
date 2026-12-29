@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?mv=m1" />
-  <link rel="manifest" href="manifest.json?v=v42" />
+  <link rel="manifest" href="manifest.json?v=v43" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v42" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v42" />
+  <link rel="stylesheet" href="css/theme.css?v=v43" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v43" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -109,6 +109,9 @@
         </div>
         <button id="btn-hero-base" class="hud-btn hero-base-cta" type="button" title="武器研发室、光之巨人/机甲霸王龙召唤、7大反派激光监狱">
           ⚔️ 英雄基地
+        </button>
+        <button id="btn-daily-homework-badge" class="hud-btn" type="button" title="今日学校作业（每日必做）">
+          📋 今日作业
         </button>
         <button id="btn-daily-poem-badge" class="hud-btn" type="button" title="诗画馆：每单元4首看山水画背古诗赢太阳能">
           🏮 诗画馆 0/24
@@ -627,6 +630,9 @@
         完成今天的学习任务后，请爸爸妈妈进入家长后台点击<strong>「🚀 一键解锁出发」</strong>，布鲁姆市长就会立刻发来紧急行动指令哦！
       </p>
       <div class="lock-actions-row">
+        <button id="btn-lock-go-homework" type="button" class="tool-btn primary-fire-btn lock-btn-big hidden">
+          📬 去做今日学校作业
+        </button>
         <button id="btn-lock-check" type="button" class="tool-btn primary-fire-btn lock-btn-big">
           🔄 我做完作业啦 · 检查市长最新指令
         </button>
@@ -703,6 +709,9 @@
   <!-- 浮层 15：🏮 每日诗画启程（12 首经典古诗山水画盲背热身） -->
   <div id="daily-poem-overlay" class="daily-poem-overlay hidden" role="dialog" aria-modal="true" aria-label="每日诗画启程背诵古诗"></div>
 
-  <script type="module" src="js/app.js?v=v42"></script>
+  <!-- 浮层 16：📬 今日学校作业（报词听写 / 极简加速英语音频 / 看图写话） -->
+  <div id="daily-homework-overlay" class="daily-homework-overlay hidden" role="dialog" aria-modal="true" aria-label="今日学校作业"></div>
+
+  <script type="module" src="js/app.js?v=v43"></script>
 </body>
 </html>

@@ -36,17 +36,26 @@ const PARENT_WHITELIST_KEYS = [
   'tutorPersona',
   'tutorCustomName',
   'tutorVoiceEnabled',
-  'dailyPoemEnabled'
+  'dailyPoemEnabled',
+  'mathReadCheckMode',
+  'dailyHomework',
+  'homeworkParentConfirmedDate'
 ];
 
+let cachedApp = null;
 let cachedDb = null;
+
+function getApp() {
+  if (cachedApp) return cachedApp;
+  const cloudbase = require('@cloudbase/node-sdk');
+  const envId = process.env.TCB_ENV || process.env.SCF_NAMESPACE || cloudbase.SYMBOL_CURRENT_ENV;
+  cachedApp = cloudbase.init({ env: envId });
+  return cachedApp;
+}
 
 function getDb() {
   if (cachedDb) return cachedDb;
-  const cloudbase = require('@cloudbase/node-sdk');
-  const envId = process.env.TCB_ENV || process.env.SCF_NAMESPACE || cloudbase.SYMBOL_CURRENT_ENV;
-  const app = cloudbase.init({ env: envId });
-  cachedDb = app.database();
+  cachedDb = getApp().database();
   return cachedDb;
 }
 
@@ -114,6 +123,44 @@ function uniqStrList(a, b, mustInclude = []) {
   return out;
 }
 
+function mergeHomeworkProgressMap(mapA, mapB) {
+  const a = mapA && typeof mapA === 'object' ? mapA : {};
+  const b = mapB && typeof mapB === 'object' ? mapB : {};
+  const dates = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .slice(-14);
+  const out = {};
+  for (const d of dates) {
+    const dayA = a[d] && typeof a[d] === 'object' ? a[d] : {};
+    const dayB = b[d] && typeof b[d] === 'object' ? b[d] : {};
+    const dayOut = {};
+    for (const id of new Set([...Object.keys(dayA), ...Object.keys(dayB)])) {
+      const rA = dayA[id] && typeof dayA[id] === 'object' ? dayA[id] : null;
+      const rB = dayB[id] && typeof dayB[id] === 'object' ? dayB[id] : null;
+      if (!rA && !rB) continue;
+      if (!rA) { dayOut[id] = { ...rB }; continue; }
+      if (!rB) { dayOut[id] = { ...rA }; continue; }
+      const newer = Number(rB.doneAt || 0) >= Number(rA.doneAt || 0) ? rB : rA;
+      dayOut[id] = {
+        ...rA,
+        ...rB,
+        done: Boolean(rA.done || rB.done),
+        doneAt: Math.max(Number(rA.doneAt || 0), Number(rB.doneAt || 0)),
+        completedRepeats: Math.max(Number(rA.completedRepeats || 0), Number(rB.completedRepeats || 0)),
+        ...(rA.score !== undefined || rB.score !== undefined
+          ? { score: Math.max(Number(rA.score || 0), Number(rB.score || 0)) }
+          : {}),
+        ...(newer.playbackRate !== undefined ? { playbackRate: Number(newer.playbackRate) } : {}),
+        ...(newer.wrongWords ? { wrongWords: newer.wrongWords } : {}),
+        ...(newer.text ? { text: newer.text } : {})
+      };
+    }
+    if (Object.keys(dayOut).length > 0) out[d] = dayOut;
+  }
+  return out;
+}
+
 function mergeStageArrayMap(mapA, mapB) {
   const out = {};
   const a = mapA && typeof mapA === 'object' ? mapA : {};
@@ -167,6 +214,7 @@ function mergeProgressSafe(existingProg = {}, incomingProg = {}) {
   const poemHistory = [...poemHistMap.values()]
     .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')))
     .slice(0, 40);
+  const homeworkProgress = mergeHomeworkProgressMap(a.homeworkProgress, b.homeworkProgress);
   const unlockedWeapons = uniqStrList(a.unlockedWeapons, b.unlockedWeapons, ['red_heat']);
   const unlockedAllies = uniqStrList(a.unlockedAllies, b.unlockedAllies, ['ultra_nova', 'wukong']);
   const completedQuests = mergeStageArrayMap(a.completedQuests, b.completedQuests);
@@ -237,6 +285,7 @@ function mergeProgressSafe(existingProg = {}, incomingProg = {}) {
     poemMasteredIds,
     poemRoomCompleted,
     poemHistory,
+    homeworkProgress,
     resetSeq: Math.max(Number(a.resetSeq || 0), Number(b.resetSeq || 0)),
     updatedAt: Math.max(aTs, bTs)
   };
@@ -303,6 +352,7 @@ function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
       firstActionSec,
       tutorCount: Math.max(Number(rA.tutorCount || 0), Number(rB.tutorCount || 0)),
       tutorAssisted: Boolean(rA.tutorAssisted || rB.tutorAssisted),
+      dadFullExplained: Boolean(rA.dadFullExplained || rB.dadFullExplained),
       independentStar: Boolean(rA.independentStar || rB.independentStar),
       earlyTutorClicks: Math.max(Number(rA.earlyTutorClicks || 0), Number(rB.earlyTutorClicks || 0)),
       skipCount: Math.max(Number(rA.skipCount || 0), Number(rB.skipCount || 0)),
@@ -355,7 +405,81 @@ function mergeAnalyticsSafe(existingAna = {}, incomingAna = {}) {
     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')))
     .slice(0, 30);
 
-  return { quests, dailyTime, writingLogs, tutorLogs, bugReports };
+  const wbMap = new Map();
+  for (const w of [...(Array.isArray(a.enWordbook) ? a.enWordbook : []), ...(Array.isArray(b.enWordbook) ? b.enWordbook : [])]) {
+    if (!w || !w.word) continue;
+    const key = String(w.word).trim().toLowerCase();
+    if (!wbMap.has(key)) {
+      wbMap.set(key, { ...w, word: key });
+    } else {
+      const prev = wbMap.get(key);
+      const useCurMaster = Number(w.masteredAt || 0) >= Number(prev.masteredAt || 0);
+      wbMap.set(key, {
+        ...prev,
+        ...w,
+        word: key,
+        phonetic: w.phonetic || prev.phonetic || '',
+        meaning: w.meaning || prev.meaning || '',
+        example: w.example || prev.example || '',
+        exampleCn: w.exampleCn || prev.exampleCn || '',
+        lookupCount: Math.max(Number(prev.lookupCount || 0), Number(w.lookupCount || 0)),
+        firstLookedAt: Math.min(Number(prev.firstLookedAt || Date.now()), Number(w.firstLookedAt || Date.now())),
+        lastLookedAt: Math.max(Number(prev.lastLookedAt || 0), Number(w.lastLookedAt || 0)),
+        mastered: useCurMaster ? Boolean(w.mastered) : Boolean(prev.mastered),
+        masteredAt: Math.max(Number(prev.masteredAt || 0), Number(w.masteredAt || 0))
+      });
+    }
+  }
+  const enWordbook = [...wbMap.values()]
+    .sort((x, y) => Number(y.lastLookedAt || 0) - Number(x.lastLookedAt || 0))
+    .slice(0, 150);
+
+  const hcMap = new Map();
+  for (const c of [...(Array.isArray(a.cnHardChars) ? a.cnHardChars : []), ...(Array.isArray(b.cnHardChars) ? b.cnHardChars : [])]) {
+    if (!c || !c.char) continue;
+    const key = String(c.char).trim();
+    if (!hcMap.has(key)) {
+      hcMap.set(key, { ...c, char: key });
+    } else {
+      const prev = hcMap.get(key);
+      hcMap.set(key, {
+        ...prev,
+        ...c,
+        char: key,
+        count: Math.max(Number(prev.count || 0), Number(c.count || 0)),
+        lastAt: Math.max(Number(prev.lastAt || 0), Number(c.lastAt || 0))
+      });
+    }
+  }
+  const cnHardChars = [...hcMap.values()]
+    .sort((x, y) => Number(y.lastAt || 0) - Number(x.lastAt || 0))
+    .slice(0, 100);
+
+  const hwMap = new Map();
+  for (const w of [...(Array.isArray(a.homeworkWrongWords) ? a.homeworkWrongWords : []), ...(Array.isArray(b.homeworkWrongWords) ? b.homeworkWrongWords : [])]) {
+    if (!w || !w.word) continue;
+    const key = String(w.word).trim();
+    if (!hwMap.has(key)) {
+      hwMap.set(key, { ...w, word: key });
+    } else {
+      const prev = hwMap.get(key);
+      const newer = Number(w.lastAt || 0) >= Number(prev.lastAt || 0) ? w : prev;
+      hwMap.set(key, {
+        ...prev,
+        ...w,
+        word: key,
+        hint: w.hint || prev.hint || '',
+        count: Math.max(Number(prev.count || 0), Number(w.count || 0)),
+        lastAt: Math.max(Number(prev.lastAt || 0), Number(w.lastAt || 0)),
+        resolved: Boolean(newer.resolved)
+      });
+    }
+  }
+  const homeworkWrongWords = [...hwMap.values()]
+    .sort((x, y) => Number(y.lastAt || 0) - Number(x.lastAt || 0))
+    .slice(0, 120);
+
+  return { quests, dailyTime, writingLogs, tutorLogs, bugReports, enWordbook, cnHardChars, homeworkWrongWords };
 }
 
 async function readExistingDoc(col, docId) {
@@ -552,6 +676,107 @@ exports.main = async (event) => {
         commandSeq: Number((existing && existing.commandSeq) || 0),
         source: 'cloudbase_fn:rg-state-sync'
       });
+    }
+
+    if (action === 'upload_homework_media') {
+      const kind = input.kind === 'image' ? 'image' : 'audio';
+      const rawExt = String(input.ext || (kind === 'image' ? 'jpg' : 'mp3')).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const ext = rawExt || (kind === 'image' ? 'jpg' : 'mp3');
+      const rawB64 = String(input.base64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!rawB64 || rawB64.length > 6_400_000) {
+        return formatResponse(event, 400, { ok: false, error: 'Media base64 empty or exceeds 4.5MB limit' });
+      }
+      const fileBuf = Buffer.from(rawB64, 'base64');
+      if (fileBuf.length === 0 || fileBuf.length > 4_800_000) {
+        return formatResponse(event, 400, { ok: false, error: 'Invalid media buffer size' });
+      }
+      const dayStr = nowIso.slice(0, 10);
+      const cloudPath = `homework/${docId}/${kind}/${dayStr}_${nowMs}.${ext}`;
+      const app = getApp();
+      const upRes = await app.uploadFile({ cloudPath, fileContent: fileBuf });
+      const fileId = upRes && (upRes.fileID || upRes.fileId);
+      if (!fileId) {
+        return formatResponse(event, 500, { ok: false, error: 'Cloud storage upload returned empty fileID' });
+      }
+
+      // 7 天自动过期清理旧作业媒体，节省个人版云存储空间
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      const prevReg = existing && Array.isArray(existing.homeworkMediaRegistry) ? existing.homeworkMediaRegistry : [];
+      const expiredIds = prevReg.filter((r) => r && r.fileId && nowMs - Number(r.uploadedAt || 0) > sevenDaysMs).map((r) => r.fileId);
+      const keptReg = prevReg.filter((r) => r && r.fileId && nowMs - Number(r.uploadedAt || 0) <= sevenDaysMs);
+      if (expiredIds.length > 0) {
+        try {
+          await app.deleteFile({ fileList: expiredIds });
+        } catch (_delErr) {}
+      }
+      keptReg.push({ fileId, kind, cloudPath, size: fileBuf.length, uploadedAt: nowMs });
+      await safeMergeWrite(
+        col,
+        docId,
+        existing,
+        { homeworkMediaRegistry: keptReg.slice(-40), updatedAt: nowIso },
+        { playAllowed: false, gameFrozen: false, commandSeq: 0, settingsUpdatedAt: 0, homeworkMediaRegistry: keptReg.slice(-40), updatedAt: nowIso, progress: {}, analytics: {} }
+      );
+
+      let tempUrl = '';
+      try {
+        const urlRes = await app.getTempFileURL({ fileList: [{ fileID: fileId, maxAge: 86400 }] });
+        const first = urlRes && Array.isArray(urlRes.fileList) ? urlRes.fileList[0] : null;
+        if (first && first.tempFileURL) tempUrl = first.tempFileURL;
+      } catch (_uErr) {}
+
+      return formatResponse(event, 200, {
+        ok: true,
+        action,
+        fileId,
+        cloudPath,
+        size: fileBuf.length,
+        tempUrl,
+        tempUrlExpireAt: tempUrl ? nowMs + 23 * 3600 * 1000 : 0,
+        cleanedExpiredCount: expiredIds.length,
+        source: 'cloudbase_fn:rg-state-sync'
+      });
+    }
+
+    if (action === 'get_media_url') {
+      const fileIds = Array.isArray(input.fileIds) ? input.fileIds.filter((s) => typeof s === 'string' && s.trim()).slice(0, 20) : [];
+      if (fileIds.length === 0) {
+        return formatResponse(event, 200, { ok: true, urlMap: {}, expireAt: nowMs });
+      }
+      const app = getApp();
+      const urlRes = await app.getTempFileURL({
+        fileList: fileIds.map((id) => ({ fileID: id, maxAge: 86400 }))
+      });
+      const urlMap = {};
+      if (urlRes && Array.isArray(urlRes.fileList)) {
+        for (const item of urlRes.fileList) {
+          if (item && item.fileID && item.tempFileURL) {
+            urlMap[item.fileID] = item.tempFileURL;
+          }
+        }
+      }
+      return formatResponse(event, 200, {
+        ok: true,
+        urlMap,
+        expireAt: nowMs + 23 * 3600 * 1000,
+        source: 'cloudbase_fn:rg-state-sync'
+      });
+    }
+
+    if (action === 'delete_homework_media') {
+      const fileIds = Array.isArray(input.fileIds) ? input.fileIds.filter((s) => typeof s === 'string' && s.trim()).slice(0, 20) : [];
+      if (fileIds.length > 0) {
+        const app = getApp();
+        try {
+          await app.deleteFile({ fileList: fileIds });
+        } catch (_delErr) {}
+        if (existing && Array.isArray(existing.homeworkMediaRegistry)) {
+          const dropSet = new Set(fileIds);
+          const nextReg = existing.homeworkMediaRegistry.filter((r) => r && !dropSet.has(r.fileId));
+          await safeMergeWrite(col, docId, existing, { homeworkMediaRegistry: nextReg, updatedAt: nowIso }, existing);
+        }
+      }
+      return formatResponse(event, 200, { ok: true, deleted: fileIds.length, source: 'cloudbase_fn:rg-state-sync' });
     }
 
     return formatResponse(event, 400, { ok: false, error: `Unknown action: ${action}` });
