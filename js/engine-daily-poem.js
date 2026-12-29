@@ -5,9 +5,9 @@
 // - 讯飞 IAT 实时中文听写逐句点亮金色诗句 + 同音容错 + 「提示首字」+ 家人兜底
 // ============================================================================
 
-import { playSfx, stopVoice } from './asset-manager.js?v=v44';
-import { getTodayKey } from './analytics-manager.js?v=v44';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v44';
+import { playSfx, stopVoice } from './asset-manager.js?v=v45';
+import { getTodayKey } from './analytics-manager.js?v=v45';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v45';
 
 let POEMS_PACK_CACHE = null;
 
@@ -117,7 +117,7 @@ export function matchPoemLinesBySpeech(transcript, poem, alreadyMatched = []) {
 
 export async function loadDailyPoemsPack() {
   if (POEMS_PACK_CACHE) return POEMS_PACK_CACHE;
-  const resp = await fetch('data/daily_poems_pack.json?v=v44');
+  const resp = await fetch('data/daily_poems_pack.json?v=v45');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   POEMS_PACK_CACHE = await resp.json();
   return POEMS_PACK_CACHE;

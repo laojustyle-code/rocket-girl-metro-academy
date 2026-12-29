@@ -6,10 +6,10 @@
 // - 若该集尚未制作 Flow 真视频：自动无缝运行 3D 电影场景 + 7 种 Canvas 特效 + 多角色配音剧场
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v44';
-import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v44';
-import { playSfx, stopVoice } from './asset-manager.js?v=v44';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v44';
+import { ASSET_PATHS } from './config.js?v=v45';
+import { EPISODE_STORIES, getGemByStageId } from './episodes-story.js?v=v45';
+import { playSfx, stopVoice } from './asset-manager.js?v=v45';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v45';
 
 export class EpisodeCinemaEngine {
   constructor({ overlayEl, getSettings, getProgress, onMarkWatched }) {

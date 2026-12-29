@@ -12,8 +12,8 @@ import {
   chatWithStudyTutor,
   maskSecretTextForStudent,
   extractSecretWordTokens
-} from './api-deepseek.js?v=v44';
-import { stopVoice } from './asset-manager.js?v=v44';
+} from './api-deepseek.js?v=v45';
+import { stopVoice } from './asset-manager.js?v=v45';
 import {
   detectTutorTrack,
   collectPickableTargets,
@@ -28,7 +28,7 @@ import {
   runLocalVolumeReadCheck,
   buildCnWriteHintCopy,
   explainMathFullWithDad
-} from './engine-tutor-guided.js?v=v44';
+} from './engine-tutor-guided.js?v=v45';
 
 const DEFAULT_THINK_GUARD_SEC = 15;
 

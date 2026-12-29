@@ -2,19 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v44';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v45';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v44';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v44';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v44';
-import { getGemByStageId } from './episodes-story.js?v=v44';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v44';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v44';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v44';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v44';
+} from './analytics-manager.js?v=v45';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v45';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v45';
+import { getGemByStageId } from './episodes-story.js?v=v45';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v45';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v45';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v45';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v45';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -442,7 +442,7 @@ export class ParentDashboard {
             <button type="button" id="btn-pl-open-hw-tab" class="pg-mini-btn">布置/管理 →</button>
           </div>
           <button type="button" id="btn-pl-confirm-hw" class="pl-hw-confirm-btn ${isParentHwConfirmed ? 'is-confirmed' : ''}">
-            ${isParentHwConfirmed ? '✅ 已确认今日作业完成（点此撤销）' : '✅ 确认今日作业已完成（放行主线）'}
+            ${isParentHwConfirmed ? '✅ 已确认今日作业完成 / 跳过（点此撤销）' : '✅ 确认今日作业已完成 / 跳过（放行主线）'}
           </button>
         </div>
       `;
@@ -493,8 +493,8 @@ export class ParentDashboard {
           >
             ${
               status.frozen
-                ? '❄️ 游戏已紧急冻结中（再点一次刷新冻结指令）'
-                : '❄️ 一键冻结游戏（孩子平板几秒内立刻锁屏）'
+                ? '❄️ 游戏主线已紧急冻结中（不影响今日作业 · 再点刷新）'
+                : '❄️ 一键冻结游戏（仅锁主线，不影响今日作业）'
             }
           </button>
 
@@ -1346,7 +1346,7 @@ export class ParentDashboard {
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <h3>📅 今日已布置作业（${todayKey}）</h3>
           <button type="button" id="btn-hw-tab-confirm" class="tool-btn ${s.homeworkParentConfirmedDate === todayKey ? '' : 'primary-fire-btn'}" style="min-height:36px;padding:4px 12px;font-size:0.82rem;">
-            ${s.homeworkParentConfirmedDate === todayKey ? '✅ 已确认今日完成（撤销）' : '✅ 确认今日作业已完成'}
+            ${s.homeworkParentConfirmedDate === todayKey ? '✅ 已确认完成 / 跳过（撤销）' : '✅ 确认今日作业已完成 / 跳过'}
           </button>
         </div>
         ${existingListHtml}

@@ -11,8 +11,8 @@ import {
   saveProgress,
   resetAllProgress,
   mergeProgressSafe
-} from './config.js?v=v44';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v44';
+} from './config.js?v=v45';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v45';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -20,8 +20,8 @@ import {
   mergeAnalyticsSafe,
   toggleBugReportResolved,
   toggleEnWordMastered
-} from './analytics-manager.js?v=v44';
-import { ParentDashboard } from './parent-dashboard.js?v=v44';
+} from './analytics-manager.js?v=v45';
+import { ParentDashboard } from './parent-dashboard.js?v=v45';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,
@@ -29,15 +29,15 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v44';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v44';
+} from './cloudbase-bridge.js?v=v45';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v45';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v44';
+} from './engine-fitness-break.js?v=v45';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 

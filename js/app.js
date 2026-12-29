@@ -17,27 +17,27 @@ import {
   getActiveAssignedStageId,
   getLocalDateKey,
   evaluateHomeworkGate
-} from './config.js?v=v44';
+} from './config.js?v=v45';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v44';
+} from './curriculum-stages.js?v=v45';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v44';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v44';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v44';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v44';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v44';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v44';
-import { HanziSealEngine } from './engine-hanzi.js?v=v44';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v44';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v44';
+} from './asset-manager.js?v=v45';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v45';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v45';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v45';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v45';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v45';
+import { HanziSealEngine } from './engine-hanzi.js?v=v45';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v45';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v45';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -53,11 +53,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v44';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v44';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v44';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v44';
-import { ParentDashboard } from './parent-dashboard.js?v=v44';
+} from './analytics-manager.js?v=v45';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v45';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v45';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v45';
+import { ParentDashboard } from './parent-dashboard.js?v=v45';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -65,17 +65,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v44';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v44';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v44';
-import { HeroBaseModal } from './hero-base-ui.js?v=v44';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v44';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v44';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v44';
-import { getGemByStageId } from './episodes-story.js?v=v44';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v44';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v44';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v44';
+} from './cloudbase-bridge.js?v=v45';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v45';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v45';
+import { HeroBaseModal } from './hero-base-ui.js?v=v45';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v45';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v45';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v45';
+import { getGemByStageId } from './episodes-story.js?v=v45';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v45';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v45';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v45';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -1117,7 +1117,7 @@ class RocketGirlAcademyApp {
         const acc = evaluatePlayAccess(this.settings);
         const hwGate = evaluateHomeworkGate(this.settings, this.progress);
         if (acc.allowed && hwGate.cleared) {
-          await this.enterStudentModeWithGate(false);
+          await this.enterStudentModeWithGate(false, { autoOpenHomework: false });
         } else {
           this.showStudentLockScreen(acc.expired, false, acc.frozen, hwGate);
           this.sendStudentHeartbeat(false);
@@ -1135,16 +1135,19 @@ class RocketGirlAcademyApp {
       const hwGate = evaluateHomeworkGate(this.settings, this.progress);
       if (!acc.allowed || !hwGate.cleared) {
         document.getElementById('remote-stage-switch-banner')?.remove();
-        this.showToast(
-          acc.frozen
-            ? '❄️ 家长已一键冻结游戏！先放下平板休息眼睛哦！'
-            : !hwGate.cleared
-            ? '📋 请先完成今日学校作业，再出发闯关哦！'
-            : acc.expired
-            ? '⏰ 今日超英行动时间到啦，火箭女孩返回基地充电！'
-            : '🔒 家长已收队锁定发射井！'
-        );
-        this.showStudentLockScreen(acc.expired, true, acc.frozen, hwGate);
+        const hwOpen = Boolean(this.dailyHomeworkModal && this.dailyHomeworkModal.isOpen);
+        if (!hwOpen) {
+          this.showToast(
+            acc.frozen
+              ? '❄️ 家长已一键冻结游戏！先放下平板休息眼睛哦！'
+              : !hwGate.cleared
+              ? '📋 请先完成今日学校作业，再出发闯关哦！'
+              : acc.expired
+              ? '⏰ 今日超英行动时间到啦，火箭女孩返回基地充电！'
+              : '🔒 家长已收队锁定发射井！'
+          );
+        }
+        this.showStudentLockScreen(acc.expired, !hwOpen, acc.frozen, hwGate);
         return;
       }
 
@@ -1189,16 +1192,33 @@ class RocketGirlAcademyApp {
   /**
    * 学生入口总闸门校验：未获家长作业验收批准则显示待命锁屏；刚获批准则触发震撼的布鲁姆市长下达任务大片仪式！
    */
-  async enterStudentModeWithGate(playLockVoice = true) {
+  async enterStudentModeWithGate(playLockVoice = true, opts = {}) {
+    const autoOpenHomework = opts.autoOpenHomework !== false;
     await this.syncSettingsFromCloud();
     const access = evaluatePlayAccess(this.settings);
     const hwGate = evaluateHomeworkGate(this.settings, this.progress);
     this.updateHomeworkHudBadge();
     if (!access.allowed || !hwGate.cleared) {
-      this.showStudentLockScreen(access.expired, playLockVoice, access.frozen, hwGate);
+      const shouldAutoOpenHw =
+        autoOpenHomework &&
+        !hwGate.cleared &&
+        hwGate.reason === 'pending_homework' &&
+        !this.dailyHomeworkModal?.isOpen;
+      this.showStudentLockScreen(
+        access.expired,
+        shouldAutoOpenHw ? false : playLockVoice,
+        access.frozen,
+        hwGate
+      );
+      if (shouldAutoOpenHw) {
+        this.dailyHomeworkModal?.open();
+      }
       return false;
     }
 
+    if (this.dailyHomeworkModal?.isOpen) {
+      this.dailyHomeworkModal.close();
+    }
     this.hideStudentLockScreen();
     this.sendStudentHeartbeat(true);
     this.startActivePlayWatchdog();
@@ -1222,9 +1242,10 @@ class RocketGirlAcademyApp {
     } catch (_e) {}
 
     const hwGate = hwGateArg || evaluateHomeworkGate(this.settings, this.progress);
+    const hwOpen = Boolean(this.dailyHomeworkModal && this.dailyHomeworkModal.isOpen);
+    const canDoHw = hwGate.total > 0 && hwGate.pendingItems.length > 0;
     const hwBtn = document.getElementById('btn-lock-go-homework');
     if (hwBtn) {
-      const canDoHw = !isFrozen && hwGate.total > 0 && hwGate.pendingItems.length > 0;
       hwBtn.classList.toggle('hidden', !canDoHw);
       if (canDoHw) {
         hwBtn.textContent = `📬 去做今日学校作业（还差 ${hwGate.pendingItems.length} 项）`;
@@ -1232,8 +1253,10 @@ class RocketGirlAcademyApp {
     }
 
     this.stopPlayGateTimers();
-    stopVoice();
-    this.iseRecorder?.stop();
+    if (!hwOpen) {
+      stopVoice();
+      this.iseRecorder?.stop();
+    }
     this.episodeCinema?.stop();
     this.dungeonMap?.close();
     this.studyTutor?.setVisible(false);
@@ -1249,12 +1272,14 @@ class RocketGirlAcademyApp {
     try {
       this.replayGateModal?.close();
     } catch (_e) {}
-    const camModal = document.getElementById('paper-camera-modal');
-    if (camModal) {
-      try {
-        camModal._forceStopCamera?.();
-      } catch (_e) {}
-      camModal.remove();
+    if (!hwOpen) {
+      const camModal = document.getElementById('paper-camera-modal');
+      if (camModal) {
+        try {
+          camModal._forceStopCamera?.();
+        } catch (_e) {}
+        camModal.remove();
+      }
     }
     document.getElementById('mayor-dispatch-overlay')?.classList.add('hidden');
     document.getElementById('takeoff-modal')?.classList.add('hidden');
@@ -1278,7 +1303,21 @@ class RocketGirlAcademyApp {
     const enEl = document.getElementById('lock-en-line');
     const descEl = document.getElementById('lock-cn-desc');
     const hintEl = document.getElementById('lock-poll-hint');
-    if (isFrozen) {
+    if (isFrozen && canDoHw) {
+      if (tagEl) tagEl.textContent = '❄️ 游戏主线已冻结 · 📬 今日学校作业不受影响';
+      if (titleEl) titleEl.textContent = `先完成今日学校作业（还差 ${hwGate.pendingItems.length} 项），游戏主线暂已冻结！`;
+      if (enEl) {
+        enEl.textContent =
+          '"Game freeze only pauses adventures! You can still finish today\'s school homework anytime, Super Haley!"';
+      }
+      if (descEl) {
+        descEl.innerHTML =
+          '家长一键冻结仅暂停大都会闯关游戏，<strong>不影响你先做今日学校作业</strong>！点击上方按钮直接开始听写或听读。';
+      }
+      if (hintEl) {
+        hintEl.textContent = '📬 今日作业不受冻结限制；主线解冻需等爸爸妈妈在家长端批准发射。';
+      }
+    } else if (isFrozen) {
       const safeNote = String(
         this.settings.frozenNote ||
           '今天玩得很开心啦！Roxy 和 Super Haley 正在基地充电休息，请先放下平板休息眼睛、喝点水哦！'
@@ -1298,22 +1337,23 @@ class RocketGirlAcademyApp {
       if (hintEl) {
         hintEl.textContent = '❄️ 已收到家长紧急冻结指令，自动监听解冻信号中（家长一点发射立刻解封）...';
       }
-      if (hintEl) {
-        hintEl.textContent = '❄️ 已收到家长紧急冻结指令，自动监听解冻信号中（家长一点发射立刻解封）...';
-      }
-    } else if (!hwGate.cleared && this.settings.playAllowed) {
+    } else if (!hwGate.cleared) {
       if (hwGate.reason === 'pending_homework') {
-        if (tagEl) tagEl.textContent = '📬 校园特派任务 · 每日必做作业';
-        if (titleEl) titleEl.textContent = `先完成今日学校作业（已完成 ${hwGate.doneCount}/${hwGate.total}），发射井即刻自动解锁！`;
-        if (enEl) enEl.textContent = '"Finish your daily school homework first, Super Haley! Then the launch bay opens automatically!"';
-        if (descEl) descEl.innerHTML = '点击上方<strong>「📬 去做今日学校作业」</strong>直接开始听写、听力或写话，做完立刻自动起飞！';
-        if (hintEl) hintEl.textContent = '完成后自动放行大都会主线关卡！';
+        if (tagEl) tagEl.textContent = '📬 每日必做 · 先完成今日学校作业';
+        if (titleEl) titleEl.textContent = `请先完成今日学校作业（已完成 ${hwGate.doneCount}/${hwGate.total}），完成后才能进游戏！`;
+        if (enEl) enEl.textContent = '"Finish today\'s school homework first, Super Haley! No launch permission needed for homework!"';
+        if (descEl) descEl.innerHTML = '点击上方<strong>「📬 去做今日学校作业」</strong>直接开始（加锁和冻结都不拦作业）；如需跳过请找家长在家长端确认解锁！';
+        if (hintEl) {
+          hintEl.textContent = this.settings.playAllowed
+            ? '作业全部完成后将自动放行大都会主线！'
+            : '可先完成今日作业，等家长确认跳过或批准发射后再进主线！';
+        }
       } else {
-        if (tagEl) tagEl.textContent = '📋 今日作业待家长确认';
-        if (titleEl) titleEl.textContent = '等爸爸妈妈确认今日作业已完成就能出发啦！';
-        if (enEl) enEl.textContent = '"Almost ready! Ask Mom or Dad to confirm today\'s homework in Parent Mode."';
-        if (descEl) descEl.innerHTML = '请爸爸妈妈在手机家长端首页点击<strong>「✅ 确认今日作业已完成」</strong>即可立刻放行！';
-        if (hintEl) hintEl.textContent = '📡 正在等待家长确认今日作业状态…';
+        if (tagEl) tagEl.textContent = '📋 每日必做 · 今日家庭作业待家长确认';
+        if (titleEl) titleEl.textContent = '请先完成今天的家庭作业，或找家长在家长端确认跳过！';
+        if (enEl) enEl.textContent = '"Finish today\'s homework first, or ask Mom or Dad to confirm & unlock in Parent Mode!"';
+        if (descEl) descEl.innerHTML = '请爸爸妈妈在手机家长端「📋 作业」页上传今日作业，或在首页点击<strong>「✅ 确认今日作业已完成 / 跳过」</strong>即可放行！';
+        if (hintEl) hintEl.textContent = '📡 正在等待今日作业发布或家长确认跳过…';
       }
     } else if (isExpired) {
       if (tagEl) tagEl.textContent = '⏰ 今日超英行动时间已结束 · 发射井自动锁定';
@@ -1346,7 +1386,7 @@ class RocketGirlAcademyApp {
     }
 
     lockEl.classList.remove('hidden');
-    if (speak) {
+    if (speak && !hwOpen) {
       playVoice(
         ASSET_PATHS.voices.mayorMissionLocked,
         isFrozen
@@ -1402,7 +1442,7 @@ class RocketGirlAcademyApp {
       const acc = evaluatePlayAccess(this.settings);
       const hwGate = evaluateHomeworkGate(this.settings, this.progress);
       if (acc.allowed && hwGate.cleared) {
-        this.enterStudentModeWithGate(false);
+        this.enterStudentModeWithGate(false, { autoOpenHomework: false });
         return;
       }
       this.sendStudentHeartbeat(false);
@@ -1555,32 +1595,34 @@ class RocketGirlAcademyApp {
       if (!document.hidden) this.runImmediateRemoteCheck();
     });
 
-    // 同浏览器跨标签页秒级联动：家长端一点「一键冻结」/「批准发射」，学生端零延迟响应
+    // 同浏览器跨标签页秒级联动：家长端一点「一键冻结」/「批准发射」，学生端零延迟响应（不打断进行中的作业）
     window.addEventListener('storage', (e) => {
       if (e.key !== 'rg_metro_academy_settings_v1') return;
       this.settings = loadSettings();
       const acc = evaluatePlayAccess(this.settings);
+      const hwGate = evaluateHomeworkGate(this.settings, this.progress);
       const inRoleHome = !document.getElementById('role-select-view')?.classList.contains('hidden');
       const inParentModal = !document.getElementById('parent-modal')?.classList.contains('hidden');
       const inLockOverlay = !document.getElementById('student-lock-overlay')?.classList.contains('hidden');
+      const hwOpen = Boolean(this.dailyHomeworkModal && this.dailyHomeworkModal.isOpen);
       if (inParentModal) return;
-      if (!acc.allowed && !inRoleHome && !inLockOverlay) {
-        this.showToast(
-          acc.frozen
-            ? '❄️ 家长已一键冻结游戏！先放下平板休息眼睛哦！'
-            : '🔒 家长已收队锁定发射井！'
-        );
-        this.showStudentLockScreen(acc.expired, true, acc.frozen);
-      } else if (acc.allowed && inLockOverlay) {
-        this.enterStudentModeWithGate(false);
+      if ((!acc.allowed || !hwGate.cleared) && !inRoleHome && !inLockOverlay) {
+        if (!hwOpen) {
+          this.showToast(
+            acc.frozen
+              ? '❄️ 家长已一键冻结游戏！先放下平板休息眼睛哦！'
+              : !hwGate.cleared
+              ? '📋 请先完成今日学校作业，再出发闯关哦！'
+              : '🔒 家长已收队锁定发射井！'
+          );
+        }
+        this.showStudentLockScreen(acc.expired, !hwOpen, acc.frozen, hwGate);
+      } else if (acc.allowed && hwGate.cleared && inLockOverlay) {
+        this.enterStudentModeWithGate(false, { autoOpenHomework: false });
       }
     });
 
     document.getElementById('btn-lock-go-homework')?.addEventListener('click', () => {
-      if (this.settings.gameFrozen) {
-        this.showToast('❄️ 当前处于家长紧急冻结状态，先休息眼睛哦！');
-        return;
-      }
       this.dailyHomeworkModal?.open();
     });
 
@@ -1674,6 +1716,15 @@ class RocketGirlAcademyApp {
     mountSmartImage(document.getElementById('role-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
     mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.hero_haley_idle, 'Super Haley', 'contain');
     mountSmartImage(document.getElementById('role-parent-art'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
+
+    const ctaEl = document.querySelector('#btn-enter-student .student-cta');
+    if (ctaEl) {
+      const hwGate = evaluateHomeworkGate(this.settings, this.progress);
+      ctaEl.textContent =
+        !hwGate.cleared && hwGate.reason === 'pending_homework'
+          ? `📬 先做今日作业（剩 ${hwGate.pendingItems.length} 项）▶`
+          : '立刻出发救 Roxy ▶';
+    }
   }
 
   bindRoleSelectControls() {
