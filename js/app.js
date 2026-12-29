@@ -17,27 +17,27 @@ import {
   getActiveAssignedStageId,
   getLocalDateKey,
   evaluateHomeworkGate
-} from './config.js?v=v43';
+} from './config.js?v=v44';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v43';
+} from './curriculum-stages.js?v=v44';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v43';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v43';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v43';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v43';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v43';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v43';
-import { HanziSealEngine } from './engine-hanzi.js?v=v43';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v43';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v43';
+} from './asset-manager.js?v=v44';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v44';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v44';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v44';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v44';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v44';
+import { HanziSealEngine } from './engine-hanzi.js?v=v44';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v44';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v44';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -53,11 +53,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v43';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v43';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v43';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v43';
-import { ParentDashboard } from './parent-dashboard.js?v=v43';
+} from './analytics-manager.js?v=v44';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v44';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v44';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v44';
+import { ParentDashboard } from './parent-dashboard.js?v=v44';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -65,17 +65,17 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v43';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v43';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v43';
-import { HeroBaseModal } from './hero-base-ui.js?v=v43';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v43';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v43';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v43';
-import { getGemByStageId } from './episodes-story.js?v=v43';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v43';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v43';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v43';
+} from './cloudbase-bridge.js?v=v44';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v44';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v44';
+import { HeroBaseModal } from './hero-base-ui.js?v=v44';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v44';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v44';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v44';
+import { getGemByStageId } from './episodes-story.js?v=v44';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v44';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v44';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v44';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },

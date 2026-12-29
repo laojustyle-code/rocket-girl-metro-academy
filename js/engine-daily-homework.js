@@ -5,11 +5,11 @@
 // 3) 看图写话/纸面拍照作业：复用拍照 OCR 与四维 AI 批改，存入 writingLogs
 // ============================================================================
 
-import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v43';
-import { playSfx, stopVoice } from './asset-manager.js?v=v43';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v43';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v43';
-import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v43';
+import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v44';
+import { playSfx, stopVoice } from './asset-manager.js?v=v44';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v44';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v44';
+import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v44';
 
 function esc(str) {
   return String(str ?? '')
@@ -548,7 +548,7 @@ export class DailyHomeworkModal {
 
         ${
           this.audioLoading
-            ? `<div class="dh-audio-loading">⏳ 正在加载音频…</div>`
+            ? `<div class="dh-audio-loading">⏳ 正在加载音频并缓存到本机…</div>`
             : this.audioError
             ? `<div class="dh-audio-err">${esc(this.audioError)}</div>`
             : `<audio id="dh-audio-player" src="${esc(this.audioUrl)}" preload="metadata"></audio>

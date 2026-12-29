@@ -5,8 +5,8 @@
 // - 点击单词时 stopPropagation 防误触外层选项提交，弹出清爽迷你词卡（音标/朗读/中文/例句）
 // ============================================================================
 
-import { playVoice, stopVoice } from './asset-manager.js?v=v43';
-import { lookupEnglishWordWithAI } from './api-deepseek.js?v=v43';
+import { playVoice, stopVoice } from './asset-manager.js?v=v44';
+import { lookupEnglishWordWithAI } from './api-deepseek.js?v=v44';
 
 const DICT_CACHE_KEY = 'rg_en_dict_cache_v1';
 

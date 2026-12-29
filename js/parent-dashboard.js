@@ -2,19 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v43';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v44';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v43';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v43';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v43';
-import { getGemByStageId } from './episodes-story.js?v=v43';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v43';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v43';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v43';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v43';
+} from './analytics-manager.js?v=v44';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v44';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v44';
+import { getGemByStageId } from './episodes-story.js?v=v44';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v44';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v44';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v44';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v44';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -1414,7 +1414,7 @@ export class ParentDashboard {
               <option value="5" ${this.hwAudioRepeats === 5 ? 'selected' : ''}>5 遍</option>
             </select>
           </label>
-          ${this.hwAudioStatus ? `<div style="font-size:0.82rem;color:#ffd54f;">${escapeHtml(this.hwAudioStatus)}</div>` : ''}
+          <div id="hw-audio-status-line" style="font-size:0.82rem;color:#ffd54f;min-height:1.1em;">${escapeHtml(this.hwAudioStatus)}</div>
           <button type="button" id="btn-hw-add-audio" class="tool-btn primary-fire-btn" style="width:100%;margin-top:8px;" ${this.hwAudioBusy ? 'disabled' : ''}>
             ${this.hwAudioBusy ? '⏳ 正在上传音频…' : '📤 上传并加入今日英语作业'}
           </button>
@@ -1452,7 +1452,7 @@ export class ParentDashboard {
             ${this.hwWrBusy ? '⏳ 上传中…' : '📤 加入今日写话作业'}
           </button>
         </div>
-        ${this.hwWrStatus ? `<div style="font-size:0.82rem;color:#ffd54f;margin-top:6px;">${escapeHtml(this.hwWrStatus)}</div>` : ''}
+        <div id="hw-wr-status-line" style="font-size:0.82rem;color:#ffd54f;margin-top:6px;min-height:1.1em;">${escapeHtml(this.hwWrStatus)}</div>
       </div>
     `;
 
@@ -1590,7 +1590,11 @@ export class ParentDashboard {
       const up = await uploadHomeworkMediaToCloudBase(this.hwAudioFile, {
         kind: 'audio',
         settings: this.getSettings(),
-        onProgress: (txt) => { this.hwAudioStatus = txt; }
+        onProgress: (txt) => {
+          this.hwAudioStatus = txt;
+          const el = pane.querySelector('#hw-audio-status-line');
+          if (el) el.textContent = txt;
+        }
       });
       this.hwAudioBusy = false;
       if (!up || !up.ok) {
@@ -1603,9 +1607,9 @@ export class ParentDashboard {
         type: 'en_audio',
         title: (this.hwAudioTitle || '今日英语音频听读').trim(),
         targetRepeats: Number(this.hwAudioRepeats || 3),
-        fileId: up.fileId || '',
-        tempUrl: up.tempUrl || '',
-        tempUrlExpireAt: Number(up.tempUrlExpireAt || 0),
+        mediaId: up.mediaId || '',
+        chunkCount: Number(up.chunkCount || 0),
+        mimeType: up.mimeType || 'audio/mpeg',
         localBlobKey: up.localBlobKey || '',
         createdAt: Date.now()
       };
@@ -1627,18 +1631,26 @@ export class ParentDashboard {
     });
     pane.querySelector('#btn-hw-add-wr')?.addEventListener('click', async () => {
       this.hwWrBusy = true;
-      let mediaMeta = { fileId: '', tempUrl: '', tempUrlExpireAt: 0, localBlobKey: '' };
+      let mediaMeta = { mediaId: '', chunkCount: 0, mimeType: 'image/jpeg', localBlobKey: '' };
       if (this.hwWrFile) {
         this.hwWrStatus = '正在压缩并上传作业图…';
         this.renderHomeworkTab();
         try {
           const proc = await preprocessPhotoForOcr(this.hwWrFile, { cropMode: 'landscape', maxWidth: 960, enhance: false });
-          const up = await uploadHomeworkMediaToCloudBase(proc.dataUrl, { kind: 'image', settings: this.getSettings() });
+          const up = await uploadHomeworkMediaToCloudBase(proc.dataUrl, {
+            kind: 'image',
+            settings: this.getSettings(),
+            onProgress: (txt) => {
+              this.hwWrStatus = txt;
+              const el = pane.querySelector('#hw-wr-status-line');
+              if (el) el.textContent = txt;
+            }
+          });
           if (up && up.ok) {
             mediaMeta = {
-              fileId: up.fileId || '',
-              tempUrl: up.tempUrl || '',
-              tempUrlExpireAt: Number(up.tempUrlExpireAt || 0),
+              mediaId: up.mediaId || '',
+              chunkCount: Number(up.chunkCount || 0),
+              mimeType: up.mimeType || 'image/jpeg',
               localBlobKey: up.localBlobKey || ''
             };
           }

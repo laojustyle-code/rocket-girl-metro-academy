@@ -107,6 +107,10 @@ function normalizeDocId(rawId) {
   return cleaned.slice(0, 64) || 'default_family';
 }
 
+function normalizeMediaId(rawId) {
+  return String(rawId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+}
+
 function uniqStrList(a, b, mustInclude = []) {
   const out = [];
   const seen = new Set();
@@ -530,9 +534,18 @@ exports.main = async (event) => {
   try {
     const db = getDb();
     const col = db.collection(COLLECTION_NAME);
-    const existing = await readExistingDoc(col, docId);
+    let existingLoaded = false;
+    let existingCache = null;
+    const getExisting = async () => {
+      if (!existingLoaded) {
+        existingCache = await readExistingDoc(col, docId);
+        existingLoaded = true;
+      }
+      return existingCache;
+    };
 
     if (action === 'pull') {
+      const existing = await getExisting();
       const serverResetSeq = Number((existing && existing.progressResetSeq) || 0);
       return formatResponse(event, 200, {
         ok: true,
@@ -545,6 +558,7 @@ exports.main = async (event) => {
     }
 
     if (action === 'patch_parent') {
+      const existing = await getExisting();
       const safePatch = sanitizeParentPatch(input.patch);
       const nextSeq = Number((existing && existing.commandSeq) || 0) + 1;
       const updateData = {
@@ -572,6 +586,7 @@ exports.main = async (event) => {
     }
 
     if (action === 'patch_student') {
+      const existing = await getExisting();
       const serverResetSeq = Number((existing && existing.progressResetSeq) || 0);
       const rawClientSeq = input.clientResetSeq !== undefined && input.clientResetSeq !== null
         ? input.clientResetSeq
@@ -644,6 +659,7 @@ exports.main = async (event) => {
     }
 
     if (action === 'reset_student') {
+      const existing = await getExisting();
       const nextResetSeq = Number((existing && existing.progressResetSeq) || 0) + 1;
       const baseProg = input.progress && typeof input.progress === 'object' ? { ...input.progress } : {};
       baseProg.resetSeq = nextResetSeq;
@@ -678,105 +694,143 @@ exports.main = async (event) => {
       });
     }
 
-    if (action === 'upload_homework_media') {
+    if (action === 'put_media_chunk') {
+      const mediaId = normalizeMediaId(input.mediaId);
+      const chunkIdx = Number(input.chunkIdx);
+      const chunkCount = Number(input.chunkCount);
       const kind = input.kind === 'image' ? 'image' : 'audio';
-      const rawExt = String(input.ext || (kind === 'image' ? 'jpg' : 'mp3')).toLowerCase().replace(/[^a-z0-9]/g, '');
-      const ext = rawExt || (kind === 'image' ? 'jpg' : 'mp3');
-      const rawB64 = String(input.base64 || '').replace(/^data:[^;]+;base64,/, '');
-      if (!rawB64 || rawB64.length > 6_400_000) {
-        return formatResponse(event, 400, { ok: false, error: 'Media base64 empty or exceeds 4.5MB limit' });
-      }
-      const fileBuf = Buffer.from(rawB64, 'base64');
-      if (fileBuf.length === 0 || fileBuf.length > 4_800_000) {
-        return formatResponse(event, 400, { ok: false, error: 'Invalid media buffer size' });
-      }
-      const dayStr = nowIso.slice(0, 10);
-      const cloudPath = `homework/${docId}/${kind}/${dayStr}_${nowMs}.${ext}`;
-      const app = getApp();
-      const upRes = await app.uploadFile({ cloudPath, fileContent: fileBuf });
-      const fileId = upRes && (upRes.fileID || upRes.fileId);
-      if (!fileId) {
-        return formatResponse(event, 500, { ok: false, error: 'Cloud storage upload returned empty fileID' });
+      const mimeType = String(input.mimeType || (kind === 'image' ? 'image/jpeg' : 'audio/mpeg')).slice(0, 80);
+      const totalSize = Number(input.totalSize || 0);
+      const data = typeof input.data === 'string' ? input.data : '';
+      if (
+        !mediaId ||
+        !Number.isInteger(chunkIdx) ||
+        !Number.isInteger(chunkCount) ||
+        chunkCount < 1 ||
+        chunkCount > 40 ||
+        chunkIdx < 0 ||
+        chunkIdx >= chunkCount ||
+        !data ||
+        data.length > 900000
+      ) {
+        return formatResponse(event, 400, { ok: false, error: 'Invalid media chunk payload' });
       }
 
-      // 7 天自动过期清理旧作业媒体，节省个人版云存储空间
-      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-      const prevReg = existing && Array.isArray(existing.homeworkMediaRegistry) ? existing.homeworkMediaRegistry : [];
-      const expiredIds = prevReg.filter((r) => r && r.fileId && nowMs - Number(r.uploadedAt || 0) > sevenDaysMs).map((r) => r.fileId);
-      const keptReg = prevReg.filter((r) => r && r.fileId && nowMs - Number(r.uploadedAt || 0) <= sevenDaysMs);
-      if (expiredIds.length > 0) {
-        try {
-          await app.deleteFile({ fileList: expiredIds });
-        } catch (_delErr) {}
-      }
-      keptReg.push({ fileId, kind, cloudPath, size: fileBuf.length, uploadedAt: nowMs });
-      await safeMergeWrite(
-        col,
-        docId,
-        existing,
-        { homeworkMediaRegistry: keptReg.slice(-40), updatedAt: nowIso },
-        { playAllowed: false, gameFrozen: false, commandSeq: 0, settingsUpdatedAt: 0, homeworkMediaRegistry: keptReg.slice(-40), updatedAt: nowIso, progress: {}, analytics: {} }
-      );
+      const chunkDocId = `hwmedia_${docId}_${mediaId}_${chunkIdx}`;
+      await col.doc(chunkDocId).set({
+        isMediaChunk: true,
+        ownerDocId: docId,
+        mediaId,
+        kind,
+        mimeType,
+        chunkIdx,
+        chunkCount,
+        data,
+        uploadedAt: nowMs,
+        expiresAt: nowMs + 7 * 24 * 60 * 60 * 1000
+      });
 
-      let tempUrl = '';
-      try {
-        const urlRes = await app.getTempFileURL({ fileList: [{ fileID: fileId, maxAge: 86400 }] });
-        const first = urlRes && Array.isArray(urlRes.fileList) ? urlRes.fileList[0] : null;
-        if (first && first.tempFileURL) tempUrl = first.tempFileURL;
-      } catch (_uErr) {}
+      let cleanedExpiredCount = 0;
+      if (chunkIdx === 0) {
+        const existing = await getExisting();
+        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+        const prevReg = existing && Array.isArray(existing.homeworkMediaRegistry) ? existing.homeworkMediaRegistry : [];
+        const expired = prevReg.filter((r) => r && r.mediaId && nowMs - Number(r.uploadedAt || 0) > sevenDaysMs);
+        const keptReg = prevReg.filter(
+          (r) => r && r.mediaId && r.mediaId !== mediaId && nowMs - Number(r.uploadedAt || 0) <= sevenDaysMs
+        );
+        for (const r of expired) {
+          const oldMid = normalizeMediaId(r.mediaId);
+          const oldCnt = Math.min(40, Math.max(1, Number(r.chunkCount || 1)));
+          for (let i = 0; i < oldCnt; i++) {
+            await col.doc(`hwmedia_${docId}_${oldMid}_${i}`).remove().catch(() => {});
+          }
+          cleanedExpiredCount += 1;
+        }
+        keptReg.push({ mediaId, kind, mimeType, chunkCount, size: totalSize, uploadedAt: nowMs });
+        const nextReg = keptReg.slice(-40);
+        await safeMergeWrite(
+          col,
+          docId,
+          existing,
+          { homeworkMediaRegistry: nextReg, updatedAt: nowIso },
+          {
+            playAllowed: false,
+            gameFrozen: false,
+            commandSeq: 0,
+            settingsUpdatedAt: 0,
+            homeworkMediaRegistry: nextReg,
+            updatedAt: nowIso,
+            progress: {},
+            analytics: {}
+          }
+        );
+      }
 
       return formatResponse(event, 200, {
         ok: true,
         action,
-        fileId,
-        cloudPath,
-        size: fileBuf.length,
-        tempUrl,
-        tempUrlExpireAt: tempUrl ? nowMs + 23 * 3600 * 1000 : 0,
-        cleanedExpiredCount: expiredIds.length,
+        docId,
+        mediaId,
+        chunkIdx,
+        chunkCount,
+        cleanedExpiredCount,
         source: 'cloudbase_fn:rg-state-sync'
       });
     }
 
-    if (action === 'get_media_url') {
-      const fileIds = Array.isArray(input.fileIds) ? input.fileIds.filter((s) => typeof s === 'string' && s.trim()).slice(0, 20) : [];
-      if (fileIds.length === 0) {
-        return formatResponse(event, 200, { ok: true, urlMap: {}, expireAt: nowMs });
+    if (action === 'get_media_chunk') {
+      const mediaId = normalizeMediaId(input.mediaId);
+      const chunkIdx = Number(input.chunkIdx);
+      if (!mediaId || !Number.isInteger(chunkIdx) || chunkIdx < 0 || chunkIdx >= 40) {
+        return formatResponse(event, 400, { ok: false, error: 'Invalid media chunk query' });
       }
-      const app = getApp();
-      const urlRes = await app.getTempFileURL({
-        fileList: fileIds.map((id) => ({ fileID: id, maxAge: 86400 }))
-      });
-      const urlMap = {};
-      if (urlRes && Array.isArray(urlRes.fileList)) {
-        for (const item of urlRes.fileList) {
-          if (item && item.fileID && item.tempFileURL) {
-            urlMap[item.fileID] = item.tempFileURL;
-          }
-        }
+      const row = await readExistingDoc(col, `hwmedia_${docId}_${mediaId}_${chunkIdx}`);
+      if (!row || !row.data) {
+        return formatResponse(event, 404, { ok: false, error: 'Media chunk not found' });
       }
       return formatResponse(event, 200, {
         ok: true,
-        urlMap,
-        expireAt: nowMs + 23 * 3600 * 1000,
+        action,
+        mediaId,
+        chunkIdx,
+        chunkCount: Number(row.chunkCount || 1),
+        mimeType: String(row.mimeType || 'audio/mpeg'),
+        data: String(row.data),
         source: 'cloudbase_fn:rg-state-sync'
       });
     }
 
     if (action === 'delete_homework_media') {
-      const fileIds = Array.isArray(input.fileIds) ? input.fileIds.filter((s) => typeof s === 'string' && s.trim()).slice(0, 20) : [];
-      if (fileIds.length > 0) {
-        const app = getApp();
-        try {
-          await app.deleteFile({ fileList: fileIds });
-        } catch (_delErr) {}
+      const mediaItems = Array.isArray(input.mediaItems)
+        ? input.mediaItems
+        : (input.mediaId ? [{ mediaId: input.mediaId, chunkCount: input.chunkCount }] : []);
+      let deletedChunks = 0;
+      const dropIds = new Set();
+      for (const item of mediaItems.slice(0, 20)) {
+        if (!item || !item.mediaId) continue;
+        const mid = normalizeMediaId(item.mediaId);
+        if (!mid) continue;
+        dropIds.add(mid);
+        const cnt = Math.min(40, Math.max(1, Number(item.chunkCount || 1)));
+        for (let i = 0; i < cnt; i++) {
+          await col.doc(`hwmedia_${docId}_${mid}_${i}`).remove().catch(() => {});
+          deletedChunks += 1;
+        }
+      }
+      if (dropIds.size > 0) {
+        const existing = await getExisting();
         if (existing && Array.isArray(existing.homeworkMediaRegistry)) {
-          const dropSet = new Set(fileIds);
-          const nextReg = existing.homeworkMediaRegistry.filter((r) => r && !dropSet.has(r.fileId));
+          const nextReg = existing.homeworkMediaRegistry.filter((r) => r && !dropIds.has(normalizeMediaId(r.mediaId)));
           await safeMergeWrite(col, docId, existing, { homeworkMediaRegistry: nextReg, updatedAt: nowIso }, existing);
         }
       }
-      return formatResponse(event, 200, { ok: true, deleted: fileIds.length, source: 'cloudbase_fn:rg-state-sync' });
+      return formatResponse(event, 200, {
+        ok: true,
+        action,
+        deletedChunks,
+        source: 'cloudbase_fn:rg-state-sync'
+      });
     }
 
     return formatResponse(event, 400, { ok: false, error: `Unknown action: ${action}` });

@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v43';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v43';
+import { mergeProgressSafe } from './config.js?v=v44';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v44';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -1008,20 +1008,42 @@ function blobToBase64Pure(blob) {
   });
 }
 
+function base64ChunkToUint8Array(b64) {
+  const bin = atob(String(b64 || ''));
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
 function dataUrlToBlob(dataUrl) {
   const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
-  const bin = atob(m[2]);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: m[1] });
+  return new Blob([base64ChunkToUint8Array(m[2])], { type: m[1] });
 }
 
+function inferHomeworkMime(kind, ext, blobType = '') {
+  const bt = String(blobType || '').trim();
+  if (bt && bt !== 'application/octet-stream') return bt;
+  const e = String(ext || '').toLowerCase();
+  if (kind === 'image') {
+    if (e === 'png') return 'image/png';
+    if (e === 'webp') return 'image/webp';
+    return 'image/jpeg';
+  }
+  if (e === 'm4a' || e === 'mp4') return 'audio/mp4';
+  if (e === 'wav') return 'audio/wav';
+  if (e === 'aac') return 'audio/aac';
+  if (e === 'ogg') return 'audio/ogg';
+  return 'audio/mpeg';
+}
+
+const HW_MEDIA_CHUNK_CHARS = 600_000;
+
 /**
- * 上传学校作业音频或图片：
- * - 通道 1：客户端 CloudBase uploadFile（支持大文件直传，最快）
- * - 通道 2：回退管理端云函数 rg-state-sync upload_homework_media（<= 4.5MB，自动 7 天清理）
- * - 通道 3：无 CloudBase 环境时落盘本机 IndexedDB
+ * 上传学校作业音频或图片（零配置 PG 分片云存储 + 本机 IndexedDB 秒播缓存）：
+ * - 先落盘本机 IndexedDB（key = mediaId）
+ * - 接入 CloudBase 时经 rg-state-sync 分片写入 rg_academy_state 独立文档 hwmedia_<docId>_<mediaId>_<chunkIdx>
+ * - 自动 7 天过期清理，免疫 CloudBase PG 模式无 COS Bucket 问题
  */
 export async function uploadHomeworkMediaToCloudBase(fileOrDataUrl, { kind = 'audio', settings = {}, onProgress } = {}) {
   let blob = null;
@@ -1040,170 +1062,220 @@ export async function uploadHomeworkMediaToCloudBase(fileOrDataUrl, { kind = 'au
     return { ok: false, error: '无效的媒体文件' };
   }
 
-  const localBlobKey = `hw_${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  await saveLocalHomeworkBlob(localBlobKey, blob);
+  const mimeType = inferHomeworkMime(kind, ext, blob.type);
+  const mediaId = `m_${kind.slice(0, 3)}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await saveLocalHomeworkBlob(mediaId, blob);
 
   if (!readLocalEnvConfigured(settings)) {
     return {
       ok: true,
       mode: 'local_only',
-      fileId: '',
-      tempUrl: '',
-      tempUrlExpireAt: 0,
-      localBlobKey,
+      mediaId,
+      chunkCount: 0,
+      mimeType,
+      localBlobKey: mediaId,
       size: blob.size,
       ext
     };
   }
 
-  const app = await ensureCloudBaseApp(settings);
-  if (!app) {
+  if (blob.size > 16_000_000) {
     return {
-      ok: true,
-      mode: 'local_fallback',
-      fileId: '',
-      tempUrl: '',
-      tempUrlExpireAt: 0,
-      localBlobKey,
-      size: blob.size,
-      ext,
-      warning: lastCloudBaseError || 'CloudBase 未就绪，已暂存本机'
+      ok: false,
+      error: '文件超过 16 MB，请压缩后重试',
+      localBlobKey: mediaId
+    };
+  }
+
+  const app = await ensureCloudBaseApp(settings);
+  if (!app || typeof app.callFunction !== 'function') {
+    return {
+      ok: false,
+      error: lastCloudBaseError || 'CloudBase 连接未就绪，请检查网络后重试',
+      localBlobKey: mediaId
     };
   }
 
   const docId = getFamilyDocId(settings);
-  const nowMs = Date.now();
-  const dayStr = new Date(nowMs).toISOString().slice(0, 10);
-  const cloudPath = `homework/${docId}/${kind}/${dayStr}_${nowMs}.${ext}`;
-
-  // 通道 1：客户端直传云存储
-  if (typeof app.uploadFile === 'function') {
-    try {
-      onProgress?.('正在直传云存储…');
-      const upFile = blob instanceof File ? blob : new File([blob], `hw_${nowMs}.${ext}`, { type: blob.type || (kind === 'image' ? 'image/jpeg' : 'audio/mpeg') });
-      const res = await app.uploadFile({
-        cloudPath,
-        filePath: upFile,
-        onUploadProgress: (ev) => {
-          if (ev && ev.total) {
-            const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
-            onProgress?.(`正在上传 ${pct}%`);
-          }
-        }
-      });
-      const fileId = res && (res.fileID || res.fileId);
-      if (fileId) {
-        let tempUrl = '';
-        if (typeof app.getTempFileURL === 'function') {
-          try {
-            const uRes = await app.getTempFileURL({ fileList: [fileId] });
-            const first = uRes && Array.isArray(uRes.fileList) ? uRes.fileList[0] : null;
-            if (first && first.tempFileURL) tempUrl = first.tempFileURL;
-          } catch (_uErr) {}
-        }
-        return {
-          ok: true,
-          mode: 'cloudbase_direct',
-          fileId,
-          tempUrl,
-          tempUrlExpireAt: tempUrl ? nowMs + 2 * 3600 * 1000 : 0,
-          localBlobKey,
-          size: blob.size,
-          ext
-        };
-      }
-    } catch (_directErr) {
-      // 客户端权限拒绝或不支持时平滑回退到管理员云函数
-    }
+  onProgress?.('正在准备分片上传…');
+  let base64 = '';
+  try {
+    base64 = await blobToBase64Pure(blob);
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || '读取文件失败'), localBlobKey: mediaId };
   }
 
-  // 通道 2：回退管理端云函数 rg-state-sync（支持 <= 4.5MB）
-  if (blob.size <= 4_600_000 && typeof app.callFunction === 'function') {
-    try {
-      onProgress?.('正在通过云函数安全上传…');
-      const base64 = await blobToBase64Pure(blob);
-      const fnRes = await app.callFunction({
-        name: 'rg-state-sync',
-        data: { action: 'upload_homework_media', docId, kind, ext, base64 }
-      });
-      const data = fnRes && fnRes.result ? fnRes.result : null;
-      if (data && data.ok && data.fileId) {
-        return {
-          ok: true,
-          mode: 'cloudbase_fn',
-          fileId: data.fileId,
-          tempUrl: data.tempUrl || '',
-          tempUrlExpireAt: Number(data.tempUrlExpireAt || 0),
-          localBlobKey,
-          size: blob.size,
-          ext
-        };
+  const chunkCount = Math.max(1, Math.ceil(base64.length / HW_MEDIA_CHUNK_CHARS));
+  if (chunkCount > 40) {
+    return { ok: false, error: '文件分片超过上限，请压缩后重试', localBlobKey: mediaId };
+  }
+
+  const uploadChunk = async (idx) => {
+    const start = idx * HW_MEDIA_CHUNK_CHARS;
+    const data = base64.slice(start, start + HW_MEDIA_CHUNK_CHARS);
+    let lastErr = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const fnRes = await app.callFunction({
+          name: 'rg-state-sync',
+          data: {
+            action: 'put_media_chunk',
+            docId,
+            mediaId,
+            chunkIdx: idx,
+            chunkCount,
+            kind,
+            mimeType,
+            totalSize: blob.size,
+            data
+          }
+        });
+        const resData = fnRes && fnRes.result ? fnRes.result : null;
+        if (resData && resData.ok) return { ok: true };
+        lastErr = String((resData && resData.error) || `分片 ${idx + 1} 写入失败`);
+      } catch (err) {
+        lastErr = String((err && err.message) || err || `分片 ${idx + 1} 网络异常`);
       }
-      return {
-        ok: false,
-        error: String((data && data.error) || '云函数上传返回失败'),
-        localBlobKey
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        error: String((err && err.message) || err || '上传异常'),
-        localBlobKey
-      };
+      if (attempt === 0) await sleepMs(450);
+    }
+    return { ok: false, error: lastErr };
+  };
+
+  let done = 0;
+  onProgress?.(`正在上传云端 0/${chunkCount}…`);
+  const firstRes = await uploadChunk(0);
+  if (!firstRes.ok) {
+    await app
+      .callFunction({ name: 'rg-state-sync', data: { action: 'delete_homework_media', docId, mediaId, chunkCount } })
+      .catch(() => {});
+    return { ok: false, error: firstRes.error, localBlobKey: mediaId };
+  }
+  done = 1;
+  onProgress?.(`正在上传云端 ${done}/${chunkCount}…`);
+
+  if (chunkCount > 1) {
+    let nextIdx = 1;
+    let failedError = '';
+    const workerCount = Math.min(2, chunkCount - 1);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (!failedError) {
+        const idx = nextIdx++;
+        if (idx >= chunkCount) break;
+        const r = await uploadChunk(idx);
+        if (!r.ok) {
+          failedError = r.error;
+          break;
+        }
+        done += 1;
+        onProgress?.(`正在上传云端 ${done}/${chunkCount}…`);
+      }
+    });
+    await Promise.all(workers);
+    if (failedError) {
+      await app
+        .callFunction({ name: 'rg-state-sync', data: { action: 'delete_homework_media', docId, mediaId, chunkCount } })
+        .catch(() => {});
+      return { ok: false, error: failedError, localBlobKey: mediaId };
     }
   }
 
   return {
-    ok: false,
-    error: blob.size > 4_600_000 ? '文件超过 4.5 MB，请压缩后重试' : '云存储暂不可用',
-    localBlobKey
+    ok: true,
+    mode: 'cloudbase_pg_chunk',
+    mediaId,
+    chunkCount,
+    mimeType,
+    localBlobKey: mediaId,
+    size: blob.size,
+    ext
   };
 }
 
 export async function resolveHomeworkMediaUrl(item = {}, settings = {}) {
   if (!item || typeof item !== 'object') return '';
-  if (item.tempUrl && Date.now() < Number(item.tempUrlExpireAt || 0) - 5 * 60 * 1000) {
-    return item.tempUrl;
+
+  // 优先级 1：本机 IndexedDB 缓存命中 -> 0 网络秒播 + 丝滑拖拽快进
+  for (const key of [item.mediaId, item.localBlobKey]) {
+    if (key) {
+      const localUrl = await loadLocalHomeworkBlobUrl(key);
+      if (localUrl) return localUrl;
+    }
   }
-  if (item.fileId && readLocalEnvConfigured(settings)) {
+
+  // 优先级 2：跨设备从 PG 分片拉回拼成 Blob，缓存进本机 IndexedDB 后播放
+  const chunkCount = Number(item.chunkCount || 0);
+  if (item.mediaId && chunkCount > 0 && readLocalEnvConfigured(settings)) {
     const app = await ensureCloudBaseApp(settings);
-    if (app && typeof app.getTempFileURL === 'function') {
-      try {
-        const uRes = await app.getTempFileURL({ fileList: [item.fileId] });
-        const first = uRes && Array.isArray(uRes.fileList) ? uRes.fileList[0] : null;
-        if (first && first.tempFileURL) return first.tempFileURL;
-      } catch (_err) {}
-    }
     if (app && typeof app.callFunction === 'function') {
-      try {
-        const fnRes = await app.callFunction({
-          name: 'rg-state-sync',
-          data: { action: 'get_media_url', docId: getFamilyDocId(settings), fileIds: [item.fileId] }
-        });
-        const data = fnRes && fnRes.result ? fnRes.result : null;
-        if (data && data.ok && data.urlMap && data.urlMap[item.fileId]) {
-          return data.urlMap[item.fileId];
+      const docId = getFamilyDocId(settings);
+      const parts = new Array(chunkCount);
+      let detectedMime = '';
+      let nextIdx = 0;
+      let failed = false;
+
+      const fetchChunk = async (idx) => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const fnRes = await app.callFunction({
+              name: 'rg-state-sync',
+              data: { action: 'get_media_chunk', docId, mediaId: item.mediaId, chunkIdx: idx }
+            });
+            const data = fnRes && fnRes.result ? fnRes.result : null;
+            if (data && data.ok && data.data) {
+              if (!detectedMime && data.mimeType) detectedMime = String(data.mimeType);
+              parts[idx] = base64ChunkToUint8Array(data.data);
+              return true;
+            }
+          } catch (_err) {}
+          if (attempt === 0) await sleepMs(400);
         }
-      } catch (_err) {}
+        return false;
+      };
+
+      const workerCount = Math.min(3, chunkCount);
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (!failed) {
+          const idx = nextIdx++;
+          if (idx >= chunkCount) break;
+          const ok = await fetchChunk(idx);
+          if (!ok) {
+            failed = true;
+            break;
+          }
+        }
+      });
+      await Promise.all(workers);
+
+      if (!failed && parts.every(Boolean)) {
+        const blob = new Blob(parts, { type: detectedMime || item.mimeType || 'audio/mpeg' });
+        await saveLocalHomeworkBlob(item.mediaId, blob);
+        return URL.createObjectURL(blob);
+      }
     }
   }
-  if (item.localBlobKey) {
-    return await loadLocalHomeworkBlobUrl(item.localBlobKey);
-  }
+
+  // 优先级 3：兼容旧字段
   return item.tempUrl || '';
 }
 
 export async function deleteHomeworkMediaFiles(item = {}, settings = {}) {
-  if (item && item.localBlobKey) {
-    await deleteLocalHomeworkBlob(item.localBlobKey);
+  const keys = new Set([item && item.mediaId, item && item.localBlobKey].filter(Boolean));
+  for (const key of keys) {
+    await deleteLocalHomeworkBlob(key);
   }
-  if (item && item.fileId && readLocalEnvConfigured(settings)) {
+  const chunkCount = Number((item && item.chunkCount) || 0);
+  if (item && item.mediaId && chunkCount > 0 && readLocalEnvConfigured(settings)) {
     const app = await ensureCloudBaseApp(settings);
     if (app && typeof app.callFunction === 'function') {
       try {
         await app.callFunction({
           name: 'rg-state-sync',
-          data: { action: 'delete_homework_media', docId: getFamilyDocId(settings), fileIds: [item.fileId] }
+          data: {
+            action: 'delete_homework_media',
+            docId: getFamilyDocId(settings),
+            mediaId: item.mediaId,
+            chunkCount
+          }
         });
       } catch (_err) {}
     }
