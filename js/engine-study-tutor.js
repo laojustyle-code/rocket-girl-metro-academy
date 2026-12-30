@@ -12,8 +12,8 @@ import {
   chatWithStudyTutor,
   maskSecretTextForStudent,
   extractSecretWordTokens
-} from './api-deepseek.js?v=v48';
-import { stopVoice } from './asset-manager.js?v=v48';
+} from './api-deepseek.js?v=v49';
+import { stopVoice } from './asset-manager.js?v=v49';
 import {
   detectTutorTrack,
   collectPickableTargets,
@@ -25,10 +25,12 @@ import {
   buildFourElementQuestions,
   getOtherSceneExample,
   findBestPassageSentenceIndices,
+  findBestEnglishPassageSentenceIndices,
   runLocalVolumeReadCheck,
   buildCnWriteHintCopy,
+  buildCnBasicHintCopy,
   explainMathFullWithDad
-} from './engine-tutor-guided.js?v=v48';
+} from './engine-tutor-guided.js?v=v49';
 
 const DEFAULT_THINK_GUARD_SEC = 15;
 
@@ -154,6 +156,10 @@ export class StudyTutorDrawer {
     this.flashRevealed = false;
     this.flashUsedOnce = false;
     this.strokeWriter = null;
+    this.strokeCharIdx = 0;
+    this.strokeFallbackTimer = null;
+    this.asyncReqSeq = 0;
+    this.enReadHlEls = [];
 
     // 看图说话/写话 4 阶状态
     this.feIdx = 0;
@@ -234,10 +240,58 @@ export class StudyTutorDrawer {
       window.clearInterval(this.flashTimer);
       this.flashTimer = null;
     }
+    if (this.strokeFallbackTimer) {
+      window.clearTimeout(this.strokeFallbackTimer);
+      this.strokeFallbackTimer = null;
+    }
     if (this.stopVolumeCheck) {
       try { this.stopVolumeCheck(); } catch (_e) {}
       this.stopVolumeCheck = null;
     }
+    this.enReadHlEls = [];
+  }
+
+  resolveActiveEnglishWordObj(q = {}) {
+    if (q && q._activeWordObj && q._activeWordObj.word) return q._activeWordObj;
+    const hintWord = String(q?._activeSpellWord || '').toLowerCase();
+    const list = q?.type === 'spell_en'
+      ? (Array.isArray(q.words) ? q.words : [])
+      : (Array.isArray(q.fillBlanks) ? q.fillBlanks : []);
+    if (hintWord && list.length > 0) {
+      const hit = list.find((w) => String(w?.word || '').toLowerCase() === hintWord);
+      if (hit) return hit;
+    }
+    return list[0] || null;
+  }
+
+  clearSubQuestGuidanceCache() {
+    this.asyncReqSeq += 1;
+    this.mathStep3Text = '';
+    this.mathStep4Text = '';
+    this.mathReadPassed = false;
+    this.mathReadStatus = '';
+    this.mathReadFails = 0;
+    this.mathReadBusy = false;
+    this.mathReadVolPct = 0;
+    this.flashRevealed = false;
+    this.flashUsedOnce = false;
+    this.flashSecLeft = 0;
+    this.strokeCharIdx = 0;
+    this.enStep = 1;
+    this.feIdx = 0;
+    this.trainWordHint = '';
+    this.trainSelectedWord = '';
+    this.trainWordBusy = false;
+    this.showFullSampleRelay = false;
+    const p = this.getPersona();
+    this.messages = [
+      {
+        role: 'assistant',
+        text: `嗨，我是${p.displayName}！点哪里卡住了随时告诉我～`,
+        mood: 'calm',
+        isBug: false
+      }
+    ];
   }
 
   resolveAnchorElement() {
@@ -254,6 +308,7 @@ export class StudyTutorDrawer {
 
     const candidates = [
       this.anchorSelector,
+      '.en-reading-q-prompt',
       '[data-tutor-stem="1"]',
       '.math-expr-box',
       '.story-illustration-frame',
@@ -262,8 +317,7 @@ export class StudyTutorDrawer {
       '.cn-question-pane',
       '.en-spell-clue',
       '.en-fill-sentence',
-      '.story-word-chip',
-      '#quest-stage'
+      '.story-word-chip'
     ].filter(Boolean);
 
     for (const sel of candidates) {
@@ -297,16 +351,28 @@ export class StudyTutorDrawer {
     this.highlightedEl = target;
 
     const r = target.getBoundingClientRect();
-    // 避让数字输入槽、英语线索文字与底部键盘：英语填空/拼写指在句框正上方，其余指在左下留足间距
-    const isEnSentence = target.classList && (target.classList.contains('en-fill-sentence') || target.classList.contains('en-spell-clue'));
+    // 避让数字输入槽、英语线索文字、九宫格地点池与底部键盘
+    const isEnSentence = target.classList && (
+      target.classList.contains('en-fill-sentence') ||
+      target.classList.contains('en-spell-clue') ||
+      target.classList.contains('en-reading-q-prompt')
+    );
+    const isGrid9Clues = Boolean(target.classList && target.classList.contains('grid9-clues-list'));
+    const isFillSlot = Boolean(target.classList && target.classList.contains('cn-fill-slot'));
     const kbRect = document.querySelector('.math-batch-keypad-bar, .en-qwerty-wrap')?.getBoundingClientRect();
     const maxY = kbRect && kbRect.top > 120 ? kbRect.top - 52 : window.innerHeight - 52;
-    const placeAbove = isEnSentence || r.bottom + 14 > maxY;
+    const placeAbove = isEnSentence || isGrid9Clues || r.bottom + 14 > maxY;
     const handX = isEnSentence
-      ? Math.max(24, Math.min(window.innerWidth - 40, r.left - 12))
+      ? Math.max(24, Math.min(window.innerWidth - 40, r.left - 18))
+      : isGrid9Clues
+      ? Math.max(24, Math.min(window.innerWidth - 40, r.right - 26))
+      : isFillSlot
+      ? Math.max(24, Math.min(window.innerWidth - 40, r.right + 12))
       : Math.max(24, Math.min(window.innerWidth - 40, r.left + Math.min(36, r.width * 0.2)));
-    const handY = placeAbove
-      ? Math.max(58, Math.round(r.top - 36))
+    const handY = isFillSlot
+      ? Math.max(58, Math.min(maxY, Math.round(r.top + r.height * 0.2)))
+      : placeAbove
+      ? Math.max(58, Math.round(r.top - 34))
       : Math.max(66, Math.min(maxY, Math.round(r.bottom + 10)));
     ptr.style.left = `${Math.round(handX)}px`;
     ptr.style.top = `${handY}px`;
@@ -361,10 +427,36 @@ export class StudyTutorDrawer {
       (this.anchorSelector && document.querySelector(this.anchorSelector)?.closest?.('.math-batch-card')) ||
       document.querySelector('.math-batch-card.is-active-card') ||
       this.resolveAnchorElement();
+    const rightBoard = document.querySelector('.grid9-board, .en-reading-q-col');
+    const rightBoardVis = Boolean(rightBoard && rightBoard.offsetParent !== null);
+    const grid9BoardEl = document.querySelector('.grid9-board');
+    const isGrid9Vis = Boolean(grid9BoardEl && grid9BoardEl.offsetParent !== null);
+    this.drawerEl.classList.toggle('is-grid9-dock', !isEnQwertyVisible && isGrid9Vis);
+
+    if (!isEnQwertyVisible && isGrid9Vis) {
+      // 九宫格页棋盘与线索均在下半屏，上部右侧有大片纯空白区 -> 紧凑矮横卡停靠在棋盘正上方空白带，0% 遮挡！
+      const gTop = Math.min(
+        grid9BoardEl.getBoundingClientRect().top || 340,
+        document.querySelector('.grid9-clues-list')?.getBoundingClientRect().top || 340
+      );
+      const topCardBottom = document.querySelector('#quest-stage > .quest-card-panel')?.getBoundingClientRect().bottom || 140;
+      const safeTop = Math.max(58, Math.round(topCardBottom + 6));
+      const maxCardH = Math.max(150, Math.round(gTop - safeTop - 10));
+      this.drawerEl.style.left = 'auto';
+      this.drawerEl.style.right = '14px';
+      this.drawerEl.style.top = `${safeTop}px`;
+      this.drawerEl.style.bottom = 'auto';
+      this.drawerEl.style.maxHeight = `${maxCardH}px`;
+      return;
+    }
+    this.drawerEl.style.maxHeight = '';
 
     let dockLeft = false;
     if (isEnQwertyVisible) {
       dockLeft = false;
+    } else if (rightBoardVis) {
+      // 右侧是英文阅读选项栏时，自动停靠左下角避开核心作答区
+      dockLeft = true;
     } else if (targetCard) {
       const tr = targetCard.getBoundingClientRect();
       const cx = tr.left + tr.width / 2;
@@ -537,22 +629,26 @@ export class StudyTutorDrawer {
     this.showFullSampleRelay = false;
   }
 
-  resetForQuest({ stage = null, quest = null, standardAnswer = '', wrongHistory = [], subContextText = '', anchorSelector = '' } = {}, keepOpen = false) {
+  resetForQuest({ stage = null, quest = null, standardAnswer = '', wrongHistory = [], subContextText = '', anchorSelector = '' } = {}, keepOpen = false, preserveGuardClock = false) {
     this.stopRecordingIfNeeded();
     this.cancelSpeak();
-    this.clearGuardTimer();
+    if (!preserveGuardClock) this.clearGuardTimer();
     this.currentStage = stage || this.currentStage;
     this.currentQuest = quest;
     this.standardAnswer = String(standardAnswer || '');
     this.subContextText = String(subContextText || '');
     this.anchorSelector = String(anchorSelector || '');
     this.wrongHistory = Array.isArray(wrongHistory) ? [...wrongHistory] : [];
-    this.questOpenedAt = Date.now();
-    this.questWrongCount = 0;
+    if (!preserveGuardClock) {
+      this.questOpenedAt = Date.now();
+      this.questWrongCount = 0;
+    }
     this.guidanceRound = 0;
     this.assistedThisQuest = false;
     this.userDraggedPos = null;
     this.activeSubKey = `${quest?.id || ''}|${this.subContextText.slice(0, 28)}`;
+    this.asyncReqSeq += 1;
+    this.strokeCharIdx = 0;
     this.resetGuidedState();
 
     const p = this.getPersona();
@@ -574,20 +670,22 @@ export class StudyTutorDrawer {
     }
     this.refreshPersona();
 
-    const guardSec = getConfiguredGuardSec();
-    if (guardSec > 0) {
-      this.guardTimer = window.setTimeout(() => {
-        this.guardTimer = null;
-        this.refreshFabState();
-        if (this.isOpen) {
-          if (this.guidedStep === 0 && !this.pickMode) {
-            this.activateGuidedEntry();
+    if (!preserveGuardClock) {
+      const guardSec = getConfiguredGuardSec();
+      if (guardSec > 0) {
+        this.guardTimer = window.setTimeout(() => {
+          this.guardTimer = null;
+          this.refreshFabState();
+          if (this.isOpen) {
+            if (this.guidedStep === 0 && !this.pickMode) {
+              this.activateGuidedEntry();
+            }
+            this.renderDrawer();
+            this.updateSmartDock();
+            window.setTimeout(() => this.pointAtCurrentAnchor(), 60);
           }
-          this.renderDrawer();
-          this.updateSmartDock();
-          window.setTimeout(() => this.pointAtCurrentAnchor(), 60);
-        }
-      }, guardSec * 1000 + 80);
+        }, guardSec * 1000 + 80);
+      }
     }
   }
 
@@ -645,7 +743,8 @@ export class StudyTutorDrawer {
         subContextText,
         anchorSelector
       },
-      this.isOpen
+      this.isOpen,
+      true
     );
   }
 
@@ -665,6 +764,7 @@ export class StudyTutorDrawer {
     this.fabEl?.classList.add('hidden');
     this.drawerEl.classList.remove('hidden');
     window.addEventListener('resize', this.repositionBound);
+    document.getElementById('quest-stage')?.addEventListener('scroll', this.repositionBound, { passive: true });
     this.guidedTrack = detectTutorTrack(this.currentQuest || {});
 
     if (this.isQuietGuardActive()) {
@@ -708,8 +808,10 @@ export class StudyTutorDrawer {
       this.guardTickTimer = null;
     }
     window.removeEventListener('resize', this.repositionBound);
+    document.getElementById('quest-stage')?.removeEventListener('scroll', this.repositionBound);
     this.isOpen = false;
-    this.drawerEl?.classList.remove('is-pick-bar', 'has-reply');
+    this.drawerEl?.classList.remove('is-pick-bar', 'has-reply', 'is-grid9-dock');
+    if (this.drawerEl) this.drawerEl.style.maxHeight = '';
     this.drawerEl?.classList.add('hidden');
     if (this.fabVisible !== false) this.fabEl?.classList.remove('hidden');
   }
@@ -731,11 +833,17 @@ export class StudyTutorDrawer {
       e.preventDefault();
       e.stopPropagation();
       this.clearPickMode();
+      this.clearSubQuestGuidanceCache();
       this._pickingInProgress = true;
       try {
         if (hit.kind === 'cn_dict') {
           this.pickedDictIdx = hit.index;
           this.anchorSelector = `.cn-dict-card[data-dict-idx="${hit.index}"]`;
+          const wList = Array.isArray(this.currentQuest?.words) ? this.currentQuest.words : [];
+          const wItem = wList[hit.index];
+          if (wItem) {
+            this.subContextText = `第 ${hit.index + 1}/${wList.length} 词：${wItem.pinyin || ''}`;
+          }
         } else if (this.onPickTarget) {
           this.onPickTarget(hit);
         }
@@ -762,10 +870,28 @@ export class StudyTutorDrawer {
   applyMathHighlightsToDom(stepNum) {
     const { stemEl, exprEl } = this.findCurrentMathDomTargets();
     if (stemEl && (stemEl.textContent || '').trim().length >= 6) {
+      const clueItems = Array.from(stemEl.querySelectorAll('.grid9-clue-item'));
+      if (clueItems.length > 0) {
+        if (!stemEl.dataset.tutorOrigHtml) {
+          stemEl.dataset.tutorOrigHtml = stemEl.innerHTML;
+        }
+        this.activeStemEl = stemEl;
+        this.activeStemOrigHtml = stemEl.dataset.tutorOrigHtml;
+        this.activeStemOrigText = stemEl.textContent || '';
+        clueItems.forEach((ci) => {
+          const raw = ci.dataset.tutorOrigText || ci.textContent || '';
+          ci.dataset.tutorOrigText = raw;
+          ci.innerHTML = stepNum === 1 ? buildColoredSegmentsHtml(raw) : buildKeywordHighlightHtml(raw);
+        });
+        return;
+      }
       const origText = stemEl.dataset.tutorOrigText || stemEl.textContent || '';
       stemEl.dataset.tutorOrigText = origText;
+      if (!stemEl.dataset.tutorOrigHtml) {
+        stemEl.dataset.tutorOrigHtml = stemEl.innerHTML;
+      }
       this.activeStemEl = stemEl;
-      this.activeStemOrigHtml = esc(origText);
+      this.activeStemOrigHtml = stemEl.dataset.tutorOrigHtml;
       this.activeStemOrigText = origText;
       if (stepNum === 1) {
         stemEl.innerHTML = buildColoredSegmentsHtml(origText);
@@ -775,8 +901,11 @@ export class StudyTutorDrawer {
     } else if (exprEl) {
       const origExpr = exprEl.dataset.tutorOrigText || exprEl.textContent || '';
       exprEl.dataset.tutorOrigText = origExpr;
+      if (!exprEl.dataset.tutorOrigHtml) {
+        exprEl.dataset.tutorOrigHtml = exprEl.innerHTML;
+      }
       this.activeExprEl = exprEl;
-      this.activeExprOrigHtml = esc(origExpr);
+      this.activeExprOrigHtml = exprEl.dataset.tutorOrigHtml;
       this.activeExprOrigText = origExpr;
       exprEl.innerHTML = buildColoredMathExprHtml(origExpr);
     }
@@ -853,6 +982,8 @@ export class StudyTutorDrawer {
       }
 
       if (s === 3 && !this.mathStep3Text) {
+        const reqSeq = ++this.asyncReqSeq;
+        const reqQuestId = q.id || '';
         this.mathStep3Text = '正在搭解题骨架…';
         chatWithStudyTutor({
           quest: q,
@@ -865,11 +996,14 @@ export class StudyTutorDrawer {
           scaffoldStep: 3,
           settings: this.getSettings()
         }).then((res) => {
+          if (reqSeq !== this.asyncReqSeq || (this.currentQuest?.id || '') !== reqQuestId) return;
           this.mathStep3Text = res?.reply || '先找第一步要算哪两个数，用加、减还是乘？先列式算第一步！';
           if (this.isOpen) this.renderDrawer();
         });
       }
       if (s === 4 && !this.mathStep4Text) {
+        const reqSeq = ++this.asyncReqSeq;
+        const reqQuestId = q.id || '';
         this.mathStep4Text = `正在请${p.displayName}整理完整步骤…`;
         if (this.onMathFullExplained) {
           this.onMathFullExplained({ stage: this.currentStage, quest: q });
@@ -880,14 +1014,17 @@ export class StudyTutorDrawer {
           standardAnswer: this.standardAnswer,
           settings: this.getSettings()
         }).then((res) => {
-          this.mathStep4Text = res?.text || this.standardAnswer;
+          if (reqSeq !== this.asyncReqSeq || (this.currentQuest?.id || '') !== reqQuestId) return;
+          this.mathStep4Text =
+            (res?.text && String(res.text).trim()) ||
+            `先读清关键条件与单位，列出对应算式后再算出结果：${this.standardAnswer || '按题目一步步验证'}`;
           if (this.isOpen) this.renderDrawer();
           this.speakGentle(this.mathStep4Text);
         });
       }
     } else if (this.guidedTrack === 'cn_write') {
       const activeWord = Array.isArray(q.words) ? (q.words[this.pickedDictIdx] || q.words[0]) : null;
-      const info = buildCnWriteHintCopy(q, activeWord);
+      const info = buildCnWriteHintCopy(q, activeWord, this.strokeCharIdx);
       if (s === 1) {
         this.speakGentle(info.step1);
       } else if (s === 2) {
@@ -915,6 +1052,9 @@ export class StudyTutorDrawer {
         }
         window.setTimeout(() => this.mountStrokeDemoInDrawer(info.targetChar), 60);
       }
+    } else if (this.guidedTrack === 'cn_basic') {
+      const info = buildCnBasicHintCopy(q);
+      this.speakGentle(s === 1 ? info.step1 : info.step2);
     } else if (this.guidedTrack === 'cn_picture') {
       document.querySelector('.story-illustration-frame')?.classList.add('dad-art-focus');
       if (s === 1) {
@@ -939,6 +1079,9 @@ export class StudyTutorDrawer {
           this.highlightedSentEls.push(el);
         }
       });
+      if (this.highlightedSentEls[0]) {
+        try { this.highlightedSentEls[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_e) {}
+      }
       if (s === 1) {
         this.speakGentle('爸爸把藏着答案的那几句话涂黄啦，回原文读一读吧！');
       } else if (s === 2) {
@@ -946,7 +1089,27 @@ export class StudyTutorDrawer {
       }
     } else if (this.guidedTrack === 'english') {
       this.enStep = Math.min(2, s);
-      if (s === 1) {
+      if (q.type === 'en_reading') {
+        const subIdx = Number(q._activeEnReadIdx ?? document.querySelector('.en-read-dot.is-cur')?.getAttribute('data-enr-jump') ?? 0);
+        const idxs = findBestEnglishPassageSentenceIndices(q, subIdx);
+        const picked = s === 2 ? idxs.slice(0, 1) : idxs;
+        picked.forEach((sid) => {
+          const el = document.querySelector(`.en-passage-sent[data-en-sent="${sid}"]`);
+          if (el) {
+            el.classList.add('tutor-passage-hl');
+            this.highlightedSentEls.push(el);
+            this.enReadHlEls.push(el);
+          }
+        });
+        if (this.enReadHlEls[0]) {
+          try { this.enReadHlEls[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_e) {}
+        }
+        if (s === 1) {
+          this.speakGentle('爸爸把左边英文短文里藏着答案的句子涂黄啦，遇到生词直接点单词查读音和例句！');
+        } else {
+          this.speakGentle('再聚焦看涂黄的这一句吧！');
+        }
+      } else if (s === 1) {
         this.speakGentle('不认识的英文单词直接点题面上的词，先听读音、看音标和英文例句！');
       }
     }
@@ -967,10 +1130,27 @@ export class StudyTutorDrawer {
   mountStrokeDemoInDrawer(targetChar) {
     const box = this.drawerEl?.querySelector('#dad-stroke-box');
     if (!box || !targetChar) return;
-    box.innerHTML = '';
+    if (this.strokeFallbackTimer) {
+      window.clearTimeout(this.strokeFallbackTimer);
+      this.strokeFallbackTimer = null;
+    }
+    // 始终先显示清晰的米字格楷体字（绝不出现纯白空白框），待 HanziWriter 真正载入笔画后再无缝切换
+    box.innerHTML = `<div class="tg-stroke-fallback" aria-label="${esc(targetChar)}"><span>${esc(targetChar)}</span></div>`;
+    const renderFallbackGrid = () => {
+      if (!box.isConnected) return;
+      box.innerHTML = `<div class="tg-stroke-fallback" aria-label="${esc(targetChar)}"><span>${esc(targetChar)}</span></div>`;
+    };
+    this.strokeWriter = null;
     if (typeof window.HanziWriter !== 'undefined') {
+      let loadedOk = false;
+      const hiddenHost = document.createElement('div');
+      hiddenHost.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:112px;height:112px;';
+      document.body.appendChild(hiddenHost);
+      const cleanupHidden = () => {
+        try { hiddenHost.remove(); } catch (_e) {}
+      };
       try {
-        this.strokeWriter = window.HanziWriter.create(box, targetChar, {
+        const writer = window.HanziWriter.create(hiddenHost, targetChar, {
           width: 112,
           height: 112,
           padding: 8,
@@ -979,13 +1159,43 @@ export class StudyTutorDrawer {
           radicalColor: '#e53935',
           outlineColor: '#cfd8dc',
           strokeAnimationSpeed: 1,
-          delayBetweenStrokes: 260
+          delayBetweenStrokes: 260,
+          onLoadCharDataSuccess: () => {
+            loadedOk = true;
+            if (this.strokeFallbackTimer) {
+              window.clearTimeout(this.strokeFallbackTimer);
+              this.strokeFallbackTimer = null;
+            }
+            if (!box.isConnected) {
+              cleanupHidden();
+              return;
+            }
+            hiddenHost.style.cssText = '';
+            box.innerHTML = '';
+            box.appendChild(hiddenHost);
+            this.strokeWriter = writer;
+            writer.animateCharacter();
+          },
+          onLoadCharDataError: () => {
+            cleanupHidden();
+            this.strokeWriter = null;
+            renderFallbackGrid();
+          }
         });
-        this.strokeWriter.animateCharacter();
+        this.strokeFallbackTimer = window.setTimeout(() => {
+          if (!loadedOk) {
+            cleanupHidden();
+            this.strokeWriter = null;
+            renderFallbackGrid();
+          }
+        }, 2200);
         return;
-      } catch (_err) {}
+      } catch (_err) {
+        cleanupHidden();
+        this.strokeWriter = null;
+      }
     }
-    box.innerHTML = `<div style="width:112px;height:112px;display:flex;align-items:center;justify-content:center;font-size:78px;color:#10254a;font-family:'KaiTi','STKaiti',serif;">${esc(targetChar)}</div>`;
+    renderFallbackGrid();
   }
 
   cancelSpeak() {
@@ -998,7 +1208,7 @@ export class StudyTutorDrawer {
 
   speakGentle(text) {
     const settings = this.getSettings();
-    if (this.voiceMuted || settings.tutorVoiceEnabled === false || settings.sfxEnabled === false) return;
+    if (this.voiceMuted || settings.tutorVoiceEnabled === false) return;
     if (!text || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
     try {
       stopVoice();
@@ -1060,13 +1270,33 @@ export class StudyTutorDrawer {
     }
 
     if (this.guidedTrack === 'english' && this.guidedStep >= 1) {
+      if (q.type === 'en_reading') {
+        const sub = q._activeEnReadSub || (Array.isArray(q.subQuestions) ? q.subQuestions[0] : null);
+        return `
+          <div class="tg-card">
+            <div class="tg-head">
+              <span>📖 英文阅读定位助手</span>
+              <span class="tg-dot active">${this.enStep}</span>
+            </div>
+            <p class="tg-tip">
+              ${this.enStep < 2
+                ? '已把左边英文短文里藏着答案的句子<strong>涂荧光黄</strong>啦！遇到生词直接点单词查读音和例句。'
+                : '已缩到最核心的 <strong>1 句话</strong> 啦！仔细核对主语和动作再选答案吧～'}
+            </p>
+            <div class="tg-actions">
+              <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 读当前小题</button>
+              <button type="button" id="btn-tg-en-say-hl" class="tg-btn">🔊 读高亮原句</button>
+              ${this.enStep < 2
+                ? `<button type="button" class="tg-btn" data-tg-step="2">再缩到 1 句 →</button>`
+                : `<button type="button" class="tg-btn" data-tg-step="1">↺ 回第 1 步</button>`}
+            </div>
+            ${sub && sub.prompt ? `<div class="tg-status">Focus: ${esc(String(sub.prompt).slice(0, 60))}</div>` : ''}
+          </div>
+        `;
+      }
+
       const isSpell = q.type === 'spell_en' || (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0);
-      const curWordObj =
-        q.type === 'spell_en'
-          ? ((q.words || [])[0] || null)
-          : Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0
-          ? q.fillBlanks[0]
-          : null;
+      const curWordObj = this.resolveActiveEnglishWordObj(q);
       if (isSpell && curWordObj) {
         return `
           <div class="tg-card">
@@ -1169,7 +1399,7 @@ export class StudyTutorDrawer {
 
     if (this.guidedTrack === 'cn_write' && this.guidedStep >= 1) {
       const activeWord = Array.isArray(q.words) ? (q.words[this.pickedDictIdx] || q.words[0]) : null;
-      const info = buildCnWriteHintCopy(q, activeWord);
+      const info = buildCnWriteHintCopy(q, activeWord, this.strokeCharIdx);
       const stepTabs = [1, 2, 3, 4]
         .map((n) => `<span class="tg-dot ${this.guidedStep === n ? 'active' : this.guidedStep > n ? 'done' : ''}">${n}</span>`)
         .join('');
@@ -1202,10 +1432,20 @@ export class StudyTutorDrawer {
           </div>
         `;
       } else {
+        const charTabsHtml =
+          Array.isArray(info.chars) && info.chars.length > 1
+            ? `<div class="tg-stroke-tabs">${info.chars
+                .map(
+                  (ch, ci) =>
+                    `<button type="button" class="tg-stroke-tab ${ci === info.charIdx ? 'active' : ''}" data-tg-stroke-char="${ci}">${esc(ch)}</button>`
+                )
+                .join('')}</div>`
+            : '';
         body = `
+          ${charTabsHtml}
           <div class="tg-stroke-row">
             <div id="dad-stroke-box" class="tg-stroke-box"></div>
-            <div class="tg-tip">看完笔顺后关掉爸爸，在旁边空白处<strong>遮住默写一遍</strong>再拍照交卷！</div>
+            <div class="tg-tip">看完【<strong>${esc(info.targetChar)}</strong>】笔顺后关掉爸爸，在空白处<strong>遮住默写一遍</strong>再拍照交卷！</div>
           </div>
           <div class="tg-actions">
             <button type="button" id="btn-tg-replay-stroke" class="tg-btn">▶️ 再播笔顺</button>
@@ -1213,6 +1453,28 @@ export class StudyTutorDrawer {
         `;
       }
       return `<div class="tg-card"><div class="tg-head"><span>✍️ 写字防抄 4 阶引导</span><div class="tg-dots">${stepTabs}</div></div>${body}</div>`;
+    }
+
+    if (this.guidedTrack === 'cn_basic' && this.guidedStep >= 1) {
+      const info = buildCnBasicHintCopy(q);
+      return `
+        <div class="tg-card">
+          <div class="tg-head">
+            <span>📚 语文审题小助手</span>
+            <div class="tg-dots">
+              <span class="tg-dot ${this.guidedStep === 1 ? 'active' : 'done'}">1</span>
+              <span class="tg-dot ${this.guidedStep >= 2 ? 'active' : ''}">2</span>
+            </div>
+          </div>
+          <p class="tg-tip">${esc(this.guidedStep === 1 ? info.step1 : info.step2)}</p>
+          <div class="tg-actions">
+            ${this.guidedStep === 1
+              ? `<button type="button" class="tg-btn is-primary" data-tg-step="2">再给个小提示 →</button>`
+              : `<button type="button" class="tg-btn" data-tg-step="1">↺ 回第 1 步</button>`}
+            <button type="button" class="tg-btn" data-tg-quick="hint">问爸爸思路</button>
+          </div>
+        </div>
+      `;
     }
 
     if (this.guidedTrack === 'cn_picture' && this.guidedStep >= 1) {
@@ -1473,12 +1735,13 @@ export class StudyTutorDrawer {
     });
     this.drawerEl.querySelector('#btn-tg-en-say')?.addEventListener('click', () => {
       const q = this.currentQuest || {};
+      const activeObj = this.resolveActiveEnglishWordObj(q);
       const sayWord =
-        q.type === 'spell_en'
-          ? ((q.words || [])[0]?.word || '')
-          : Array.isArray(q.fillBlanks) && q.fillBlanks[0]?.word
-          ? q.fillBlanks[0].word
-          : q.ttsText || q.promptEn || '';
+        q.type === 'en_reading'
+          ? (q._activeEnReadSub?.prompt || q.passageTitle || (q.paragraphs || [])[0] || '')
+          : activeObj?.word
+          ? activeObj.word
+          : q.ttsText || q.promptEn || q.question || '';
       if (sayWord && window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
         try {
           stopVoice();
@@ -1486,6 +1749,21 @@ export class StudyTutorDrawer {
           const u = new SpeechSynthesisUtterance(String(sayWord));
           u.lang = 'en-US';
           u.rate = 0.88;
+          window.speechSynthesis.speak(u);
+        } catch (_e) {}
+      }
+    });
+    this.drawerEl.querySelector('#btn-tg-en-say-hl')?.addEventListener('click', () => {
+      const hlText = this.enReadHlEls.map((el) => (el.textContent || '').trim()).filter(Boolean).join(' ');
+      const fallback = (this.currentQuest?.paragraphs || [])[0] || '';
+      const speakText = hlText || fallback;
+      if (speakText && window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+        try {
+          stopVoice();
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(speakText));
+          u.lang = 'en-US';
+          u.rate = 0.86;
           window.speechSynthesis.speak(u);
         } catch (_e) {}
       }
@@ -1534,7 +1812,24 @@ export class StudyTutorDrawer {
       }, 1000);
     });
     this.drawerEl.querySelector('#btn-tg-replay-stroke')?.addEventListener('click', () => {
-      this.strokeWriter?.animateCharacter?.();
+      const q = this.currentQuest || {};
+      const activeWord = Array.isArray(q.words) ? (q.words[this.pickedDictIdx] || q.words[0]) : null;
+      const info = buildCnWriteHintCopy(q, activeWord, this.strokeCharIdx);
+      if (this.strokeWriter?.animateCharacter) {
+        this.strokeWriter.animateCharacter();
+      } else {
+        this.mountStrokeDemoInDrawer(info.targetChar);
+      }
+    });
+    this.drawerEl.querySelectorAll('[data-tg-stroke-char]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.strokeCharIdx = Number(btn.getAttribute('data-tg-stroke-char') || 0);
+        const q = this.currentQuest || {};
+        const activeWord = Array.isArray(q.words) ? (q.words[this.pickedDictIdx] || q.words[0]) : null;
+        const info = buildCnWriteHintCopy(q, activeWord, this.strokeCharIdx);
+        this.renderDrawer();
+        window.setTimeout(() => this.mountStrokeDemoInDrawer(info.targetChar), 40);
+      });
     });
 
     // 看图说话 4 阶互动

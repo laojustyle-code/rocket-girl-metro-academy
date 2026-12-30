@@ -9135,20 +9135,20 @@ html.immersive-expand .fb-topbar {
 .study-tutor-drawer.is-compact .st-header.is-dragging {
   cursor: grabbing;
 }
-/* 顶部极简 48px 指题横幅：0% 遮挡任何题卡与底部数字键盘 */
+/* 顶部极简细长指题横幅：轻贴顶栏正下方，不遮提交按钮也不遮题干标题 */
 .study-tutor-drawer.is-pick-bar {
-  top: 46px;
+  top: 52px;
   left: 50%;
   right: auto;
   bottom: auto;
   transform: translateX(-50%);
-  width: min(560px, 92vw);
+  width: min(500px, 88vw);
   height: auto;
-  max-height: 46px;
+  max-height: 36px;
   border-radius: 999px;
   border: 2px solid #ffd54f;
-  background: rgba(16, 30, 62, 0.96);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 213, 79, 0.42);
+  background: rgba(16, 30, 62, 0.97);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52), 0 0 14px rgba(255, 213, 79, 0.42);
   padding: 0;
   overflow: hidden;
 }
@@ -9156,7 +9156,16 @@ html.immersive-expand .fb-topbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px 4px 6px;
+  padding: 2px 6px 2px 4px;
+}
+.study-tutor-drawer.is-pick-bar .st-head-avatar {
+  width: 26px !important;
+  height: 26px !important;
+}
+.study-tutor-drawer.is-pick-bar .st-icon-btn {
+  width: 26px;
+  height: 26px;
+  font-size: 0.78rem;
 }
 .st-pick-bar-text {
   flex: 1;
@@ -11942,4 +11951,101 @@ html.immersive-expand .fb-topbar {
   color: #cbd5e1;
   padding: 36px 12px;
   font-size: 0.95rem;
+}
+
+/* ============================================================================
+   v49 爸爸指导多字笔顺切换 & 米字格楷体兜底 & 英文原文荧光黄高亮样式
+   ============================================================================ */
+.tg-stroke-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.tg-stroke-tab {
+  min-width: 36px;
+  height: 32px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tg-stroke-tab.active {
+  border-color: #ffd54f;
+  background: rgba(245, 158, 11, 0.34);
+  color: #fffde7;
+}
+.tg-stroke-fallback {
+  width: 112px;
+  height: 112px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffdf7;
+  border-radius: 10px;
+  background-image:
+    linear-gradient(to right, transparent 49.2%, rgba(229, 57, 53, 0.28) 49.2%, rgba(229, 57, 53, 0.28) 50.8%, transparent 50.8%),
+    linear-gradient(to bottom, transparent 49.2%, rgba(229, 57, 53, 0.28) 49.2%, rgba(229, 57, 53, 0.28) 50.8%, transparent 50.8%),
+    linear-gradient(45deg, transparent 49.4%, rgba(229, 57, 53, 0.16) 49.4%, rgba(229, 57, 53, 0.16) 50.6%, transparent 50.6%),
+    linear-gradient(-45deg, transparent 49.4%, rgba(229, 57, 53, 0.16) 49.4%, rgba(229, 57, 53, 0.16) 50.6%, transparent 50.6%);
+}
+.tg-stroke-fallback span {
+  font-family: 'KaiTi', 'STKaiti', 'DFKai-SB', 'SimKai', serif;
+  font-size: 76px;
+  line-height: 1;
+  color: #10254a;
+  font-weight: 700;
+}
+.tg-stroke-fallback.is-loading span {
+  opacity: 0.45;
+}
+.en-passage-sent.tutor-passage-hl {
+  background: rgba(255, 213, 79, 0.32);
+  border-radius: 6px;
+  padding: 1px 4px;
+  box-shadow: 0 0 0 1px rgba(255, 213, 79, 0.55);
+}
+.en-passage-sent.tutor-passage-hl .en-tap-word {
+  color: #fffde7 !important;
+}
+/* 语文米白纸面上的荧光黄划重点：深墨黑字高对比，绝不泛白看不清 */
+.cn-passage-sent.tutor-passage-hl {
+  background: #fde047 !important;
+  color: #0f172a !important;
+  font-weight: 800;
+  border-radius: 5px;
+  padding: 1px 4px;
+  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.45);
+}
+/* 九宫格专属：紧凑矮横卡停靠在棋盘正上方空白带，0% 遮挡棋盘与地点按钮 */
+.study-tutor-drawer.is-grid9-dock {
+  width: min(590px, 56vw) !important;
+}
+.study-tutor-drawer.is-grid9-dock .st-header {
+  padding: 3px 10px !important;
+}
+.study-tutor-drawer.is-grid9-dock .st-messages {
+  padding: 3px 8px !important;
+  overflow-y: auto;
+}
+.study-tutor-drawer.is-grid9-dock .tg-card {
+  padding: 5px 9px !important;
+}
+.study-tutor-drawer.is-grid9-dock .tg-tip {
+  font-size: 0.78rem !important;
+  margin: 2px 0 !important;
+}
+.study-tutor-drawer.is-grid9-dock .st-quick-row {
+  display: none !important;
+}
+.study-tutor-drawer.is-grid9-dock .st-composer {
+  padding: 3px 8px !important;
+}
+.study-tutor-drawer.is-grid9-dock .st-input-row input {
+  height: 30px !important;
 }

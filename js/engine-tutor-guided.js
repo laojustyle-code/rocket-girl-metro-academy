@@ -6,7 +6,7 @@
 // - 语文阅读理解：原文句子荧光高亮定位 → 缩小关键词 → 骨架 → 讲透
 // ============================================================================
 
-import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v48';
+import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v49';
 
 function esc(str) {
   return String(str ?? '')
@@ -72,8 +72,19 @@ export function detectTutorTrack(quest = {}) {
   ) {
     return 'english';
   }
-  if (eng === 'math_pad' || eng === 'drag_tree' || ['calc_pad', 'segment_diagram', 'convert_compare', 'dual_pay', 'enough_change', 'route_trace', 'facing_compass', 'matrix_fill', 'chant_equations', 'dot_array', 'magic_square', 'logic_choice'].includes(t)) {
+  if (
+    eng === 'math_pad' ||
+    eng === 'drag_tree' ||
+    ['calc_pad', 'segment_diagram', 'convert_compare', 'dual_pay', 'enough_change', 'route_trace', 'facing_compass', 'matrix_fill', 'chant_equations', 'dot_array', 'magic_square', 'logic_choice', 'order_values', 'grid_map_fill'].includes(t)
+  ) {
     return 'math';
+  }
+  if (
+    eng === 'chinese' ||
+    quest._subject === 'cn' ||
+    ['choice_card', 'order_cards', 'splice_sentence'].includes(t)
+  ) {
+    return 'cn_basic';
   }
   return 'general';
 }
@@ -111,6 +122,16 @@ export function collectPickableTargets(stageRoot = document) {
       kind: 'cn_read_sub',
       index: Number(el.getAttribute('data-read-jump') ?? i),
       label: `第 ${Number(el.getAttribute('data-read-jump') ?? i) + 1} 小题`
+    }));
+  }
+  // 4) 纯英文阅读理解多小题圆点（未做完）
+  const enReadDots = Array.from(root.querySelectorAll('.en-read-dot:not(.is-done):not(.is-locked)'));
+  if (enReadDots.length >= 2) {
+    return enReadDots.map((el, i) => ({
+      el,
+      kind: 'en_read_sub',
+      index: Number(el.getAttribute('data-enr-jump') ?? i),
+      label: `第 ${Number(el.getAttribute('data-enr-jump') ?? i) + 1} 小题`
     }));
   }
   return [];
@@ -329,8 +350,18 @@ export function findBestPassageSentenceIndices(quest = {}, subIdx = 0) {
   const paragraphs = Array.isArray(quest.paragraphs) ? quest.paragraphs : [];
   if (!cur || paragraphs.length === 0) return [];
 
+  const promptAndTpl = `${cur.prompt || ''} ${cur.template || ''}`;
+  const quotedTerms = [];
+  const qRe = /[“"「『《]([^”"」』》]{1,12})[”"」』》]/g;
+  let m;
+  while ((m = qRe.exec(promptAndTpl)) !== null) {
+    const t = String(m[1] || '').trim();
+    if (t) quotedTerms.push(t);
+  }
+
   const targetTexts = [];
   if (cur.prompt) targetTexts.push(cur.prompt);
+  if (cur.template) targetTexts.push(cur.template);
   if (cur.kind === 'fill' && Array.isArray(cur.blanks)) {
     cur.blanks.forEach((b) => { if (b.answer) targetTexts.push(b.answer); });
   } else if (cur.kind === 'oral') {
@@ -340,22 +371,132 @@ export function findBestPassageSentenceIndices(quest = {}, subIdx = 0) {
     const opt = cur.options.find((o) => o.id === cur.answer);
     if (opt && opt.text) targetTexts.push(opt.text);
   }
-  const kwRaw = targetTexts.join('');
-  const kws = [...new Set((kwRaw.match(/[\u4e00-\u9fa5]{2,4}/g) || []).filter((w) => !/(什么|哪一|哪些|怎么|为什么|文中|短文|填空|句子|一个|我们|他们|不是|没有|正确|下面|下列)/.test(w)))];
-  const chars = [...new Set((targetTexts.slice(1).join('').match(/[\u4e00-\u9fa5]/g) || []))];
+
+  const stopRe = /^(什么|哪一|哪些|怎么|为什|文中|短文|填空|句子|一个|我们|他们|不是|没有|正确|下面|下列|意思|相近|写出|找出|近义|反义|读一|想一|根据)$/;
+  const kwRaw = targetTexts.join(' ');
+  const bigrams = new Set();
+  const hanziChunks = kwRaw.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+  hanziChunks.forEach((chunk) => {
+    for (let i = 0; i <= chunk.length - 2; i++) {
+      const bg = chunk.slice(i, i + 2);
+      if (!stopRe.test(bg)) bigrams.add(bg);
+    }
+  });
+  const chars = [...new Set((targetTexts.join('').match(/[\u4e00-\u9fa5]/g) || []))];
 
   const scored = [];
+  let firstFallback = null;
   paragraphs.forEach((p, pi) => {
     const sents = String(p || '').match(/[^。！？；]+[。！？；]?/g) || [String(p || '')];
     sents.forEach((s, si) => {
+      const id = `${pi}_${si}`;
+      if (!firstFallback) firstFallback = id;
       let score = 0;
-      kws.forEach((kw) => { if (s.includes(kw)) score += 3; });
-      chars.forEach((ch) => { if (s.includes(ch)) score += 1; });
-      if (score > 0) scored.push({ id: `${pi}_${si}`, score });
+      quotedTerms.forEach((qt) => {
+        if (s.includes(qt)) score += 8;
+        else if (qt.length >= 2 && s.includes(qt.slice(0, 2))) score += 4;
+      });
+      bigrams.forEach((bg) => { if (s.includes(bg)) score += 3; });
+      chars.forEach((ch) => { if (s.includes(ch)) score += 0.5; });
+      scored.push({ id, score });
     });
   });
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 2).map((x) => x.id);
+  const top = scored.filter((x) => x.score >= 2).slice(0, 2).map((x) => x.id);
+  if (top.length > 0) return top;
+  if (scored.length > 0 && scored[0].score > 0) return [scored[0].id];
+  return firstFallback ? [firstFallback] : [];
+}
+
+/**
+ * 在纯英文阅读短文中定位最相关的 1–2 个句子 ID `${pi}_${si}`
+ */
+export function findBestEnglishPassageSentenceIndices(quest = {}, subIdx = 0) {
+  const subs = Array.isArray(quest.subQuestions) ? quest.subQuestions : [];
+  const cur = subs[subIdx];
+  const paragraphs = Array.isArray(quest.paragraphs) ? quest.paragraphs : [];
+  if (!cur || paragraphs.length === 0) return [];
+
+  const stopWords = new Set([
+    'the', 'is', 'am', 'are', 'was', 'were', 'a', 'an', 'in', 'on', 'at', 'to', 'of', 'for', 'from',
+    'and', 'or', 'but', 'with', 'who', 'what', 'where', 'when', 'why', 'how', 'does', 'did', 'do',
+    'her', 'his', 'she', 'he', 'it', 'they', 'them', 'this', 'that', 'these', 'those', 'there',
+    'story', 'passage', 'about', 'can', 'will', 'has', 'have', 'had', 'not', 'yes', 'no', 'one'
+  ]);
+
+  const rawParts = [String(cur.prompt || '')];
+  if (cur.kind === 'choice' && cur.answer && Array.isArray(cur.options)) {
+    const opt = cur.options.find((o) => o.id === cur.answer);
+    if (opt && opt.text) rawParts.push(opt.text);
+  } else if (cur.answer) {
+    rawParts.push(String(cur.answer));
+  }
+
+  const promptWords = [...new Set(
+    (String(cur.prompt || '').toLowerCase().match(/[a-z]{2,}/g) || []).filter((w) => !stopWords.has(w))
+  )];
+  const ansWords = [...new Set(
+    (rawParts.slice(1).join(' ').toLowerCase().match(/[a-z]{2,}/g) || []).filter((w) => !stopWords.has(w))
+  )];
+
+  const scored = [];
+  let firstFallback = null;
+  paragraphs.forEach((p, pi) => {
+    const sents = String(p || '').match(/[^.!?]+[.!?]?/g) || [String(p || '')];
+    sents.forEach((s, si) => {
+      const clean = s.trim();
+      if (!clean) return;
+      const id = `${pi}_${si}`;
+      if (!firstFallback) firstFallback = id;
+      const low = clean.toLowerCase();
+      let score = 0;
+      promptWords.forEach((w) => {
+        if (low.includes(w)) score += 3;
+        else if (w.length >= 4 && low.includes(w.slice(0, 4))) score += 1.5;
+      });
+      ansWords.forEach((w) => {
+        if (low.includes(w)) score += 4;
+      });
+      scored.push({ id, score });
+    });
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored.filter((x) => x.score >= 3).slice(0, 2).map((x) => x.id);
+  if (best.length > 0) return best;
+  if (scored.length > 0 && scored[0].score > 0) return [scored[0].id];
+  return firstFallback ? [firstFallback] : [];
+}
+
+/**
+ * 语文基础选择/填空题 2 阶引导（绝不直接透露答案）
+ */
+export function buildCnBasicHintCopy(quest = {}) {
+  const prompt = String(quest.promptCn || quest.title || '').replace(/<[^>]+>/g, '');
+  let focusTip = '先从头到尾慢读一遍题目，圈出问的是“正确”还是“错误”哦！';
+  if (/量词/.test(prompt)) {
+    focusTip = '把每个词和选项连起来大声读一读，听听哪个量词搭起来最顺口！比如“一棵树、一只船”～';
+  } else if (/多音字|读音|拼音/.test(prompt)) {
+    focusTip = '看清词语的意思再定读音！同一个字在不同意思下读音可能完全不一样，轻声念出来试试。';
+  } else if (/近义词/.test(prompt)) {
+    focusTip = '先想想原词是什么意思，把选项代回句子里看看意思有没有变！';
+  } else if (/反义词/.test(prompt)) {
+    focusTip = '找一对意思刚好相反的词，先把明显不对的排除掉！';
+  } else if (/错|不正确|没有/.test(prompt)) {
+    focusTip = '⚠️ 小心陷阱！这题找的是【不对】的那一个，先逐个检查！';
+  } else if (/全部填对|都正确|正确/.test(prompt)) {
+    focusTip = '三个空要【全部】检查完，哪怕只有一个空搭不上也不能选哦！';
+  } else if (/排序|顺序/.test(prompt)) {
+    focusTip = '先找出“谁先发生、最后怎么收尾”，用句号和连接词串起来读一遍！';
+  }
+
+  let rawExtra = String(quest.local_hint || quest.scaffold || quest.tip || '').trim();
+  // 防泄底：脱敏可能包含正确答案选项编号的内容
+  rawExtra = rawExtra.replace(/(答案是?|选)\s*[A-D]/gi, '再检查一遍');
+  const step2 = rawExtra
+    ? `排除法小提示：${rawExtra}`
+    : '排除法小妙招：一个选项一个选项代进去读，先划掉明显别扭的，再把剩下的对比一次！';
+  return { step1: focusTip, step2 };
 }
 
 /**
@@ -421,13 +562,17 @@ export async function runLocalVolumeReadCheck({ targetMs = 2800, onProgress, onD
 /**
  * 写字引导第 1/2 阶文案生成（严格绝不出现目标字形本身）
  */
-export function buildCnWriteHintCopy(quest = {}, activeWordItem = null) {
+export function buildCnWriteHintCopy(quest = {}, activeWordItem = null, charIdx = 0) {
   const isDict = quest.type === 'word_dictation' || quest.type === 'hw_dictation';
   if (isDict && activeWordItem) {
     const rawWord = String(activeWordItem.word || '').trim();
+    const chars = Array.from(rawWord).filter((c) => /[\u4e00-\u9fa5]/.test(c));
+    const safeIdx = chars.length > 0 ? Math.max(0, Math.min(chars.length - 1, Number(charIdx) || 0)) : 0;
     const masked = '☐'.repeat(rawWord.length || 2);
     return {
-      targetChar: rawWord[0] || '',
+      targetChar: chars[safeIdx] || rawWord[0] || '',
+      chars: chars.length > 0 ? chars : (rawWord ? [rawWord[0]] : []),
+      charIdx: safeIdx,
       targetWord: rawWord,
       pinyin: activeWordItem.pinyin || '',
       tip: String(activeWordItem.tip || '').split(rawWord).join(masked),
@@ -440,6 +585,8 @@ export function buildCnWriteHintCopy(quest = {}, activeWordItem = null) {
   const cleanTip = String(quest.tip || '注意部首和关键笔画位置！').split(ch).join('这个字');
   return {
     targetChar: ch,
+    chars: ch ? [ch] : [],
+    charIdx: 0,
     targetWord: ch,
     pinyin: quest.pinyin || '',
     tip: cleanTip,

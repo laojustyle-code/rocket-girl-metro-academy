@@ -6,10 +6,10 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v48';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v48';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v48';
-import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v48';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v49';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v49';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v49';
+import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v49';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -768,7 +768,7 @@ export class EnglishMiniEngine {
 
       if (this.onActiveSubQuestChange && cur) {
         this.onActiveSubQuestChange({
-          quest: { ...q, _activeSpellWord: cur.word },
+          quest: { ...q, _activeSpellWord: cur.word, _activeWordObj: cur, _activeWordIdx: fIdx },
           subContextText: `英语填空拼写第 ${fIdx + 1}/${blanks.length} 空，提示：“${cur.clue || ''}”（${target.length} 个字母）`,
           standardAnswer: blanks.map((b, bi) => `空${bi + 1}: ${b.word}（${b.syllables || b.word}）`).join('；'),
           anchorSelector: '.en-fill-sentence'
@@ -1128,7 +1128,7 @@ export class EnglishMiniEngine {
 
     if (this.onActiveSubQuestChange && cur) {
       this.onActiveSubQuestChange({
-        quest: { ...q, _activeSpellWord: cur.word },
+        quest: { ...q, _activeSpellWord: cur.word, _activeWordObj: cur, _activeWordIdx: this.spellIdx },
         subContextText: `英语拼写第 ${this.spellIdx + 1}/${words.length} 词，释义：“${cur.clue}”（${len} 个字母）`,
         standardAnswer: `${cur.word}（${cur.syllables || cur.word}）`,
         anchorSelector: '.en-spell-clue'
@@ -1626,7 +1626,17 @@ export class EnglishMiniEngine {
           </div>
           <h3 class="en-reading-title">${wrapEnglishWordsHtml(q.passageTitle || q.title || '')}</h3>
           <div class="en-reading-paragraphs">
-            ${(q.paragraphs || []).map((p) => `<p>${wrapEnglishWordsHtml(p)}</p>`).join('')}
+            ${(q.paragraphs || []).map((p, pi) => {
+              const sents = String(p || '').match(/[^.!?]+[.!?]?/g) || [String(p || '')];
+              return `<p>${sents
+                .map((s, si) => {
+                  const clean = s.trim();
+                  if (!clean) return '';
+                  return `<span class="en-passage-sent" data-en-sent="${pi}_${si}">${wrapEnglishWordsHtml(clean)}</span>`;
+                })
+                .filter(Boolean)
+                .join(' ')}</p>`;
+            }).join('')}
           </div>
         </div>
 
@@ -1654,6 +1664,18 @@ export class EnglishMiniEngine {
         </div>
       </div>
     `;
+
+    if (this.onActiveSubQuestChange) {
+      this.onActiveSubQuestChange({
+        quest: { ...q, _activeEnReadSub: cur, _activeEnReadIdx: idx },
+        subContextText: `英文阅读第 ${idx + 1}/${subs.length} 小题：${cur.prompt || ''}`,
+        standardAnswer:
+          cur.kind === 'fill'
+            ? String(cur.answer || '')
+            : `${String(cur.answer || '').toUpperCase()}（${cur.explanation || ''}）`,
+        anchorSelector: '.en-reading-q-prompt'
+      });
+    }
 
     const advanceOrFinish = () => {
       const nextTodo = subs.findIndex((_, i) => !this.enReadDone[i] && !this.enReadLocked[i]);

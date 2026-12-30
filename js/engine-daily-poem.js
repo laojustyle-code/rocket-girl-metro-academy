@@ -11,9 +11,9 @@
 // - 百首「诗画馆」图鉴：3 梯队切换、搜索、隔关复查抽背、随时点开盲背或四步学。
 // ============================================================================
 
-import { playSfx, playVoice, stopVoice } from './asset-manager.js?v=v48';
-import { getTodayKey } from './analytics-manager.js?v=v48';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v48';
+import { playSfx, playVoice, stopVoice } from './asset-manager.js?v=v49';
+import { getTodayKey } from './analytics-manager.js?v=v49';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v49';
 
 let POEMS_PACK_CACHE = null;
 
@@ -126,7 +126,7 @@ function matchSingleLineBySpeech(transcript, lineText, homophones = {}) {
 
 export async function loadDailyPoemsPack() {
   if (POEMS_PACK_CACHE) return POEMS_PACK_CACHE;
-  const resp = await fetch('data/daily_poems_pack.json?v=v48');
+  const resp = await fetch('data/daily_poems_pack.json?v=v49');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   POEMS_PACK_CACHE = await resp.json();
   return POEMS_PACK_CACHE;

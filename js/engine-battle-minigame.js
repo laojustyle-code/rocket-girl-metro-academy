@@ -6,9 +6,9 @@
 // - 保留 4 种可升级激光武器、2 位 3D 客串英雄合体必杀、零死亡挫败设计
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v48';
-import { playSfx, playVoice } from './asset-manager.js?v=v48';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v48';
+import { ASSET_PATHS } from './config.js?v=v49';
+import { playSfx, playVoice } from './asset-manager.js?v=v49';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v49';
 
 export const WEAPON_CATALOG = [
   {

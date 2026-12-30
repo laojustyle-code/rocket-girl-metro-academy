@@ -2,19 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v48';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v49';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v48';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v48';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v48';
-import { getGemByStageId } from './episodes-story.js?v=v48';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v48';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v48';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v48';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v48';
+} from './analytics-manager.js?v=v49';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v49';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v49';
+import { getGemByStageId } from './episodes-story.js?v=v49';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v49';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v49';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v49';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v49';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 

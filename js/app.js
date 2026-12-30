@@ -17,27 +17,27 @@ import {
   getActiveAssignedStageId,
   getLocalDateKey,
   evaluateHomeworkGate
-} from './config.js?v=v48';
+} from './config.js?v=v49';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v48';
+} from './curriculum-stages.js?v=v49';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v48';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v48';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v48';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v48';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v48';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v48';
-import { HanziSealEngine } from './engine-hanzi.js?v=v48';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v48';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v48';
+} from './asset-manager.js?v=v49';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v49';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v49';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v49';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v49';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v49';
+import { HanziSealEngine } from './engine-hanzi.js?v=v49';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v49';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v49';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -53,11 +53,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v48';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v48';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v48';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v48';
-import { ParentDashboard } from './parent-dashboard.js?v=v48';
+} from './analytics-manager.js?v=v49';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v49';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v49';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v49';
+import { ParentDashboard } from './parent-dashboard.js?v=v49';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -65,26 +65,26 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v48';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v48';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v48';
-import { HeroBaseModal } from './hero-base-ui.js?v=v48';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v48';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v48';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v48';
-import { getGemByStageId } from './episodes-story.js?v=v48';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v48';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v48';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v48';
+} from './cloudbase-bridge.js?v=v49';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v49';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v49';
+import { HeroBaseModal } from './hero-base-ui.js?v=v49';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v49';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v49';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v49';
+import { getGemByStageId } from './episodes-story.js?v=v49';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v49';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v49';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v49';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v48';
+} from './eggy-guest-stage.js?v=v49';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v48';
+} from './retest-variant.js?v=v49';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -430,6 +430,11 @@ class RocketGirlAcademyApp {
         } else if (hit.kind === 'cn_read_sub') {
           this.chineseEngine.readSubIdx = hit.index;
           this.chineseEngine.render();
+        } else if (hit.kind === 'en_read_sub' && this.englishEngine) {
+          this.englishEngine.enReadSubIdx = hit.index;
+          this.englishEngine.enReadFeedback = '';
+          this.englishEngine.enReadFillVal = '';
+          this.englishEngine.render();
         }
       },
       onHardCharRecorded: (item) => {
@@ -459,11 +464,15 @@ class RocketGirlAcademyApp {
           this.chineseEngine.storySentences = parts.length > 0 ? parts : [draftText];
           this.chineseEngine.storyTranscript = draftText;
           this.chineseEngine.render();
+          this.showToast('✨ 句式小火车已填入草稿！');
         } else if (quest?.type === 'picture_writing') {
           this.chineseEngine.pwText = draftText;
           this.chineseEngine.render();
+          this.showToast('✨ 句式小火车已填入草稿！');
+        } else if (quest?.type === 'writing_photo') {
+          this.studyTutor?.speakGentle?.(draftText);
+          this.showToast('🔊 爸爸念给你听，照着自己说的写到本子上吧！');
         }
-        this.showToast('✨ 句式小火车已填入草稿！');
       },
       onSwitchReadMode: (mode) => {
         const nextMode = mode === 'volume' ? 'volume' : 'iat';
