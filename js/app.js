@@ -21,27 +21,27 @@ import {
   normalizeResumePoint,
   loadLocalResumePoint,
   saveLocalResumePoint
-} from './config.js?v=v50';
+} from './config.js?v=v51';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v50';
+} from './curriculum-stages.js?v=v51';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v50';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v50';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v50';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v50';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v50';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v50';
-import { HanziSealEngine } from './engine-hanzi.js?v=v50';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v50';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v50';
+} from './asset-manager.js?v=v51';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v51';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v51';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v51';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v51';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v51';
+import { HanziSealEngine } from './engine-hanzi.js?v=v51';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v51';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v51';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -57,11 +57,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v50';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v50';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v50';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v50';
-import { ParentDashboard } from './parent-dashboard.js?v=v50';
+} from './analytics-manager.js?v=v51';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v51';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v51';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v51';
+import { ParentDashboard } from './parent-dashboard.js?v=v51';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -69,26 +69,26 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v50';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v50';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v50';
-import { HeroBaseModal } from './hero-base-ui.js?v=v50';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v50';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v50';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v50';
-import { getGemByStageId } from './episodes-story.js?v=v50';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v50';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v50';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v50';
+} from './cloudbase-bridge.js?v=v51';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v51';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v51';
+import { HeroBaseModal } from './hero-base-ui.js?v=v51';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v51';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v51';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v51';
+import { getGemByStageId } from './episodes-story.js?v=v51';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v51';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v51';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v51';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v50';
+} from './eggy-guest-stage.js?v=v51';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v50';
+} from './retest-variant.js?v=v51';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -730,6 +730,7 @@ class RocketGirlAcademyApp {
     this.bindParentPinGate();
     this.bindParentModalControls();
     this.bindHolidayEggBadges();
+    this.bindWhatsNewBadges();
     this.parentDashboard.bindTabs();
 
     // 立刻先渲染本地身份启动页，绝不让云端慢网导致首屏白屏或卡死
@@ -752,6 +753,11 @@ class RocketGirlAcademyApp {
     };
 
     // 命中特殊节日且今日首次打开：先单独播完 8 秒彩蛋，再进入学生/市长任务（绝不双弹窗叠罗汉！）
+    const needWhatsNew =
+      !needHolidayEgg &&
+      !window.__QA_SKIP_WHATS_NEW__ &&
+      window.localStorage.getItem('rg_seen_whats_new_v51') !== '1';
+
     if (needHolidayEgg) {
       if (params.get('role') !== 'student') {
         this.renderRoleSelectView();
@@ -765,6 +771,16 @@ class RocketGirlAcademyApp {
           if (params.get('role') === 'student') {
             this.enterStudentModeWithGate();
           }
+        }
+      });
+    } else if (needWhatsNew) {
+      if (params.get('role') !== 'student') {
+        this.renderRoleSelectView();
+      }
+      this.openWhatsNewVideo({
+        autoOpened: true,
+        onClosed: () => {
+          proceedToLanding();
         }
       });
     } else {
@@ -789,6 +805,100 @@ class RocketGirlAcademyApp {
         this.holidayEgg.play(this.activeHoliday, { manualReplay: true, giftAlreadyClaimed: claimed });
       });
     });
+  }
+
+  bindWhatsNewBadges() {
+    ['btn-whats-new-role', 'btn-whats-new-map'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
+        this.openWhatsNewVideo({ autoOpened: false });
+      });
+    });
+  }
+
+  openWhatsNewVideo({ autoOpened = false, onClosed = null } = {}) {
+    const overlay = document.getElementById('whats-new-video-overlay');
+    if (!overlay) {
+      if (typeof onClosed === 'function') onClosed();
+      return;
+    }
+    this._whatsNewOnClosed = typeof onClosed === 'function' ? onClosed : null;
+    try {
+      window.localStorage.setItem('rg_seen_whats_new_v51', '1');
+    } catch (_e) {}
+
+    overlay.innerHTML = `
+      <div class="whats-new-card">
+        <div class="whats-new-head">
+          <strong>🎬 Super Haley 大都会新变化 &amp; 蛋仔彩蛋揭秘！</strong>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" id="btn-wn-sound" class="tool-btn hidden" style="min-height:36px;padding:4px 12px;font-size:0.84rem;">🔊 开启声音</button>
+            <button type="button" id="btn-wn-close" class="tool-btn clear-btn" style="min-height:36px;padding:4px 12px;font-size:0.84rem;">✕ 关闭</button>
+          </div>
+        </div>
+        <div class="whats-new-video-wrap">
+          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v51" controls playsinline autoplay preload="metadata"></video>
+        </div>
+        <div class="whats-new-foot">
+          <span class="whats-new-tips">⭐ 1次全对放双眼激光 · 🎙️ 免摄像头念数动起来 · 🥚 冲75%+招蛋仔六小只</span>
+          <button type="button" id="btn-wn-go" class="tool-btn primary-fire-btn" style="min-height:42px;padding:6px 20px;font-size:0.96rem;">
+            ${autoOpened ? '🚀 看懂啦！出发闯关！' : '✅ 收到，继续玩！'}
+          </button>
+        </div>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+
+    const vid = document.getElementById('whats-new-video-el');
+    const soundBtn = document.getElementById('btn-wn-sound');
+    if (vid) {
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          vid.muted = true;
+          soundBtn?.classList.remove('hidden');
+          vid.play().catch(() => {});
+        });
+      }
+      soundBtn?.addEventListener('click', () => {
+        vid.muted = !vid.muted;
+        if (!vid.muted) {
+          vid.play().catch(() => {});
+          soundBtn.textContent = '🔇 静音';
+        } else {
+          soundBtn.textContent = '🔊 开启声音';
+        }
+      });
+    }
+
+    const doClose = () => this.closeWhatsNewVideo();
+    document.getElementById('btn-wn-close')?.addEventListener('click', doClose);
+    document.getElementById('btn-wn-go')?.addEventListener('click', doClose);
+    overlay.onclick = (e) => {
+      if (e.target === overlay) doClose();
+    };
+  }
+
+  closeWhatsNewVideo() {
+    const overlay = document.getElementById('whats-new-video-overlay');
+    const vid = document.getElementById('whats-new-video-el');
+    if (vid) {
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      } catch (_e) {}
+    }
+    if (overlay) {
+      overlay.onclick = null;
+      overlay.classList.add('hidden');
+      overlay.innerHTML = '';
+    }
+    const cb = this._whatsNewOnClosed;
+    this._whatsNewOnClosed = null;
+    if (typeof cb === 'function') cb();
   }
 
   /**

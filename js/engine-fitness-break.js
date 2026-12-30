@@ -5,13 +5,13 @@
 // - 支持纯本地 IndexedDB 导入/保存老师示范动作视频（永不上传云端/仓库）
 // - 二选一完成模式：
 //   1) 👨‍👩‍👦 有大人协助（真人拍摄验收版）：后置/前后切换录制 → 家长回放确认 → 立即彻底销毁临时视频
-//   2) 🤖 没有大人协助（真·防偷懒体感充能版）：前置摄像头帧差检测真实运动积满能量条 + 可选临时录屏阅后即焚
-// - 无摄像头或拒绝权限时优雅降级为防偷懒专心计时/家长目视确认，绝不卡死做题流程
+//   2) 🎙️ 自己跟着念数做（免摄像头版）：不用开摄像头测动作，大号数字 + 中文语音念数带着动，
+//      街舞按节拍报遍数，羽毛球/跳远/仰卧起坐/开合跳按真实数量报数，做完照样满电领奖！
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v50';
-import { playSfx, playVoice } from './asset-manager.js?v=v50';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v50';
+import { ASSET_PATHS } from './config.js?v=v51';
+import { playSfx, playVoice } from './asset-manager.js?v=v51';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v51';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',
@@ -33,6 +33,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Move one, Haley! High knee up, then lock those fists!',
     tips: '跟着 Super Haley 大幅抬膝双臂高举，再落地跨步双拳定格，重复跳 4–5 遍！',
     defaultSec: 18,
+    countPlan: { mode: 'dance', sets: 5, beats: ['一', '二', '三', '四'], beatMs: 900, unitLabel: '遍', prepText: '跟着节拍跳街舞' },
     demoHint: '已内置 Super Haley 3D 正面全身示范片，无需手动上传。',
     grad: 'linear-gradient(135deg, #7c4dff, #00e5ff)'
   },
@@ -48,6 +49,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Move two, Haley! Wide squat open, then clap and lock!',
     tips: '双脚大幅跳开宽蹲并张开双臂，然后瞬间并脚在胸前啪地击掌定格，跟跳 4–5 遍！',
     defaultSec: 18,
+    countPlan: { mode: 'dance', sets: 5, beats: ['一', '二', '三', '四'], beatMs: 900, unitLabel: '遍', prepText: '宽蹲开臂再击掌' },
     demoHint: '已内置 Super Haley 3D 正面全身示范片，无需手动上传。',
     grad: 'linear-gradient(135deg, #651fff, #00b0ff)'
   },
@@ -63,6 +65,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Move three, Haley! Side kick out and hold your balance!',
     tips: '左右脚交替先提膝再侧踢，双臂像翅膀一样平举保持帅气单脚平衡，跟跳 4–5 遍！',
     defaultSec: 18,
+    countPlan: { mode: 'dance', sets: 5, beats: ['一', '二', '三', '四'], beatMs: 900, unitLabel: '遍', prepText: '提膝侧踢稳平衡' },
     demoHint: '已内置 Super Haley 3D 正面全身示范片，无需手动上传。',
     grad: 'linear-gradient(135deg, #00b0ff, #1de9b6)'
   },
@@ -78,6 +81,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Move four, Haley! Squat low, push forward with power!',
     tips: '双膝并拢微微下蹲蓄满能量，随着节奏双掌同时向前有力推出定格，跟跳 4–5 遍！',
     defaultSec: 18,
+    countPlan: { mode: 'dance', sets: 5, beats: ['一', '二', '三', '四'], beatMs: 900, unitLabel: '遍', prepText: '并膝蹲下向前推' },
     demoHint: '已内置 Super Haley 3D 正面全身示范片，无需手动上传。',
     grad: 'linear-gradient(135deg, #ff4081, #7c4dff)'
   },
@@ -90,6 +94,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Badminton power! Spin that racket with a strong forehand grip!',
     tips: '保持正手握拍姿势，虎口对准拍框侧面，用手腕和手指轻巧快速转动球拍，连续完成 25 个！',
     defaultSec: 25,
+    countPlan: { mode: 'reps', target: 25, intervalMs: 1100, unitLabel: '个', prepText: '正手握拍转起来' },
     demoHint: '可导入教练发来的「正手转拍」示范视频，孩子照着节奏练。',
     grad: 'linear-gradient(135deg, #00b0ff, #00e676)'
   },
@@ -102,6 +107,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Ready stance! Smooth forehand lift — go, Haley!',
     tips: '先屈膝降低重心做标准准备动作，再跨步向前衔接正手挑球挥拍，收拍稳稳回到准备姿势，做 25 个！',
     defaultSec: 30,
+    countPlan: { mode: 'reps', target: 25, intervalMs: 1300, unitLabel: '个', prepText: '准备衔接正手挑球' },
     demoHint: '可导入教练发来的「准备动作衔接正手挑球」示范视频。',
     grad: 'linear-gradient(135deg, #00c853, #ffd600)'
   },
@@ -114,6 +120,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Jump far like a rocket! Five awesome standing long jumps!',
     tips: '双脚分开与肩同宽，摆臂下蹲用力向前上方起跳，落地顺势屈膝缓冲站稳！做前先看清脚下安全无障碍。',
     defaultSec: 25,
+    countPlan: { mode: 'reps', target: 5, intervalMs: 3600, unitLabel: '次', prepText: '摆臂起跳立定跳远' },
     demoHint: '家里可贴一小条胶带当起跳线，量量今天跳得比昨天远几厘米！',
     grad: 'linear-gradient(135deg, #ff6d00, #ffd54f)'
   },
@@ -126,6 +133,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Core power up! Fifteen super sit-ups — you got this!',
     tips: '在瑜伽垫或地毯上仰卧屈膝，双手轻贴耳侧或抱胸，腹部发力稳稳起身再用肘部轻触膝盖，节奏均匀别憋气！',
     defaultSec: 30,
+    countPlan: { mode: 'reps', target: 15, intervalMs: 2000, unitLabel: '个', prepText: '仰卧起坐起身啦' },
     demoHint: '有大人在旁可帮忙轻压脚背顺便拍小视频验收哦。',
     grad: 'linear-gradient(135deg, #ff1744, #ff9100)'
   },
@@ -138,6 +146,7 @@ export const FITNESS_EXERCISES = [
     enCall: 'Rocket jacks and eagle eyes! Jump high, then look far away!',
     tips: '先原地大振幅开合跳 15 个给火箭靴充能，然后走到窗边看向 5 米外最远处的绿树或大楼保持 15 秒放松眼睛！',
     defaultSec: 25,
+    countPlan: { mode: 'two_phase', target: 15, intervalMs: 1100, restSec: 15, unitLabel: '个', prepText: '火箭开合跳', restLabel: '看窗外远处放松眼睛' },
     demoHint: '最适合刚打完两间房、眼睛有点酸的时候迅速回血。',
     grad: 'linear-gradient(135deg, #2979ff, #ff4081)'
   }
@@ -340,19 +349,23 @@ export class FitnessBreakEngine {
     this.recStartTs = 0;
     this.recTimerId = null;
 
-    // 体感运动帧差检测句柄
+    // 自己做动作免摄像头念数跟做句柄
     this.motionTimerId = null;
-    this.prevFrameData = null;
-    this.offscreenCanvas = null;
-    this.offscreenCtx = null;
+    this.countTimerId = null;
+    this.countPaused = false;
+    this.countSoundOn = true;
+    this.countPhase = 'prep'; // 'prep' | 'work' | 'rest' | 'done'
+    this.countPrepLeft = 3;
+    this.countRepIdx = 0;
+    this.countBeatIdx = 0;
+    this.countSetsDone = 0;
+    this.countRestLeft = 0;
+    this.countDoneUnits = 0;
+    this.countTotalUnits = 15;
+    this.adultFallbackMode = false;
     this.activeSeconds = 0;
     this.targetSeconds = 18;
-    this.isCameraAvailable = true;
-    this.soloFallbackMode = false;
-    this.adultFallbackMode = false;
-    this.soloRecordOpt = true;
     this.destroyedNotice = '';
-    this.lastMovedHintTs = 0;
     this.finishedTempClip = false;
   }
 
@@ -492,8 +505,34 @@ export class FitnessBreakEngine {
     this.isRecording = false;
   }
 
+  stopCounting() {
+    if (this.countTimerId) {
+      window.clearTimeout(this.countTimerId);
+      this.countTimerId = null;
+    }
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_e) {}
+  }
+
+  speakCountText(text, { rate = 1.08, pitch = 1.05 } = {}) {
+    if (!this.countSoundOn) return;
+    if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || ''));
+      u.lang = 'zh-CN';
+      u.rate = rate;
+      u.pitch = pitch;
+      window.speechSynthesis.speak(u);
+    } catch (_e) {}
+  }
+
   cleanupMedia() {
     this.stopRecorderQuietly();
+    this.stopCounting();
     if (this.motionTimerId) {
       window.clearInterval(this.motionTimerId);
       this.motionTimerId = null;
@@ -506,7 +545,6 @@ export class FitnessBreakEngine {
       }
       this.stream = null;
     }
-    this.prevFrameData = null;
     this.destroyTempClip();
   }
 
@@ -579,10 +617,10 @@ export class FitnessBreakEngine {
           </button>
 
           <button type="button" id="btn-fb-mode-solo" class="fb-mode-card mode-solo">
-            <span class="fb-mode-ico">⚡</span>
+            <span class="fb-mode-ico">🎙️</span>
             <div class="fb-mode-body">
-              <strong>自己跟着跳</strong>
-              <small>跟着 Super Haley 动起来，蓄满 ${this.targetSeconds} 秒能量条！</small>
+              <strong>自己跟着念数做</strong>
+              <small>不用开摄像头！听口令大声跟着做，蓄满能量条！</small>
             </div>
             <span class="fb-mode-arrow">▶</span>
           </button>
@@ -648,49 +686,56 @@ export class FitnessBreakEngine {
     }
 
     if (this.mode === 'solo') {
-      const pct = Math.min(100, Math.round((this.activeSeconds / this.targetSeconds) * 100));
-      if (this.soloFallbackMode) {
-        return `
-          <div class="fb-action-panel">
-            <div class="fb-panel-badge warn">⏱️ 运动倒计时</div>
-            <div class="fb-fallback-clock">
-              <div id="fb-solo-clock-num" class="fb-big-num">${Math.max(0, Math.ceil(this.targetSeconds - this.activeSeconds))}s</div>
-              <p>快站起来做 <strong>${ex.name}</strong>！</p>
-            </div>
-            <div class="fb-charge-wrap">
-              <div class="fb-charge-head"><span>⚡ 超英体能充能进度</span><strong id="fb-charge-pct">${pct}%</strong></div>
-              <div class="fb-charge-track"><div id="fb-charge-fill" class="fb-charge-fill" style="width:${pct}%"></div></div>
-            </div>
-            <div class="fb-btn-row">
-              <button type="button" id="btn-fb-solo-start-fallback" class="tool-btn primary-fire-btn fb-big-btn">
-                🚀 站好啦！开始充能
-              </button>
-            </div>
-            <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
-          </div>
-        `;
-      }
+      const plan = this.getCountPlan();
+      const pct = Math.min(100, Math.round((this.countDoneUnits / Math.max(1, this.countTotalUnits)) * 100));
+      const beatDotsHtml = plan.mode === 'dance'
+        ? `<div class="fb-beat-dots" id="fb-beat-dots">${(plan.beats || ['一', '二', '三', '四'])
+            .map((lbl, idx) => `<span class="fb-beat-dot ${this.countPhase === 'work' && this.countBeatIdx === idx ? 'is-lit' : ''}" data-beat-dot="${idx}">${idx + 1}</span>`)
+            .join('')}</div>`
+        : '';
+      const initBig = this.countPhase === 'prep'
+        ? (this.countPrepLeft > 0 ? String(this.countPrepLeft) : 'GO!')
+        : this.countPhase === 'rest'
+        ? `远眺 ${this.countRestLeft}s`
+        : plan.mode === 'dance'
+        ? `第 ${Math.min(plan.sets, this.countSetsDone + 1)}/${plan.sets} 遍`
+        : `${this.countRepIdx} / ${plan.target}`;
+      const initSub = this.countPhase === 'prep'
+        ? `准备！${plan.prepText || ex.name}`
+        : this.countPhase === 'rest'
+        ? (plan.restLabel || '看窗外远处放松眼睛')
+        : plan.mode === 'dance'
+        ? (ex.beatCue || '跟着 1-2-3-4 节拍动起来！')
+        : `加油！跟着念数做 ${ex.name}`;
       return `
-        <div class="fb-action-panel">
+        <div class="fb-action-panel fb-count-stage ${this.countPhase === 'rest' ? 'is-rest-phase' : ''}">
           <div class="fb-panel-badge">
-            <span>⚡ 跟着动起来，能量条涨涨涨！</span>
-            <span id="fb-motion-state" class="fb-motion-chip">准备中...</span>
+            <span>🎙️ 跟着念数动起来（免开摄像头）</span>
+            <button type="button" id="btn-fb-count-sound" class="fb-mini-sound">${this.countSoundOn ? '🔊 念数开' : '🔇 已静音'}</button>
           </div>
-          <div class="fb-cam-wrap">
-            <video id="fb-live-video" class="fb-cam-video is-mirror" autoplay playsinline muted></video>
-            <div id="fb-motion-overlay-tip" class="fb-motion-overlay-tip">站远一点露出全身，动起来就开始充能！</div>
+
+          <div class="fb-count-hero">
+            <div id="fb-count-tag" class="fb-count-tag">${this.countPhase === 'prep' ? '准备倒数' : this.countPhase === 'rest' ? '护眼远眺' : ex.category}</div>
+            <div id="fb-count-big" class="fb-count-big">${initBig}</div>
+            ${beatDotsHtml}
+            <div id="fb-count-sub" class="fb-count-sub">${initSub}</div>
           </div>
+
           <div class="fb-charge-wrap">
             <div class="fb-charge-head">
-              <span>⚡ 运动充能：<em id="fb-active-sec">${Math.floor(this.activeSeconds)}</em> / ${this.targetSeconds} 秒</span>
+              <span>⚡ 能量充能：<em id="fb-count-prog-txt">${pct}%</em></span>
               <strong id="fb-charge-pct">${pct}%</strong>
             </div>
             <div class="fb-charge-track"><div id="fb-charge-fill" class="fb-charge-fill" style="width:${pct}%"></div></div>
           </div>
-          <label class="fb-opt-check">
-            <input id="fb-solo-rec-opt" type="checkbox" ${this.soloRecordOpt ? 'checked' : ''} />
-            <span>顺便录一小段回看帅气动作</span>
-          </label>
+
+          <div class="fb-btn-row">
+            <button type="button" id="btn-fb-count-pause" class="tool-btn fb-sec-btn">${this.countPaused ? '▶ 继续念数' : '⏸ 暂停'}</button>
+            <button type="button" id="btn-fb-count-restart" class="tool-btn fb-sec-btn">🔁 重头数</button>
+          </div>
+          <button type="button" id="btn-fb-count-finish" class="tool-btn primary-fire-btn fb-big-btn">
+            ✅ 我做完啦！直接领能量
+          </button>
           <button type="button" id="btn-fb-back-pick" class="fb-link-btn">← 换个方式</button>
         </div>
       `;
@@ -861,13 +906,33 @@ export class FitnessBreakEngine {
       }
     });
 
-    // 独自模式选项与降级按钮
-    document.getElementById('fb-solo-rec-opt')?.addEventListener('change', (e) => {
-      this.soloRecordOpt = Boolean(e.target.checked);
+    // 自己念数模式按钮
+    document.getElementById('btn-fb-count-sound')?.addEventListener('click', () => {
+      this.countSoundOn = !this.countSoundOn;
+      if (!this.countSoundOn) {
+        try { window.speechSynthesis?.cancel(); } catch (_e) {}
+      }
+      const btn = document.getElementById('btn-fb-count-sound');
+      if (btn) btn.textContent = this.countSoundOn ? '🔊 念数开' : '🔇 已静音';
     });
 
-    document.getElementById('btn-fb-solo-start-fallback')?.addEventListener('click', () => {
-      this.runSoloFallbackCountdown();
+    document.getElementById('btn-fb-count-pause')?.addEventListener('click', () => {
+      this.countPaused = !this.countPaused;
+      const btn = document.getElementById('btn-fb-count-pause');
+      if (btn) btn.textContent = this.countPaused ? '▶ 继续念数' : '⏸ 暂停';
+      if (this.countPaused) {
+        this.stopCounting();
+      } else {
+        this.scheduleCountTick(250);
+      }
+    });
+
+    document.getElementById('btn-fb-count-restart')?.addEventListener('click', () => {
+      this.startSoloMode();
+    });
+
+    document.getElementById('btn-fb-count-finish')?.addEventListener('click', () => {
+      this.finishSoloMode();
     });
 
     document.getElementById('btn-fb-demo-sound')?.addEventListener('click', () => {
@@ -1007,193 +1072,210 @@ export class FitnessBreakEngine {
     }
   }
 
-  // ---- 模式 B：孩子独自「真·防偷懒」体感充能 ----
-  async startSoloMode() {
+  // ---- 模式 B：孩子自己跟着念数动起来（完全不调用摄像头！） ----
+  getCountPlan() {
+    const ex = this.exercise || FITNESS_EXERCISES[0];
+    if (ex.countPlan && typeof ex.countPlan === 'object') return ex.countPlan;
+    const target = Math.max(8, Math.min(30, Number(this.targetSeconds || 18)));
+    return { mode: 'reps', target, intervalMs: 1100, unitLabel: '秒', prepText: ex.name || '动起来' };
+  }
+
+  startSoloMode() {
     this.cleanupMedia();
     this.mode = 'solo';
-    this.activeSeconds = 0;
-    this.soloFallbackMode = false;
+    this.countPaused = false;
+    this.countPhase = 'prep';
+    this.countPrepLeft = 3;
+    this.countRepIdx = 0;
+    this.countBeatIdx = -1;
+    this.countSetsDone = 0;
+    this.countRestLeft = 0;
+    this.countDoneUnits = 0;
+    const plan = this.getCountPlan();
+    this.countTotalUnits = plan.mode === 'dance'
+      ? Math.max(1, Number(plan.sets || 5) * (plan.beats?.length || 4))
+      : plan.mode === 'two_phase'
+      ? Math.max(1, Number(plan.target || 15) + Number(plan.restSec || 15))
+      : Math.max(1, Number(plan.target || 15));
     this.render();
+    this.updateCountUi({ big: '3', tag: '准备倒数', sub: `准备！${plan.prepText || this.exercise.name}`, pulse: true });
+    this.speakCountText(`准备，${plan.prepText || this.exercise.name}！三`, { rate: 1.06 });
+    this.scheduleCountTick(900);
+  }
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.soloFallbackMode = true;
-      this.render();
+  updateCountUi({ big, tag, sub, beatLitIdx = -1, pulse = false, isRest = false } = {}) {
+    const bigEl = document.getElementById('fb-count-big');
+    const tagEl = document.getElementById('fb-count-tag');
+    const subEl = document.getElementById('fb-count-sub');
+    const stageEl = this.overlayEl?.querySelector('.fb-count-stage');
+    if (stageEl) stageEl.classList.toggle('is-rest-phase', Boolean(isRest));
+    if (bigEl && big !== undefined) {
+      bigEl.textContent = String(big);
+      if (pulse) {
+        bigEl.classList.remove('is-pop');
+        void bigEl.offsetWidth;
+        bigEl.classList.add('is-pop');
+      }
+    }
+    if (tagEl && tag !== undefined) tagEl.textContent = String(tag);
+    if (subEl && sub !== undefined) subEl.textContent = String(sub);
+    if (beatLitIdx >= -1) {
+      this.overlayEl?.querySelectorAll('[data-beat-dot]').forEach((dot) => {
+        dot.classList.toggle('is-lit', Number(dot.getAttribute('data-beat-dot')) === beatLitIdx);
+      });
+    }
+    const pct = Math.min(100, Math.round((this.countDoneUnits / Math.max(1, this.countTotalUnits)) * 100));
+    const fillEl = document.getElementById('fb-charge-fill');
+    const pctEl = document.getElementById('fb-charge-pct');
+    const progTxt = document.getElementById('fb-count-prog-txt');
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (progTxt) progTxt.textContent = `${pct}%`;
+  }
+
+  scheduleCountTick(delayMs) {
+    if (this.countTimerId) {
+      window.clearTimeout(this.countTimerId);
+      this.countTimerId = null;
+    }
+    if (this.mode !== 'solo' || this.countPaused) return;
+    this.countTimerId = window.setTimeout(() => {
+      this.countTimerId = null;
+      this.runCountStep();
+    }, delayMs);
+  }
+
+  runCountStep() {
+    if (this.mode !== 'solo' || this.countPaused) return;
+    if (document.hidden) {
+      this.scheduleCountTick(600);
+      return;
+    }
+    const plan = this.getCountPlan();
+    const sfxOn = this.getSettings?.().sfxEnabled !== false;
+
+    if (this.countPhase === 'prep') {
+      this.countPrepLeft -= 1;
+      if (this.countPrepLeft === 2) {
+        this.updateCountUi({ big: '2', tag: '准备倒数', sub: '站稳啦，听我念数！', pulse: true });
+        this.speakCountText('二');
+        this.scheduleCountTick(780);
+      } else if (this.countPrepLeft === 1) {
+        this.updateCountUi({ big: '1', tag: '准备倒数', sub: '深呼吸，马上开始！', pulse: true });
+        this.speakCountText('一');
+        this.scheduleCountTick(780);
+      } else {
+        this.countPhase = 'work';
+        this.countRepIdx = 0;
+        this.countBeatIdx = -1;
+        this.countSetsDone = 0;
+        this.updateCountUi({ big: 'GO!', tag: '开始啦', sub: '跟着声音一起动起来！', pulse: true });
+        this.speakCountText('开始！');
+        this.scheduleCountTick(650);
+      }
       return;
     }
 
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'user' }, width: { ideal: 320 }, height: { ideal: 240 } },
-        audio: false
-      });
-      const vid = document.getElementById('fb-live-video');
-      if (vid) {
-        vid.srcObject = this.stream;
-        await vid.play?.().catch(() => {});
-      }
-      // 可选：同步临时录制一段，结束后看一眼立即销毁
-      if (this.soloRecordOpt && typeof window.MediaRecorder !== 'undefined') {
-        const mime = pickSupportedRecorderMime();
-        try {
-          this.recorder = mime
-            ? new window.MediaRecorder(this.stream, { mimeType: mime })
-            : new window.MediaRecorder(this.stream);
-          this.recordedChunks = [];
-          this.recorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) this.recordedChunks.push(ev.data);
-          };
-          this.recorder.start(1000);
-        } catch (_e) {
-          this.recorder = null;
+    if (this.countPhase === 'work') {
+      if (plan.mode === 'dance') {
+        const beats = plan.beats || ['一', '二', '三', '四'];
+        const sets = Number(plan.sets || 5);
+        this.countBeatIdx += 1;
+        if (this.countBeatIdx >= beats.length) {
+          this.countBeatIdx = 0;
         }
-      }
-      this.startMotionDetectionLoop();
-    } catch (_err) {
-      this.soloFallbackMode = true;
-      this.render();
-    }
-  }
-
-  startMotionDetectionLoop() {
-    if (this.motionTimerId) window.clearInterval(this.motionTimerId);
-    const W = 160;
-    const H = 120;
-    this.offscreenCanvas = document.createElement('canvas');
-    this.offscreenCanvas.width = W;
-    this.offscreenCanvas.height = H;
-    this.offscreenCtx = this.offscreenCanvas.getContext('2d', { willReadFrequently: true });
-    this.prevFrameData = null;
-
-    this.motionTimerId = window.setInterval(() => {
-      const vid = document.getElementById('fb-live-video');
-      if (!vid || vid.readyState < 2 || !this.offscreenCtx) return;
-
-      this.offscreenCtx.drawImage(vid, 0, 0, W, H);
-      const data = this.offscreenCtx.getImageData(0, 0, W, H).data;
-      const totalPx = W * H;
-      const gray = new Uint8Array(totalPx);
-      let lumaSum = 0;
-      for (let i = 0; i < totalPx; i++) {
-        const p = i * 4;
-        const g = (data[p] * 30 + data[p + 1] * 59 + data[p + 2] * 11) / 100;
-        gray[i] = g;
-        lumaSum += g;
-      }
-      const avgLuma = lumaSum / totalPx;
-      const stateEl = document.getElementById('fb-motion-state');
-      const tipEl = document.getElementById('fb-motion-overlay-tip');
-
-      if (avgLuma < 18) {
-        if (stateEl) {
-          stateEl.textContent = '🚫 镜头太暗/被遮住';
-          stateEl.className = 'fb-motion-chip warn';
+        this.countDoneUnits += 1;
+        const isSetEnd = this.countBeatIdx === beats.length - 1;
+        if (isSetEnd) this.countSetsDone += 1;
+        const curSetNum = Math.min(sets, this.countSetsDone + (isSetEnd ? 0 : 1));
+        this.updateCountUi({
+          big: isSetEnd ? `第 ${curSetNum}/${sets} 遍 ✓` : `${beats[this.countBeatIdx]}！`,
+          tag: `街舞跟跳 · 第 ${curSetNum}/${sets} 遍`,
+          sub: isSetEnd ? (this.countSetsDone >= sets ? '最后一遍定格！太帅啦！' : `真棒！准备第 ${curSetNum + 1} 遍！`) : (this.exercise.beatCue || '跟着节拍动起来！'),
+          beatLitIdx: this.countBeatIdx,
+          pulse: true
+        });
+        if (!this.countSoundOn && sfxOn) playSfx(ASSET_PATHS.sfx.snap, true);
+        if (isSetEnd) {
+          this.speakCountText(this.countSetsDone >= sets ? `第${this.countSetsDone}遍，太帅啦！` : `第${this.countSetsDone}遍！`);
+        } else {
+          this.speakCountText(beats[this.countBeatIdx], { rate: 1.15 });
         }
-        if (tipEl) tipEl.textContent = '别捂住镜头哦，露出来动一动才能充能！';
-        this.prevFrameData = gray;
+        if (this.countSetsDone >= sets) {
+          this.scheduleCountTick(1050);
+          this.countPhase = 'finishing';
+          return;
+        }
+        this.scheduleCountTick(isSetEnd ? Number(plan.beatMs || 900) + 250 : Number(plan.beatMs || 900));
         return;
       }
 
-      if (this.prevFrameData) {
-        let diffSum = 0;
-        let movingPx = 0;
-        for (let i = 0; i < totalPx; i++) {
-          const d = Math.abs(gray[i] - this.prevFrameData[i]);
-          diffSum += d;
-          if (d > 22) movingPx++;
-        }
-        const mad = diffSum / totalPx;
-        const activeRatio = movingPx / totalPx;
-        const isMoving = mad > 6.5 || activeRatio > 0.085;
+      const target = Number(plan.target || 15);
+      this.countRepIdx += 1;
+      this.countDoneUnits += 1;
+      const isLast = this.countRepIdx >= target;
+      this.updateCountUi({
+        big: `${this.countRepIdx} / ${target}`,
+        tag: `${this.exercise.name}`,
+        sub: isLast ? `最后一个！漂亮完成 ${target} ${plan.unitLabel || '个'}！` : `保持节奏，加油第 ${this.countRepIdx} ${plan.unitLabel || '个'}！`,
+        pulse: true
+      });
+      if (!this.countSoundOn && sfxOn) playSfx(ASSET_PATHS.sfx.snap, true);
+      this.speakCountText(isLast ? `${this.countRepIdx}，完成！` : String(this.countRepIdx), { rate: 1.08 });
 
-        if (isMoving) {
-          this.activeSeconds = Math.min(this.targetSeconds, this.activeSeconds + 0.16);
-          if (stateEl) {
-            stateEl.textContent = '⚡ 充能飙升中！';
-            stateEl.className = 'fb-motion-chip ok';
-          }
-          if (tipEl) tipEl.textContent = '太帅啦！保持运动节奏！';
-          this.lastMovedHintTs = Date.now();
+      if (isLast) {
+        if (plan.mode === 'two_phase' && Number(plan.restSec || 0) > 0) {
+          this.countPhase = 'rest';
+          this.countRestLeft = Number(plan.restSec || 15);
+          this.scheduleCountTick(1100);
         } else {
-          if (stateEl) {
-            stateEl.textContent = '⏸ 静止暂停';
-            stateEl.className = 'fb-motion-chip warn';
-          }
-          if (tipEl && Date.now() - this.lastMovedHintTs > 1200) {
-            tipEl.textContent = '动起来呀 Super Haley！静止不动充能条会暂停哦～';
-          }
+          this.countPhase = 'finishing';
+          this.scheduleCountTick(900);
         }
+        return;
       }
-      this.prevFrameData = gray;
+      this.scheduleCountTick(Number(plan.intervalMs || 1100));
+      return;
+    }
 
-      const pct = Math.min(100, Math.round((this.activeSeconds / this.targetSeconds) * 100));
-      const fillEl = document.getElementById('fb-charge-fill');
-      const pctEl = document.getElementById('fb-charge-pct');
-      const secEl = document.getElementById('fb-active-sec');
-      if (fillEl) fillEl.style.width = `${pct}%`;
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (secEl) secEl.textContent = String(Math.floor(this.activeSeconds));
-
-      if (this.activeSeconds >= this.targetSeconds) {
-        this.finishSoloMode();
+    if (this.countPhase === 'rest') {
+      if (this.countRestLeft === Number(plan.restSec || 15)) {
+        this.speakCountText('停下来，走到窗边看远处绿树，放松眼睛！');
+      } else if (this.countRestLeft === 10 || this.countRestLeft === 5) {
+        this.speakCountText(`还有${this.countRestLeft}秒`);
       }
-    }, 120);
+      this.updateCountUi({
+        big: `远眺 ${this.countRestLeft}s`,
+        tag: '护眼放松',
+        sub: plan.restLabel || '看看 5 米外最远处放松眼睛',
+        isRest: true,
+        pulse: this.countRestLeft <= 5
+      });
+      this.countDoneUnits = Math.min(this.countTotalUnits, this.countDoneUnits + 1);
+      this.countRestLeft -= 1;
+      if (this.countRestLeft < 0) {
+        this.countPhase = 'finishing';
+        this.scheduleCountTick(600);
+        return;
+      }
+      this.scheduleCountTick(1000);
+      return;
+    }
+
+    this.finishSoloMode();
   }
 
   finishSoloMode() {
+    this.stopCounting();
     if (this.motionTimerId) {
       window.clearInterval(this.motionTimerId);
       this.motionTimerId = null;
     }
-    const finalize = () => {
-      if (this.stream) {
-        this.stream.getTracks().forEach((t) => t.stop());
-        this.stream = null;
-      }
-      this.mode = 'done';
-      this.destroyedNotice = this.tempClipUrl ? '' : '✅ 运动达标，能量满格！';
-      playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
-      playVoice(ASSET_PATHS.voices.rgCombo5, 'Amazing energy, Haley! Motion recharge complete!', 'en-US', this.getSettings?.().sfxEnabled !== false);
-      this.render();
-    };
-    if (this.recorder && this.recorder.state !== 'inactive') {
-      const mime = this.recorder.mimeType || 'video/webm';
-      this.recorder.onstop = () => {
-        if (this.recordedChunks.length > 0) {
-          const blob = new Blob(this.recordedChunks, { type: mime });
-          this.tempClipUrl = URL.createObjectURL(blob);
-        }
-        finalize();
-      };
-      try {
-        this.recorder.stop();
-        return;
-      } catch (_e) {
-        // fallback finalize
-      }
-    }
-    finalize();
-  }
-
-  runSoloFallbackCountdown() {
-    if (this.motionTimerId) window.clearInterval(this.motionTimerId);
-    const btn = document.getElementById('btn-fb-solo-start-fallback');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '⚡ 运动充能计时中...';
-    }
-    this.motionTimerId = window.setInterval(() => {
-      if (document.hidden) return; // 切后台自动暂停，防偷懒
-      this.activeSeconds = Math.min(this.targetSeconds, this.activeSeconds + 1);
-      const pct = Math.min(100, Math.round((this.activeSeconds / this.targetSeconds) * 100));
-      const fillEl = document.getElementById('fb-charge-fill');
-      const pctEl = document.getElementById('fb-charge-pct');
-      const clkEl = document.getElementById('fb-solo-clock-num');
-      if (fillEl) fillEl.style.width = `${pct}%`;
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (clkEl) clkEl.textContent = `${Math.max(0, Math.ceil(this.targetSeconds - this.activeSeconds))}s`;
-      if (this.activeSeconds >= this.targetSeconds) {
-        this.finishSoloMode();
-      }
-    }, 1000);
+    this.mode = 'done';
+    this.countPhase = 'done';
+    this.destroyedNotice = '✅ 跟着念数完成，能量满格！';
+    playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
+    this.speakCountText('太棒啦！全部完成，Super Haley 能量满格！', { rate: 1.05 });
+    this.render();
   }
 }

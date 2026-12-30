@@ -5,11 +5,11 @@
 // 3) 看图写话/纸面拍照作业：复用拍照 OCR 与四维 AI 批改，存入 writingLogs
 // ============================================================================
 
-import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v50';
-import { playSfx, stopVoice } from './asset-manager.js?v=v50';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v50';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v50';
-import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v50';
+import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v51';
+import { playSfx, stopVoice } from './asset-manager.js?v=v51';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v51';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v51';
+import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v51';
 
 function esc(str) {
   return String(str ?? '')

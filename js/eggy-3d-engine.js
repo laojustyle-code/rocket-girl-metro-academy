@@ -1,5 +1,5 @@
 // ============================================================================
-// eggy-3d-engine.js — 1:1 对照官方 3D 参考图校准的可复用软体五小只舞台引擎
+// eggy-3d-engine.js — 离线软胶手办舞台 / WebGL 1
 // 支持 6 只角色（蛋小黄/蛋小蓝/蛋小粉/蛋小黑/蛋小红/蛋小绿）专属灵魂眼妆、
 // 剧情演出指令 act({ skin, expr, anim, prop })、实时揉捏凹陷、按扁弹飞、
 // 咸鱼拍晕、滚蛋冲刺、冰冻连戳破冰、卡门推屁股与凤凰蛋皇冠加冕。
@@ -147,6 +147,9 @@
     ctx.closePath();
   }
 
+  // Rest-pose shoe offsets, measured in shell coordinates.
+  const FOOT_RISE = Object.freeze({"yellow":0.06,"black":0.044,"blue":0.026,"pink":0.016,"green":0.044,"red":0.044});
+
   function Eggy3DStage(canvas, opts) {
     opts = opts || {};
     this.canvas = canvas;
@@ -160,59 +163,198 @@
     this.rafId = null;
     this.destroyed = false;
 
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false })
+    this.st = {
+      skinId: opts.skin || 'yellow',
+      forcedExpr: null, // null = default official face | 'star' | 'squish' | 'stuck' | 'dizzy' | 'frozen' | 'phoenix'
+      camYaw: 0.04, camPitch: 0.10, targetYaw: 0.04, targetPitch: 0.10, camDist: opts.camDist || 5.25,
+      posY: 0, velY: 0, posX: 0, velX: 0,
+      scaleY: 1, velScaleY: 0, targetScaleY: 1,
+      tiltZ: 0, velTiltZ: 0, tiltX: 0, velTiltX: 0,
+      spinY: 0, velSpinY: 0, rollX: 0, rollTimer: 0,
+      hairAngle: 0, hairVel: 0,
+      dragging: false, dragMode: 'none', lastX: 0, lastY: 0, startY: 0, lastHit: null,
+      lookX: 0, lookY: 0, targetLookX: 0, targetLookY: 0,
+      lastTapTs: -Infinity, squishCount: 0,
+      frozen: false, freezeMix: 0, freezeTaps: 0,
+      stuck: false, pushTaps: 0,
+      phoenix: false, crownPop: 0,
+      dizzyTimer: 0, slapTimer: 0,
+      blinkTimer: 2.2, blinkAmt: 0, blushBoost: 0,
+      particles: [],
+      lightTheme: opts.lightTheme !== false,
+    };
+
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true })
             || canvas.getContext('experimental-webgl', { antialias: true, alpha: true });
     this.gl = gl;
     if (!gl) {
+      this.lastVP=mat4Id(); this.lastModel=mat4Id();
       this._fallback2d(opts.skin || 'yellow');
+      this._bindEvents();
       return;
     }
 
-    const VS = [
-      'attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv;',
-      'uniform mat4 uMVP; uniform mat4 uModel;',
-      'varying vec3 vWP; varying vec3 vN; varying vec2 vUv;',
-      'void main() {',
-      '  vec4 wp = uModel * vec4(aPos, 1.0);',
-      '  vWP = wp.xyz;',
-      '  vN = normalize(mat3(uModel) * aNorm);',
-      '  vUv = aUv;',
-      '  gl_Position = uMVP * vec4(aPos, 1.0);',
-      '}'
-    ].join('\n');
+    // 脸盘与眼睛使用同一套局部坐标。软体位移后再沿当前法线隆起眼球。
+    // uPart: 0 通用，1 壳体与脸，2 地面阴影，3 冰，4 手臂，5 袜，6 鞋，7 鱼。
+    const VS = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      attribute vec3 aPos, aNorm;
+      attribute vec2 aUv;
+      uniform mat4 uMVP, uModel;
+      uniform mat3 uNormal;
+      uniform float uPart;
+      uniform vec4 uEye;
+      varying vec3 vWP, vN, vLocal;
+      varying vec2 vUv;
+      void main() {
+        vec3 p = aPos;
+        if (uPart == 1.0 && uEye.x > 0.0) {
+          vec2 d = (vec2(abs(aUv.x-0.5), aUv.y-0.5) - uEye.zw) / uEye.xy;
+          float h = max(0.0, 1.0-dot(d,d));
+          p += aNorm * (0.048*h*h);
+        }
+        vLocal = p;
+        vWP = (uModel * vec4(p,1.0)).xyz;
+        vN = uNormal * aNorm;
+        vUv = aUv;
+        gl_Position = uMVP * vec4(p,1.0);
+      }`;
 
-    const FS = [
-      'precision mediump float;',
-      'varying vec3 vWP; varying vec3 vN; varying vec2 vUv;',
-      'uniform vec3 uCamPos; uniform vec3 uBaseColor; uniform float uUseTex; uniform sampler2D uTex;',
-      'uniform vec3 uShadowTint; uniform vec3 uRimColor; uniform float uSpecStrength; uniform float uShininess;',
-      'uniform float uAlpha; uniform float uFreezeMix; uniform float uMetallic; uniform float uUnlit;',
-      'void main() {',
-      '  vec4 ts = uUseTex > 0.5 ? texture2D(uTex, vUv) : vec4(uBaseColor, 1.0);',
-      '  vec3 base = ts.rgb;',
-      '  if (uUnlit > 0.5) { gl_FragColor = vec4(base, ts.a * uAlpha); return; }',
-      '  vec3 N = normalize(vN);',
-      '  vec3 V = normalize(uCamPos - vWP);',
-      '  vec3 L1 = normalize(vec3(0.48, 0.78, 0.85));',
-      '  vec3 L2 = normalize(vec3(-0.75, 0.35, -0.45));',
-      '  float wrapDiff = smoothstep(0.10, 0.92, dot(N, L1) * 0.5 + 0.5);',
-      '  vec3 sh = mix(base * uShadowTint, base * 0.82 + vec3(0.06, 0.03, 0.01), uMetallic * 0.25);',
-      '  vec3 col = mix(sh, base * 1.06, wrapDiff);',
-      '  col += base * vec3(0.95, 0.97, 1.0) * max(dot(N, L2), 0.0) * 0.22;',
-      '  vec3 H = normalize(L1 + V);',
-      '  float sw = pow(max(dot(N, H), 0.0), uShininess) * uSpecStrength;',
-      '  float ss = pow(max(dot(N, H), 0.0), 84.0) * (uSpecStrength * 0.75 + uMetallic * 0.65);',
-      '  col += mix(vec3(1.0, 0.99, 0.94), vec3(1.0, 0.93, 0.65), uMetallic) * (sw + ss);',
-      '  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);',
-      '  col += uRimColor * fres * (0.34 + 0.22 * uMetallic);',
-      '  if (uFreezeMix > 0.01) {',
-      '    vec3 ic = vec3(0.66, 0.92, 1.0);',
-      '    col = mix(col, ic * (0.85 + 0.35 * (0.25 + 0.75 * fres)), uFreezeMix * 0.38);',
-      '    col += vec3(0.7, 0.95, 1.0) * fres * uFreezeMix * 0.45;',
-      '  }',
-      '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), uAlpha);',
-      '}'
-    ].join('\n');
+    const FS = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      varying vec3 vWP, vN, vLocal;
+      varying vec2 vUv;
+      uniform sampler2D uTex, uScene;
+      uniform vec2 uPixel;
+      uniform vec4 uPress;
+      uniform vec3 uCamPos, uBaseColor, uShadowTint, uRimColor;
+      uniform mat3 uNormal;
+      uniform vec4 uEye;
+      uniform float uAlpha, uFreezeMix, uMetallic, uUnlit, uPart, uSpecStrength;
+      float sat(float a) { return clamp(a,0.0,1.0); }
+      float sq(float x) { return x*x; }
+      float spot(vec3 d, float k) { return exp2(-k*dot(d,d)); }
+      // 归一化微表面高光，宽主瓣与清漆层共用半角向量
+      float lobe(float nh, float rough) {
+        float a = rough*rough;
+        return sq(a / (1.0-(1.0-a)*nh*nh));
+      }
+      void main() {
+        if (uUnlit > 0.5) {
+          float a = uAlpha;
+          if (uPart == 2.0) {
+            vec2 d = vUv*2.0-1.0;
+            a *= sq(max(0.0,1.0-dot(d,d)));
+          }
+          gl_FragColor = vec4(uBaseColor,a);
+          return;
+        }
+        vec3 N = normalize(vN), V = normalize(uCamPos-vWP);
+        vec3 key = normalize(vec3(-0.52,0.92,0.46));
+        vec3 H = normalize(key+V);
+        float nv = sat(dot(N,V));
+        if (uPart == 3.0) {
+          // 圆角冰壳的折射只在冰冻时复制一次当前帧，裂纹随连戳加深
+          vec3 p = abs(vLocal)/vec3(1.21,1.31,1.04);
+          float edge = smoothstep(0.80,1.0,max(min(p.x,p.y),min(max(p.x,p.y),p.z)));
+          float frost = sq(1.0-nv);
+          vec2 uv = gl_FragCoord.xy*uPixel;
+          vec2 offset = (N.xy - 0.36*vLocal.xy)*uPixel.y*(0.021+0.044*edge);
+          vec4 refr = texture2D(uScene,uv-offset);
+          vec3 ice = mix(vec3(0.56,0.89,1.0),refr.rgb,refr.a*0.86);
+          float cracks = texture2D(uTex,vUv).r;
+          float streak = smoothstep(0.91,0.97,cos(12.0*vLocal.x-7.0*vLocal.y+0.9));
+          ice = mix(ice,vec3(0.18,0.67,0.95),0.12+0.45*edge);
+          ice += vec3(0.40,0.70,0.86)*(0.65*frost+0.065*streak+0.58*lobe(sat(dot(H,N)),0.24));
+          ice += vec3(0.06,0.11,0.15)*edge;
+          ice = mix(ice,vec3(0.94,1.0,1.0),sat(cracks+0.6*edge*streak+0.85*sq(frost)));
+          gl_FragColor = vec4(ice,uAlpha*sat(0.63+edge*0.3+cracks*0.38));
+          return;
+        }
+        vec3 base = uBaseColor;
+        float ao = 1.0, face = 0.0, eye = 0.0;
+        if (uPart == 1.0) {
+          vec2 q = vUv-0.5;
+          float r = length(q)*2.207;
+          face = 1.0-smoothstep(0.995,1.005,r);
+          base = mix(base,texture2D(uTex,vUv).rgb,face);
+          ao -= 0.23*exp2(-sq((r-1.0)*65.0)) + 0.10*face*smoothstep(0.88,1.0,r);
+          vec3 a = abs(vLocal);
+          if(uPress.w>0.001) ao *= 1.0-uPress.w*spot(vLocal-uPress.xyz,8.5);
+          ao *= 1.0-0.34*spot(vec3(a.x-0.89,vLocal.y+0.21,a.z-0.08),16.0)
+                   -0.15*spot(vec3(a.x,vLocal.y-0.93,a.z),92.0);
+          if (uEye.x > 0.0 && r < 0.89) {
+            vec2 d = (vec2(abs(q.x),q.y)-uEye.zw)/uEye.xy;
+            float rr = dot(d,d);
+            eye = 1.0-smoothstep(0.94,1.03,rr);
+            float bevel = exp2(-sq((rr-1.0)*7.0));
+            if (uEye.w>0.0) {
+              float lid = smoothstep(-0.57,-0.35,d.y+0.25*d.x);
+              eye*=lid; bevel*=lid;
+            }
+            ao *= 1.0 - (0.12-0.065*d.y)*bevel - 0.11*eye*smoothstep(0.52,1.0,rr);
+            vec3 tangent = normalize(uNormal*vec3(sign(q.x)*d.x+0.0001,-d.y,0.19*d.y));
+            vec3 slope = tangent-N*dot(tangent,N);
+            N = normalize(N+slope*(0.76*eye*max(0.0,1.0-rr)*sqrt(rr)-0.21*bevel));
+            nv = sat(dot(N,V));
+          }
+        } else if (uPart == 4.0) {
+          ao = mix(0.62,1.0,smoothstep(-0.12,0.15,vLocal.x));
+        } else if (uPart == 5.0) {
+          ao = 0.98-0.32*smoothstep(0.13,0.28,vLocal.y);
+        } else if (uPart == 6.0) {
+          ao = 1.0-0.28*smoothstep(0.02,0.14,vLocal.y);
+        } else if (uPart == 7.0) {
+          base = mix(vec3(0.83,0.94,1.0),vec3(0.09,0.39,0.62),smoothstep(-0.08,0.16,vLocal.y));
+          float scales = sin(vLocal.x*61.0+sin(vLocal.y*52.0)*1.5);
+          base += 0.065*scales*smoothstep(-0.32,-0.22,vLocal.x);
+        }
+        float nk = dot(N,key);
+        float fill = sat(dot(N,normalize(vec3(0.95,0.25,0.52))));
+        float kick = sat(dot(N,normalize(vec3(0.46,0.72,-0.72))));
+        float fres = sq(1.0-nv);
+        vec3 sky = mix(vec3(0.48,0.39,0.37),vec3(0.77,0.86,1.0),N.y*0.5+0.5);
+        vec3 ambient = sky*0.47 + 0.11*uShadowTint + vec3(0.11,0.15,0.20)*fill;
+        float wrap = smoothstep(-0.64,1.0,nk);
+        vec3 irradiance = ambient + vec3(0.55,0.52,0.50)*wrap + vec3(0.38,0.29,0.20)*kick;
+        irradiance += vec3(0.085,0.042,0.014)*(1.0-abs(nk))*(1.0-eye);
+        irradiance = mix(irradiance,0.18+0.78*irradiance,face);
+        vec3 col = base*sqrt(irradiance);
+        col += vec3(0.085,0.031,0.016)*max(0.0,-N.y)*base;
+        col += vec3(0.11,0.115,0.14)*fres*(0.45+0.55*fill);
+        float nh = sat(dot(N,H));
+        float gloss = lobe(nh,0.34) + 0.55*lobe(nh,0.135);
+        float spec = gloss*uSpecStrength*mix(1.0,0.36,face);
+        spec += 0.27*eye*lobe(nh,0.115);
+        spec += 0.08*lobe(sat(dot(N,normalize(V+vec3(0.6,0.72,-0.48)))),0.23);
+        col += spec*vec3(1.0,0.99,0.95);
+        float softbox = lobe(sat(dot(N,normalize(vec3(0.59,0.74,0.33)))),0.28);
+        col += (1.0-face)*vec3(0.115,0.12,0.14)*softbox;
+        col += uRimColor*(0.062+0.24*kick)*fres + vec3(0.065,0.032,0.01)*kick*kick;
+        if (uMetallic > 0.0) {
+          vec3 R = reflect(-V,N);
+          float band = smoothstep(-0.22,0.14,R.y);
+          float panel = lobe(abs(R.x)*0.83+abs(R.z)*0.54,0.14);
+          vec3 metal = base*(0.44+0.59*band+0.26*max(0.0,-R.y)+0.24*nk);
+          metal += vec3(1.0,0.94,0.73)*(0.65*panel+0.78*lobe(nh,0.14)+0.34*fres);
+          col = mix(col,metal,uMetallic);
+        }
+        col *= ao;
+        // 高光软压缩，保留白鞋与暖白展台的层次。
+        vec3 excess=max(vec3(0.0),col-0.905);
+        col=min(col,vec3(0.905))+excess/(1.0+excess*10.54);
+        col = mix(col,col*vec3(0.73,0.93,1.0)+vec3(0.05,0.12,0.17),uFreezeMix*0.7);
+        gl_FragColor = vec4(col,uAlpha);
+      }`;
+
 
     function mkSh(t, s) {
       const sh = gl.createShader(t);
@@ -224,13 +366,19 @@
     gl.attachShader(prog, mkSh(gl.VERTEX_SHADER, VS));
     gl.attachShader(prog, mkSh(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog,gl.LINK_STATUS)) {
+      const log=gl.getAttachedShaders(prog).map(sh=>gl.getShaderInfoLog(sh)).join(' ');
+      throw new Error(log+' '+gl.getProgramInfoLog(prog));
+    }
+    gl.getAttachedShaders(prog).forEach(sh=>gl.deleteShader(sh));
     gl.useProgram(prog);
     this.prog = prog;
 
     const L = {};
     ['aPos','aNorm','aUv'].forEach(function (n) { L[n] = gl.getAttribLocation(prog, n); });
-    ['uMVP','uModel','uCamPos','uBaseColor','uUseTex','uTex','uShadowTint','uRimColor','uSpecStrength','uShininess','uAlpha','uFreezeMix','uMetallic','uUnlit'].forEach(function (n) { L[n] = gl.getUniformLocation(prog, n); });
+    ['uMVP','uModel','uCamPos','uBaseColor','uPart','uTex','uScene','uPixel','uPress','uNormal','uEye','uShadowTint','uRimColor','uSpecStrength','uAlpha','uFreezeMix','uMetallic','uUnlit'].forEach(function (n) { L[n] = gl.getUniformLocation(prog, n); });
     this.L = L;
+    for (const loc of [L.aPos,L.aNorm,L.aUv]) gl.enableVertexAttribArray(loc);
 
     function mkMesh(pos, norm, uvs, idx, dyn) {
       const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, pos, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
@@ -257,20 +405,6 @@
       const pos = new Float32Array(v), norm = new Float32Array(v.length), indices = new Uint16Array(idx);
       calcNorms(pos, norm, indices);
       return { pos: pos, norm: norm, uvs: new Float32Array(uv), idx: indices };
-    }
-    function buildCone(rb, rt, h, seg) {
-      const v = [], n = [], uv = [], idx = [];
-      for (let i = 0; i <= seg; i++) {
-        const a = (i/seg)*Math.PI*2, ca = Math.cos(a), sa = Math.sin(a);
-        v.push(rb*sa, 0, rb*ca, rt*sa, h, rt*ca);
-        const sl = (rb-rt)/(h||1), l = Math.hypot(sa, sl, ca)||1;
-        n.push(sa/l, sl/l, ca/l, sa/l, sl/l, ca/l);
-        uv.push(i/seg, 0, i/seg, 1);
-      }
-      for (let i = 0; i < seg; i++) { const a = i*2; idx.push(a, a+2, a+1, a+1, a+2, a+3); }
-      const tc = v.length/3; v.push(0, h, 0); n.push(0,1,0); uv.push(0.5,0.5);
-      for (let i = 0; i < seg; i++) idx.push(tc, i*2+1, (i+1)*2+1);
-      return mkMesh(new Float32Array(v), new Float32Array(n), new Float32Array(uv), new Uint16Array(idx));
     }
     function buildDisc(r, seg) {
       const v = [0,0,0], n = [0,1,0], uv = [0.5,0.5], idx = [];
@@ -313,96 +447,139 @@
       return mkMesh(pos, norm, new Float32Array(uv), indices);
     }
 
-    const eg = buildEllip(1,1,1, 46,32, function (ct, st, sp, cp) {
-      const pr = 1.0 - 0.035*ct + 0.028*(1.0 - ct*ct), r = 0.90*pr;
-      return [r*st*sp, 0.93*ct, r*st*cp*0.96];
+    function solid(g) { return mkMesh(g.pos, g.norm, g.uvs, g.idx); }
+    function oval(x,y,z,su=20,sv=14,fn) { return solid(buildEllip(x,y,z,su,sv,fn)); }
+
+    // 闭合的纬圈共用首尾顶点，避免侧光下的经线接缝。
+    function rings(n, rows, sample, reverse) {
+      const v=[], uv=[], idx=[];
+      for (let j=0; j<rows; j++) {
+        for (let i=0; i<n; i++) {
+          const a=i*2*Math.PI/n;
+          const [x,y,z,u=0,vv=0] = sample(j,Math.sin(a),Math.cos(a),a);
+          v.push(x,y,z); uv.push(u,vv);
+          if (!j) continue;
+          const b=j*n+i, d=j*n+(i+1)%n;
+          if (reverse) idx.push(b-n,d-n,b, b,d-n,d);
+          else idx.push(b-n,b,d-n, b,d,d-n);
+        }
+      }
+      const pos=new Float32Array(v), norm=new Float32Array(v.length), indices=new Uint16Array(idx);
+      calcNorms(pos,norm,indices);
+      return {pos,norm,uvs:new Float32Array(uv),idx:indices};
+    }
+    // 从下至上，每圈为 [高度, 横半径, 纵深半径, 前移]。
+    function lathe(profile,n=28) {
+      return solid(rings(n,profile.length,(j,s,c)=>{
+        const [y,x,z=x,d=0]=profile[j];
+        return [s*x,y,c*z+d];
+      },true));
+    }
+
+    // 从脸盘中心向后铺设同心环，包边处加密，独立控制槽底与外壳的倒圆。
+    const profile=[];
+    for (let i=0;i<=16;i++) profile.push([i*0.808/16, -0.024]);
+    profile.push([0.828,-0.025],[0.842,-0.031],[0.85,-0.035],[0.859,-0.019],
+                 [0.874,-0.004],[0.893,0],[0.916,0]);
+    for (let i=1;i<=29;i++) profile.push([0.916+(Math.PI-0.916)*i/29,0]);
+    const segments=72;
+    const eg=rings(segments,profile.length,(j,s,c)=>{
+      const [a,groove]=profile[j], r=0.937+groove;
+      const h=Math.sin(a), x=r*h*c, y=r*h*s;
+      const z=r*Math.cos(a)*0.985;
+      const fy=y*0.982+z*0.189, fz=z*0.982-y*0.189;
+      const taper=1.0-0.026*fy-0.013*fy*fy;
+      const uvR=0.453125*(a<1.5 ? h/Math.sin(0.85) : 1.34);
+      return [x*taper,fy,fz*taper,0.5+uvR*c,0.5-uvR*s];
     });
+    // 环形网格的两个极点焊为单顶点，消除缩放后可能出现的针孔。
+    const lastRing=eg.pos.length/3-segments;
+    for(let i=0;i<eg.idx.length;i++) {
+      if(eg.idx[i]<segments) eg.idx[i]=0;
+      if(eg.idx[i]>=lastRing) eg.idx[i]=lastRing;
+    }
+    calcNorms(eg.pos,eg.norm,eg.idx);
     this.eggRest = new Float32Array(eg.pos);
     this.eggOff = new Float32Array(eg.pos.length);
     this.eggVel = new Float32Array(eg.pos.length);
     this.eggVertCount = eg.pos.length / 3;
+    this.softTime = 0;
+    this.held = new Float32Array(eg.pos.length);
 
+    const crown = rings(80,9,(j,s,c,a)=>{
+      const peak = Math.pow(0.5+0.5*Math.cos(5*a),2);
+      const y=0.155+0.215*peak, r=0.475+peak*0.069;
+      const [radius,height]=[[0.384,0],[0.428,0],[0.445,0.038],[r-0.008,y-0.02],
+        [r,y],[r-0.012,y+0.009],[r-0.04,y],[0.397,0.045],[0.384,0]][j];
+      return [radius*s,height,radius*c];
+    },true);
     this.meshes = {
-      egg: mkMesh(new Float32Array(eg.pos), new Float32Array(eg.norm), eg.uvs, eg.idx, true),
-      arm: (function () { const g = buildEllip(0.155, 0.30, 0.155, 16, 12); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      antStick: buildCone(0.052, 0.042, 0.19, 14),
-      antBall: (function () { const g = buildEllip(0.112, 0.112, 0.112, 16, 12); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      sock: buildCone(0.145, 0.156, 0.28, 20),
-      stripeThick: buildTorus(0.153, 0.020, 24, 8),
-      stripeThin: buildTorus(0.153, 0.011, 24, 8),
-      shoe: (function () { const g = buildEllip(0.185, 0.105, 0.24, 16, 12); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      sole: (function () { const g = buildEllip(0.180, 0.036, 0.232, 16, 10); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      crownBand: buildTorus(0.39, 0.055, 28, 10),
-      crownSpike: buildCone(0.11, 0.015, 0.25, 10),
-      gem: (function () { const g = buildEllip(0.085, 0.105, 0.065, 12, 10); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      ball: (function () { const g = buildEllip(0.055, 0.055, 0.055, 10, 8); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      wing: (function () { const g = buildEllip(0.42, 0.21, 0.06, 14, 10); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      ice: (function () {
-        const g = buildEllip(1,1,1, 12,8, function (ct, st, sp, cp) {
-          const j = 1.0 + 0.055*Math.sin(Math.acos(ct)*6.0)*Math.cos(Math.atan2(sp,cp)*5.0);
-          return [1.08*j*st*sp, 1.08*j*ct+0.02, 1.04*j*st*cp];
-        });
-        return mkMesh(g.pos, g.norm, g.uvs, g.idx);
-      })(),
-      fishBody: (function () { const g = buildEllip(0.68, 0.19, 0.11, 18, 12); return mkMesh(g.pos, g.norm, g.uvs, g.idx); })(),
-      fishTail: buildCone(0.24, 0.02, 0.34, 8),
-      stage: buildDisc(1.85, 44),
-      ring: buildTorus(1.84, 0.025, 48, 8),
-      shadow: buildDisc(1.08, 32),
-      star: buildStar(0.15, 0.065, 0.045),
-      gatePillar: buildCone(0.13, 0.13, 2.2, 12),
+      egg: mkMesh(new Float32Array(eg.pos),eg.norm,eg.uvs,eg.idx,true),
+      arm: oval(1,1,1,24,18,(ct,st,sp,cp)=>{
+        const t=(1-ct)*0.5, r=0.173*Math.pow(st,0.80)*(1-0.14*ct);
+        return [0.19*t-0.08*t*t+r*sp,0.185-0.785*t,0.155*t*t+r*cp];
+      }),
+      antStick: lathe([[-0.02,0.126],[0.012,0.111],[0.037,0.082],[0.066,0.066],[0.173,0.052],[0.2,0.067]]),
+      antBall: oval(0.148,0.148,0.148,28,18),
+      sock: lathe([[0,0.155],[0.076,0.164],[0.113,0.174],[0.151,0.181],[0.171,0.189],[0.185,0.192],[0.197,0.19],[0.205,0.178],[0.213,0.162],[0.305,0.16],[0.305,0.001]]),
+      stripeThick: buildTorus(0.183,0.014,32,8),
+      stripeThin: buildTorus(0.176,0.008,32,8),
+      shoe: lathe([[-0.105,0.208,0.252,0.054],[-0.096,0.222,0.268,0.054],[-0.078,0.228,0.275,0.055],[-0.052,0.232,0.279,0.055],[-0.023,0.23,0.276,0.054],[0.009,0.221,0.264,0.049],[0.04,0.209,0.239,0.037],[0.068,0.19,0.208,0.023],[0.087,0.17,0.176,0.006],[0.096,0.158,0.155,0],[0.096,0.001]]),
+      sole: lathe([[-0.126,0.001],[-0.126,0.174,0.215,0.054],[-0.124,0.19,0.233,0.054],[-0.119,0.204,0.249,0.054],[-0.11,0.216,0.262,0.054],[-0.101,0.221,0.267,0.054],[-0.098,0.222,0.268,0.054],[-0.093,0.216,0.262,0.054],[-0.093,0.001]]),
+      crownBand: buildTorus(0.435,0.038,48,10),
+      crown: solid(crown),
+      gem: oval(0.085,0.105,0.065,12,10),
+      ball: oval(0.045,0.045,0.045,14,10),
+      feather: oval(1,1,1,14,14,(ct,st,sp,cp)=>{
+        const t=(1-ct)*0.5;
+        return [t,0.11*st*(1+0.48*ct)*sp+0.23*t*t,0.064*st*cp];
+      }),
+      ice: oval(1,1,1,40,28,(ct,st,sp,cp)=>{
+        const box=x=>Math.abs(x)<1e-6?0:Math.sign(x)*Math.pow(Math.abs(x),0.36);
+        return [1.21*box(st*sp),1.31*box(ct),1.04*box(st*cp)];
+      }),
+      fishBody: oval(0.64,0.226,0.14,24,14),
+      fin: oval(0.216,0.091,0.039,14,10),
+      stage: buildDisc(1.48,80),
+      rim: lathe([[-0.083,1.426],[-0.069,1.464],[-0.041,1.482],[-0.004,1.482],[0,1.478]],80),
+      ring: buildTorus(1.467,0.016,80,8),
+      shadow: buildDisc(1,48),
+      star: buildStar(0.15,0.065,0.045),
+      gatePillar: lathe([[0,0.146],[0.047,0.146],[0.085,0.121],[2.295,0.121],[2.335,0.116],[2.35,0.09],[2.35,0.001]]),
+      collar: lathe([[0,0.12],[0.013,0.148],[0.063,0.148],[0.078,0.12]]),
     };
+    // 冰块正面投影，侧面延展至冰棱。裂痕仅在进度改变时重画。
+    const ice=this.meshes.ice, iceUV=new Float32Array(ice.pos.length/3*2);
+    for(let i=0;i<iceUV.length/2;i++) {
+      iceUV[i*2]=0.5+ice.pos[i*3]/2.42;
+      iceUV[i*2+1]=0.5-ice.pos[i*3+1]/2.62;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,ice.ub);
+    gl.bufferData(gl.ARRAY_BUFFER,iceUV,gl.STATIC_DRAW);
+    function texture() {
+      const t=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      return t;
+    }
+    this.sceneTex=texture();
+    this.crackTex=texture();
+    this.faceTex=texture();
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    this.faceCanvas=document.createElement('canvas');
+    this.faceCanvas.width=this.faceCanvas.height=512;
+    this.fCtx=this.faceCanvas.getContext('2d');
+    this.lastFaceKey='';
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,this.sceneTex);
+    gl.uniform1i(L.uScene,1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(L.uTex,0);
 
-    // 软阴影纹理
-    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 256;
-    const sctx = sc.getContext('2d');
-    const sg = sctx.createRadialGradient(128,128,6, 128,128,124);
-    sg.addColorStop(0.0, 'rgba(65, 42, 18, 0.34)');
-    sg.addColorStop(0.5, 'rgba(65, 42, 18, 0.16)');
-    sg.addColorStop(1.0, 'rgba(65, 42, 18, 0.0)');
-    sctx.fillStyle = sg; sctx.fillRect(0,0,256,256);
-    this.shadowTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc);
-
-    // 脸部贴图 Canvas
-    this.faceCanvas = document.createElement('canvas');
-    this.faceCanvas.width = 1024;
-    this.faceCanvas.height = 512;
-    this.fCtx = this.faceCanvas.getContext('2d');
-    this.faceTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.faceTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.lastFaceKey = '';
-
-    this.st = {
-      skinId: opts.skin || 'yellow',
-      forcedExpr: null, // null = default official face | 'star' | 'squish' | 'stuck' | 'dizzy' | 'frozen' | 'phoenix'
-      camYaw: 0.04, camPitch: 0.10, targetYaw: 0.04, targetPitch: 0.10, camDist: opts.camDist || 5.25,
-      posY: 0, velY: 0, posX: 0, velX: 0,
-      scaleY: 1, velScaleY: 0, targetScaleY: 1,
-      tiltZ: 0, velTiltZ: 0, tiltX: 0, velTiltX: 0,
-      spinY: 0, velSpinY: 0, rollX: 0, rollTimer: 0,
-      hairAngle: 0, hairVel: 0,
-      dragging: false, dragMode: 'none', lastX: 0, lastY: 0, startY: 0, lastHit: null,
-      lookX: 0, lookY: 0, targetLookX: 0, targetLookY: 0,
-      lastTapTs: 0, squishCount: 0,
-      frozen: false, freezeMix: 0, freezeTaps: 0,
-      stuck: false, pushTaps: 0,
-      phoenix: false, crownPop: 0,
-      dizzyTimer: 0, slapTimer: 0,
-      blinkTimer: 2.2, blinkAmt: 0, blushBoost: 0,
-      particles: [],
-      lightTheme: opts.lightTheme !== false,
-    };
 
     this.lastVP = mat4Id();
     this.lastModel = mat4Id();
@@ -436,6 +613,7 @@
 
   Eggy3DStage.prototype.setSkin = function (skinId, silent) {
     this.st.skinId = findSkin(skinId).id;
+    if(!this.gl) return this._fallback2d(this.st.skinId);
     this.lastFaceKey = '';
     if (!silent) {
       this.st.velY = 3.2;
@@ -449,6 +627,7 @@
   };
 
   Eggy3DStage.prototype.setInteractive = function (v) {
+    if (!v && this._onUp) this._onUp();
     this.interactive = Boolean(v);
   };
 
@@ -459,12 +638,21 @@
       st.skinId = findSkin(cmd.skin).id;
       this.lastFaceKey = '';
     }
+    if (!this.gl) this._fallback2d(st.skinId);
     if (cmd.expr !== undefined) {
       st.forcedExpr = cmd.expr === 'default' ? null : cmd.expr;
       this.lastFaceKey = '';
     }
     if (cmd.prop !== undefined) {
+      if (cmd.expr===undefined && ((st.forcedExpr==='frozen' && cmd.prop!=='ice') ||
+          (st.forcedExpr==='stuck' && cmd.prop!=='keep_stuck') ||
+          (st.forcedExpr==='phoenix' && cmd.prop!=='crown'))) st.forcedExpr=null;
       st.phoenix = cmd.prop === 'crown';
+      if (cmd.prop==='ice' || cmd.prop==='stuck') {
+        st.rollTimer=st.rollX=st.spinY=st.velSpinY=st.slapTimer=st.dizzyTimer=0;
+        st.posX=st.velX=st.posY=st.velY=st.tiltZ=st.tiltX=0;
+        st.scaleY=st.targetScaleY=1; st.velScaleY=0;
+      }
       if (cmd.prop === 'ice') {
         st.frozen = true; st.freezeTaps = 0; st.stuck = false;
         this.spawnParticles(14, 'ice', [0, 0.2, 0]);
@@ -506,28 +694,25 @@
   Eggy3DStage.prototype.triggerSlap = function () {
     const st = this.st;
     if (st.frozen) { st.frozen = false; st.freezeTaps = 0; this.spawnParticles(18, 'ice', [0, 0.2, 0]); }
+    if(st.forcedExpr==='frozen') st.forcedExpr=null;
     st.slapTimer = 0.72;
-    const self = this;
-    global.setTimeout(function () {
-      if (self.destroyed || st.slapTimer <= 0) return;
-      if (NS.SFX) NS.SFX.play('slap');
-      st.velX = -3.4; st.velY = 4.2; st.velSpinY = 16.5; st.velTiltZ = 10.0; st.velScaleY = -11.5;
-      st.dizzyTimer = 2.3;
-      self._pokeImpulse([0.65, 0.1, 0.3], [-1.0, 0, -0.3], 8.5);
-      self.spawnParticles(14, 'gold', [0.3, 0.35, 0.2]);
-    }, 170);
   };
 
   Eggy3DStage.prototype.triggerRoll = function () {
     const st = this.st;
-    st.frozen = false; st.stuck = false; st.dizzyTimer = 0;
+    st.frozen = false; st.stuck = false; st.dizzyTimer = 0; st.forcedExpr=null; st.slapTimer=0;
     st.rollTimer = 1.3; st.velY = 3.0; st.targetScaleY = 1.0;
     if (NS.SFX) NS.SFX.play('roll');
   };
 
   Eggy3DStage.prototype.toggleFreeze = function () {
     const st = this.st;
+    if(st.frozen && st.forcedExpr==='frozen') st.forcedExpr=null;
     st.frozen = !st.frozen;
+    if(st.frozen) {
+      st.phoenix=false; st.slapTimer=0; st.rollX=0;
+      if(st.forcedExpr==='stuck') st.forcedExpr=null;
+    }
     st.freezeTaps = 0;
     if (st.frozen) {
       st.rollTimer = 0; st.dizzyTimer = 0; st.stuck = false;
@@ -545,6 +730,7 @@
   Eggy3DStage.prototype.togglePhoenix = function () {
     const st = this.st;
     st.phoenix = !st.phoenix;
+    if(!st.phoenix && st.forcedExpr==='phoenix') st.forcedExpr=null;
     if (st.phoenix) {
       st.dizzyTimer = 0; st.velY = 4.8; st.velSpinY = 6.283; st.velScaleY = 7.0;
       if (NS.SFX) NS.SFX.play('crown');
@@ -562,6 +748,7 @@
       : kind === 'gold'
         ? [[1.0,0.86,0.22],[1.0,0.65,0.16],[1.0,0.97,0.72]]
         : [[1.0,0.36,0.45],[1.0,0.84,0.20],[0.28,0.88,0.56],[0.32,0.74,1.0],[0.86,0.45,1.0]];
+    count=Math.min(count,64-this.st.particles.length);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = kind === 'roll' ? (0.8 + Math.random()*1.4) : (1.2 + Math.random()*2.3);
@@ -577,51 +764,47 @@
     }
   };
 
-  Eggy3DStage.prototype._pokeImpulse = function (lp, dv, strength) {
-    for (let i = 0; i < this.eggVertCount; i++) {
-      const k = i*3;
-      const rx = this.eggRest[k], ry = this.eggRest[k+1], rz = this.eggRest[k+2];
-      const d2 = (rx-lp[0])*(rx-lp[0]) + (ry-lp[1])*(ry-lp[1]) + (rz-lp[2])*(rz-lp[2]);
-      const gauss = Math.exp(-d2 / 0.16);
-      const ring = Math.exp(-Math.pow(Math.sqrt(d2)-0.56, 2) / 0.055) * 0.34;
-      if (gauss > 0.01 || ring > 0.01) {
-        const nl = Math.hypot(rx, ry, rz) || 1;
-        const p = -gauss*strength + ring*strength*0.45;
-        this.eggVel[k]   += (rx/nl)*p + dv[0]*gauss*strength*0.75;
-        this.eggVel[k+1] += (ry/nl)*p + dv[1]*gauss*strength*0.75;
-        this.eggVel[k+2] += (rz/nl)*p + dv[2]*gauss*strength*0.75;
-      }
+
+  // 缓存手指目标形变，按住不动时也保持凹陷。限制切向拖动，避免快速划动翻面。
+  Eggy3DStage.prototype._dent = function (lp,dv,strength,hold) {
+    const rest=this.eggRest, buf=hold?this.held:this.eggVel;
+    if(!buf) return;
+    if (hold) buf.fill(0);
+    this.softTime=1.25;
+    const gain=1/Math.max(1,Math.hypot(...dv));
+    for(let i=0;i<rest.length;i+=3) {
+      const x=rest[i],y=rest[i+1],z=rest[i+2];
+      const dd=(x-lp[0])**2+(y-lp[1])**2+(z-lp[2])**2;
+      if(dd>1.18) continue;
+      const bell=Math.exp(-dd/0.131);
+      const ring=Math.exp(-((dd-0.29)**2)/0.037);
+      // 天线和鞋袜根部保留支撑，周围一圈轻微鼓起。
+      const weight=Math.min(1,Math.max(0,(0.92-Math.abs(y))*4.2))*
+        Math.min(1,Math.max(0,(1.03-Math.abs(x))*3.7));
+      const p=strength*weight*(-bell+0.16*ring);
+      const shear=gain*bell*strength*0.21*weight;
+      buf[i]+=x*p+dv[0]*shear;
+      buf[i+1]+=y*p+dv[1]*shear;
+      buf[i+2]+=z*p+dv[2]*shear;
     }
   };
-
-  Eggy3DStage.prototype._holdIndent = function (lp, dv) {
-    for (let i = 0; i < this.eggVertCount; i++) {
-      const k = i*3;
-      const rx = this.eggRest[k], ry = this.eggRest[k+1], rz = this.eggRest[k+2];
-      const d2 = (rx-lp[0])*(rx-lp[0]) + (ry-lp[1])*(ry-lp[1]) + (rz-lp[2])*(rz-lp[2]);
-      const gauss = Math.exp(-d2 / 0.19);
-      if (gauss > 0.02) {
-        const nl = Math.hypot(rx, ry, rz) || 1;
-        const ring = Math.exp(-Math.pow(Math.sqrt(d2)-0.58, 2) / 0.06) * 0.14;
-        const tx = -(rx/nl)*gauss*0.24 + (rx/nl)*ring + dv[0]*gauss*0.22;
-        const ty = -(ry/nl)*gauss*0.24 + (ry/nl)*ring + dv[1]*gauss*0.22;
-        const tz = -(rz/nl)*gauss*0.24 + (rz/nl)*ring + dv[2]*gauss*0.22;
-        this.eggOff[k] += (tx - this.eggOff[k]) * 0.28;
-        this.eggOff[k+1] += (ty - this.eggOff[k+1]) * 0.28;
-        this.eggOff[k+2] += (tz - this.eggOff[k+2]) * 0.28;
-      }
-    }
+  Eggy3DStage.prototype._pokeImpulse = function(lp,dv,strength) {
+    this._dent(lp,dv,strength*0.63,false);
+  };
+  Eggy3DStage.prototype._holdIndent = function(lp,dv) {
+    this._dent(lp,dv,0.225,true);
   };
 
   Eggy3DStage.prototype._pick = function (clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    if(!this.gl) return nx*nx+ny*ny<0.35?[nx,ny,0]:null;
     const invVP = mat4Inv(this.lastVP);
     const invM = mat4Inv(this.lastModel);
     const o = tfPt(invM, tfPt(invVP, [nx, ny, -1]));
     const d = V3.norm(V3.sub(tfPt(invM, tfPt(invVP, [nx, ny, 1])), o));
-    const ir = [1/0.90, 1/0.93, 1/0.88];
+    const ir = [1/0.935, 1/0.937, 1/0.92];
     const os = [o[0]*ir[0], o[1]*ir[1], o[2]*ir[2]];
     const ds = [d[0]*ir[0], d[1]*ir[1], d[2]*ir[2]];
     const A = V3.dot(ds, ds), B = 2*V3.dot(os, ds), C = V3.dot(os, os) - 1;
@@ -634,12 +817,12 @@
   Eggy3DStage.prototype._bindEvents = function () {
     const self = this, cv = this.canvas, st = this.st;
     this._onDown = function (e) {
-      if (!self.interactive) return;
+      if (!self.interactive || st.dragging || e.isPrimary===false) return;
       try { cv.setPointerCapture(e.pointerId); } catch (_e) {}
       const rect = cv.getBoundingClientRect();
       st.targetLookX = Math.max(-1, Math.min(1, ((e.clientX - rect.left)/rect.width)*2 - 1));
       st.targetLookY = Math.max(-1, Math.min(1, ((e.clientY - rect.top)/rect.height)*2 - 1));
-      st.dragging = true; st.lastX = e.clientX; st.lastY = st.startY = e.clientY;
+      st.pointerId=e.pointerId; st.dragging = true; st.lastX = e.clientX; st.lastY = st.startY = e.clientY;
       const hit = self._pick(e.clientX, e.clientY);
       if (hit) {
         if (st.frozen) {
@@ -648,7 +831,7 @@
           st.velScaleY -= 3.8;
           self.spawnParticles(8, 'ice', hit);
           if (st.freezeTaps >= 3) {
-            st.frozen = false; st.freezeTaps = 0;
+            st.frozen = false; st.freezeTaps = 0; st.forcedExpr=null;
             if (NS.SFX) NS.SFX.play('shatter');
             self.spawnParticles(24, 'ice', [0, 0.25, 0]);
             st.velY = 4.6; st.velScaleY = 6.5;
@@ -694,7 +877,8 @@
         st.lastTapTs = now;
         st.lastHit = hit;
         st.dragMode = hit[1] > 0.45 ? 'squash' : 'poke';
-        self._pokeImpulse(hit, [0, 0, -0.5], 6.5);
+        self._pokeImpulse(hit, [0, 0, -0.5], 5.4);
+        self._holdIndent(hit,[0,0,0]);
         st.targetScaleY = hit[1] > 0.45 ? 0.64 : 0.88;
         st.blushBoost = 0.85;
         if (NS.SFX) NS.SFX.play('squish');
@@ -704,11 +888,13 @@
       }
     };
     this._onMove = function (e) {
+      if(!self.interactive || (st.dragging && e.pointerId!==st.pointerId)) return;
       const rect = cv.getBoundingClientRect();
       st.targetLookX = Math.max(-1, Math.min(1, ((e.clientX - rect.left)/rect.width)*2 - 1));
       st.targetLookY = Math.max(-1, Math.min(1, ((e.clientY - rect.top)/rect.height)*2 - 1));
       if (!st.dragging || !self.interactive) return;
       const dx = e.clientX - st.lastX, dy = e.clientY - st.lastY;
+      const ax=Math.max(-22,Math.min(22,dx)), ay=Math.max(-22,Math.min(22,dy));
       st.lastX = e.clientX; st.lastY = e.clientY;
       if (st.dragMode === 'orbit') {
         st.targetYaw -= dx * 0.011;
@@ -716,19 +902,19 @@
       } else if (st.dragMode === 'squash') {
         const totalDy = e.clientY - st.startY;
         st.targetScaleY = Math.max(0.52, Math.min(1.06, 0.72 - totalDy * 0.0034));
-        st.velTiltZ += dx * 0.08; st.blushBoost = 1.0;
+        st.velTiltZ += ax * 0.048; st.blushBoost = 1.0;
         self._holdIndent([0, 0.80, 0.1], [dx*0.018, -0.35, 0]);
       } else if (st.dragMode === 'poke') {
         const hit = self._pick(e.clientX, e.clientY) || st.lastHit;
         if (hit) {
           st.lastHit = hit;
           self._holdIndent(hit, [dx*0.025, -dy*0.025, 0]);
-          st.velTiltZ += dx*0.075; st.velTiltX += dy*0.045; st.blushBoost = 1.0;
+          st.velTiltZ += ax*0.049; st.velTiltX += ay*0.035; st.blushBoost = 1.0;
         }
       }
     };
-    this._onUp = function () {
-      if (!st.dragging) return;
+    this._onUp = function (e) {
+      if (!st.dragging || (e && e.pointerId!==st.pointerId)) return;
       if (st.dragMode === 'squash') {
         const dep = 1.0 - st.targetScaleY;
         st.targetScaleY = 1.0; st.velScaleY = 10.2 * Math.max(0.45, dep); st.velY = 3.0 + dep*5.0;
@@ -744,6 +930,7 @@
     cv.addEventListener('pointermove', this._onMove);
     cv.addEventListener('pointerup', this._onUp);
     cv.addEventListener('pointercancel', this._onUp);
+    cv.addEventListener('lostpointercapture',this._onUp);
   };
 
   Eggy3DStage.prototype._drawFace = function (expr) {
@@ -752,31 +939,27 @@
     if (key === this.lastFaceKey) return;
     this.lastFaceKey = key;
 
-    const W = 1024, H = 512;
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0.0, sk.topHex); bg.addColorStop(0.55, sk.midHex); bg.addColorStop(1.0, sk.botHex);
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-    const cx = 512, faceCy = 230, faceRx = 126, faceRy = 122;
+    // 512² 贴图只覆盖脸盘；旧版整球贴图上的脸盘约为 252²。
+    const cx=128,faceCy=128,faceRx=116;
     ctx.save();
-    ctx.beginPath(); ctx.ellipse(cx, faceCy, faceRx+4, faceRy+4, 0, 0, Math.PI*2);
-    ctx.fillStyle = sk.darkBody ? 'rgba(12,10,10,0.42)' : 'rgba(145,92,42,0.22)'; ctx.fill();
-
-    const fg = ctx.createRadialGradient(cx, faceCy-24, 16, cx, faceCy, faceRx+8);
-    fg.addColorStop(0.0, '#FDE9DA'); fg.addColorStop(0.72, '#F7D8C0'); fg.addColorStop(1.0, '#EBC2A4');
-    ctx.beginPath(); ctx.ellipse(cx, faceCy, faceRx, faceRy, 0, 0, Math.PI*2);
-    ctx.fillStyle = fg; ctx.fill();
-    ctx.clip();
-
-    const eyeY = faceCy - 8, eyeSep = 45, lx = cx - eyeSep, rx = cx + eyeSep;
+    ctx.setTransform(2,0,0,2,0,0);
+    const fg=ctx.createRadialGradient(cx,faceCy-23,10,cx,faceCy,faceRx);
+    fg.addColorStop(0,'#ffe5d4');fg.addColorStop(0.76,'#f8d1bb');fg.addColorStop(1,'#edc1ad');
+    ctx.fillStyle=fg;ctx.fillRect(0,0,256,256);
+    const eyeY=faceCy-9,eyeSep=41,lx=cx-eyeSep,rx=cx+eyeSep;
+    const special=['squish','dizzy','stuck','phoenix','star'].includes(expr);
+    const rad=special || st.blinkAmt>0.72 ? 0 : sk.id==='black'?25:32;
+    const lid=sk.id==='blue';
+    this.eye=[rad/256,rad*(1-st.blinkAmt*0.82)*(lid?0.55:1)/256,eyeSep/256,
+      (eyeY+(lid?12:0)-faceCy)/256];
     const blushR = (expr === 'star' || expr === 'phoenix' ? 30 : 20) + st.blushBoost * 8;
     const blushA = Math.min(0.84, (expr === 'star' || expr === 'phoenix' ? 0.56 : 0.24) + st.blushBoost * 0.34);
     [lx - 22, rx + 22].forEach(function (bx) {
-      const bGrad = ctx.createRadialGradient(bx, eyeY+34, 2, bx, eyeY+34, blushR);
-      bGrad.addColorStop(0, 'rgba(255,132,114,' + blushA + ')');
-      bGrad.addColorStop(1, 'rgba(255,132,114,0)');
-      ctx.fillStyle = bGrad;
-      ctx.beginPath(); ctx.ellipse(bx, eyeY+34, blushR*1.15, blushR*0.65, 0, 0, Math.PI*2); ctx.fill();
+      ctx.save();ctx.translate(bx,eyeY+34);ctx.scale(1.17,0.73);
+      const bGrad=ctx.createRadialGradient(0,0,1,0,0,blushR);
+      bGrad.addColorStop(0,'rgba(255,117,102,'+blushA+')');
+      bGrad.addColorStop(1,'rgba(255,117,102,0)');
+      ctx.fillStyle=bGrad;ctx.fillRect(-blushR,-blushR,2*blushR,2*blushR);ctx.restore();
     });
 
     if (expr === 'star' || expr === 'phoenix') {
@@ -791,14 +974,14 @@
     const lineCol = '#2B221E', gX = st.lookX * 6.5, gY = st.lookY * 5.2;
 
     if (sk.id === 'black' && expr !== 'squish' && expr !== 'dizzy' && expr !== 'stuck') {
-      ctx.fillStyle = '#222021';
+      ctx.fillStyle = '#1c171a';
       ctx.beginPath();
-      ctx.ellipse(lx-2, eyeY+2, 41, 35, -0.06, 0, Math.PI*2);
-      ctx.ellipse(rx+2, eyeY+2, 41, 35, 0.06, 0, Math.PI*2);
+      ctx.ellipse(lx-2, eyeY, 40, 39, -0.06, 0, Math.PI*2); ctx.fill();ctx.beginPath();
+      ctx.ellipse(rx+2, eyeY, 40, 39, 0.06, 0, Math.PI*2);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(lx+10, eyeY-22); ctx.quadraticCurveTo(cx, eyeY-9, rx-10, eyeY-22);
-      ctx.lineTo(rx-10, eyeY+22); ctx.quadraticCurveTo(cx, eyeY+10, lx+10, eyeY+22);
+      ctx.moveTo(lx+8, eyeY-30); ctx.bezierCurveTo(lx+30,eyeY-31,cx-14,eyeY-12,cx,eyeY-12); ctx.bezierCurveTo(cx+14,eyeY-12,rx-30,eyeY-31,rx-8,eyeY-30);
+      ctx.lineTo(rx-8, eyeY+30); ctx.bezierCurveTo(rx-30,eyeY+31,cx+14,eyeY+12,cx,eyeY+12); ctx.bezierCurveTo(cx-14,eyeY+12,lx+30,eyeY+31,lx+8,eyeY+30);
       ctx.closePath(); ctx.fill();
     }
 
@@ -842,99 +1025,73 @@
       ctx.beginPath(); ctx.arc(rx, eyeY+4, 20, Math.PI*1.15, Math.PI*1.85); ctx.stroke();
     } else {
       const os = Math.max(0.28, 1.0 - st.blinkAmt*0.82);
-      if (expr === 'frozen') {
+      if (expr === 'frozen' && sk.id!=='red') {
         ctx.strokeStyle = '#4B6E8C'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(lx-18, eyeY-30); ctx.lineTo(lx+10, eyeY-38); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(rx+18, eyeY-30); ctx.lineTo(rx-10, eyeY-38); ctx.stroke();
       }
-      if (sk.id === 'blue') {
-        [lx, rx].forEach(function (ex, i) {
-          ctx.save(); ctx.translate(ex, eyeY+2); ctx.scale(1, os);
-          ctx.beginPath(); ctx.ellipse(0,0,26,22,0,0,Math.PI*2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
-          ctx.save(); ctx.clip();
-          const px = Math.max(-7, Math.min(8, gX+3.5)), py = Math.max(-4, Math.min(5, gY-1));
-          ctx.fillStyle = '#2B3645'; ctx.beginPath(); ctx.arc(px, py, 12.5, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#7AA8C8'; ctx.beginPath(); ctx.arc(px, py+2.5, 8.5, 0, Math.PI); ctx.fill();
-          ctx.fillStyle = '#18202B'; ctx.beginPath(); ctx.arc(px, py, 6.2, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-3.5, py-4, 3.6, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#F7D8C0';
-          ctx.beginPath(); ctx.moveTo(-30,-28); ctx.lineTo(30,-28); ctx.lineTo(30, i===0?0:-4); ctx.lineTo(-30, i===0?-4:0); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = '#26201D'; ctx.lineWidth = 4.6; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(-27, i===0?-4:0); ctx.lineTo(27, i===0?0:-4); ctx.stroke();
-          ctx.restore(); ctx.restore();
-        });
-      } else if (sk.id === 'pink') {
-        [lx, rx].forEach(function (ex, i) {
-          const sd = i===0 ? -1 : 1;
-          ctx.save(); ctx.translate(ex, eyeY); ctx.scale(1, os);
-          ctx.strokeStyle = '#241B19'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(sd*21, -13); ctx.lineTo(sd*33, -21); ctx.moveTo(sd*24, -4); ctx.lineTo(sd*34, -8); ctx.stroke();
-          ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#2A2220'; ctx.lineWidth = 3.2;
-          ctx.beginPath(); ctx.arc(0,0,27.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
-          const px = Math.max(-5, Math.min(5, gX)), py = Math.max(-4, Math.min(4, gY));
-          const ig = ctx.createRadialGradient(px, py+4, 2, px, py, 20);
-          ig.addColorStop(0, '#5AD1A8'); ig.addColorStop(1, '#1E7F6D');
-          ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(px, py, 19.5, 0, Math.PI*2); ctx.fill();
-          starPath(ctx, px, py, 5, 12.2, 5.4); ctx.fillStyle = '#FFE95C'; ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-6, py-9, 4.2, 0, Math.PI*2); ctx.fill();
-          ctx.restore();
-        });
-      } else if (sk.id === 'black') {
-        [lx, rx].forEach(function (ex) {
-          ctx.save(); ctx.translate(ex, eyeY+2); ctx.scale(1, os);
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(0,0,21.5,22.5,0,0,Math.PI*2); ctx.fill();
-          const px = Math.max(-6, Math.min(6, gX)), py = Math.max(-5, Math.min(5, gY));
-          const ig = ctx.createRadialGradient(px, py, 2, px, py, 14);
-          ig.addColorStop(0, '#7CE3FF'); ig.addColorStop(1, '#2D88B8');
-          ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(px, py, 13.5, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#151B22'; ctx.beginPath(); ctx.arc(px, py, 6.8, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-4.2, py-4.8, 3.6, 0, Math.PI*2); ctx.fill();
-          ctx.restore();
-        });
-      } else if (sk.id === 'red') {
-        ctx.strokeStyle = '#2B1B18'; ctx.lineWidth = 7.2; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(lx-22, eyeY-31); ctx.lineTo(lx+15, eyeY-21); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(rx+22, eyeY-31); ctx.lineTo(rx-15, eyeY-21); ctx.stroke();
-        [lx, rx].forEach(function (ex) {
-          ctx.save(); ctx.translate(ex, eyeY+2); ctx.scale(1, os);
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,26.5,0,Math.PI*2); ctx.fill();
-          const px = Math.max(-6, Math.min(6, gX)), py = Math.max(-5, Math.min(5, gY));
-          const ig = ctx.createRadialGradient(px, py+5, 2, px, py, 18);
-          ig.addColorStop(0, '#FFAE3D'); ig.addColorStop(0.55, '#E8472A'); ig.addColorStop(1, '#7D1916');
-          ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(px, py, 17.5, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-5.2, py-5.8, 5.2, 0, Math.PI*2); ctx.fill();
-          ctx.beginPath(); ctx.arc(px+5.2, py+5.2, 2.3, 0, Math.PI*2); ctx.fill();
-          ctx.restore();
-        });
-      } else if (sk.id === 'green') {
-        [lx, rx].forEach(function (ex) {
-          ctx.save(); ctx.translate(ex, eyeY); ctx.scale(1, os);
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,26.5,0,Math.PI*2); ctx.fill();
-          const px = Math.max(-5, Math.min(5, gX)), py = Math.max(-4, Math.min(4, gY));
-          const ig = ctx.createRadialGradient(px, py, 2, px, py, 19);
-          ig.addColorStop(0, '#6EE0E8'); ig.addColorStop(1, '#2D8CA6');
-          ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(px, py, 18.5, 0, Math.PI*2); ctx.fill();
-          starPath(ctx, px, py, 4, 12.5, 4.8); ctx.fillStyle = '#EFFFFF'; ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-5.5, py-8.5, 3.8, 0, Math.PI*2); ctx.fill();
-          ctx.restore();
-        });
-      } else {
-        [lx, rx].forEach(function (ex, i) {
-          ctx.save(); ctx.translate(ex, eyeY); ctx.scale(1, os);
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,28.5,0,Math.PI*2); ctx.fill();
-          ctx.strokeStyle = 'rgba(135,96,68,0.25)'; ctx.lineWidth = 1.8; ctx.stroke();
-          const px = Math.max(-7, Math.min(7, gX + (i===0 ? 2.0 : -2.0)));
-          const py = Math.max(-6, Math.min(6, gY + 1.2));
-          ctx.fillStyle = '#33241D'; ctx.beginPath(); ctx.arc(px, py, 16.5, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = '#6E4933'; ctx.beginPath(); ctx.arc(px, py+4.8, 9.2, 0.1, Math.PI-0.1); ctx.fill();
-          ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(px-5.0, py-5.6, 5.6, 0, Math.PI*2); ctx.fill();
-          ctx.beginPath(); ctx.arc(px+5.0, py+5.0, 2.2, 0, Math.PI*2); ctx.fill();
-          ctx.restore();
-        });
+      // 眼白内侧的遮蔽、虹膜底部的透光和两粒灯箱反射分别绘制。
+      const id=sk.id, blue=id==='blue', black=id==='black', pink=id==='pink', red=id==='red';
+      const radius=black?25:32;
+      const iris=black?18:blue?17:pink?23:red?21:id==='green'?23:16.5;
+      const irisColors={
+        yellow:['#190f14','#472d23','#a26e47'], blue:['#0d1623','#26394d','#74a7b8'],
+        pink:['#073c46','#078981','#7cf4c2'], black:['#0e384d','#21a1bc','#b5faff'],
+        red:['#681422','#ed3a1d','#ffbf36'], green:['#103c61','#1199ab','#7ff4ff']
+      }[id];
+      function disk(x,y,r,color) {
+        ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
       }
+      function gradient(y,r,colors) {
+        const g=ctx.createLinearGradient(0,y-r,0,y+r);
+        colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g;
+      }
+      [lx,rx].forEach(function(ex,i) {
+        const side=i?1:-1;
+        ctx.save();ctx.translate(ex,eyeY);ctx.scale(1,os);
+        if (blue) {
+          ctx.beginPath();ctx.moveTo(-35,-1+6*side);ctx.lineTo(35,-1-6*side);
+          ctx.lineTo(36,36);ctx.lineTo(-36,36);ctx.closePath();ctx.clip();
+        }
+        disk(0,0,radius,gradient(0,radius,['#c6b5b0','#fffdf8','#fffefa','#eee8e5']));
+        ctx.save();ctx.clip();
+        const px=gX*0.82-side*(id==='yellow'?4:2)+(blue?5:0), py=gY*0.78+(blue?4:-2);
+        disk(px,py,iris+0.65,irisColors[0]);
+        disk(px,py,iris,gradient(py,iris,irisColors));
+        if(pink || id==='green') {
+          const n=pink?5:4;
+          starPath(ctx,px,py+1,n,14.6,6.7);
+          ctx.fillStyle=gradient(py,15,pink?['#fffacd','#fff15c','#ffbc32']:['#ffffff','#d2ffff','#8defff']);
+          ctx.fill();
+        } else {
+          disk(px,py-1,iris*(red?0.49:0.72),red?'#a01f16':'#110f16');
+          disk(px+2,py+iris*0.68,iris*0.23,'rgba(255,240,211,0.19)');
+        }
+        disk(px-iris*0.32,py-iris*(blue?0.1:0.44),pink?3.2:4.0,'#ffffff');
+        disk(px+iris*0.51,py+iris*0.22,1.65,'#fffdf4');
+        ctx.restore();
+        if(blue) {
+          ctx.strokeStyle='#211c21';ctx.lineWidth=6;ctx.beginPath();
+          ctx.moveTo(-33,-1+5.7*side);ctx.lineTo(33,-1-5.7*side);ctx.stroke();
+        }
+        if(pink) {
+          ctx.scale(side,1);ctx.fillStyle='#281924';
+          ctx.beginPath();ctx.moveTo(-31,-7);ctx.bezierCurveTo(-26,-41,17,-45,30,-17);
+          ctx.quadraticCurveTo(35,-15,42,-23);ctx.quadraticCurveTo(41,-16,33,-10);
+          ctx.lineTo(41,-11);ctx.quadraticCurveTo(34,-5,32,3);
+          ctx.bezierCurveTo(31,-33,-15,-44,-31,-7);ctx.fill();
+        }
+        ctx.restore();
+        if(red) {
+          ctx.save();ctx.translate(ex,eyeY);ctx.scale(side,1);
+          ctx.beginPath();ctx.moveTo(-27,-14);ctx.quadraticCurveTo(-29,-23,-21,-27);
+          ctx.quadraticCurveTo(9,-38,34,-37);ctx.lineTo(30,-29);
+          ctx.quadraticCurveTo(5,-26,-27,-14);ctx.fillStyle='#2a1619';ctx.fill();ctx.restore();
+        }
+      });
     }
 
-    const mouthY = faceCy + 35;
+    const mouthY = faceCy + 38;
     ctx.strokeStyle = lineCol; ctx.lineWidth = 4.0; ctx.lineCap = 'round';
     if (expr === 'squish') {
       ctx.beginPath(); ctx.moveTo(cx-14, mouthY+2); ctx.quadraticCurveTo(cx, mouthY-6, cx+14, mouthY+2); ctx.stroke();
@@ -952,58 +1109,111 @@
       ctx.fillStyle = '#5B3A24'; ctx.beginPath(); ctx.ellipse(cx, mouthY-2, 7.5, 11.5, 0, 0, Math.PI*2); ctx.fill();
       ctx.fillStyle = '#FF8A8A'; ctx.beginPath(); ctx.ellipse(cx, mouthY+3, 4.5, 4.2, 0, 0, Math.PI*2); ctx.fill();
     } else if (sk.id === 'blue') {
-      ctx.beginPath(); ctx.moveTo(cx-8, mouthY+2); ctx.lineTo(cx+8, mouthY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx-8, mouthY+2); ctx.lineTo(cx+8, mouthY+2); ctx.stroke();
     } else if (sk.id === 'black') {
       ctx.beginPath(); ctx.moveTo(cx-11, mouthY+1); ctx.quadraticCurveTo(cx+2, mouthY+8, cx+13, mouthY-4); ctx.stroke();
     } else {
-      ctx.save(); ctx.beginPath(); ctx.arc(cx, mouthY-3, 14.5, 0, Math.PI, false); ctx.closePath();
-      ctx.fillStyle = '#7A2429'; ctx.fill(); ctx.clip();
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx-12, mouthY-4, 24, 5.2);
-      ctx.fillStyle = '#FF6B77'; ctx.beginPath(); ctx.ellipse(cx, mouthY+10, 12.5, 8.2, 0, 0, Math.PI*2); ctx.fill();
+      ctx.save();ctx.translate(cx,mouthY);
+      ctx.beginPath();ctx.moveTo(-15,-7);ctx.quadraticCurveTo(0,-10,15,-7);
+      ctx.bezierCurveTo(14,22,-14,22,-15,-7);ctx.closePath();
+      ctx.fillStyle='#511322';ctx.fill();ctx.lineWidth=2.7;ctx.stroke();ctx.clip();
+      ctx.fillStyle='#fff8f1';ctx.beginPath();ctx.ellipse(0,-7,12.5,5.5,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#f35364';ctx.beginPath();ctx.ellipse(2,14,13,8,0,0,Math.PI*2);ctx.fill();
       ctx.restore();
-      ctx.beginPath(); ctx.arc(cx, mouthY-3, 14.5, 0, Math.PI, false); ctx.closePath(); ctx.stroke();
     }
 
     ctx.restore();
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.faceTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.faceCanvas);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,this.faceCanvas);
   };
 
   Eggy3DStage.prototype._draw = function (mesh, model, vp, camPos, opts) {
-    const gl = this.gl, L = this.L;
-    gl.useProgram(this.prog);
-    gl.uniformMatrix4fv(L.uMVP, false, mat4Mul(vp, model));
-    gl.uniformMatrix4fv(L.uModel, false, model);
-    gl.uniform3fv(L.uCamPos, camPos);
-    gl.uniform3fv(L.uBaseColor, opts.color || [1,1,1]);
-    gl.uniform1f(L.uUseTex, opts.tex ? 1.0 : 0.0);
-    gl.uniform3fv(L.uShadowTint, opts.shadowTint || [0.76,0.56,0.42]);
-    gl.uniform3fv(L.uRimColor, opts.rimColor || [1.0,0.94,0.72]);
-    gl.uniform1f(L.uSpecStrength, opts.spec !== undefined ? opts.spec : 0.14);
-    gl.uniform1f(L.uShininess, opts.shine !== undefined ? opts.shine : 14.0);
-    gl.uniform1f(L.uAlpha, opts.alpha !== undefined ? opts.alpha : 1.0);
-    gl.uniform1f(L.uFreezeMix, opts.freeze || 0.0);
-    gl.uniform1f(L.uMetallic, opts.metal || 0.0);
-    gl.uniform1f(L.uUnlit, opts.unlit ? 1.0 : 0.0);
-    if (opts.tex) {
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, opts.tex);
-      gl.uniform1i(L.uTex, 0);
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pb); gl.enableVertexAttribArray(L.aPos); gl.vertexAttribPointer(L.aPos, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nb); gl.enableVertexAttribArray(L.aNorm); gl.vertexAttribPointer(L.aNorm, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.ub); gl.enableVertexAttribArray(L.aUv); gl.vertexAttribPointer(L.aUv, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
-    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    const gl=this.gl, L=this.L;
+    gl.uniformMatrix4fv(L.uMVP,false,mat4Mul(vp,model));
+    gl.uniformMatrix4fv(L.uModel,false,model);
+    // 逆转置矩阵使非等比按扁时的光照仍与曲面垂直。
+    const m=mat4Inv(model);
+    gl.uniformMatrix3fv(L.uNormal,false,[m[0],m[4],m[8],m[1],m[5],m[9],m[2],m[6],m[10]]);
+    gl.uniform3fv(L.uBaseColor,opts.color || [1,1,1]);
+    gl.uniform1f(L.uPart,opts.part || 0);
+    gl.uniform1f(L.uSpecStrength,opts.spec === undefined ? 0.14 : opts.spec);
+    gl.uniform1f(L.uAlpha,opts.alpha === undefined ? 1.0 : opts.alpha);
+    gl.uniform1f(L.uFreezeMix,opts.freeze || 0);
+    gl.uniform1f(L.uMetallic,opts.metal || 0);
+    gl.uniform1f(L.uUnlit,opts.unlit ? 1 : 0);
+    if(opts.tex) gl.bindTexture(gl.TEXTURE_2D,opts.tex);
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.pb); gl.vertexAttribPointer(L.aPos,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.nb); gl.vertexAttribPointer(L.aNorm,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.ub); gl.vertexAttribPointer(L.aUv,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.ib);
+    gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
   };
+
+  Eggy3DStage.prototype._iceTexture = function (w,h,taps) {
+    const gl=this.gl;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,this.sceneTex);
+    if (this.sceneW!==w || this.sceneH!==h) {
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      this.sceneW=w; this.sceneH=h;
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(this.L.uPixel,1/w,1/h);
+    if (this.crackLevel===taps) return;
+    this.crackLevel=taps;
+    const cv=document.createElement('canvas');cv.width=cv.height=512;
+    const c=cv.getContext('2d');
+    c.fillStyle='black';c.fillRect(0,0,512,512);
+    let seed=131;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    function fissure(x,y,a,len,width) {
+      c.beginPath(); c.moveTo(x,y);
+      const offsets=[];
+      for(let i=0;i<6;i++) {
+        const b=a+(rand()-0.5)*1.35;
+        x+=Math.cos(b)*len/6; y+=Math.sin(b)*len/6;
+        offsets.push([x,y]); c.lineTo(x,y);
+      }
+      c.lineWidth=width; c.strokeStyle='#ffffff'; c.stroke();
+      if(width>1.2) {
+        fissure(...offsets[1],a+0.82,len*0.43,width*0.56);
+        fissure(...offsets[3],a-0.76,len*0.39,width*0.47);
+      }
+    }
+    for(let i=0;i<9;i++) {
+      const a=i*2*Math.PI/9+0.22;
+      fissure(256+256*Math.cos(a),256+256*Math.sin(a),a+Math.PI,68+rand()*57,1.65);
+    }
+    for(let j=0;j<taps;j++) for(let k=0;k<7;k++)
+      fissure(j?376:142,j?163:327,k*0.9+0.18,88+rand()*110,2.9);
+    for(let i=0;i<95;i++) {
+      const x=rand()*512,y=rand()*512;
+      if(Math.hypot(x-256,y-256)<175) continue;
+      c.beginPath(); c.arc(x,y,rand()*3+0.5,0,Math.PI*2);
+      c.lineWidth=1.4; c.strokeStyle='#aaaaaa'; c.stroke();
+    }
+    gl.bindTexture(gl.TEXTURE_2D,this.crackTex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
+  };
+
 
   Eggy3DStage.prototype._tick = function (now) {
     const gl = this.gl, st = this.st, dt = Math.min(0.033, Math.max(0.001, (now - this.lastTs) / 1000));
     this.lastTs = now; this.tSec += dt;
 
-    const dpr = Math.min(global.devicePixelRatio || 1, 2);
     const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height || document.hidden) return;
+    // 高分屏优先保留轮廓；持续超出帧预算时才逐档降低像素密度。
+    if (!this.density) { this.density=2; this.frames=0; this.frameSum=0; }
+    this.frameSum+=dt;
+    if (++this.frames>=60) {
+      if (this.frameSum>1.23) this.density=Math.max(1,this.density-0.25);
+      else if (this.frameSum<1.04) this.density=Math.min(2,this.density+0.125);
+      this.frames=this.frameSum=0;
+    }
+    const dpr=Math.min(global.devicePixelRatio||1,this.density,Math.sqrt(850000/(rect.width*rect.height)));
     const w = Math.max(120, Math.round(rect.width * dpr)), h = Math.max(120, Math.round(rect.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, w, h);
@@ -1037,8 +1247,13 @@
       }
     }
     st.velX += -st.posX * 42 * dt; st.velX *= Math.exp(-6.5*dt); st.posX += st.velX * dt;
+    const tiltLimit=st.stuck?0.06:st.frozen?0.185:0.45;
+    st.velTiltZ=Math.max(-7,Math.min(7,st.velTiltZ));
+    st.velTiltX=Math.max(-4,Math.min(4,st.velTiltX));
     st.velTiltZ += -st.tiltZ * 75 * dt; st.velTiltZ *= Math.exp(-7.2*dt); st.tiltZ += st.velTiltZ * dt;
     st.velTiltX += -st.tiltX * 75 * dt; st.velTiltX *= Math.exp(-7.2*dt); st.tiltX += st.velTiltX * dt;
+    st.tiltZ=Math.max(-tiltLimit,Math.min(tiltLimit,st.tiltZ));
+    st.tiltX=Math.max(-0.32,Math.min(0.32,st.tiltX));
     st.velSpinY *= Math.exp(-4.2*dt); st.spinY += st.velSpinY * dt;
     if (Math.abs(st.velSpinY) < 0.08 && st.rollTimer <= 0) {
       const wr = ((st.spinY + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI;
@@ -1054,26 +1269,50 @@
 
     st.freezeMix += ((st.frozen ? 1 : 0) - st.freezeMix) * Math.min(1, dt * 8);
     if (st.dizzyTimer > 0) st.dizzyTimer -= dt;
-    if (st.slapTimer > 0) st.slapTimer -= dt;
+    if (st.slapTimer>0) {
+      if(st.slapTimer>0.55 && st.slapTimer-dt<=0.55) {
+        if(NS.SFX) NS.SFX.play('slap');
+        st.velX=-3.4;st.velY=4.2;st.velSpinY=16.5;st.velTiltZ=7;st.velScaleY=-8.0;
+        st.dizzyTimer=2.3;
+        this._pokeImpulse([0.65,0.1,0.58],[-1,0,-0.3],7.6);
+        this.spawnParticles(14,'gold',[0.3,0.35,0.2]);
+      }
+      st.slapTimer-=dt;
+    }
     st.crownPop += ((st.phoenix ? 1 : 0) - st.crownPop) * Math.min(1, dt * 11);
 
-    // 软体顶点回弹
-    let moved = false;
-    const kV = st.dragging ? 42 : 125, dV = Math.exp(-(st.dragging ? 6.5 : 7.8) * dt);
-    const em = this.meshes.egg;
-    for (let i = 0; i < this.eggOff.length; i++) {
-      const o = this.eggOff[i]; let v = this.eggVel[i];
-      if (Math.abs(o) > 0.0005 || Math.abs(v) > 0.0005) {
-        v += (-o * kV) * dt; v *= dV; this.eggVel[i] = v; this.eggOff[i] = o + v*dt;
-        em.pos[i] = this.eggRest[i] + this.eggOff[i]; moved = true;
-      } else if (em.pos[i] !== this.eggRest[i]) {
-        em.pos[i] = this.eggRest[i]; this.eggOff[i] = 0; this.eggVel[i] = 0; moved = true;
+    // 空闲时不遍历顶点，也不重传网格。固定最大积分步长，降低不同刷新率的手感差异。
+    const holding=st.dragging && (st.dragMode==='poke'||st.dragMode==='squash');
+    if(holding) this.softTime=1.25;
+    if(this.softTime>0) {
+      this.softTime-=dt;
+      const em=this.meshes.egg, off=this.eggOff, vel=this.eggVel;
+      const steps=Math.ceil(dt*90), step=dt/steps, k=holding?275:202;
+      const drag=Math.exp(-(holding?22:12)*step);
+      let dirty=false;
+      for(let i=0;i<off.length;i++) {
+        const target=holding?this.held[i]:0;
+        let x=off[i], v=vel[i];
+        if(!v && x===Math.fround(target)) continue;
+        for(let j=0;j<steps;j++) {
+          v=(v+(target-x)*k*step)*drag;
+          x+=v*step;
+        }
+        if(this.softTime<=0 || (Math.abs(x-target)<0.00008 && Math.abs(v)<0.001)) {
+          x=target; v=0;
+        }
+        vel[i]=v;
+        if(x!==off[i]) {
+          off[i]=x;
+          em.pos[i]=this.eggRest[i]+Math.max(-0.29,Math.min(0.29,x));
+          dirty=true;
+        }
       }
-    }
-    if (moved) {
-      calcNorms(em.pos, em.norm, em.idx);
-      gl.bindBuffer(gl.ARRAY_BUFFER, em.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, em.pos);
-      gl.bindBuffer(gl.ARRAY_BUFFER, em.nb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, em.norm);
+      if(dirty) {
+        calcNorms(em.pos,em.norm,em.idx);
+        gl.bindBuffer(gl.ARRAY_BUFFER,em.pb); gl.bufferSubData(gl.ARRAY_BUFFER,0,em.pos);
+        gl.bindBuffer(gl.ARRAY_BUFFER,em.nb); gl.bufferSubData(gl.ARRAY_BUFFER,0,em.norm);
+      }
     }
 
     // 决定当前表情
@@ -1089,129 +1328,154 @@
     gl.clearColor(0,0,0,0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 
-    const proj = mat4Persp(0.60, w / h, 0.1, 40);
-    const camPos = [
-      Math.sin(st.camYaw)*Math.cos(st.camPitch)*st.camDist,
-      0.22 + Math.sin(st.camPitch)*st.camDist,
-      Math.cos(st.camYaw)*Math.cos(st.camPitch)*st.camDist
-    ];
-    const vp = mat4Mul(proj, mat4Look(camPos, [0, 0.02, 0], [0, 1, 0]));
-    this.lastVP = vp;
-
-    const sk = findSkin(st.skinId), light = st.lightTheme, floorY = -1.16;
-    const shv = st.frozen ? Math.sin(this.tSec * 52) * 0.024 : (st.stuck ? Math.sin(this.tSec * 16) * 0.015 : 0);
-
-    this._draw(this.meshes.stage, mat4T(0, floorY - 0.015, 0), vp, camPos, {
-      color: light ? [0.96,0.92,0.86] : [0.22,0.24,0.40],
-      shadowTint: light ? [0.88,0.82,0.74] : [0.16,0.18,0.30],
-      rimColor: light ? [1,0.98,0.92] : [0.55,0.65,1], spec: 0.08, shine: 10, alpha: 0.92
-    });
-    this._draw(this.meshes.ring, mat4T(0, floorY + 0.002, 0), vp, camPos, {
-      color: st.phoenix ? [1,0.80,0.20] : (light ? [0.96,0.76,0.34] : [0.46,0.58,0.98]),
-      spec: 0.35, shine: 24, metal: st.phoenix ? 0.8 : 0.0, alpha: 0.72
-    });
-
-    const sxz = st.stuck ? 0.86 : (1.0 / Math.sqrt(Math.max(0.45, st.scaleY)));
-    const ssy = st.stuck ? 1.12 : st.scaleY;
-    const shS = Math.max(0.45, (1.06 - st.posY * 0.26) * sxz);
+    const sk=findSkin(st.skinId), light=st.lightTheme, floorY=-1.23;
+    const shv=st.frozen?Math.sin(this.tSec*52)*0.012:(st.stuck?Math.sin(this.tSec*16)*0.009:0);
+    const sxz=st.stuck?0.86:1/Math.sqrt(Math.max(0.49,st.scaleY));
+    const ssy=st.stuck?1.055+(st.scaleY-1)*0.25:st.scaleY;
+    const heel=st.rollTimer>0?0:0.30*Math.abs(Math.sin(st.tiltZ))+0.15*Math.abs(Math.sin(st.tiltX));
+    const footRise=FOOT_RISE[sk.id] || 0;
+    const lift=(ssy-1)*1.23+heel-ssy*footRise;
+    // 在竖屏、跳起、佩戴皇冠或压扁时留出轮廓空间。
+    const aspect=w/h, cs=st.crownPop;
+    const rise=Math.max(0,st.posY+lift+1.29*(ssy-1));
+    const focusY=0.025+rise*0.53;
+    const iceFit=st.freezeMix*(0.045+Math.abs(st.tiltZ)*0.36+0.095*Math.abs(Math.sin(2*st.camYaw)));
+    const fit=Math.max(1+iceFit,(1.29+cs*0.56+iceFit)*sxz/(1.49*aspect),1+0.32*rise);
+    const dist=st.camDist*fit;
+    const proj=mat4Persp(0.60,aspect,0.1,40);
+    const camPos=[Math.sin(st.camYaw)*Math.cos(st.camPitch)*dist,
+      focusY+Math.sin(st.camPitch)*dist, Math.cos(st.camYaw)*Math.cos(st.camPitch)*dist];
+    const vp=mat4Mul(proj,mat4Look(camPos,[0,focusY,0],[0,1,0]));
+    this.lastVP=vp;
+    gl.useProgram(this.prog);
+    const L=this.L;
+    gl.uniform3fv(L.uCamPos,camPos);
+    gl.uniform3fv(L.uShadowTint,sk.shadowTint);
+    gl.uniform3fv(L.uRimColor,sk.rimColor);
+    gl.uniform4fv(L.uEye,this.eye);
+    if(holding && st.lastHit) this.pressPoint=st.lastHit;
+    this.pressAO=((this.pressAO||0)+(holding?dt*1.95:-dt*1.53));
+    this.pressAO=Math.min(0.22,Math.max(0,this.pressAO));
+    gl.uniform4f(L.uPress,...(this.pressPoint||[0,0,0]),this.pressAO);
+    const draw=(key,m,o)=>this._draw(this.meshes[key],m,vp,camPos,o);
+    const chain=(...ms)=>ms.reduce(mat4Mul);
+    const gold={color:[1,0.69,0.13],metal:0.88,spec:0.33};
+    const silver={color:[0.69,0.78,0.89],metal:0.66,spec:0.32};
+    const rubber={color:sk.baseVec,spec:sk.darkBody?0.19:0.145,freeze:st.freezeMix};
+    const feet={color:[0.956,0.959,0.968],spec:0.09,freeze:st.freezeMix};
+    const ink={color:[0.093,0.084,0.102],spec:0.042};
+    const base=mat4T(0,floorY-0.002,0);
+    draw('rim',base,{color:light?[0.88,0.71,0.55]:[0.18,0.17,0.28],spec:0.08});
+    draw('stage',base,{color:light?[0.928,0.903,0.875]:[0.26,0.27,0.42],spec:0.01});
+    draw('ring',base,st.phoenix?gold:{color:light?[0.94,0.72,0.38]:[0.42,0.54,1],metal:0.42});
+    const shadow=(x,z,rx,rz,a)=>draw('shadow',chain(mat4T(x,floorY+0.001,z),mat4S(rx,1,rz)),
+      {part:2,color:[0.19,0.10,0.12],unlit:true,alpha:a});
     gl.depthMask(false);
-    this._draw(this.meshes.shadow, mat4Mul(mat4T(st.posX + shv, floorY + 0.008, 0), mat4S(shS, 1, shS)), vp, camPos, {
-      tex: this.shadowTex, unlit: true, alpha: Math.max(0.18, 0.95 - st.posY * 0.24)
-    });
+    const contact=Math.max(0,1-st.posY*3);
+    shadow(st.posX+0.09,-0.07,1.23,1.01,0.22+0.11*contact);
+    shadow(st.posX,0,0.84,0.56,0.28*contact);
+    for (const side of [-1,1]) {
+      const x=st.posX+side*0.31*sxz*Math.cos(st.spinY);
+      const z=0.1-side*0.31*sxz*Math.sin(st.spinY);
+      if(st.rollTimer<=0) shadow(x,z,0.36,0.44,0.65*contact);
+      if(st.stuck) shadow(side*0.93,0,0.33,0.33,0.56);
+    }
     gl.depthMask(true);
 
-    // 卡门防盗门两根银灰立柱（仅卡门剧情时出现！）
-    if (st.stuck) {
-      const pOpts = { color: [0.76, 0.80, 0.86], shadowTint: [0.46, 0.50, 0.58], rimColor: [1,1,1], spec: 0.65, shine: 36, metal: 0.6 };
-      this._draw(this.meshes.gatePillar, mat4T(-0.78, floorY, 0.0), vp, camPos, pOpts);
-      this._draw(this.meshes.gatePillar, mat4T(0.78, floorY, 0.0), vp, camPos, pOpts);
+    if(st.stuck) for(const side of [-1,1]) {
+      const post=mat4T(0.93*side,floorY,0);
+      draw('gatePillar',post,silver);
+      for(const y of [0.02,2.22]) draw('collar',chain(post,mat4T(0,y,0)),ink);
+      for(let i=0;i<3;i++) draw('collar',chain(post,mat4T(0,1.72+i*0.11,0),mat4S(0.93,0.72,0.93)),
+        {color:i<st.pushTaps?[0.12,0.95,0.61]:[1,0.46,0.08],spec:0.23});
+      draw('ball',chain(post,mat4T(0,2.07,0.113)),{color:[1,0.08,0.09],spec:0.45});
     }
 
-    const lift = (1.0 - ssy) * -1.16;
-    const eggM = mat4Mul(
-      mat4T(st.posX + shv, st.posY + lift + 0.02, 0),
-      mat4Mul(mat4Mul(mat4Mul(mat4RY(st.spinY), mat4RZ(st.tiltZ)), mat4RX(st.tiltX + st.rollX)), mat4S(sxz, ssy, st.stuck ? 1.12 : sxz))
-    );
-    this.lastModel = eggM;
-
-    this._draw(em, eggM, vp, camPos, {
-      tex: this.faceTex, shadowTint: sk.shadowTint, rimColor: sk.rimColor,
-      spec: sk.darkBody ? 0.16 : 0.12, shine: 12.0, freeze: st.freezeMix
-    });
-
-    if (st.crownPop < 0.25) {
-      const as = 1.0 - st.crownPop * 3.5;
-      const ab = mat4Mul(eggM, mat4Mul(mat4T(0, 0.86, 0), mat4Mul(mat4RZ(st.hairAngle * 0.9), mat4S(as, as, as))));
-      const ao = { color: sk.baseVec, shadowTint: sk.shadowTint, rimColor: sk.rimColor, spec: 0.14, shine: 14, freeze: st.freezeMix };
-      this._draw(this.meshes.antStick, ab, vp, camPos, ao);
-      this._draw(this.meshes.antBall, mat4Mul(ab, mat4T(0, 0.23, 0)), vp, camPos, ao);
+    const eggM=chain(mat4T(st.posX+shv,st.posY+lift,0),mat4RY(st.spinY),
+      mat4RZ(st.tiltZ),mat4RX(st.tiltX+st.rollX),mat4S(sxz,ssy,st.stuck?1.09:sxz));
+    this.lastModel=eggM;
+    draw('egg',eggM,{...rubber,tex:this.faceTex,part:1});
+    if(cs<0.5) {
+      const scale=1-cs*1.98;
+      const ab=chain(eggM,mat4T(0,0.912,0),mat4RZ(st.hairAngle*0.63),mat4S(scale,scale,scale));
+      draw('antStick',ab,rubber);
+      draw('antBall',chain(ab,mat4T(0,0.241,0)),rubber);
+    }
+    const sway=Math.sin(this.tSec*3.1)*0.043;
+    if(st.rollTimer<=0) for(const side of [-1,1]) {
+      const swing=st.phoenix?0.84+0.12*Math.sin(this.tSec*8):0.145+sway;
+      const arm=chain(eggM,mat4S(side,1,1),mat4RY(st.stuck?-0.83:-0.105),
+        mat4T(0.833,-0.04,0),mat4RZ(swing+st.tiltZ*side*0.32));
+      draw('arm',arm,{...rubber,part:4});
+      const kick=st.posY>0.15?Math.sin(this.tSec*20)*0.34:st.stuck?Math.sin(this.tSec*18)*0.12:0;
+      const foot=chain(eggM,mat4T(side*0.306,-0.797,0.037),mat4RY(side*0.155),mat4RX(side*kick),mat4T(0,-0.307+footRise,0));
+      draw('sock',foot,{...feet,part:5});
+      draw('stripeThick',chain(foot,mat4T(0,0.151,0)),ink);
+      draw('stripeThin',chain(foot,mat4T(0,0.116,0)),ink);
+      draw('shoe',foot,{...feet,part:6});
+      draw('sole',foot,{color:[0.941,0.94,0.946],spec:0.08});
     }
 
-    const sway = Math.sin(this.tSec * 3.1) * 0.06;
-    if (st.rollTimer <= 0) {
-      const lP = mat4Mul(eggM, mat4Mul(mat4T(-0.77, -0.02, 0.05), mat4RZ(st.phoenix ? 2.25 + Math.sin(this.tSec*9)*0.18 : (st.stuck ? -1.15 : -0.60 - sway))));
-      const rP = mat4Mul(eggM, mat4Mul(mat4T(0.77, -0.02, 0.05), mat4RZ(st.phoenix ? -2.25 - Math.sin(this.tSec*9)*0.18 : (st.stuck ? 1.15 : 0.60 + sway))));
-      const armO = { color: sk.baseVec, shadowTint: sk.shadowTint, rimColor: sk.rimColor, spec: 0.12, shine: 12, freeze: st.freezeMix };
-      this._draw(this.meshes.arm, mat4Mul(lP, mat4T(0, -0.22, 0)), vp, camPos, armO);
-      this._draw(this.meshes.arm, mat4Mul(rP, mat4T(0, -0.22, 0)), vp, camPos, armO);
-
-      const kick = st.posY > 0.15 ? Math.sin(this.tSec * 24) * 0.30 : (st.stuck ? Math.sin(this.tSec*18)*0.18 : 0);
-      const sockO = { color: [0.97,0.97,0.99], shadowTint: [0.78,0.80,0.86], rimColor: [1,1,1], spec: 0.10, shine: 10, freeze: st.freezeMix };
-      const stO = { color: [0.22,0.24,0.28], shadowTint: [0.16,0.17,0.22], rimColor: [0.55,0.58,0.65], spec: 0.08, shine: 8, freeze: st.freezeMix };
-      const shoeO = { color: [0.96,0.97,0.99], shadowTint: [0.76,0.79,0.85], rimColor: [1,1,1], spec: 0.20, shine: 18, freeze: st.freezeMix };
-      const soleO = { color: [0.76,0.78,0.83], shadowTint: [0.58,0.60,0.66], rimColor: [0.9,0.92,0.95], spec: 0.10, shine: 10, freeze: st.freezeMix };
-      [-1, 1].forEach((side) => {
-        const lb = mat4Mul(eggM, mat4Mul(mat4T(side*0.27, -0.78, 0.03), mat4Mul(mat4RY(-side*0.12), mat4RX(side*kick))));
-        const sm = mat4Mul(lb, mat4T(0, -0.26, 0));
-        this._draw(this.meshes.sock, sm, vp, camPos, sockO);
-        this._draw(this.meshes.stripeThick, mat4Mul(sm, mat4T(0, 0.21, 0)), vp, camPos, stO);
-        this._draw(this.meshes.stripeThin, mat4Mul(sm, mat4T(0, 0.14, 0)), vp, camPos, stO);
-        this._draw(this.meshes.shoe, mat4Mul(sm, mat4T(0, 0.0, 0.06)), vp, camPos, shoeO);
-        this._draw(this.meshes.sole, mat4Mul(sm, mat4T(0, -0.075, 0.055)), vp, camPos, soleO);
-      });
-    }
-
-    if (st.crownPop > 0.02) {
-      const cs = st.crownPop;
-      const cb = mat4Mul(eggM, mat4Mul(mat4T(0, 0.88, 0.02), mat4Mul(mat4RZ(st.hairAngle*0.25), mat4S(cs, cs, cs))));
-      const go = { color: [1.0,0.79,0.16], shadowTint: [0.72,0.44,0.08], rimColor: [1,0.96,0.72], spec: 0.75, shine: 42, metal: 0.9 };
-      this._draw(this.meshes.crownBand, cb, vp, camPos, go);
-      for (let i = 0; i < 5; i++) {
-        const a = (i/5)*Math.PI*2, sx = Math.sin(a)*0.36, sz = Math.cos(a)*0.36;
-        this._draw(this.meshes.crownSpike, mat4Mul(cb, mat4Mul(mat4T(sx, 0.02, sz), mat4RZ(-sx*0.48))), vp, camPos, go);
-        this._draw(this.meshes.ball, mat4Mul(cb, mat4T(sx*1.1, 0.28, sz*1.1)), vp, camPos, go);
+    if(cs>0.02) {
+      const cb=chain(eggM,mat4T(0,0.823,0),mat4RZ(st.hairAngle*0.19),mat4S(cs,cs,cs));
+      draw('crown',cb,gold);
+      draw('crownBand',chain(cb,mat4T(0,0.041,0)),gold);
+      for(let i=0;i<5;i++) {
+        const pivot=chain(cb,mat4RY(i*Math.PI*0.4));
+        draw('ball',chain(pivot,mat4T(0,0.383,0.535)),gold);
+        draw('gem',chain(pivot,mat4T(0,0.148,0.46),mat4S(1.15,1.12,0.85)),gold);
+        draw('gem',chain(pivot,mat4T(0,0.15,0.491),mat4RX(-0.28)),
+          {color:i===0?[0.89,0.038,0.16]:[0.09,0.66,0.78],spec:0.75});
       }
-      this._draw(this.meshes.gem, mat4Mul(cb, mat4T(0, 0.03, 0.42)), vp, camPos, { color: [1,0.18,0.30], shadowTint: [0.55,0.05,0.12], rimColor: [1,0.75,0.80], spec: 0.95, shine: 68 });
-      const flap = Math.sin(this.tSec * 7.5) * 0.22;
-      this._draw(this.meshes.wing, mat4Mul(eggM, mat4Mul(mat4T(-0.96, 0.18, -0.26), mat4Mul(mat4RY(0.28), mat4Mul(mat4RZ(0.42+flap), mat4S(cs,cs,cs))))), vp, camPos, { color: [1,0.89,0.42], shadowTint: [0.85,0.58,0.16], rimColor: [1,0.98,0.84], spec: 0.55, shine: 28, metal: 0.55 });
-      this._draw(this.meshes.wing, mat4Mul(eggM, mat4Mul(mat4T(0.96, 0.18, -0.26), mat4Mul(mat4RY(-0.28), mat4Mul(mat4RZ(-0.42-flap), mat4S(cs,cs,cs))))), vp, camPos, { color: [1,0.89,0.42], shadowTint: [0.85,0.58,0.16], rimColor: [1,0.98,0.84], spec: 0.55, shine: 28, metal: 0.55 });
-    }
-
-    if (st.dizzyTimer > 0.1) {
-      for (let i = 0; i < 3; i++) {
-        const a = this.tSec*5.2 + (i*Math.PI*2)/3;
-        this._draw(this.meshes.star, mat4Mul(mat4T(st.posX+Math.cos(a)*0.68, st.posY+1.24+Math.sin(a*2)*0.06, Math.sin(a)*0.46), mat4RY(this.tSec*4+i)), vp, camPos, { color: [1,0.86,0.18], spec: 0.8, shine: 40, metal: 0.7 });
+      for(const side of [-1,1]) {
+        const wing=chain(eggM,mat4S(side,1,1),mat4T(0.723,0.023,-0.31),mat4RY(0.15),
+          mat4RZ(0.10*Math.sin(this.tSec*7.5)),mat4S(cs,cs,cs));
+        for(let i=0;i<6;i++) {
+          const len=1.056-i*0.091;
+          draw('feather',chain(wing,mat4T(0,0.087-i*0.015,0.039*i),mat4RZ(0.53-i*0.208),mat4S(len,1.32,1)),
+            {color:[1,0.91-i*0.051,0.54-i*0.075],spec:0.27,metal:0.29});
+        }
+        for(let i=0;i<3;i++) {
+          draw('feather',chain(wing,mat4T(0,0.014,0.18+0.04*i),mat4RZ(0.37-i*0.345),mat4S(0.61-i*0.041,0.96,1)),
+            {color:[1,0.96,0.78],spec:0.2});
+        }
+        const phase=this.tSec*3+side, k=0.38+0.22*Math.sin(phase);
+        draw('star',chain(wing,mat4T(0.7,0.85+0.066*Math.sin(phase),0),mat4RZ(phase),mat4S(k,k,k)),gold);
       }
     }
 
-    if (st.slapTimer > 0) {
-      const p = 1.0 - st.slapTimer / 0.72;
-      const sw = p < 0.25 ? (1.0 - p/0.25)*1.65 : -Math.sin((p-0.25)*4.5)*0.9;
-      const fx = p < 0.28 ? 2.4 - p*6.0 : 0.72 + (p-0.28)*3.8;
-      const fm = mat4Mul(mat4T(fx, 0.18, 0.68), mat4Mul(mat4RZ(sw), mat4RY(0.18)));
-      this._draw(this.meshes.fishBody, fm, vp, camPos, { color: [0.56,0.74,0.88], shadowTint: [0.25,0.36,0.48], spec: 0.55, shine: 32, metal: 0.35 });
-      this._draw(this.meshes.fishTail, mat4Mul(fm, mat4Mul(mat4T(0.72, 0, 0), mat4RZ(-Math.PI/2))), vp, camPos, { color: [0.42,0.62,0.78], shadowTint: [0.20,0.30,0.42] });
+    if(st.dizzyTimer>0.1) for(let i=0;i<3;i++) {
+      const a=this.tSec*5.2+i*Math.PI*2/3;
+      draw('star',chain(mat4T(st.posX+Math.cos(a)*0.68,st.posY+1.24+Math.sin(a*2)*0.06,Math.sin(a)*0.46),mat4RY(this.tSec*4+i)),gold);
     }
-
-    if (st.freezeMix > 0.04) {
+    if(st.slapTimer>0) {
+      const p=1-st.slapTimer/0.72;
+      const sw=p<0.25?(1-p/0.25)*1.55:-Math.sin((p-0.25)*4.5)*0.91;
+      const fx=p<0.25?2.28-p*5.98:0.785+(p-0.25)*3.85;
+      const fish=chain(mat4T(fx,0.095,0.9),mat4RZ(sw),mat4RY(-0.16));
+      const fin={color:[0.11,0.44,0.65],spec:0.22};
+      draw('fishBody',fish,{part:7,spec:0.32});
+      for(const side of [-1,1]) {
+        draw('fin',chain(fish,mat4T(0.705,side*0.096,0),mat4RZ(side*0.62)),fin);
+        const eye=chain(fish,mat4T(-0.428,0.052,side*0.105));
+        draw('ball',chain(eye,mat4S(1.68,1.68,0.87)),feet);
+        draw('ball',chain(eye,mat4T(-0.02,0.006,side*0.026)),ink);
+        draw('fin',chain(fish,mat4T(0.05,-0.043,side*0.137),mat4RZ(-0.37),mat4S(0.75,0.78,0.64)),fin);
+      }
+      draw('fin',chain(fish,mat4T(0,0.208,0),mat4RZ(-0.11)),fin);
+      draw('ball',chain(fish,mat4T(-0.608,-0.026,0),mat4S(1,0.77,1.63)),{color:[0.99,0.54,0.36]});
+    }
+    if(st.freezeMix>0.04) {
+      this._iceTexture(w,h,st.freezeTaps);
+      gl.enable(gl.CULL_FACE);
       gl.depthMask(false);
-      this._draw(this.meshes.ice, mat4Mul(eggM, mat4S(1.0 + st.freezeTaps*0.015, 1, 1)), vp, camPos, {
-        color: [0.55,0.88,1.0], shadowTint: [0.28,0.62,0.90], rimColor: [1,1,1], spec: 1.0, shine: 84, alpha: 0.34*st.freezeMix
-      });
+      draw('ice',chain(eggM,mat4T(0,0.063,0)),{part:3,tex:this.crackTex,alpha:st.freezeMix});
       gl.depthMask(true);
+      gl.disable(gl.CULL_FACE);
     }
+
 
     for (let i = st.particles.length - 1; i >= 0; i--) {
       const pt = st.particles[i];
@@ -1226,12 +1490,23 @@
   };
 
   Eggy3DStage.prototype.destroy = function () {
+    if(this.destroyed) return;
     this.destroyed = true;
     if (this.rafId) global.cancelAnimationFrame(this.rafId);
+    if(this.gl && this.prog) {
+      const gl=this.gl;
+      for(const mesh of Object.values(this.meshes)) {
+        for(const b of [mesh.pb,mesh.nb,mesh.ub,mesh.ib]) gl.deleteBuffer(b);
+      }
+      for(const t of [this.faceTex,this.sceneTex,this.crackTex]) gl.deleteTexture(t);
+      gl.useProgram(null);
+      gl.deleteProgram(this.prog);
+      this.prog=null;
+    }
     const cv = this.canvas;
     if (this._onDown) cv.removeEventListener('pointerdown', this._onDown);
     if (this._onMove) cv.removeEventListener('pointermove', this._onMove);
-    if (this._onUp) { cv.removeEventListener('pointerup', this._onUp); cv.removeEventListener('pointercancel', this._onUp); }
+    if (this._onUp) { cv.removeEventListener('pointerup', this._onUp); cv.removeEventListener('pointercancel', this._onUp); cv.removeEventListener('lostpointercapture',this._onUp); }
   };
 
   NS.SKINS = SKINS;

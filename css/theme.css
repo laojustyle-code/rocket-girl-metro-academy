@@ -12092,3 +12092,168 @@ html.immersive-expand .fb-topbar {
 .map-quick-resume-fab.hidden {
   display: none !important;
 }
+
+/* v51：免摄像头念数跟做舱 + 新变化短片入口与弹窗 */
+.fb-count-stage .fb-big-btn {
+  flex: 0 0 auto;
+  min-height: 54px;
+  padding: 12px 20px;
+  font-size: 1.08rem;
+}
+.fb-count-stage .fb-count-hero {
+  flex: 1 1 auto;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: 22px;
+  border: 2px solid rgba(0, 229, 255, 0.45);
+  background: radial-gradient(circle at 50% 35%, rgba(0, 229, 255, 0.2), rgba(11, 24, 58, 0.92) 72%);
+  box-shadow: inset 0 0 36px rgba(0, 229, 255, 0.14);
+}
+.fb-count-stage.is-rest-phase .fb-count-hero {
+  border-color: rgba(0, 230, 118, 0.6);
+  background: radial-gradient(circle at 50% 35%, rgba(0, 230, 118, 0.24), rgba(6, 38, 30, 0.92) 72%);
+}
+.fb-count-tag {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 213, 79, 0.18);
+  border: 1px solid rgba(255, 213, 79, 0.55);
+  color: #ffe082;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+.fb-count-big {
+  font-size: clamp(3rem, 7vw, 4.8rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 0 0 28px rgba(0, 229, 255, 0.72), 0 6px 18px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.02em;
+}
+.fb-count-big.is-pop {
+  animation: fbCountPop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes fbCountPop {
+  0% { transform: scale(0.76); opacity: 0.65; }
+  65% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.fb-beat-dots {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+}
+.fb-beat-dot {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.fb-beat-dot.is-lit {
+  color: #06212c;
+  background: linear-gradient(135deg, #ffd54f, #00e5ff);
+  border-color: #ffffff;
+  transform: scale(1.18);
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.85);
+}
+.fb-count-sub {
+  font-size: 1.02rem;
+  color: #d6ecff;
+  font-weight: 700;
+  text-align: center;
+}
+.whats-new-role-chip {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  z-index: 42;
+  background: linear-gradient(135deg, #ff4081 0%, #7c4dff 55%, #00b0ff 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid rgba(255, 213, 79, 0.9) !important;
+  font-weight: 900 !important;
+  box-shadow: 0 6px 20px rgba(124, 77, 255, 0.5) !important;
+}
+.whats-new-nav-btn {
+  background: linear-gradient(135deg, #ff4081 0%, #7c4dff 100%) !important;
+  color: #fff !important;
+  border-color: rgba(255, 213, 79, 0.85) !important;
+  font-weight: 900 !important;
+}
+.whats-new-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 10, 26, 0.86);
+  backdrop-filter: blur(8px);
+}
+.whats-new-overlay.hidden {
+  display: none !important;
+}
+.whats-new-card {
+  width: min(940px, 95vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 213, 79, 0.72);
+  background: linear-gradient(160deg, #0d2148 0%, #09152f 100%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), 0 0 40px rgba(0, 229, 255, 0.16);
+}
+.whats-new-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.whats-new-head strong {
+  font-size: 1.15rem;
+  color: #ffe082;
+}
+.whats-new-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #050b18;
+  border: 1px solid rgba(128, 216, 255, 0.35);
+}
+.whats-new-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #050b18;
+}
+.whats-new-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.whats-new-tips {
+  color: #cbe5ff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
