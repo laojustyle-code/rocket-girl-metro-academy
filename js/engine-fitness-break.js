@@ -9,9 +9,9 @@
 // - 无摄像头或拒绝权限时优雅降级为防偷懒专心计时/家长目视确认，绝不卡死做题流程
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v47';
-import { playSfx, playVoice } from './asset-manager.js?v=v47';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v47';
+import { ASSET_PATHS } from './config.js?v=v48';
+import { playSfx, playVoice } from './asset-manager.js?v=v48';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v48';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',
