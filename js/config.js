@@ -5,8 +5,63 @@
 
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',
-  PROGRESS: 'rg_metro_academy_progress_v1'
+  PROGRESS: 'rg_metro_academy_progress_v1',
+  RESUME_POINT: 'rg_last_resume_point_v1'
 };
+
+export function normalizeParentPin(raw) {
+  const cleaned = String(raw ?? '').trim();
+  return /^\d{4,8}$/.test(cleaned) ? cleaned : '9805';
+}
+
+export function normalizeDailyHomework(rawHw) {
+  const hw = rawHw && typeof rawHw === 'object' ? rawHw : {};
+  return {
+    date: String(hw.date || ''),
+    updatedAt: Number(hw.updatedAt || 0),
+    items: Array.isArray(hw.items) ? hw.items : [],
+    gateEnabled: Boolean(hw.gateEnabled === true)
+  };
+}
+
+export function normalizeResumePoint(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const stageId = String(raw.stageId || '').trim();
+  const roomKey = String(raw.roomKey || '').trim();
+  const questId = String(raw.questId || '').trim();
+  if (!stageId) return null;
+  return {
+    stageId,
+    roomKey,
+    questId,
+    mode: raw.mode === 'upgrade' ? 'upgrade' : 'normal',
+    updatedAt: Number(raw.updatedAt || 0)
+  };
+}
+
+export function loadLocalResumePoint() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.RESUME_POINT);
+    if (!raw) return null;
+    return normalizeResumePoint(JSON.parse(raw));
+  } catch (_err) {
+    return null;
+  }
+}
+
+export function saveLocalResumePoint(point) {
+  const norm = normalizeResumePoint(point);
+  try {
+    if (!norm) {
+      window.localStorage.removeItem(STORAGE_KEYS.RESUME_POINT);
+    } else {
+      window.localStorage.setItem(STORAGE_KEYS.RESUME_POINT, JSON.stringify(norm));
+    }
+  } catch (_err) {
+    // Ignore storage quota errors
+  }
+  return norm;
+}
 
 export const ASSET_PATHS = {
   imgDir: 'assets/img/',
@@ -387,7 +442,7 @@ export const DEFAULT_SETTINGS = {
   tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
   dailyPoemEnabled: true, // 每单元 4 首看画背古诗（进每间未通关迷宫房前背 1 首，共 24 首山水画）
   mathReadCheckMode: 'iat', // 数学第 1 阶读题检测模式：'iat'（讯飞语音转文字核对）| 'volume'（本地声波检测）
-  dailyHomework: { date: '', updatedAt: 0, items: [] }, // 当日学校布置作业（仅存元数据/云存储 fileId）
+  dailyHomework: { date: '', updatedAt: 0, items: [], gateEnabled: false }, // 当日学校布置作业（默认关闭门禁，家长可在后台随时开启）
   homeworkParentConfirmedDate: '', // 家长确认今日作业已完成的日期（YYYY-MM-DD，次日自动重置）
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）
@@ -429,27 +484,29 @@ export function getLocalDateKey(date = new Date()) {
 
 /**
  * 评估「今日学校作业」必做门禁状态
- * 规则：家长点「确认今日作业已完成」即刻放行；或当天平台作业全部完成自动放行；次日 0 点自动重置。
+ * 规则：仅当家长显式开启 dailyHomework.gateEnabled === true 时触发拦截；
+ *       默认关闭，让孩子打开学生端可直接接着上次题目闯关。
  */
 export function evaluateHomeworkGate(settings = {}, progress = {}, todayKey = getLocalDateKey()) {
-  const hw = settings && settings.dailyHomework && typeof settings.dailyHomework === 'object'
-    ? settings.dailyHomework
-    : { date: '', items: [] };
+  const hw = normalizeDailyHomework(settings && settings.dailyHomework);
   const items = hw.date === todayKey && Array.isArray(hw.items) ? hw.items : [];
   const progDay = (progress && progress.homeworkProgress && progress.homeworkProgress[todayKey]) || {};
   const pendingItems = items.filter((it) => !(progDay[it.id] && progDay[it.id].done));
   const doneCount = items.length - pendingItems.length;
 
+  if (!hw.gateEnabled) {
+    return { cleared: true, enabled: false, reason: 'disabled', todayKey, total: items.length, doneCount, pendingItems };
+  }
   if (settings && settings.homeworkParentConfirmedDate === todayKey) {
-    return { cleared: true, reason: 'parent_confirmed', todayKey, total: items.length, doneCount, pendingItems: [] };
+    return { cleared: true, enabled: true, reason: 'parent_confirmed', todayKey, total: items.length, doneCount, pendingItems: [] };
   }
   if (items.length > 0) {
     if (pendingItems.length === 0) {
-      return { cleared: true, reason: 'all_done', todayKey, total: items.length, doneCount: items.length, pendingItems: [] };
+      return { cleared: true, enabled: true, reason: 'all_done', todayKey, total: items.length, doneCount: items.length, pendingItems: [] };
     }
-    return { cleared: false, reason: 'pending_homework', todayKey, total: items.length, doneCount, pendingItems };
+    return { cleared: false, enabled: true, reason: 'pending_homework', todayKey, total: items.length, doneCount, pendingItems };
   }
-  return { cleared: false, reason: 'await_parent_confirm', todayKey, total: 0, doneCount: 0, pendingItems: [] };
+  return { cleared: false, enabled: true, reason: 'await_parent_confirm', todayKey, total: 0, doneCount: 0, pendingItems: [] };
 }
 
 /**
@@ -518,18 +575,22 @@ function expandLegacyFitnessIds(ids) {
 export function loadSettings() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return { ...DEFAULT_SETTINGS, dailyHomework: normalizeDailyHomework(DEFAULT_SETTINGS.dailyHomework) };
     const parsed = JSON.parse(raw);
     const merged = { ...DEFAULT_SETTINGS, ...parsed };
+    merged.parentPin = normalizeParentPin(merged.parentPin);
+    merged.dailyHomework = normalizeDailyHomework(merged.dailyHomework);
     merged.fitnessEnabledIds = expandLegacyFitnessIds(merged.fitnessEnabledIds);
     return merged;
   } catch (_err) {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, dailyHomework: normalizeDailyHomework(DEFAULT_SETTINGS.dailyHomework) };
   }
 }
 
 export function saveSettings(nextSettings) {
   const merged = { ...DEFAULT_SETTINGS, ...nextSettings };
+  merged.parentPin = normalizeParentPin(merged.parentPin);
+  merged.dailyHomework = normalizeDailyHomework(merged.dailyHomework);
   try {
     window.localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
   } catch (_err) {
@@ -748,6 +809,12 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
     ...(a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession === 'object' ? a.takeoffUnlockedSession : {}),
     ...(b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession === 'object' ? b.takeoffUnlockedSession : {})
   };
+  const resA = normalizeResumePoint(a.takeoffUnlockedSession && a.takeoffUnlockedSession._resume);
+  const resB = normalizeResumePoint(b.takeoffUnlockedSession && b.takeoffUnlockedSession._resume);
+  if (resA || resB) {
+    takeoffUnlockedSession._resume =
+      (resB && resB.updatedAt || 0) >= (resA && resA.updatedAt || 0) ? (resB || resA) : resA;
+  }
 
   const aEnergy = aHas ? Number(a.energy ?? base.energy) : 0;
   const bEnergy = bHas ? Number(b.energy ?? base.energy) : 0;
@@ -848,6 +915,10 @@ export function hasProgressMeaningfulDiff(beforeProg = {}, afterProg = {}) {
   if (stableStageMapKey(a.completedQuests) !== stableStageMapKey(b.completedQuests)) return true;
   if (stableStageMapKey(a.upgradedCompletedQuests) !== stableStageMapKey(b.upgradedCompletedQuests)) return true;
   if (stableNumMapKey(a.stageMasteryCount) !== stableNumMapKey(b.stageMasteryCount)) return true;
+  const resA = normalizeResumePoint(a.takeoffUnlockedSession && a.takeoffUnlockedSession._resume);
+  const resB = normalizeResumePoint(b.takeoffUnlockedSession && b.takeoffUnlockedSession._resume);
+  const keyOfRes = (r) => (r ? `${r.stageId}|${r.roomKey}|${r.questId}|${r.mode}|${r.updatedAt}` : '');
+  if (keyOfRes(resA) !== keyOfRes(resB)) return true;
   return false;
 }
 

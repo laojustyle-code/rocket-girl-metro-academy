@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?mv=m1" />
-  <link rel="manifest" href="manifest.json?v=v49" />
+  <link rel="manifest" href="manifest.json?v=v50" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v49" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v49" />
+  <link rel="stylesheet" href="css/theme.css?v=v50" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v50" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -152,6 +152,11 @@
         <!-- 由 app.js 动态渲染 -->
       </div>
     </main>
+
+    <!-- 地图左下角独立悬浮：一键接着上次那道题继续 -->
+    <button id="btn-map-quick-resume" class="map-quick-resume-fab hidden" type="button" title="跳过选关与迷宫，直接回到上次未完成的题目">
+      ▶️ 接着上次那道题继续
+    </button>
 
     <!-- 地图右下角独立悬浮：超时空蛋仔盲盒入口（不挤压顶栏标题） -->
     <button id="btn-eggy-blindbox" class="eggy-blindbox-fab" type="button" title="超时空蛋仔探班盲盒 · 第2/4/5/6/7关达标解锁">
@@ -725,8 +730,8 @@
   <!-- 浮层 17：🥚 超时空蛋仔来探班（仅打开时创建 WebGL，关闭立即 destroy 释放资源） -->
   <div id="eggy-guest-overlay" class="modal-backdrop eggy-guest-backdrop hidden" role="dialog" aria-modal="true" aria-label="超时空蛋仔来探班"></div>
 
-  <script src="js/sfx-engine.js?v=v49"></script>
-  <script src="js/eggy-3d-engine.js?v=v49"></script>
-  <script type="module" src="js/app.js?v=v49"></script>
+  <script src="js/sfx-engine.js?v=v50"></script>
+  <script src="js/eggy-3d-engine.js?v=v50"></script>
+  <script type="module" src="js/app.js?v=v50"></script>
 </body>
 </html>

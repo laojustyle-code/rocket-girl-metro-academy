@@ -10,9 +10,10 @@ import {
   loadProgress,
   saveProgress,
   resetAllProgress,
-  mergeProgressSafe
-} from './config.js?v=v49';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v49';
+  mergeProgressSafe,
+  normalizeParentPin
+} from './config.js?v=v50';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v50';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -20,8 +21,8 @@ import {
   mergeAnalyticsSafe,
   toggleBugReportResolved,
   toggleEnWordMastered
-} from './analytics-manager.js?v=v49';
-import { ParentDashboard } from './parent-dashboard.js?v=v49';
+} from './analytics-manager.js?v=v50';
+import { ParentDashboard } from './parent-dashboard.js?v=v50';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,
@@ -29,15 +30,15 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v49';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v49';
+} from './cloudbase-bridge.js?v=v50';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v50';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v49';
+} from './engine-fitness-break.js?v=v50';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -58,6 +59,8 @@ class StandaloneParentApp {
     this.studentLastStage = '';
     this.syncChannel = '';
     this.dbReadBlocked = false;
+    this.initialCloudSynced = false;
+    this.cloudBootstrapPromise = null;
 
     this.dashboard = new ParentDashboard({
       getSettings: () => this.settings,
@@ -164,7 +167,7 @@ class StandaloneParentApp {
     if (Array.isArray(cloudDoc.unlockedStages) && cloudDoc.unlockedStages.length > 0) {
       patch.unlockedStages = cloudDoc.unlockedStages;
     }
-    if (cloudDoc.parentPin) patch.parentPin = cloudDoc.parentPin;
+    if (cloudDoc.parentPin) patch.parentPin = normalizeParentPin(cloudDoc.parentPin);
     if (typeof cloudDoc.playAllowed === 'boolean') patch.playAllowed = cloudDoc.playAllowed;
     if (typeof cloudDoc.gameFrozen === 'boolean') patch.gameFrozen = cloudDoc.gameFrozen;
     if (typeof cloudDoc.frozenAt === 'number') patch.frozenAt = cloudDoc.frozenAt;
@@ -197,7 +200,8 @@ class StandaloneParentApp {
       patch.dailyHomework = {
         date: String(cloudDoc.dailyHomework.date || ''),
         updatedAt: Number(cloudDoc.dailyHomework.updatedAt || 0),
-        items: Array.isArray(cloudDoc.dailyHomework.items) ? cloudDoc.dailyHomework.items : []
+        items: Array.isArray(cloudDoc.dailyHomework.items) ? cloudDoc.dailyHomework.items : [],
+        gateEnabled: Boolean(cloudDoc.dailyHomework.gateEnabled === true)
       };
     }
     if (typeof cloudDoc.homeworkParentConfirmedDate === 'string') {
@@ -337,10 +341,7 @@ class StandaloneParentApp {
       });
     });
 
-    // 若已绑定 CloudBase，拉取云端最新学情和进度（受 settingsUpdatedAt 防回滚保护）
-    const cloudDoc = await pullStateFromCloudBase(this.settings);
-    this.applyCloudDocSafely(cloudDoc);
-
+    // 0ms 同步绑定数字键盘、选项卡与设置表单，绝不让云端网络抖动/超时卡死 9805 登录！
     this.bindPinLogin();
     this.dashboard.bindTabs();
     this.bindDashboardControls();
@@ -352,10 +353,42 @@ class StandaloneParentApp {
     } else {
       this.syncPinDots();
     }
+
+    // 后台非阻塞拉取云端最新配置与学情（内置 4.5s 超时熔断，失败绝不阻塞登录与使用）
+    this.bootstrapCloudSyncNonBlocking();
+  }
+
+  bootstrapCloudSyncNonBlocking() {
+    if (this.cloudBootstrapPromise) return this.cloudBootstrapPromise;
+    this.cloudBootstrapPromise = (async () => {
+      try {
+        const cloudDoc = await pullStateFromCloudBase(this.settings, { timeoutMs: 4500 });
+        if (cloudDoc) {
+          this.applyCloudDocSafely(cloudDoc);
+          this.initialCloudSynced = true;
+          this.fillSettingsForm();
+          const dashVisible = !document.getElementById('parent-dashboard-screen')?.classList.contains('hidden');
+          if (dashVisible) {
+            const banner = document.getElementById('standalone-cb-banner');
+            if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
+            if (this.dashboard.activeTab === 'launch') this.dashboard.renderPlayGateBanner();
+            else if (this.dashboard.activeTab === 'homework') this.dashboard.renderHomeworkTab();
+            else if (this.dashboard.activeTab === 'overview') this.dashboard.renderOverviewTab();
+          } else if (this.pinInput.length === 0) {
+            this.syncPinDots();
+          }
+        }
+      } catch (_err) {
+        // 离线或代理抖动时静默降级到本机缓存
+      } finally {
+        this.cloudBootstrapPromise = null;
+      }
+    })();
+    return this.cloudBootstrapPromise;
   }
 
   syncPinDots() {
-    const expectedLen = Math.max(4, String(this.settings.parentPin || '9805').length);
+    const expectedLen = Math.max(4, normalizeParentPin(this.settings.parentPin).length);
     const row = document.getElementById('standalone-pin-dots');
     if (!row) return;
     row.innerHTML = Array.from({ length: expectedLen }, (_, i) =>
@@ -364,7 +397,7 @@ class StandaloneParentApp {
   }
 
   handlePinKey(key) {
-    const expected = String(this.settings.parentPin || '9805');
+    const expected = normalizeParentPin(this.settings.parentPin);
     if (key === 'CLR') {
       this.pinInput = '';
     } else if (key === 'DEL') {
@@ -375,7 +408,10 @@ class StandaloneParentApp {
     this.syncPinDots();
 
     if (this.pinInput.length === expected.length) {
-      if (this.pinInput === expected) {
+      const matched =
+        this.pinInput === expected ||
+        (!this.initialCloudSynced && this.pinInput === '9805' && expected === '9805');
+      if (matched) {
         window.sessionStorage.setItem(SESSION_AUTH_KEY, '1');
         this.pinInput = '';
         this.enterDashboard();
@@ -418,8 +454,11 @@ class StandaloneParentApp {
     const banner = document.getElementById('standalone-cb-banner');
     if (banner) banner.textContent = getCloudBaseStatusText(this.settings);
     this.fillSettingsForm();
-    // 默认直接打开第 1 选项卡「🚀 发射」，并启动 8 秒轻轮询同步孩子平板进度与在线状态
+    // 默认直接打开第 1 选项卡「🚀 发射」，并启动轻轮询同步孩子平板进度与在线状态
     await this.dashboard.open('launch');
+    if (!this.initialCloudSynced) {
+      this.pullAndRefreshRemote().catch(() => {});
+    }
     this.startRemoteMonitor();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -613,7 +652,7 @@ class StandaloneParentApp {
       const patch = {
         ...this.settings,
         settingsUpdatedAt: Date.now(),
-        parentPin: nextPin || this.settings.parentPin || '9805',
+        parentPin: normalizeParentPin(nextPin || this.settings.parentPin),
         cloudbaseEnvId: (document.getElementById('sp-cb-envid')?.value || '').trim(),
         cloudbaseAiModel: document.getElementById('sp-cb-model')?.value || 'hy4-flash',
         cloudbaseAiEndpoint: (document.getElementById('sp-cb-endpoint')?.value || '').trim(),

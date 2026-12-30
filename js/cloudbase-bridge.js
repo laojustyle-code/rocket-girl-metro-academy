@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v49';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v49';
+import { mergeProgressSafe, normalizeParentPin } from './config.js?v=v50';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v50';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -82,7 +82,7 @@ export function extractParentControlFields(settings = {}) {
     missionOrderNote: String(settings.missionOrderNote || ''),
     missionDurationMin: Number(settings.missionDurationMin || 0),
     missionGrantedAt: Number(settings.missionGrantedAt || 0),
-    parentPin: String(settings.parentPin || '9805'),
+    parentPin: normalizeParentPin(settings.parentPin),
     minigameTrigger: String(settings.minigameTrigger || 'mid_and_boss'),
     cinemaSkipRule: String(settings.cinemaSkipRule || 'after_45s'),
     fitnessBreakMode: String(settings.fitnessBreakMode || 'every_room'),
@@ -102,9 +102,10 @@ export function extractParentControlFields(settings = {}) {
         ? {
             date: String(settings.dailyHomework.date || ''),
             updatedAt: Number(settings.dailyHomework.updatedAt || 0),
-            items: Array.isArray(settings.dailyHomework.items) ? settings.dailyHomework.items.slice(0, 12) : []
+            items: Array.isArray(settings.dailyHomework.items) ? settings.dailyHomework.items.slice(0, 12) : [],
+            gateEnabled: Boolean(settings.dailyHomework.gateEnabled === true)
           }
-        : { date: '', updatedAt: 0, items: [] },
+        : { date: '', updatedAt: 0, items: [], gateEnabled: false },
     homeworkParentConfirmedDate: String(settings.homeworkParentConfirmedDate || '')
   };
 }
@@ -124,10 +125,24 @@ function sleepMs(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+function withTimeout(promise, ms, label = 'CloudBase 请求超时') {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => {
+      if (timer !== null) window.clearTimeout(timer);
+    }),
+    new Promise((_, reject) => {
+      timer = window.setTimeout(() => {
+        reject(new Error(`${label}（${ms}ms）`));
+      }, ms);
+    })
+  ]);
+}
+
 /**
- * 尝试初始化 CloudBase SDK（兼容新版 signInAnonymously 与旧版 anonymousAuthProvider）
+ * 尝试初始化 CloudBase SDK（兼容新版 signInAnonymously 与旧版 anonymousAuthProvider，内置超时熔断防卡死）
  */
-async function ensureCloudBaseApp(settings = {}, forceRelogin = false) {
+async function ensureCloudBaseApp(settings = {}, forceRelogin = false, timeoutMs = 4000) {
   const envId = (settings.cloudbaseEnvId || window.__CLOUDBASE_ENV_ID__ || '').trim();
   if (!envId || typeof window.cloudbase === 'undefined') {
     return null;
@@ -141,12 +156,14 @@ async function ensureCloudBaseApp(settings = {}, forceRelogin = false) {
     }
     if (!cbAuthReady && cbAppInstance.auth) {
       const auth = cbAppInstance.auth({ persistence: 'local' });
-      const hasState = !forceRelogin && typeof auth.hasLoginState === 'function' ? await auth.hasLoginState() : false;
+      const hasState = !forceRelogin && typeof auth.hasLoginState === 'function'
+        ? await withTimeout(auth.hasLoginState(), timeoutMs, 'CloudBase 登录态检测超时')
+        : false;
       if (!hasState) {
         if (typeof auth.signInAnonymously === 'function') {
-          await auth.signInAnonymously();
+          await withTimeout(auth.signInAnonymously(), timeoutMs, 'CloudBase 匿名登录超时');
         } else if (typeof auth.anonymousAuthProvider === 'function') {
-          await auth.anonymousAuthProvider().signIn();
+          await withTimeout(auth.anonymousAuthProvider().signIn(), timeoutMs, 'CloudBase 匿名登录超时');
         }
       }
       cbAuthReady = true;
@@ -597,93 +614,102 @@ function isValidFamilyStateDoc(doc) {
   );
 }
 
-export async function pullStateFromCloudBase(settings = {}) {
+export async function pullStateFromCloudBase(settings = {}, opts = {}) {
   if (!readLocalEnvConfigured(settings)) return null;
-  const app = await ensureCloudBaseApp(settings);
-  if (!app) return null;
-  const docId = getFamilyDocId(settings);
+  const timeoutMs = Math.max(1200, Number(opts.timeoutMs || 4500));
+  const doPull = async () => {
+    const app = await ensureCloudBaseApp(settings, false, Math.min(timeoutMs, 3800));
+    if (!app) return null;
+    const docId = getFamilyDocId(settings);
 
-  // 通道 1：客户端直连数据库（低耗优先，不唤醒 1 GB 云函数 V2）
-  let dbTriedAndMissed = false;
-  if (typeof app.database === 'function' && !dbDirectReadBlocked) {
-    try {
-      const db = app.database();
-      const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
-      if (isValidFamilyStateDoc(doc)) {
-        dbDirectReadVerified = true;
-        lastPullChannel = 'db_direct';
-        return {
-          ...doc,
-          _syncChannel: 'db_direct',
-          _dbReadBlocked: false,
-          _serverTime: Date.now()
-        };
-      }
-      if (dbDirectReadVerified) {
-        lastPullChannel = 'db_direct';
-        return null;
-      }
-      dbTriedAndMissed = true;
-    } catch (_err) {
-      const reApp = await ensureCloudBaseApp(settings, true);
-      if (reApp && typeof reApp.database === 'function') {
-        try {
-          const db = reApp.database();
-          const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
-          if (isValidFamilyStateDoc(doc)) {
-            dbDirectReadVerified = true;
-            lastPullChannel = 'db_direct';
-            return {
-              ...doc,
-              _syncChannel: 'db_direct',
-              _dbReadBlocked: false,
-              _serverTime: Date.now()
-            };
-          }
-          if (dbDirectReadVerified) {
-            lastPullChannel = 'db_direct';
-            return null;
-          }
-          dbTriedAndMissed = true;
-        } catch (_err2) {
-          dbTriedAndMissed = true;
+    // 通道 1：客户端直连数据库（低耗优先，不唤醒 1 GB 云函数 V2）
+    let dbTriedAndMissed = false;
+    if (typeof app.database === 'function' && !dbDirectReadBlocked) {
+      try {
+        const db = app.database();
+        const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+        if (isValidFamilyStateDoc(doc)) {
+          dbDirectReadVerified = true;
+          lastPullChannel = 'db_direct';
+          return {
+            ...doc,
+            _syncChannel: 'db_direct',
+            _dbReadBlocked: false,
+            _serverTime: Date.now()
+          };
         }
-      } else {
+        if (dbDirectReadVerified) {
+          lastPullChannel = 'db_direct';
+          return null;
+        }
         dbTriedAndMissed = true;
+      } catch (_err) {
+        const reApp = await ensureCloudBaseApp(settings, true, Math.min(timeoutMs, 3000));
+        if (reApp && typeof reApp.database === 'function') {
+          try {
+            const db = reApp.database();
+            const doc = normalizeGetDoc(await db.collection('rg_academy_state').doc(docId).get());
+            if (isValidFamilyStateDoc(doc)) {
+              dbDirectReadVerified = true;
+              lastPullChannel = 'db_direct';
+              return {
+                ...doc,
+                _syncChannel: 'db_direct',
+                _dbReadBlocked: false,
+                _serverTime: Date.now()
+              };
+            }
+            if (dbDirectReadVerified) {
+              lastPullChannel = 'db_direct';
+              return null;
+            }
+            dbTriedAndMissed = true;
+          } catch (_err2) {
+            dbTriedAndMissed = true;
+          }
+        } else {
+          dbTriedAndMissed = true;
+        }
       }
     }
-  }
 
-  // 通道 2：安全回退至管理员云函数 rg-state-sync
-  if (typeof app.callFunction === 'function') {
-    try {
-      const fnRes = await app.callFunction({
-        name: 'rg-state-sync',
-        data: { action: 'pull', docId }
-      });
-      const data = fnRes && fnRes.result ? fnRes.result : null;
-      if (data && data.ok && data.doc && typeof data.doc === 'object') {
-        if (dbTriedAndMissed) {
-          dbDirectReadBlocked = true;
+    // 通道 2：安全回退至管理员云函数 rg-state-sync
+    if (typeof app.callFunction === 'function') {
+      try {
+        const fnRes = await app.callFunction({
+          name: 'rg-state-sync',
+          data: { action: 'pull', docId }
+        });
+        const data = fnRes && fnRes.result ? fnRes.result : null;
+        if (data && data.ok && data.doc && typeof data.doc === 'object') {
+          if (dbTriedAndMissed) {
+            dbDirectReadBlocked = true;
+          }
+          lastPullChannel = 'fn:rg-state-sync';
+          return {
+            ...data.doc,
+            _syncChannel: 'fn:rg-state-sync',
+            _dbReadBlocked: dbDirectReadBlocked,
+            _serverTime: Number(data.serverTime || Date.now())
+          };
         }
-        lastPullChannel = 'fn:rg-state-sync';
-        return {
-          ...data.doc,
-          _syncChannel: 'fn:rg-state-sync',
-          _dbReadBlocked: dbDirectReadBlocked,
-          _serverTime: Number(data.serverTime || Date.now())
-        };
-      }
-      if (data && data.ok && data.doc === null) {
-        lastPullChannel = 'fn:rg-state-sync';
+        if (data && data.ok && data.doc === null) {
+          lastPullChannel = 'fn:rg-state-sync';
+          return null;
+        }
+      } catch (_err) {
         return null;
       }
-    } catch (_err) {
-      return null;
     }
-  }
 
-  return null;
+    return null;
+  };
+  try {
+    return await withTimeout(doPull(), timeoutMs, 'CloudBase 状态拉取超时');
+  } catch (err) {
+    lastCloudBaseError = String((err && err.message) || err || 'CloudBase 拉取超时');
+    return null;
+  }
 }
 
 export function hasCloudBaseSdkEnv(settings = {}) {

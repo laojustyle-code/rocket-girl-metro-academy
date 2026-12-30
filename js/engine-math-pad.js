@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v49';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v49';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v50';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v50';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -1901,17 +1901,23 @@ export class MathPadEngine {
     this.batchMode = true;
     this._lastEmittedBatchKey = '';
     this.batchCallbacks = { onItemSolve, onBatchComplete, onItemMistake, onItemTwoStrikes, onActiveItemChange, onAfterRender };
+    const hasUnsolvedInBatch = quests.some((q) => !(solvedIds && solvedIds.has && solvedIds.has(q.id)));
     this.batchItems = quests.map((q) => {
       const order = this.getSlotOrderForQuest(q);
       const isAlreadyDone = solvedIds && solvedIds.has ? solvedIds.has(q.id) : false;
+      const preSolved = hasUnsolvedInBatch && isAlreadyDone;
+      const preSlots = {};
+      if (preSolved && order.length === 1 && q.answer !== undefined && q.answer !== null) {
+        preSlots[order[0]] = String(q.answer);
+      }
       return {
         quest: q,
         slotOrder: order,
-        slots: {},
+        slots: preSlots,
         focusedSlot: order[0] || null,
         choiceValue: null,
         operatorValue: null,
-        solved: false,
+        solved: preSolved,
         alreadySolved: isAlreadyDone,
         justWrong: false,
         wrongCount: 0,
@@ -1919,8 +1925,10 @@ export class MathPadEngine {
         overwriteOnNext: false
       };
     });
+    const firstUnsolvedIdx = this.batchItems.findIndex((it) => !it.solved && it.slotOrder.length > 0);
+    const firstAnyUnsolved = this.batchItems.findIndex((it) => !it.solved);
     const firstWithSlots = this.batchItems.findIndex((it) => it.slotOrder.length > 0);
-    this.activeBatchIdx = firstWithSlots >= 0 ? firstWithSlots : 0;
+    this.activeBatchIdx = firstUnsolvedIdx >= 0 ? firstUnsolvedIdx : firstAnyUnsolved >= 0 ? firstAnyUnsolved : (firstWithSlots >= 0 ? firstWithSlots : 0);
     this.renderBatch();
   }
 
@@ -1928,7 +1936,8 @@ export class MathPadEngine {
     const val = item.slots[slotId] ?? '';
     const done = item.solved || item.lockedAfterTwo;
     const isFocused = !done && this.activeBatchIdx === itemIdx && item.focusedSlot === slotId;
-    return `<button type="button" class="math-input-slot math-batch-slot ${isFocused ? 'focused' : ''}" data-b-idx="${itemIdx}" data-b-slot="${slotId}" ${done ? 'disabled' : ''}>${val === '' ? '?' : val}</button>`;
+    const display = val !== '' ? val : item.solved ? '✓' : '?';
+    return `<button type="button" class="math-input-slot math-batch-slot ${isFocused ? 'focused' : ''}" data-b-idx="${itemIdx}" data-b-slot="${slotId}" ${done ? 'disabled' : ''}>${display}</button>`;
   }
 
   renderBatchCardBody(item, idx) {
@@ -2215,7 +2224,7 @@ export class MathPadEngine {
         const done = item.solved || item.lockedAfterTwo;
         const isActive = !done && this.activeBatchIdx === idx;
         const badge = item.solved
-          ? (item.wrongCount > 0 ? '✅ 改对' : '⭐ 全对')
+          ? (item.alreadySolved && Object.keys(item.slots || {}).length <= 1 ? '✅ 已做' : item.wrongCount > 0 ? '✅ 改对' : '⭐ 全对')
           : item.lockedAfterTwo
           ? '🔄 待复仇'
           : item.justWrong

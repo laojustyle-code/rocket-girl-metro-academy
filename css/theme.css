@@ -12049,3 +12049,46 @@ html.immersive-expand .fb-topbar {
 .study-tutor-drawer.is-grid9-dock .st-input-row input {
   height: 30px !important;
 }
+
+/* v50：家长端学校作业门禁默认关闭状态卡 & 学生端地图左下角一键续做按钮 */
+.pl-hw-gate-card.is-disabled {
+  border-color: rgba(144, 202, 249, 0.3);
+  background: rgba(16, 34, 66, 0.72);
+}
+.pl-hw-gate-card.is-disabled strong {
+  color: #cfe4ff;
+}
+.pl-hw-gate-card.is-disabled small {
+  color: #9ec5f8;
+}
+.pl-hw-gate-card .pg-mini-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.map-quick-resume-fab {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 38;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 213, 79, 0.9);
+  background: linear-gradient(135deg, #00c853 0%, #00e676 55%, #18ffff 100%);
+  color: #062118;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 28px rgba(0, 230, 118, 0.42), 0 0 0 4px rgba(0, 230, 118, 0.16);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.map-quick-resume-fab:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 14px 32px rgba(0, 230, 118, 0.56), 0 0 0 5px rgba(255, 213, 79, 0.25);
+}
+.map-quick-resume-fab.hidden {
+  display: none !important;
+}

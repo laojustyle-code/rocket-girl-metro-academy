@@ -5,11 +5,11 @@
 // 3) 看图写话/纸面拍照作业：复用拍照 OCR 与四维 AI 批改，存入 writingLogs
 // ============================================================================
 
-import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v49';
-import { playSfx, stopVoice } from './asset-manager.js?v=v49';
-import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v49';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v49';
-import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v49';
+import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v50';
+import { playSfx, stopVoice } from './asset-manager.js?v=v50';
+import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v50';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v50';
+import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v50';
 
 function esc(str) {
   return String(str ?? '')
@@ -256,7 +256,8 @@ export class DailyHomeworkModal {
       this.onItemDone(todayKey, item, { done: true, doneAt: Date.now(), ...extra });
     }
     const gateAfter = evaluateHomeworkGate(this.getSettings(), this.getProgress(), todayKey);
-    if (gateAfter.cleared && this.onAllDone) {
+    const allItemsDone = gateAfter.total > 0 && gateAfter.pendingItems.length === 0;
+    if ((gateAfter.enabled ? gateAfter.cleared : allItemsDone) && this.onAllDone) {
       this.onAllDone(gateAfter);
     }
     if (this.isOpen) this.render();
@@ -278,7 +279,7 @@ export class DailyHomeworkModal {
           <div class="dh-empty-card">
             <div style="font-size:2.6rem;">📋</div>
             <h3>今天还没有在平台布置作业哦</h3>
-            <p>${gate.cleared ? '爸爸妈妈已确认今日作业完成，可以放心出发！' : '请爸爸妈妈在家长端「📋 作业」页上传今天的任务，或在首页直接点击「✅ 确认今日作业已完成」即可放行！'}</p>
+            <p>${!gate.enabled ? '今日学校作业门禁已关闭，可以直接继续闯关！' : gate.cleared ? '爸爸妈妈已确认今日作业完成，可以放心出发！' : '请爸爸妈妈在家长端「📋 作业」页上传今天的任务，或在首页直接点击「✅ 确认今日作业已完成」即可放行！'}</p>
             <button type="button" id="btn-dh-close-2" class="tool-btn primary-fire-btn">返回</button>
           </div>
         </div>

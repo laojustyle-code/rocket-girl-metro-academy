@@ -2,19 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v49';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v50';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v49';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v49';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v49';
-import { getGemByStageId } from './episodes-story.js?v=v49';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v49';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v49';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v49';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v49';
+} from './analytics-manager.js?v=v50';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v50';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v50';
+import { getGemByStageId } from './episodes-story.js?v=v50';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v50';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v50';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v50';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v50';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -424,28 +424,44 @@ export class ParentDashboard {
           : `<div class="pl-sync-line idle">⏱️ 当前规则：${durLabel}（左滑第 4 页改限时/运动）</div>`;
 
       const hwGate = evaluateHomeworkGate(s, prog);
+      const hwEnabled = Boolean(s.dailyHomework && s.dailyHomework.gateEnabled === true);
       const todayKey = getLocalDateKey();
       const isParentHwConfirmed = s.homeworkParentConfirmedDate === todayKey;
-      const hwCardHtml = `
-        <div class="pl-hw-gate-card ${hwGate.cleared ? 'is-ok' : 'is-pending'}">
-          <div class="pl-hw-top">
-            <div>
-              <strong>${hwGate.cleared ? '✅ 今日学校作业已过关' : '📋 今日学校作业待完成（每日必做）'}</strong>
-              <small>${
-                isParentHwConfirmed
-                  ? '家长已手动确认今日作业已完成'
-                  : hwGate.total > 0
-                  ? `平台作业进度：${hwGate.doneCount} / ${hwGate.total} 项`
-                  : '今日未布置平台作业，请线下完成后点此确认放行'
-              }</small>
+      const hwCardHtml = hwEnabled
+        ? `
+          <div class="pl-hw-gate-card ${hwGate.cleared ? 'is-ok' : 'is-pending'}">
+            <div class="pl-hw-top">
+              <div>
+                <strong>${hwGate.cleared ? '✅ 今日学校作业已过关' : '📋 今日学校作业待完成（门禁已开启）'}</strong>
+                <small>${
+                  isParentHwConfirmed
+                    ? '家长已手动确认今日作业已完成'
+                    : hwGate.total > 0
+                    ? `平台作业进度：${hwGate.doneCount} / ${hwGate.total} 项`
+                    : '今日未布置平台作业，请线下完成后点此确认放行'
+                }</small>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                <button type="button" id="btn-pl-disable-hw-gate" class="pg-mini-btn">🔕 关门禁</button>
+                <button type="button" id="btn-pl-open-hw-tab" class="pg-mini-btn">管理 →</button>
+              </div>
             </div>
-            <button type="button" id="btn-pl-open-hw-tab" class="pg-mini-btn">布置/管理 →</button>
+            <button type="button" id="btn-pl-confirm-hw" class="pl-hw-confirm-btn ${isParentHwConfirmed ? 'is-confirmed' : ''}">
+              ${isParentHwConfirmed ? '✅ 已确认今日作业完成 / 跳过（点此撤销）' : '✅ 确认今日作业已完成 / 跳过（放行主线）'}
+            </button>
           </div>
-          <button type="button" id="btn-pl-confirm-hw" class="pl-hw-confirm-btn ${isParentHwConfirmed ? 'is-confirmed' : ''}">
-            ${isParentHwConfirmed ? '✅ 已确认今日作业完成 / 跳过（点此撤销）' : '✅ 确认今日作业已完成 / 跳过（放行主线）'}
-          </button>
-        </div>
-      `;
+        `
+        : `
+          <div class="pl-hw-gate-card is-disabled">
+            <div class="pl-hw-top">
+              <div style="min-width:0;flex:1;">
+                <strong>📋 学校作业门禁：已关闭（默认）</strong>
+                <small>打开学生端直接接着上次题目做</small>
+              </div>
+              <button type="button" id="btn-pl-open-hw-tab" class="pg-mini-btn" style="white-space:nowrap;flex-shrink:0;">开启 / 布置 →</button>
+            </div>
+          </div>
+        `;
 
       host.innerHTML = `
         <div class="pl-ultra-simple">
@@ -559,6 +575,21 @@ export class ParentDashboard {
 
       document.getElementById('btn-pl-open-hw-tab')?.addEventListener('click', () => {
         this.activateTab('homework', { fromScroll: false, smooth: true });
+      });
+
+      document.getElementById('btn-pl-disable-hw-gate')?.addEventListener('click', async () => {
+        const curHw = this.getSettings().dailyHomework || { date: '', updatedAt: 0, items: [] };
+        await this.runSaveWithSyncFeedback(
+          {
+            dailyHomework: {
+              date: String(curHw.date || ''),
+              updatedAt: Date.now(),
+              items: Array.isArray(curHw.items) ? curHw.items : [],
+              gateEnabled: false
+            }
+          },
+          '🔕 已关闭今日学校作业门禁，孩子可直接接着上次题目闯关！'
+        );
       });
 
       document.getElementById('btn-pl-confirm-hw')?.addEventListener('click', async () => {
@@ -1318,6 +1349,7 @@ export class ParentDashboard {
     const analytics = this.getAnalytics() || {};
     const todayKey = getLocalDateKey();
     const hwObj = s.dailyHomework && s.dailyHomework.date === todayKey ? s.dailyHomework : { date: todayKey, items: [] };
+    const hwEnabled = Boolean(s.dailyHomework && s.dailyHomework.gateEnabled === true);
     const items = Array.isArray(hwObj.items) ? hwObj.items : [];
     const progDay = (prog.homeworkProgress && prog.homeworkProgress[todayKey]) || {};
     const wrongPool = (analytics.homeworkWrongWords || []).filter((w) => w && !w.resolved);
@@ -1351,12 +1383,32 @@ export class ParentDashboard {
         </div>`;
 
     pane.innerHTML = `
+      <div class="settings-panel" style="margin-bottom:14px;border-color:${hwEnabled ? 'rgba(0,230,118,0.45)' : 'rgba(144,202,249,0.32)'};background:${hwEnabled ? 'rgba(12,48,54,0.7)' : 'rgba(16,32,62,0.68)'};">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 style="margin:0 0 4px;">🚦 每日学校作业门禁开关</h3>
+            <small style="color:#c2d6f8;display:block;">${
+              hwEnabled
+                ? '🟢 当前已开启：孩子须先完成下方作业或家长点确认，才能进入大都会主线闯关。'
+                : '⚪ 当前已关闭（推荐日常续做）：孩子打开学生端不拦截，直接接着上次题目继续做！下方布置的作业将以可选入口展示。'
+            }</small>
+          </div>
+          <button type="button" id="btn-hw-toggle-gate" class="tool-btn ${hwEnabled ? 'clear-btn' : 'primary-fire-btn'}" style="min-height:40px;padding:6px 14px;font-size:0.86rem;">
+            ${hwEnabled ? '🔕 关闭门禁（直通续做）' : '🟢 开启每日必做门禁'}
+          </button>
+        </div>
+      </div>
+
       <div class="settings-panel" style="margin-bottom:14px;border-color:rgba(0,230,118,0.36);background:rgba(12,38,62,0.68);">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <h3>📅 今日已布置作业（${todayKey}）</h3>
-          <button type="button" id="btn-hw-tab-confirm" class="tool-btn ${s.homeworkParentConfirmedDate === todayKey ? '' : 'primary-fire-btn'}" style="min-height:36px;padding:4px 12px;font-size:0.82rem;">
-            ${s.homeworkParentConfirmedDate === todayKey ? '✅ 已确认完成 / 跳过（撤销）' : '✅ 确认今日作业已完成 / 跳过'}
-          </button>
+          ${
+            hwEnabled
+              ? `<button type="button" id="btn-hw-tab-confirm" class="tool-btn ${s.homeworkParentConfirmedDate === todayKey ? '' : 'primary-fire-btn'}" style="min-height:36px;padding:4px 12px;font-size:0.82rem;">
+                  ${s.homeworkParentConfirmedDate === todayKey ? '✅ 已确认完成 / 跳过（撤销）' : '✅ 确认今日作业已完成 / 跳过'}
+                </button>`
+              : `<span class="zone-pill">可选练习 · 不拦截闯关</span>`
+          }
         </div>
         ${existingListHtml}
       </div>
@@ -1466,16 +1518,37 @@ export class ParentDashboard {
     `;
 
     const commitTodayItems = async (nextItems, msg) => {
+      const curGateOn = Boolean(this.getSettings()?.dailyHomework?.gateEnabled === true);
       const patch = {
         dailyHomework: {
           date: getLocalDateKey(),
           updatedAt: Date.now(),
-          items: nextItems.slice(0, 12)
+          items: nextItems.slice(0, 12),
+          gateEnabled: curGateOn
         }
       };
       await this.runSaveWithSyncFeedback(patch, msg);
       this.renderHomeworkTab();
     };
+
+    pane.querySelector('#btn-hw-toggle-gate')?.addEventListener('click', async () => {
+      const curHw = this.getSettings().dailyHomework || { date: '', updatedAt: 0, items: [] };
+      const nextOn = !Boolean(curHw.gateEnabled === true);
+      await this.runSaveWithSyncFeedback(
+        {
+          dailyHomework: {
+            date: String(curHw.date || ''),
+            updatedAt: Date.now(),
+            items: Array.isArray(curHw.items) ? curHw.items : [],
+            gateEnabled: nextOn
+          }
+        },
+        nextOn
+          ? '🟢 已开启每日学校作业门禁！孩子须先完成作业或由家长确认才能进主线。'
+          : '🔕 已关闭学校作业门禁！孩子打开学生端可直接接着上次题目闯关。'
+      );
+      this.renderHomeworkTab();
+    });
 
     pane.querySelector('#btn-hw-tab-confirm')?.addEventListener('click', async () => {
       const curToday = getLocalDateKey();
