@@ -8,17 +8,17 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v45';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v46';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
   evaluateOralExpressionWithAI,
   matchPromptWordUsed
-} from './api-deepseek.js?v=v45';
-import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v45';
-import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v45';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v45';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v45';
+} from './api-deepseek.js?v=v46';
+import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v46';
+import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v46';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v46';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v46';
 
 function escapeHtml(str) {
   return String(str ?? '')

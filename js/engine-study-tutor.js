@@ -12,8 +12,8 @@ import {
   chatWithStudyTutor,
   maskSecretTextForStudent,
   extractSecretWordTokens
-} from './api-deepseek.js?v=v45';
-import { stopVoice } from './asset-manager.js?v=v45';
+} from './api-deepseek.js?v=v46';
+import { stopVoice } from './asset-manager.js?v=v46';
 import {
   detectTutorTrack,
   collectPickableTargets,
@@ -28,7 +28,7 @@ import {
   runLocalVolumeReadCheck,
   buildCnWriteHintCopy,
   explainMathFullWithDad
-} from './engine-tutor-guided.js?v=v45';
+} from './engine-tutor-guided.js?v=v46';
 
 const DEFAULT_THINK_GUARD_SEC = 15;
 
@@ -119,7 +119,14 @@ export class StudyTutorDrawer {
     this.guidanceRound = 0;
     this.assistedThisQuest = false;
     this.guardTimer = null;
+    this.guardTickTimer = null;
+    this._pickingInProgress = false;
+    this.userDraggedPos = null;
+    this.enStep = 1;
     this.activeSubKey = '';
+    this.activeMathQuestId = '';
+    this.activeStemOrigText = '';
+    this.activeExprOrigText = '';
 
     // v43 分科 4 阶与指题状态
     this.pickMode = false;
@@ -161,7 +168,10 @@ export class StudyTutorDrawer {
     this.pointerEl = null;
     this.highlightedEl = null;
     this.repositionBound = () => {
-      if (this.isOpen) this.pointAtCurrentAnchor();
+      if (this.isOpen) {
+        this.updateSmartDock();
+        this.pointAtCurrentAnchor();
+      }
     };
 
     this.ensurePointerElement();
@@ -198,18 +208,19 @@ export class StudyTutorDrawer {
       try { this.pickCleanup(); } catch (_e) {}
       this.pickCleanup = null;
     }
+    this.drawerEl?.classList.remove('is-pick-bar');
     document.querySelectorAll('.dad-pickable-target').forEach((el) => {
       el.classList.remove('dad-pickable-target');
     });
   }
 
   clearDomHighlights() {
-    if (this.activeStemEl && this.activeStemEl.isConnected) {
+    if (this.activeStemEl && this.activeStemEl.isConnected && this.activeStemOrigHtml) {
       this.activeStemEl.innerHTML = this.activeStemOrigHtml;
     }
     this.activeStemEl = null;
     this.activeStemOrigHtml = '';
-    if (this.activeExprEl && this.activeExprEl.isConnected) {
+    if (this.activeExprEl && this.activeExprEl.isConnected && this.activeExprOrigHtml) {
       this.activeExprEl.innerHTML = this.activeExprOrigHtml;
     }
     this.activeExprEl = null;
@@ -230,11 +241,19 @@ export class StudyTutorDrawer {
   }
 
   resolveAnchorElement() {
+    const activeMathCard =
+      (this.anchorSelector && document.querySelector(this.anchorSelector)?.closest?.('.math-batch-card')) ||
+      document.querySelector('.math-batch-card.is-active-card');
+    if (activeMathCard && this.guidedTrack === 'math') {
+      const innerStem = activeMathCard.querySelector('[data-tutor-stem="1"]');
+      if (innerStem && innerStem.getBoundingClientRect().width >= 16) return innerStem;
+      const innerExpr = activeMathCard.querySelector('[data-tutor-expr="1"]');
+      if (innerExpr && innerExpr.getBoundingClientRect().width >= 16) return innerExpr;
+      return activeMathCard;
+    }
+
     const candidates = [
       this.anchorSelector,
-      '.math-batch-card.is-active-card .math-batch-slot.focused',
-      '.math-batch-card.is-active-card',
-      '.math-input-slot.focused',
       '[data-tutor-stem="1"]',
       '.math-expr-box',
       '.story-illustration-frame',
@@ -242,7 +261,7 @@ export class StudyTutorDrawer {
       '.cn-subq-prompt',
       '.cn-question-pane',
       '.en-spell-clue',
-      '.en-spell-boxes',
+      '.en-fill-sentence',
       '.story-word-chip',
       '#quest-stage'
     ].filter(Boolean);
@@ -261,7 +280,7 @@ export class StudyTutorDrawer {
   }
 
   pointAtCurrentAnchor() {
-    if (!this.isOpen || this.pickMode) {
+    if (!this.isOpen || this.pickMode || this.isQuietGuardActive()) {
       this.hidePointer();
       return;
     }
@@ -278,11 +297,91 @@ export class StudyTutorDrawer {
     this.highlightedEl = target;
 
     const r = target.getBoundingClientRect();
-    const handX = Math.max(18, Math.min(window.innerWidth - 36, r.left + Math.min(r.width * 0.5, 110)));
-    const handY = Math.max(66, Math.min(window.innerHeight - 46, r.bottom + 4));
+    // 避让数字输入槽、英语线索文字与底部键盘：英语填空/拼写指在句框正上方，其余指在左下留足间距
+    const isEnSentence = target.classList && (target.classList.contains('en-fill-sentence') || target.classList.contains('en-spell-clue'));
+    const kbRect = document.querySelector('.math-batch-keypad-bar, .en-qwerty-wrap')?.getBoundingClientRect();
+    const maxY = kbRect && kbRect.top > 120 ? kbRect.top - 52 : window.innerHeight - 52;
+    const placeAbove = isEnSentence || r.bottom + 14 > maxY;
+    const handX = isEnSentence
+      ? Math.max(24, Math.min(window.innerWidth - 40, r.left - 12))
+      : Math.max(24, Math.min(window.innerWidth - 40, r.left + Math.min(36, r.width * 0.2)));
+    const handY = placeAbove
+      ? Math.max(58, Math.round(r.top - 36))
+      : Math.max(66, Math.min(maxY, Math.round(r.bottom + 10)));
     ptr.style.left = `${Math.round(handX)}px`;
-    ptr.style.top = `${Math.round(handY)}px`;
+    ptr.style.top = `${handY}px`;
     ptr.classList.remove('hidden');
+  }
+
+  updateSmartDock() {
+    if (!this.drawerEl || !this.isOpen) return;
+    if (this.pickMode) {
+      this.drawerEl.classList.add('is-pick-bar');
+      this.drawerEl.classList.remove('is-compact');
+      this.drawerEl.style.left = '';
+      this.drawerEl.style.top = '';
+      this.drawerEl.style.right = '';
+      this.drawerEl.style.bottom = '';
+      return;
+    }
+    this.drawerEl.classList.remove('is-pick-bar');
+    if (this.isExpanded) {
+      this.drawerEl.classList.remove('is-compact');
+      this.drawerEl.style.left = '';
+      this.drawerEl.style.top = '';
+      this.drawerEl.style.right = '';
+      this.drawerEl.style.bottom = '';
+      return;
+    }
+    this.drawerEl.classList.add('is-compact');
+
+    const dRect = this.drawerEl.getBoundingClientRect();
+    const estW = Math.max(280, dRect.width || Math.min(324, window.innerWidth * 0.88));
+    const estH = Math.max(160, dRect.height || 260);
+
+    if (this.userDraggedPos) {
+      const clampedL = Math.max(8, Math.min(window.innerWidth - estW - 8, this.userDraggedPos.left));
+      const clampedT = Math.max(54, Math.min(window.innerHeight - estH - 8, this.userDraggedPos.top));
+      this.drawerEl.style.left = `${Math.round(clampedL)}px`;
+      this.drawerEl.style.top = `${Math.round(clampedT)}px`;
+      this.drawerEl.style.right = 'auto';
+      this.drawerEl.style.bottom = 'auto';
+      return;
+    }
+
+    const kbEl = document.querySelector('.math-batch-keypad-bar');
+    const enQwertyEl = document.querySelector('.en-qwerty-wrap');
+    const kbRect = kbEl && kbEl.offsetParent !== null ? kbEl.getBoundingClientRect() : null;
+    const isEnQwertyVisible = Boolean(enQwertyEl && enQwertyEl.offsetParent !== null);
+    const safeBottom = kbRect && kbRect.top > 180
+      ? Math.max(12, Math.min(180, Math.round(window.innerHeight - kbRect.top + 10)))
+      : 12;
+
+    const targetCard =
+      (this.anchorSelector && document.querySelector(this.anchorSelector)?.closest?.('.math-batch-card')) ||
+      document.querySelector('.math-batch-card.is-active-card') ||
+      this.resolveAnchorElement();
+
+    let dockLeft = false;
+    if (isEnQwertyVisible) {
+      dockLeft = false;
+    } else if (targetCard) {
+      const tr = targetCard.getBoundingClientRect();
+      const cx = tr.left + tr.width / 2;
+      if (cx > window.innerWidth * 0.5) {
+        dockLeft = true;
+      }
+    }
+
+    this.drawerEl.style.top = 'auto';
+    this.drawerEl.style.bottom = `${safeBottom}px`;
+    if (dockLeft) {
+      this.drawerEl.style.left = '12px';
+      this.drawerEl.style.right = 'auto';
+    } else {
+      this.drawerEl.style.right = '12px';
+      this.drawerEl.style.left = 'auto';
+    }
   }
 
   clearGuardTimer() {
@@ -290,6 +389,46 @@ export class StudyTutorDrawer {
       window.clearTimeout(this.guardTimer);
       this.guardTimer = null;
     }
+    if (this.guardTickTimer) {
+      window.clearInterval(this.guardTickTimer);
+      this.guardTickTimer = null;
+    }
+  }
+
+  startGuardTickIfNeeded() {
+    if (this.guardTickTimer) {
+      window.clearInterval(this.guardTickTimer);
+      this.guardTickTimer = null;
+    }
+    if (!this.isOpen || !this.isQuietGuardActive()) return;
+    this.guardTickTimer = window.setInterval(() => {
+      if (!this.isOpen) {
+        window.clearInterval(this.guardTickTimer);
+        this.guardTickTimer = null;
+        return;
+      }
+      if (!this.isQuietGuardActive()) {
+        window.clearInterval(this.guardTickTimer);
+        this.guardTickTimer = null;
+        this.refreshFabState();
+        if (this.guidedStep === 0 && !this.pickMode) {
+          this.activateGuidedEntry();
+        }
+        this.renderDrawer();
+        this.updateSmartDock();
+        window.setTimeout(() => this.pointAtCurrentAnchor(), 60);
+        return;
+      }
+      const guardSec = getConfiguredGuardSec();
+      const left = Math.max(1, guardSec - this.getElapsedSec());
+      const pct = Math.min(100, Math.round((this.getElapsedSec() / Math.max(1, guardSec)) * 100));
+      const secEl = this.drawerEl?.querySelector('#tg-guard-sec');
+      const secTxtEl = this.drawerEl?.querySelector('#tg-guard-sec-txt');
+      const fillEl = this.drawerEl?.querySelector('#tg-guard-fill');
+      if (secEl) secEl.textContent = String(left);
+      if (secTxtEl) secTxtEl.textContent = String(left);
+      if (fillEl) fillEl.style.width = `${pct}%`;
+    }, 500);
   }
 
   getElapsedSec() {
@@ -359,6 +498,7 @@ export class StudyTutorDrawer {
   }
 
   setVisible(visible) {
+    this.fabVisible = Boolean(visible);
     if (!this.fabEl) return;
     this.fabEl.classList.toggle('hidden', !visible);
     if (!visible) {
@@ -372,6 +512,10 @@ export class StudyTutorDrawer {
     this.clearPickMode();
     this.guidedStep = 0;
     this.guidedTrack = detectTutorTrack(this.currentQuest || {});
+    this.enStep = 1;
+    this.activeMathQuestId = '';
+    this.activeStemOrigText = '';
+    this.activeExprOrigText = '';
     this.mathReadStatus = '';
     this.mathReadPassed = false;
     this.mathReadFails = 0;
@@ -407,6 +551,7 @@ export class StudyTutorDrawer {
     this.questWrongCount = 0;
     this.guidanceRound = 0;
     this.assistedThisQuest = false;
+    this.userDraggedPos = null;
     this.activeSubKey = `${quest?.id || ''}|${this.subContextText.slice(0, 28)}`;
     this.resetGuidedState();
 
@@ -424,6 +569,7 @@ export class StudyTutorDrawer {
       this.close();
     } else if (this.isOpen) {
       this.renderDrawer();
+      this.updateSmartDock();
       this.pointAtCurrentAnchor();
     }
     this.refreshPersona();
@@ -433,7 +579,14 @@ export class StudyTutorDrawer {
       this.guardTimer = window.setTimeout(() => {
         this.guardTimer = null;
         this.refreshFabState();
-        if (this.isOpen) this.renderDrawer();
+        if (this.isOpen) {
+          if (this.guidedStep === 0 && !this.pickMode) {
+            this.activateGuidedEntry();
+          }
+          this.renderDrawer();
+          this.updateSmartDock();
+          window.setTimeout(() => this.pointAtCurrentAnchor(), 60);
+        }
       }, guardSec * 1000 + 80);
     }
   }
@@ -446,6 +599,15 @@ export class StudyTutorDrawer {
   updateActiveSubQuest({ quest = null, standardAnswer = '', subContextText = '', anchorSelector = '' } = {}) {
     const targetQuest = quest || this.currentQuest;
     if (!targetQuest) return;
+    // 孩子正在通过顶部指题条手动选卡时，仅静默更新上下文，绝不重置引导状态或冷静期计时器
+    if (this._pickingInProgress) {
+      this.currentQuest = targetQuest;
+      if (standardAnswer) this.standardAnswer = String(standardAnswer);
+      this.subContextText = String(subContextText || '');
+      this.anchorSelector = String(anchorSelector || '');
+      this.activeSubKey = `${targetQuest.id || ''}|${this.subContextText.slice(0, 28)}`;
+      return;
+    }
     const nextKey = `${targetQuest.id || ''}|${String(subContextText || '').slice(0, 28)}`;
     const prevKey = this.activeSubKey;
     const anchorOnlyChanged = nextKey === prevKey && String(anchorSelector || '') !== this.anchorSelector;
@@ -453,7 +615,10 @@ export class StudyTutorDrawer {
 
     if (anchorOnlyChanged) {
       this.anchorSelector = String(anchorSelector || '');
-      if (this.isOpen) this.pointAtCurrentAnchor();
+      if (this.isOpen) {
+        this.updateSmartDock();
+        this.pointAtCurrentAnchor();
+      }
       return;
     }
 
@@ -464,7 +629,10 @@ export class StudyTutorDrawer {
       this.anchorSelector = String(anchorSelector || '');
       if (standardAnswer) this.standardAnswer = String(standardAnswer);
       this.activeSubKey = nextKey;
-      if (this.isOpen) this.pointAtCurrentAnchor();
+      if (this.isOpen) {
+        this.updateSmartDock();
+        this.pointAtCurrentAnchor();
+      }
       return;
     }
 
@@ -481,23 +649,52 @@ export class StudyTutorDrawer {
     );
   }
 
+  activateGuidedEntry() {
+    this.guidedTrack = detectTutorTrack(this.currentQuest || {});
+    const targets = collectPickableTargets(document.getElementById('quest-stage') || document);
+    if (targets.length >= 2) {
+      this.enterPickTargetMode(targets);
+    } else if (this.guidedTrack !== 'general') {
+      this.enterGuidedStep(1);
+    }
+  }
+
   open() {
     if (!this.drawerEl) return;
     this.isOpen = true;
+    this.fabEl?.classList.add('hidden');
     this.drawerEl.classList.remove('hidden');
-    this.drawerEl.classList.toggle('is-compact', !this.isExpanded);
     window.addEventListener('resize', this.repositionBound);
     this.guidedTrack = detectTutorTrack(this.currentQuest || {});
 
-    const targets = collectPickableTargets(document.getElementById('quest-stage') || document);
-    if (targets.length >= 2 && this.guidedStep === 0 && !this.isQuietGuardActive()) {
-      this.enterPickTargetMode(targets);
-    } else if (this.guidedStep === 0 && !this.isQuietGuardActive() && this.guidedTrack !== 'general') {
-      this.enterGuidedStep(1);
+    if (this.isQuietGuardActive()) {
+      this.startGuardTickIfNeeded();
+    } else if (this.guidedStep === 0 && !this.pickMode) {
+      this.activateGuidedEntry();
+    } else {
+      const targets = collectPickableTargets(document.getElementById('quest-stage') || document);
+      const activeStillPickable =
+        targets.length >= 2 &&
+        this.anchorSelector &&
+        targets.some((t) => {
+          try {
+            const a = document.querySelector(this.anchorSelector);
+            return a && t.el.contains(a);
+          } catch (_e) {
+            return false;
+          }
+        });
+      if (targets.length >= 2 && !activeStillPickable && this.guidedTrack === 'math') {
+        this.enterPickTargetMode(targets);
+      }
     }
     this.renderDrawer();
+    this.updateSmartDock();
     this.scrollToBottom();
-    window.setTimeout(() => this.pointAtCurrentAnchor(), 60);
+    window.setTimeout(() => {
+      this.updateSmartDock();
+      this.pointAtCurrentAnchor();
+    }, 60);
   }
 
   close() {
@@ -506,14 +703,23 @@ export class StudyTutorDrawer {
     this.clearDomHighlights();
     this.clearPickMode();
     this.hidePointer();
+    if (this.guardTickTimer) {
+      window.clearInterval(this.guardTickTimer);
+      this.guardTickTimer = null;
+    }
     window.removeEventListener('resize', this.repositionBound);
     this.isOpen = false;
+    this.drawerEl?.classList.remove('is-pick-bar', 'has-reply');
     this.drawerEl?.classList.add('hidden');
+    if (this.fabVisible !== false) this.fabEl?.classList.remove('hidden');
   }
 
   enterPickTargetMode(targets) {
+    this.clearDomHighlights();
     this.clearPickMode();
+    this.guidedStep = 0;
     this.pickMode = true;
+    this.userDraggedPos = null;
     this.hidePointer();
     targets.forEach((t) => t.el.classList.add('dad-pickable-target'));
 
@@ -525,15 +731,24 @@ export class StudyTutorDrawer {
       e.preventDefault();
       e.stopPropagation();
       this.clearPickMode();
-      if (hit.kind === 'cn_dict') {
-        this.pickedDictIdx = hit.index;
-        this.anchorSelector = `.cn-dict-card[data-dict-idx="${hit.index}"]`;
-      } else if (this.onPickTarget) {
-        this.onPickTarget(hit);
+      this._pickingInProgress = true;
+      try {
+        if (hit.kind === 'cn_dict') {
+          this.pickedDictIdx = hit.index;
+          this.anchorSelector = `.cn-dict-card[data-dict-idx="${hit.index}"]`;
+        } else if (this.onPickTarget) {
+          this.onPickTarget(hit);
+        }
+      } finally {
+        this._pickingInProgress = false;
       }
       this.enterGuidedStep(1);
       this.renderDrawer();
-      window.setTimeout(() => this.pointAtCurrentAnchor(), 80);
+      this.updateSmartDock();
+      window.setTimeout(() => {
+        this.updateSmartDock();
+        this.pointAtCurrentAnchor();
+      }, 80);
     };
 
     stageRoot.addEventListener('click', onCaptureClick, true);
@@ -541,7 +756,42 @@ export class StudyTutorDrawer {
       stageRoot.removeEventListener('click', onCaptureClick, true);
     };
     const p = this.getPersona();
-    this.speakGentle(`${p.displayName}来啦！哪一题不会？用手指点一下它！`);
+    this.speakGentle(`${p.displayName}来啦！哪一题不会？直接点屏幕上发光的那道题！`);
+  }
+
+  applyMathHighlightsToDom(stepNum) {
+    const { stemEl, exprEl } = this.findCurrentMathDomTargets();
+    if (stemEl && (stemEl.textContent || '').trim().length >= 6) {
+      const origText = stemEl.dataset.tutorOrigText || stemEl.textContent || '';
+      stemEl.dataset.tutorOrigText = origText;
+      this.activeStemEl = stemEl;
+      this.activeStemOrigHtml = esc(origText);
+      this.activeStemOrigText = origText;
+      if (stepNum === 1) {
+        stemEl.innerHTML = buildColoredSegmentsHtml(origText);
+      } else {
+        stemEl.innerHTML = buildKeywordHighlightHtml(origText);
+      }
+    } else if (exprEl) {
+      const origExpr = exprEl.dataset.tutorOrigText || exprEl.textContent || '';
+      exprEl.dataset.tutorOrigText = origExpr;
+      this.activeExprEl = exprEl;
+      this.activeExprOrigHtml = esc(origExpr);
+      this.activeExprOrigText = origExpr;
+      exprEl.innerHTML = buildColoredMathExprHtml(origExpr);
+    }
+  }
+
+  reapplyDomHighlights() {
+    if (!this.isOpen || this.pickMode || this.guidedTrack !== 'math' || this.guidedStep < 1) return;
+    const { stemEl, exprEl } = this.findCurrentMathDomTargets();
+    const needsStem = stemEl && !stemEl.querySelector('.tutor-seg, .tutor-hl-num, .tutor-hl-rel, .tutor-hl-ask');
+    const needsExpr = !stemEl && exprEl && !exprEl.querySelector('.tutor-op-hl');
+    if (needsStem || needsExpr) {
+      this.applyMathHighlightsToDom(this.guidedStep);
+    }
+    this.updateSmartDock();
+    this.pointAtCurrentAnchor();
   }
 
   /**
@@ -583,30 +833,21 @@ export class StudyTutorDrawer {
     this.guidedTrack = detectTutorTrack(q);
 
     if (this.guidedTrack === 'math') {
+      this.activeMathQuestId = q.id || '';
       const { stemEl, exprEl } = this.findCurrentMathDomTargets();
+      this.applyMathHighlightsToDom(s);
       if (stemEl && (stemEl.textContent || '').trim().length >= 6) {
-        this.activeStemEl = stemEl;
-        this.activeStemOrigHtml = stemEl.innerHTML;
-        const rawStem = stemEl.textContent || '';
         if (s === 1) {
-          stemEl.innerHTML = buildColoredSegmentsHtml(rawStem);
           this.mathReadStatus = '';
           this.speakGentle('我们先看变色的句子，你大声把题目从头到尾读一遍吧！');
         } else if (s === 2) {
-          stemEl.innerHTML = buildKeywordHighlightHtml(rawStem);
           this.speakGentle('爸爸把数字、关系词和问句都标出来啦！再慢读一遍画颜色的地方。');
-        } else {
-          stemEl.innerHTML = buildKeywordHighlightHtml(rawStem);
         }
       } else if (exprEl) {
-        this.activeExprEl = exprEl;
-        this.activeExprOrigHtml = exprEl.innerHTML;
         if (s === 1) {
-          exprEl.innerHTML = buildColoredMathExprHtml(exprEl.textContent || '');
           this.mathReadPassed = true;
           this.speakGentle('先看清楚高亮的运算符号，别把加减乘除看错啦！');
         } else if (s === 2) {
-          exprEl.innerHTML = buildColoredMathExprHtml(exprEl.textContent || '');
           this.speakGentle('想一想先算哪一步、有没有进位或退位哦！');
         }
       }
@@ -703,6 +944,11 @@ export class StudyTutorDrawer {
       } else if (s === 2) {
         this.speakGentle('再往这一句里的关键词看一眼！');
       }
+    } else if (this.guidedTrack === 'english') {
+      this.enStep = Math.min(2, s);
+      if (s === 1) {
+        this.speakGentle('不认识的英文单词直接点题面上的词，先听读音、看音标和英文例句！');
+      }
     }
 
     if (this.onTutorExchange) {
@@ -789,7 +1035,19 @@ export class StudyTutorDrawer {
     const quiet = this.isQuietGuardActive();
 
     if (quiet) {
-      return '';
+      const guardSec = Math.max(1, getConfiguredGuardSec());
+      const left = Math.max(1, guardSec - this.getElapsedSec());
+      const pct = Math.min(100, Math.round((this.getElapsedSec() / guardSec) * 100));
+      return `
+        <div class="tg-card tg-guard-card">
+          <div class="tg-head">
+            <span>⏳ 先自己读题试试看</span>
+            <span class="tg-dot active" id="tg-guard-sec">${left}</span>
+          </div>
+          <p class="tg-tip">再动脑想 <strong id="tg-guard-sec-txt">${left}</strong> 秒，${esc(p.displayName)}马上就来指给你看！（画面卡住随时可点下面报问题）</p>
+          <div class="tg-guard-bar"><div class="tg-guard-fill" id="tg-guard-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
     }
 
     if (this.pickMode) {
@@ -797,6 +1055,51 @@ export class StudyTutorDrawer {
         <div class="tg-card tg-pick-card">
           <strong>👆 哪一题卡住啦？直接用手指点一下屏幕上的那道题！</strong>
           <small>点好以后，${esc(p.displayName)}一步一步陪你看～</small>
+        </div>
+      `;
+    }
+
+    if (this.guidedTrack === 'english' && this.guidedStep >= 1) {
+      const isSpell = q.type === 'spell_en' || (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0);
+      const curWordObj =
+        q.type === 'spell_en'
+          ? ((q.words || [])[0] || null)
+          : Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0
+          ? q.fillBlanks[0]
+          : null;
+      if (isSpell && curWordObj) {
+        return `
+          <div class="tg-card">
+            <div class="tg-head">
+              <span>🔤 英语小帮手</span>
+              <div class="tg-dots">
+                <span class="tg-dot ${this.enStep === 1 ? 'active' : 'done'}">1</span>
+                <span class="tg-dot ${this.enStep >= 2 ? 'active' : ''}">2</span>
+              </div>
+            </div>
+            ${
+              this.enStep < 2
+                ? `<p class="tg-tip">先听一遍单词发音，看看纯英文线索猜一猜！不认识线索里的词就<strong>直接点那个词</strong>听读音和例句哦。</p>
+                   <div class="tg-actions">
+                     <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 再听单词</button>
+                     <button type="button" class="tg-btn" data-tg-en-step="2">按音节拆读 →</button>
+                   </div>`
+                : `<p class="tg-tip">按音节读出节奏：<strong>${esc(curWordObj.syllables || curWordObj.word || '')}</strong>（共 ${String(curWordObj.word || '').length} 个字母）！边读边拼出来～</p>
+                   <div class="tg-actions">
+                     <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 听发音</button>
+                     <button type="button" class="tg-btn" data-tg-en-step="1">↺ 回第 1 步</button>
+                   </div>`
+            }
+          </div>
+        `;
+      }
+      return `
+        <div class="tg-card">
+          <div class="tg-head"><span>🔤 英语小帮手</span></div>
+          <p class="tg-tip">遇到不认识的英文单词，<strong>直接用手指点题面上的词</strong>！会先弹出读音、音标和英文例句让你猜，实在不懂再点显示中文。</p>
+          <div class="tg-actions">
+            <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 再听一遍题干</button>
+          </div>
         </div>
       `;
     }
@@ -988,17 +1291,48 @@ export class StudyTutorDrawer {
 
   renderDrawer() {
     if (!this.drawerEl) return;
-    this.drawerEl.classList.toggle('is-compact', !this.isExpanded);
     const p = this.getPersona();
     const avatarHtml = p.avatar
       ? `<img src="${p.avatar}" alt="${esc(p.displayName)}" class="st-head-avatar" />`
       : `<span class="st-head-emoji" aria-hidden="true">${p.icon}</span>`;
 
+    // 顶部极简 48px 指题横幅：0% 遮挡任何题卡与键盘
+    if (this.pickMode) {
+      this.drawerEl.classList.add('is-pick-bar');
+      this.drawerEl.classList.remove('is-compact');
+      this.drawerEl.style.left = '';
+      this.drawerEl.style.top = '';
+      this.drawerEl.style.right = '';
+      this.drawerEl.style.bottom = '';
+      this.drawerEl.innerHTML = `
+        <div class="st-pick-bar-inner">
+          ${avatarHtml}
+          <span class="st-pick-bar-text">👆 哪一题卡住啦？直接用手指点一下发光的那道题！</span>
+          <button type="button" id="btn-tutor-close" class="st-icon-btn" title="取消">✕</button>
+        </div>
+      `;
+      this.drawerEl.querySelector('#btn-tutor-close')?.addEventListener('click', () => this.close());
+      return;
+    }
+
+    this.drawerEl.classList.remove('is-pick-bar');
+    this.drawerEl.classList.toggle('is-compact', !this.isExpanded);
+    this.drawerEl.classList.toggle('has-reply', !this.isExpanded && this.messages.length > 1);
+
     const guidedHtml = this.renderGuidedPanelHtml();
-    const visibleMessages = this.isExpanded ? this.messages : this.messages.slice(-1);
+    const hasCustomExchange = this.messages.length > 1;
+    // 有引导卡片时，一旦孩子发过真实提问，最新 1 轮问答必须立刻显示在卡片下方，绝不隐藏！
+    const visibleMessages = this.isExpanded
+      ? this.messages
+      : hasCustomExchange
+      ? this.messages.slice(-2)
+      : guidedHtml
+      ? []
+      : this.messages.slice(-1);
+
     const msgHtml = visibleMessages
       .map((m, idx) => {
-        const realIdx = this.isExpanded ? idx : this.messages.length - visibleMessages.length + idx;
+        const realIdx = this.messages.length - visibleMessages.length + idx;
         if (m.role === 'user') {
           const shownUserText = m.displayText !== undefined ? m.displayText : maskSecretTextForStudent(m.text, this.currentQuest);
           return `<div class="st-msg is-user"><div class="st-bubble">${esc(shownUserText)}</div></div>`;
@@ -1016,21 +1350,29 @@ export class StudyTutorDrawer {
       .join('');
 
     const quiet = this.isQuietGuardActive();
+    const canRepick = collectPickableTargets(document.getElementById('quest-stage') || document).length >= 2;
     const shortSub = this.subContextText.length > 22
       ? `${this.subContextText.slice(0, 22)}…`
       : this.subContextText;
     const headSubtitle = quiet
       ? '先自己读题试试，我在旁边加油'
-      : this.pickMode
-      ? '先指一下哪一题不会'
       : this.subContextText
       ? shortSub
       : p.roleTitle;
 
     const isSecret = isSecretWordQuest(this.currentQuest);
 
+    const quickRowHtml = quiet
+      ? `<button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 画面卡住/报问题</button>`
+      : guidedHtml
+      ? `${canRepick ? `<button type="button" id="btn-tutor-repick" class="st-quick-chip is-repick">👆 换一题</button>` : ''}
+         <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>`
+      : `<button type="button" class="st-quick-chip" data-st-quick="confused" data-st-text="这题没看懂" ${this.isBusy ? 'disabled' : ''}>🤔 没看懂</button>
+         <button type="button" class="st-quick-chip" data-st-quick="hint" data-st-text="指个小提示" ${this.isBusy ? 'disabled' : ''}>👆 指一步</button>
+         <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>`;
+
     this.drawerEl.innerHTML = `
-      <header class="st-header">
+      <header class="st-header" title="可按住拖动位置">
         <div class="st-head-left">
           ${avatarHtml}
           <div style="min-width:0;">
@@ -1047,14 +1389,12 @@ export class StudyTutorDrawer {
 
       <div id="st-messages" class="st-messages">
         ${guidedHtml}
-        ${(!guidedHtml || this.isExpanded) ? msgHtml : ''}
+        ${msgHtml}
         ${this.isBusy ? `<div class="st-thinking">${esc(p.displayName)}正在看这一题…</div>` : ''}
       </div>
 
       <div class="st-quick-row">
-        <button type="button" class="st-quick-chip ${quiet ? 'is-soft-locked' : ''}" data-st-quick="confused" data-st-text="这题没看懂" ${this.isBusy ? 'disabled' : ''}>🤔 没看懂</button>
-        <button type="button" class="st-quick-chip ${quiet ? 'is-soft-locked' : ''}" data-st-quick="hint" data-st-text="指个小提示" ${this.isBusy ? 'disabled' : ''}>👆 指一步</button>
-        <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>
+        ${quickRowHtml}
       </div>
 
       <footer class="st-composer">
@@ -1070,6 +1410,7 @@ export class StudyTutorDrawer {
     `;
 
     this.bindDrawerEvents();
+    this.updateSmartDock();
   }
 
   bindDrawerEvents() {
@@ -1085,11 +1426,76 @@ export class StudyTutorDrawer {
       if (this.voiceMuted) this.cancelSpeak();
       this.renderDrawer();
     });
+    this.drawerEl.querySelector('#btn-tutor-repick')?.addEventListener('click', () => {
+      const targets = collectPickableTargets(document.getElementById('quest-stage') || document);
+      if (targets.length >= 2) {
+        this.enterPickTargetMode(targets);
+        this.renderDrawer();
+      }
+    });
+
+    // 标题栏可自由拖拽挪位置
+    const headEl = this.drawerEl.querySelector('.st-header');
+    if (headEl && !this.isExpanded && !this.pickMode) {
+      headEl.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('button')) return;
+        const rect = this.drawerEl.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origL = rect.left;
+        const origT = rect.top;
+        headEl.classList.add('is-dragging');
+        const onMove = (ev) => {
+          const nextL = Math.max(8, Math.min(window.innerWidth - rect.width - 8, origL + (ev.clientX - startX)));
+          const nextT = Math.max(54, Math.min(window.innerHeight - rect.height - 8, origT + (ev.clientY - startY)));
+          this.userDraggedPos = { left: nextL, top: nextT };
+          this.drawerEl.style.left = `${Math.round(nextL)}px`;
+          this.drawerEl.style.top = `${Math.round(nextT)}px`;
+          this.drawerEl.style.right = 'auto';
+          this.drawerEl.style.bottom = 'auto';
+        };
+        const onUp = () => {
+          headEl.classList.remove('is-dragging');
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+
+    this.drawerEl.querySelectorAll('[data-tg-en-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.enStep = Number(btn.getAttribute('data-tg-en-step') || 1);
+        this.renderDrawer();
+        this.updateSmartDock();
+      });
+    });
+    this.drawerEl.querySelector('#btn-tg-en-say')?.addEventListener('click', () => {
+      const q = this.currentQuest || {};
+      const sayWord =
+        q.type === 'spell_en'
+          ? ((q.words || [])[0]?.word || '')
+          : Array.isArray(q.fillBlanks) && q.fillBlanks[0]?.word
+          ? q.fillBlanks[0].word
+          : q.ttsText || q.promptEn || '';
+      if (sayWord && window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+        try {
+          stopVoice();
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(sayWord));
+          u.lang = 'en-US';
+          u.rate = 0.88;
+          window.speechSynthesis.speak(u);
+        } catch (_e) {}
+      }
+    });
 
     this.drawerEl.querySelectorAll('[data-tg-step]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.enterGuidedStep(Number(btn.getAttribute('data-tg-step') || 1));
         this.renderDrawer();
+        this.updateSmartDock();
         this.pointAtCurrentAnchor();
       });
     });
@@ -1481,6 +1887,7 @@ export class StudyTutorDrawer {
     if (this.isOpen) {
       this.renderDrawer();
       this.scrollToBottom();
+      window.setTimeout(() => this.scrollToBottom(), 60);
       this.pointAtCurrentAnchor();
     }
 

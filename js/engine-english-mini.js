@@ -6,10 +6,10 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v45';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v45';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v45';
-import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v45';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v46';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v46';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v46';
+import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v46';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -725,7 +725,7 @@ export class EnglishMiniEngine {
         <div class="quest-card-panel en-spell-board">
           <div class="en-fill-sentence">${sentHtml}</div>
           <div class="en-spell-clue-row">
-            <div class="en-spell-clue">Blank ${fIdx + 1}/${blanks.length}: ${escapeHtml(cur.clue || '')}</div>
+            <div class="en-spell-clue">Blank ${fIdx + 1}/${blanks.length}: ${wrapEnglishWordsHtml(cur.clue || '')}</div>
             <div class="en-spell-clue-actions">
               <button type="button" id="btn-ef-hint" class="tool-btn">💡 Hint</button>
               <button type="button" id="btn-ef-clear" class="tool-btn">↺ Clear</button>
@@ -993,7 +993,7 @@ export class EnglishMiniEngine {
 
       <div class="quest-card-panel en-spell-board">
         <div class="en-spell-clue-row">
-          <div class="en-spell-clue">“${escapeHtml(cur.clue)}”</div>
+          <div class="en-spell-clue">“${wrapEnglishWordsHtml(cur.clue)}”</div>
           <div class="en-spell-clue-actions">
             <button type="button" id="btn-spell-word-audio" class="tool-btn">🔊 Word</button>
             <button type="button" id="btn-spell-hint" class="tool-btn">💡 Hint</button>

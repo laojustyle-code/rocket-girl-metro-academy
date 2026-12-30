@@ -228,14 +228,25 @@ export function recordEnWordLookup(analytics, card = {}) {
   const nowMs = Date.now();
   const existing = analytics.enWordbook.find((x) => x && String(x.word || '').toLowerCase() === key);
   if (existing) {
-    existing.lookupCount = Math.max(1, Number(existing.lookupCount || 0) + 1);
-    existing.lastLookedAt = nowMs;
+    if (card.revealOnlyUpdate) {
+      existing.revealedCn = true;
+      existing.cnRevealCount = Math.max(1, Number(existing.cnRevealCount || 0) + 1);
+      existing.lastLookedAt = nowMs;
+    } else {
+      existing.lookupCount = Math.max(1, Number(existing.lookupCount || 0) + 1);
+      existing.lastLookedAt = nowMs;
+      if (card.revealedCn) {
+        existing.revealedCn = true;
+        existing.cnRevealCount = Math.max(1, Number(existing.cnRevealCount || 0) + 1);
+      }
+    }
     if (card.phonetic && !existing.phonetic) existing.phonetic = String(card.phonetic).slice(0, 48);
     if (card.meaning && !existing.meaning) existing.meaning = String(card.meaning).slice(0, 80);
     if (card.example && !existing.example) existing.example = String(card.example).slice(0, 140);
     if (card.exampleCn && !existing.exampleCn) existing.exampleCn = String(card.exampleCn).slice(0, 100);
     if (card.sourceTitle) existing.sourceTitle = String(card.sourceTitle).slice(0, 60);
   } else {
+    const rev = Boolean(card.revealedCn);
     analytics.enWordbook.unshift({
       word: rawWord.toLowerCase(),
       phonetic: String(card.phonetic || '').slice(0, 48),
@@ -243,6 +254,8 @@ export function recordEnWordLookup(analytics, card = {}) {
       example: String(card.example || '').slice(0, 140),
       exampleCn: String(card.exampleCn || '').slice(0, 100),
       lookupCount: 1,
+      revealedCn: rev,
+      cnRevealCount: rev ? 1 : 0,
       firstLookedAt: nowMs,
       lastLookedAt: nowMs,
       mastered: false,
@@ -990,6 +1003,8 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
         example: w.example || prev.example || '',
         exampleCn: w.exampleCn || prev.exampleCn || '',
         lookupCount: Math.max(Number(prev.lookupCount || 0), Number(w.lookupCount || 0)),
+        revealedCn: Boolean(prev.revealedCn || w.revealedCn),
+        cnRevealCount: Math.max(Number(prev.cnRevealCount || 0), Number(w.cnRevealCount || 0)),
         firstLookedAt: Math.min(Number(prev.firstLookedAt || Date.now()), Number(w.firstLookedAt || Date.now())),
         lastLookedAt: Math.max(Number(prev.lastLookedAt || 0), Number(w.lastLookedAt || 0)),
         mastered: useCurMaster ? Boolean(w.mastered) : Boolean(prev.mastered),

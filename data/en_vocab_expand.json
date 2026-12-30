@@ -105,7 +105,7 @@
       "question": "Prickly outside, sweet yellow inside, wearing a green crown. What fruit am I?",
       "fillTemplate": "Prickly outside, sweet yellow inside, wearing a green crown. I am a ___!",
       "fillBlanks": [
-        { "word": "pineapple", "syllables": "pine-ap-ple", "clue": "酸甜的热带水果（中文：菠萝）" }
+        { "word": "pineapple", "syllables": "pine-ap-ple", "clue": "Tropical yellow fruit with prickly skin and a green crown" }
       ],
       "options": [
         { "id": "a", "text": "Avocado" },

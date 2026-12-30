@@ -160,8 +160,8 @@
           "question": "— What do you smell in the park?",
           "fillTemplate": "— What do you smell in the park? — I ___ pretty ___.",
           "fillBlanks": [
-            { "word": "smell", "syllables": "sm-ell", "clue": "动词：闻到（与问句呼应）" },
-            { "word": "flowers", "syllables": "flow-ers", "clue": "复数：花朵" }
+            { "word": "smell", "syllables": "sm-ell", "clue": "Sense verb for your nose (matches the question)" },
+            { "word": "flowers", "syllables": "flow-ers", "clue": "Plural noun: colorful blossoms in the garden" }
           ],
           "options": [
             { "id": "a", "text": "I smell pretty flowers." },
@@ -231,7 +231,7 @@
           "question": "— Can I have a go?  — Yes, of course. But you ___ do a warm-up!",
           "fillTemplate": "— Can I have a go? — Yes, of course. But you ___ do a warm-up!",
           "fillBlanks": [
-            { "word": "should", "syllables": "shoul-d", "clue": "表示“应该”的情态动词" }
+            { "word": "should", "syllables": "shoul-d", "clue": "Modal verb used to give good safety advice" }
           ],
           "options": [
             { "id": "a", "text": "should" },
@@ -251,8 +251,8 @@
           "question": "You can ___ very well! Let's ___ together!",
           "fillTemplate": "You can ___ ping-pong very well! Let's play ___ together!",
           "fillBlanks": [
-            { "word": "play", "syllables": "pl-ay", "clue": "动词原形：打/踢（球）" },
-            { "word": "football", "syllables": "foot-ball", "clue": "足球（合成词）" }
+            { "word": "play", "syllables": "pl-ay", "clue": "Action verb used before ball sports" },
+            { "word": "football", "syllables": "foot-ball", "clue": "Compound noun: a ball game kicked with your foot" }
           ],
           "options": [
             { "id": "a", "text": "play ping-pong / play football" },
@@ -357,8 +357,8 @@
           "question": "At night, the sun ___ and the moon ___.",
           "fillTemplate": "At night, the sun goes ___ and the moon comes ___.",
           "fillBlanks": [
-            { "word": "down", "syllables": "d-own", "clue": "太阳落“下”" },
-            { "word": "out", "syllables": "ou-t", "clue": "月亮“出”来" }
+            { "word": "down", "syllables": "d-own", "clue": "Direction the sun moves at sunset (opposite of up)" },
+            { "word": "out", "syllables": "ou-t", "clue": "Where the moon appears in the night sky (opposite of in)" }
           ],
           "options": [
             { "id": "a", "text": "goes down / comes out" },

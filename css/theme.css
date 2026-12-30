@@ -9119,12 +9119,75 @@ html.immersive-expand .fb-topbar {
   top: auto;
   right: 10px;
   bottom: 8px;
-  width: min(332px, 90vw);
+  width: min(324px, 88vw);
   max-height: min(392px, 56vh);
   border-radius: 16px;
 }
+.study-tutor-drawer.is-compact.has-reply {
+  max-height: min(440px, 64vh);
+}
 .study-tutor-drawer.is-compact .st-header {
-  padding: 8px 10px;
+  padding: 7px 10px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.study-tutor-drawer.is-compact .st-header.is-dragging {
+  cursor: grabbing;
+}
+/* 顶部极简 48px 指题横幅：0% 遮挡任何题卡与底部数字键盘 */
+.study-tutor-drawer.is-pick-bar {
+  top: 46px;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  width: min(560px, 92vw);
+  height: auto;
+  max-height: 46px;
+  border-radius: 999px;
+  border: 2px solid #ffd54f;
+  background: rgba(16, 30, 62, 0.96);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 213, 79, 0.42);
+  padding: 0;
+  overflow: hidden;
+}
+.st-pick-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 6px;
+}
+.st-pick-bar-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #fffde7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-guard-card {
+  border-color: rgba(128, 216, 255, 0.52);
+  background: rgba(12, 34, 72, 0.92);
+}
+.tg-guard-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.tg-guard-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #29b6f6, #ffd54f);
+  border-radius: 999px;
+  transition: width 0.35s linear;
+}
+.st-quick-chip.is-repick {
+  border-color: rgba(255, 213, 79, 0.65);
+  color: #ffe082;
 }
 .study-tutor-drawer.is-compact .st-head-avatar,
 .study-tutor-drawer.is-compact .st-head-emoji {
@@ -9863,6 +9926,51 @@ html.immersive-expand .fb-topbar {
   font-size: 0.85rem;
   color: #90caf9;
   padding: 10px 0;
+}
+.ewp-reveal-cn-btn {
+  margin-top: 8px;
+  width: 100%;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 213, 79, 0.62);
+  background: rgba(255, 193, 7, 0.16);
+  color: #ffe082;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ewp-reveal-cn-btn:hover {
+  background: rgba(255, 193, 7, 0.28);
+}
+.wb-card.is-cn-revealed {
+  border-color: rgba(255, 138, 128, 0.62);
+}
+.wb-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wb-cn-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #ffcdd2;
+  background: rgba(211, 47, 47, 0.28);
+  border: 1px solid rgba(255, 138, 128, 0.55);
+}
+.wb-audio-only-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #b3e5fc;
+  background: rgba(41, 182, 246, 0.18);
+  border: 1px solid rgba(128, 216, 255, 0.35);
 }
 
 /* 家长端英语生词本 */

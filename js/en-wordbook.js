@@ -5,8 +5,8 @@
 // - 点击单词时 stopPropagation 防误触外层选项提交，弹出清爽迷你词卡（音标/朗读/中文/例句）
 // ============================================================================
 
-import { playVoice, stopVoice } from './asset-manager.js?v=v45';
-import { lookupEnglishWordWithAI } from './api-deepseek.js?v=v45';
+import { playVoice, stopVoice } from './asset-manager.js?v=v46';
+import { lookupEnglishWordWithAI } from './api-deepseek.js?v=v46';
 
 const DICT_CACHE_KEY = 'rg_en_dict_cache_v1';
 
@@ -638,14 +638,15 @@ export function bindEnglishWordTapPopover(rootEl, { getSettings, getQuestTitle, 
         <button type="button" class="ewp-audio-btn" id="btn-ewp-slow">🐢 慢速读</button>
         <span class="ewp-saved-tag">📚 已记入生词本</span>
       </div>
-      <div class="ewp-meaning">${esc(card.meaning)}</div>
       <div class="ewp-example-box">
         <button type="button" class="ewp-ex-say" id="btn-ewp-ex-say" title="朗读例句">🔊</button>
         <div>
           <div class="ewp-ex-en">${esc(card.example)}</div>
-          ${card.exampleCn ? `<div class="ewp-ex-cn">${esc(card.exampleCn)}</div>` : ''}
+          ${card.exampleCn ? `<div class="ewp-ex-cn hidden" id="ewp-ex-cn">${esc(card.exampleCn)}</div>` : ''}
         </div>
       </div>
+      <div class="ewp-meaning hidden" id="ewp-meaning">${esc(card.meaning)}</div>
+      <button type="button" class="ewp-reveal-cn-btn" id="btn-ewp-reveal-cn">👀 还是不懂，显示中文</button>
     `;
     positionPopoverNear(pop, wordBtn);
     pop.querySelector('.ewp-close')?.addEventListener('click', () => closeEnglishWordPopover());
@@ -653,11 +654,28 @@ export function bindEnglishWordTapPopover(rootEl, { getSettings, getQuestTitle, 
     pop.querySelector('#btn-ewp-slow')?.addEventListener('click', () => speakEnText(card.word, 0.62, settings.sfxEnabled !== false));
     pop.querySelector('#btn-ewp-ex-say')?.addEventListener('click', () => speakEnText(card.example, 0.88, settings.sfxEnabled !== false));
 
+    const sourceTitle = (getQuestTitle && getQuestTitle()) || '';
     if (onRecordWord) {
       onRecordWord({
         ...card,
-        sourceTitle: (getQuestTitle && getQuestTitle()) || ''
+        revealedCn: false,
+        sourceTitle
       });
     }
+
+    pop.querySelector('#btn-ewp-reveal-cn')?.addEventListener('click', () => {
+      pop.querySelector('#ewp-meaning')?.classList.remove('hidden');
+      pop.querySelector('#ewp-ex-cn')?.classList.remove('hidden');
+      pop.querySelector('#btn-ewp-reveal-cn')?.classList.add('hidden');
+      positionPopoverNear(pop, wordBtn);
+      if (onRecordWord) {
+        onRecordWord({
+          ...card,
+          revealedCn: true,
+          revealOnlyUpdate: true,
+          sourceTitle
+        });
+      }
+    });
   }, true);
 }

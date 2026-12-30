@@ -6,7 +6,7 @@
 // - 语文阅读理解：原文句子荧光高亮定位 → 缩小关键词 → 骨架 → 讲透
 // ============================================================================
 
-import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v45';
+import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v46';
 
 function esc(str) {
   return String(str ?? '')
@@ -65,6 +65,13 @@ export function detectTutorTrack(quest = {}) {
   if (t === 'hanzi_write' || t === 'word_dictation' || t === 'hw_dictation') return 'cn_write';
   if (t === 'story_picture' || t === 'picture_writing' || t === 'writing_photo') return 'cn_picture';
   if (t === 'reading_comprehension') return 'cn_reading';
+  if (
+    eng === 'english' ||
+    quest._subject === 'en' ||
+    ['spell_en', 'choice_en', 'pair_match', 'bin_sort', 'order_en', 'room_place', 'fruit_plate', 'ise_en', 'speak_sentence_en'].includes(t)
+  ) {
+    return 'english';
+  }
   if (eng === 'math_pad' || eng === 'drag_tree' || ['calc_pad', 'segment_diagram', 'convert_compare', 'dual_pay', 'enough_change', 'route_trace', 'facing_compass', 'matrix_fill', 'chant_equations', 'dot_array', 'magic_square', 'logic_choice'].includes(t)) {
     return 'math';
   }

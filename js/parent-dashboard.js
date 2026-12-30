@@ -2,19 +2,19 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v45';
+import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v46';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport
-} from './analytics-manager.js?v=v45';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v45';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v45';
-import { getGemByStageId } from './episodes-story.js?v=v45';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v45';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v45';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v45';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v45';
+} from './analytics-manager.js?v=v46';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v46';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v46';
+import { getGemByStageId } from './episodes-story.js?v=v46';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v46';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v46';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v46';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v46';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -1114,16 +1114,25 @@ export class ParentDashboard {
             ? `<p style="color:#90caf9;font-size:0.86rem;margin:0;">孩子在英语题里随时点击任意不认识的单词，音标、读音和例句会原地弹出，并自动汇总到这里方便抽考！</p>`
             : `<div class="wb-grid">
                 ${[...(analytics.enWordbook || [])]
-                  .sort((a, b) => Number(Boolean(a.mastered)) - Number(Boolean(b.mastered)) || Number(b.lookupCount || 0) - Number(a.lookupCount || 0) || Number(b.lastLookedAt || 0) - Number(a.lastLookedAt || 0))
+                  .sort(
+                    (a, b) =>
+                      Number(Boolean(a.mastered)) - Number(Boolean(b.mastered)) ||
+                      Number(Boolean(b.revealedCn)) - Number(Boolean(a.revealedCn)) ||
+                      Number(b.lookupCount || 0) - Number(a.lookupCount || 0) ||
+                      Number(b.lastLookedAt || 0) - Number(a.lastLookedAt || 0)
+                  )
                   .map(
                     (wb) => `
-                    <article class="wb-card ${wb.mastered ? 'is-mastered' : ''}">
+                    <article class="wb-card ${wb.mastered ? 'is-mastered' : ''} ${!wb.mastered && wb.revealedCn ? 'is-cn-revealed' : ''}">
                       <div class="wb-card-top">
                         <div>
                           <strong class="wb-word">${escapeHtml(wb.word)}</strong>
                           ${wb.phonetic ? `<span class="wb-phonetic">${escapeHtml(wb.phonetic)}</span>` : ''}
                         </div>
                         <span class="zone-pill ${wb.mastered ? '' : 'gold'}">查 ${Number(wb.lookupCount || 1)} 次</span>
+                      </div>
+                      <div class="wb-badge-row">
+                        ${wb.revealedCn ? '<span class="wb-cn-badge">🔴 查过中文</span>' : '<span class="wb-audio-only-badge">👂 仅听读音/例句</span>'}
                       </div>
                       <div class="wb-meaning">${escapeHtml(wb.meaning || '')}</div>
                       ${wb.example ? `<div class="wb-example">${escapeHtml(wb.example)}${wb.exampleCn ? ` · ${escapeHtml(wb.exampleCn)}` : ''}</div>` : ''}

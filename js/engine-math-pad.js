@@ -7,8 +7,8 @@
 // - Toggleable Semi-Transparent Stylus Laser Scratchpad
 // ============================================================================
 
-import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v45';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v45';
+import { renderItemSvg, renderCurrencySvg, playSfx, isLikelyPalmTouch, cleanQuestDisplayTitle, cleanMathSubNote } from './asset-manager.js?v=v46';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v46';
 
 /**
  * 判定数学题在 11 寸平板横屏一页最多可并排展示几道题
@@ -1565,11 +1565,11 @@ export class MathPadEngine {
     return res;
   }
 
-  loadBatch(quests, { solvedIds = new Set(), onItemSolve, onBatchComplete, onItemMistake, onActiveItemChange } = {}) {
+  loadBatch(quests, { solvedIds = new Set(), onItemSolve, onBatchComplete, onItemMistake, onActiveItemChange, onAfterRender } = {}) {
     this.destroy();
     this.batchMode = true;
     this._lastEmittedBatchKey = '';
-    this.batchCallbacks = { onItemSolve, onBatchComplete, onItemMistake, onActiveItemChange };
+    this.batchCallbacks = { onItemSolve, onBatchComplete, onItemMistake, onActiveItemChange, onAfterRender };
     this.batchItems = quests.map((q) => {
       const order = this.getSlotOrderForQuest(q);
       const isAlreadyDone = solvedIds && solvedIds.has ? solvedIds.has(q.id) : false;
@@ -1925,6 +1925,9 @@ export class MathPadEngine {
 
     this.bindBatchEvents();
     this.emitActiveBatchItem();
+    if (this.batchCallbacks && typeof this.batchCallbacks.onAfterRender === 'function') {
+      this.batchCallbacks.onAfterRender();
+    }
   }
 
   focusNextBatchSlot(fromIdx, afterSlot = null) {
