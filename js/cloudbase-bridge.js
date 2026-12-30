@@ -3,8 +3,8 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe } from './config.js?v=v46';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v46';
+import { mergeProgressSafe } from './config.js?v=v47';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v47';
 
 let cbAppInstance = null;
 let cbAuthReady = false;

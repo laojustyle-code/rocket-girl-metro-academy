@@ -17,27 +17,27 @@ import {
   getActiveAssignedStageId,
   getLocalDateKey,
   evaluateHomeworkGate
-} from './config.js?v=v46';
+} from './config.js?v=v47';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v46';
+} from './curriculum-stages.js?v=v47';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v46';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v46';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v46';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v46';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v46';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v46';
-import { HanziSealEngine } from './engine-hanzi.js?v=v46';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v46';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v46';
+} from './asset-manager.js?v=v47';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v47';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v47';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v47';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v47';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v47';
+import { HanziSealEngine } from './engine-hanzi.js?v=v47';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v47';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v47';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -53,11 +53,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v46';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v46';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v46';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v46';
-import { ParentDashboard } from './parent-dashboard.js?v=v46';
+} from './analytics-manager.js?v=v47';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v47';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v47';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v47';
+import { ParentDashboard } from './parent-dashboard.js?v=v47';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -65,17 +65,26 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v46';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v46';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v46';
-import { HeroBaseModal } from './hero-base-ui.js?v=v46';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v46';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v46';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v46';
-import { getGemByStageId } from './episodes-story.js?v=v46';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v46';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v46';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v46';
+} from './cloudbase-bridge.js?v=v47';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v47';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v47';
+import { HeroBaseModal } from './hero-base-ui.js?v=v47';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v47';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v47';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v47';
+import { getGemByStageId } from './episodes-story.js?v=v47';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v47';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v47';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v47';
+import {
+  EggyGuestModal,
+  getUnlockedEggySkins,
+  evaluateEggyUnlockForStage
+} from './eggy-guest-stage.js?v=v47';
+import {
+  isStrictAntiGuessQuest,
+  buildRetestVariantQuest
+} from './retest-variant.js?v=v47';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -166,9 +175,22 @@ class RocketGirlAcademyApp {
     this.pendingReplayStageCfg = null;
     this.pendingReplayUpgradeBank = null;
     this.activeHoliday = getActiveHoliday();
+    // v47 防试错 + 房末换数变式复仇 + 蛋仔解锁统计
+    this.roomRetestQueue = [];
+    this.roomLockedIds = new Set();
+    this.roomOrigQuestList = [];
+    this.inRoomRetestMode = false;
+    this.stagePerfStats = {};
+    this.lastEggyEval = null;
 
     this.fx = new LaserFxEngine();
     this.iseRecorder = new XunfeiIseRecorder();
+
+    this.eggyGuestModal = new EggyGuestModal({
+      overlayEl: document.getElementById('eggy-guest-overlay'),
+      getProgress: () => this.progress,
+      onToast: (msg, dur) => this.showToast(msg, dur)
+    });
 
     this.holidayEgg = new HolidayEggPlayer({
       overlayEl: document.getElementById('holiday-egg-overlay'),
@@ -423,6 +445,10 @@ class RocketGirlAcademyApp {
             elapsedSec: this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0,
             detail: '爸爸第4阶完整讲透'
           });
+          if (isStrictAntiGuessQuest(quest)) {
+            this.recordStagePerfFlag(stage?.id || this.currentStage?.id, quest, { dadRevealed: true });
+            this.enqueueRetestQuest(quest, 'dad_full_explain');
+          }
           this.scheduleStudentProgressPush(stage?.id || this.currentStage?.id || '');
         }
       },
@@ -607,6 +633,12 @@ class RocketGirlAcademyApp {
       onWordLookup: (card) => {
         recordEnWordLookup(this.analytics, card);
         this.scheduleStudentProgressPush(this.currentStage?.id || '');
+      },
+      onSubTwoStrikes: (questObj) => {
+        if (questObj && !this.inRoomRetestMode && !this.inReplayGateMode) {
+          this.recordStagePerfFlag(this.currentStage?.id, questObj, { wrongInc: 2, needsRetest: true });
+          this.enqueueRetestQuest(questObj, 'en_reading_two_strikes');
+        }
       }
     });
 
@@ -1854,6 +1886,7 @@ class RocketGirlAcademyApp {
     if (sfxBtn) sfxBtn.textContent = this.settings.sfxEnabled ? '🔔 音效：开' : '🔕 音效：关';
     this.updateDailyPoemBadge();
     this.updateHomeworkHudBadge();
+    this.updateEggyBlindboxBadge();
 
     const grid = document.getElementById('zone-cards-grid');
     if (!grid) return;
@@ -1869,7 +1902,8 @@ class RocketGirlAcademyApp {
 
     grid.innerHTML = CURRICULUM_STAGES.map((st) => {
       const gem = getGemByStageId(st.id);
-      const doneArr = this.progress.completedQuests[st.id] || [];
+      const validSet = new Set(st.items.map((it) => it.id));
+      const doneArr = (this.progress.completedQuests[st.id] || []).filter((id) => validSet.has(id));
       const total = st.items.length;
       const pct = Math.min(100, Math.round((doneArr.length / Math.max(1, total)) * 100));
       const cleared = clearedStages.includes(st.id);
@@ -1958,7 +1992,8 @@ class RocketGirlAcademyApp {
     if (!stageCfg) return;
 
     const assignedStageId = getActiveAssignedStageId(this.settings);
-    const doneArr = this.progress.completedQuests[stageId] || [];
+    const validIdSet = new Set(stageCfg.items.map((it) => it.id));
+    const doneArr = (this.progress.completedQuests[stageId] || []).filter((id) => validIdSet.has(id));
     const isCleared = (this.progress.clearedZones || []).includes(stageId);
 
     if (!isCleared && stageId !== assignedStageId) {
@@ -2101,6 +2136,11 @@ class RocketGirlAcademyApp {
     }
     this.activeDungeonRoom = room;
     this.activeRoomWasCleared = Boolean(room.cleared);
+    this.roomRetestQueue = [];
+    this.roomLockedIds = new Set();
+    this.roomOrigQuestList = [...room.quests];
+    this.inRoomRetestMode = false;
+    this.hideRetestBanner();
     const gem = getGemByStageId(this.currentStage.id);
     // 一次性准备舞台并只加载一次当前题，避免英语听力题触发双声道叠音
     this.prepareCombatStage(this.currentStage, room.quests, { room, gem });
@@ -2473,11 +2513,13 @@ class RocketGirlAcademyApp {
       1,
       (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length
     );
-    const doneArr = this.inReplayGateMode
+    const fullSet = new Set((this.fullStageQuestList || this.questList || []).map((q) => q.id));
+    const rawDoneArr = this.inReplayGateMode
       ? Array.from(this.replayGateSolvedIds || [])
       : this.stagePlayMode === 'upgrade'
       ? (this.progress.upgradedCompletedQuests && this.progress.upgradedCompletedQuests[this.currentStage.id]) || []
       : this.progress.completedQuests[this.currentStage.id] || [];
+    const doneArr = this.inReplayGateMode ? rawDoneArr : rawDoneArr.filter((id) => fullSet.has(id));
     const doneCount = doneArr.length;
     const ratio = Math.min(1, doneCount / fullTotal);
     const energyPct = Math.max(15, Math.round(ratio * 100));
@@ -2599,7 +2641,7 @@ class RocketGirlAcademyApp {
 
       this.mathPadEngine.loadBatch(batch, {
         solvedIds: solvedSet,
-        onItemSolve: (solvedQ) => {
+        onItemSolve: (solvedQ, meta = {}) => {
           const elapsedSec = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
           const assistedByTutor = Boolean(this.studyTutor?.hasAcademicAssistForCurrentQuest());
           this.questStartTs = Date.now();
@@ -2610,14 +2652,31 @@ class RocketGirlAcademyApp {
             durationSec: elapsedSec,
             assistedByTutor
           });
-          this.markQuestSolved(solvedQ.id);
+          const wc = Number(meta.wrongCount || 0);
+          if (this.inRoomRetestMode && solvedQ._origQuestId) {
+            this.markQuestSolved(solvedQ._origQuestId);
+            this.recordStagePerfFlag(this.currentStage?.id, solvedQ, { retestPassed: true });
+          } else {
+            this.markQuestSolved(solvedQ.id);
+            this.recordStagePerfFlag(this.currentStage?.id, solvedQ, { solved: true, wrongCountOverride: wc });
+          }
           this.scheduleStudentProgressPush(this.currentStage?.id || '');
           this.updateCombatMeters();
           this.renderSubjectTabs();
         },
-        onBatchComplete: (solvedList) => {
+        onItemTwoStrikes: (lockedQ) => {
+          if (this.inRoomRetestMode) {
+            if (lockedQ._origQuestId) this.markQuestSolved(lockedQ._origQuestId);
+            this.recordStagePerfFlag(this.currentStage?.id, lockedQ, { retestPassed: false });
+          } else {
+            this.roomLockedIds.add(lockedQ.id);
+            this.recordStagePerfFlag(this.currentStage?.id, lockedQ, { needsRetest: true, wrongCountOverride: 2 });
+            this.enqueueRetestQuest(lockedQ, 'batch_two_strikes');
+          }
+        },
+        onBatchComplete: (solvedList, summary) => {
           if (this.isAnimatingAttack) return;
-          this.handleBatchSuccess(solvedList);
+          this.handleBatchSuccess(solvedList, summary);
         },
         onItemMistake: (mistakeRes) => {
           this.handleAutoMistake(mistakeRes);
@@ -2749,7 +2808,195 @@ class RocketGirlAcademyApp {
     if (this.isAnimatingAttack || !result) return;
     playSfx(ASSET_PATHS.sfx.bounce, this.settings.sfxEnabled);
     this.showFeedback(false, `⚠️ ${result.message}`);
-    await this.recordWrongAttempt(result.wrongAnswer || result.message, result.questObj || this.currentQuest(), true);
+    const isBatchItem = result.batchWrongCount !== undefined;
+    await this.recordWrongAttempt(result.wrongAnswer || result.message, result.questObj || this.currentQuest(), true, {
+      skipSingleTwoStrikeModal: isBatchItem
+    });
+  }
+
+  recordStagePerfFlag(stageId, quest, flags = {}) {
+    if (!stageId || !quest || !isStrictAntiGuessQuest(quest)) return;
+    if (this.inReplayGateMode || this.stagePlayMode === 'upgrade') return;
+    const origId = quest._origQuestId || quest.id;
+    if (!origId) return;
+    if (!this.stagePerfStats[stageId]) this.stagePerfStats[stageId] = {};
+    const cur = this.stagePerfStats[stageId][origId] || {
+      firstTryClean: false,
+      wrongCount: 0,
+      dadRevealed: false,
+      needsRetest: false,
+      retestPassed: false
+    };
+    if (flags.wrongInc) cur.wrongCount += Number(flags.wrongInc);
+    if (typeof flags.wrongCountOverride === 'number') cur.wrongCount = Math.max(cur.wrongCount, flags.wrongCountOverride);
+    if (flags.dadRevealed) {
+      cur.dadRevealed = true;
+      cur.needsRetest = true;
+    }
+    if (flags.needsRetest) cur.needsRetest = true;
+    if (typeof flags.retestPassed === 'boolean') cur.retestPassed = flags.retestPassed;
+    if (flags.solved && !quest._isRetestVariant) {
+      cur.firstTryClean = cur.wrongCount === 0 && !cur.dadRevealed;
+    }
+    this.stagePerfStats[stageId][origId] = cur;
+  }
+
+  enqueueRetestQuest(quest, reason = 'two_strikes', wrongWords = []) {
+    if (!quest || !isStrictAntiGuessQuest(quest) || this.inRoomRetestMode || this.inReplayGateMode) return;
+    const origId = quest._origQuestId || quest.id;
+    if (!origId) return;
+    if (this.roomRetestQueue.some((it) => (it.quest._origQuestId || it.quest.id) === origId)) return;
+    this.roomRetestQueue.push({ quest, reason, wrongWords });
+  }
+
+  showRetestBanner(curNum = 1, totalNum = 1) {
+    let el = document.getElementById('retest-revenge-banner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'retest-revenge-banner';
+      el.className = 'retest-revenge-banner';
+      document.body.appendChild(el);
+    }
+    el.textContent = `🔥 错题变身复仇战（换数重考 ${curNum}/${totalNum}）· 一次独立做对补放双眼激光眼！`;
+    el.classList.remove('hidden');
+  }
+
+  hideRetestBanner() {
+    document.getElementById('retest-revenge-banner')?.classList.add('hidden');
+  }
+
+  async playBasicHitAnimation(msg = '✅ 改对啦！') {
+    this.showFeedback(true, msg || '✅ 改对啦！下题一次独立做对就能放双眼激光眼哦！');
+    playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
+    this.triggerVillainHit(false);
+    this.spawnComicWord('HIT!');
+    await this.sleep(620);
+  }
+
+  showTwoStrikeExplainModal(quest, { isRetestFinal = false } = {}) {
+    return new Promise((resolve) => {
+      document.getElementById('two-strike-explain-overlay')?.remove();
+      const std = formatStandardAnswer(quest);
+      const wrap = document.createElement('div');
+      wrap.id = 'two-strike-explain-overlay';
+      wrap.className = 'two-strike-explain-overlay';
+      wrap.innerHTML = `
+        <div class="two-strike-explain-card">
+          <span class="zone-pill gold">${isRetestFinal ? '📝 变式复仇再巩固' : '💡 错满 2 次 · 先听讲解不瞎蒙'}</span>
+          <h3>${isRetestFinal ? '这题有点难，已经记进错题本！' : '先看懂思路，房间结束前换数字再战！'}</h3>
+          <div class="two-strike-ans-box">标准答案：${std.shortAnswer}</div>
+          <div class="two-strike-exp-box">${std.explanation || '仔细核对关键数字和运算顺序，房末换数字一定能独立拿下！'}</div>
+          <button type="button" id="btn-two-strike-next" class="tool-btn primary-fire-btn" style="min-height:48px;font-size:1.05rem;">
+            ${isRetestFinal ? '记下思路，继续 ▶' : '✅ 看懂啦！下一题（房末换数复仇）▶'}
+          </button>
+        </div>
+      `;
+      document.body.appendChild(wrap);
+      document.getElementById('btn-two-strike-next')?.addEventListener('click', () => {
+        wrap.remove();
+        resolve();
+      });
+    });
+  }
+
+  async handleTwoStrikeLock(quest) {
+    if (!quest || this.isAnimatingAttack) return;
+    this.isAnimatingAttack = true;
+    try {
+      if (this.inRoomRetestMode) {
+        if (quest._origQuestId) this.markQuestSolved(quest._origQuestId);
+        this.recordStagePerfFlag(this.currentStage?.id, quest, { retestPassed: false });
+        await this.showTwoStrikeExplainModal(quest, { isRetestFinal: true });
+        this.roomLockedIds.add(quest.id);
+        await this.advanceRoomAfterStep();
+      } else {
+        this.roomLockedIds.add(quest.id);
+        this.recordStagePerfFlag(this.currentStage?.id, quest, { needsRetest: true, wrongCountOverride: 2 });
+        this.enqueueRetestQuest(quest, 'two_strikes');
+        await this.showTwoStrikeExplainModal(quest, { isRetestFinal: false });
+        await this.advanceRoomAfterStep();
+      }
+    } finally {
+      this.isAnimatingAttack = false;
+    }
+  }
+
+  async advanceRoomAfterStep() {
+    if (!this.currentStage) return;
+    const sId = this.currentStage.id;
+    const doneArr = this.progress.completedQuests[sId] || [];
+    const doneSet = new Set(doneArr);
+
+    if (this.inRoomRetestMode) {
+      const nextRetest = this.questList.findIndex((it, idx) => idx > this.questIdx && !this.roomLockedIds.has(it.id) && !doneSet.has(it._origQuestId || it.id));
+      if (nextRetest >= 0) {
+        this.questIdx = nextRetest;
+        this.showRetestBanner(nextRetest + 1, this.questList.length);
+        this.loadCurrentQuest();
+        return;
+      }
+      this.inRoomRetestMode = false;
+      this.roomRetestQueue = [];
+      this.roomLockedIds = new Set();
+      this.hideRetestBanner();
+      const unlockedGear = !this.activeRoomWasCleared && this.activeDungeonRoom ? this.activeDungeonRoom.gear : null;
+      this.activeDungeonRoom = null;
+      this.activeRoomWasCleared = false;
+      document.getElementById('combat-view')?.classList.add('hidden');
+      this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
+        newlyUnlockedGear: unlockedGear,
+        isUpgradeMode: this.stagePlayMode === 'upgrade',
+        upgradeMeta: this.currentUpgradeBank
+      });
+      this.showToast('🔥 房末变式复仇战结束！返回迷宫领取神装吧！', 3400);
+      return;
+    }
+
+    const isItemDoneOrLocked = (it) => doneSet.has(it.id) || this.roomLockedIds.has(it.id);
+    const nextIdx = this.questList.findIndex((it, idx) => idx > this.questIdx && !isItemDoneOrLocked(it));
+    const earlierIdx = this.questList.findIndex((it) => !isItemDoneOrLocked(it));
+    if (nextIdx >= 0) {
+      this.questIdx = nextIdx;
+      this.loadCurrentQuest();
+      return;
+    }
+    if (earlierIdx >= 0) {
+      this.questIdx = earlierIdx;
+      this.loadCurrentQuest();
+      return;
+    }
+
+    // 本房间普通题已全部走完！若有待复仇错题 → 自动触发「🔥 同考点换数变式复仇战」
+    if (this.roomRetestQueue.length > 0) {
+      const variants = this.roomRetestQueue.map((entry, idx) =>
+        buildRetestVariantQuest(entry.quest, { wrongWords: entry.wrongWords, seed: Date.now() + idx * 31 })
+      );
+      this.inRoomRetestMode = true;
+      this.roomLockedIds = new Set();
+      this.questList = variants;
+      this.questIdx = 0;
+      this.showRetestBanner(1, variants.length);
+      this.showToast(`🔥 房末复仇战！${variants.length} 道错题换数字变身重战，独立做对补放激光眼！`, 4000);
+      this.loadCurrentQuest();
+      return;
+    }
+
+    const unlockedGear = !this.activeRoomWasCleared && this.activeDungeonRoom ? this.activeDungeonRoom.gear : null;
+    this.activeDungeonRoom = null;
+    this.activeRoomWasCleared = false;
+    document.getElementById('combat-view')?.classList.add('hidden');
+    this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
+      newlyUnlockedGear: unlockedGear,
+      isUpgradeMode: this.stagePlayMode === 'upgrade',
+      upgradeMeta: this.currentUpgradeBank
+    });
+  }
+
+  updateEggyBlindboxBadge() {
+    const el = document.getElementById('eggy-unlock-count');
+    if (!el) return;
+    const unlocked = getUnlockedEggySkins(this.progress);
+    el.textContent = `${unlocked.length}/6`;
   }
 
   showFeedback(isOk, text) {
@@ -2764,7 +3011,7 @@ class RocketGirlAcademyApp {
     document.getElementById('quest-feedback-strip')?.classList.add('hidden');
   }
 
-  async recordWrongAttempt(wrongDetail, questOverride = null, speakRoxyReminder = true) {
+  async recordWrongAttempt(wrongDetail, questOverride = null, speakRoxyReminder = true, opts = {}) {
     const q = questOverride || this.currentQuest();
     const qKey = q && q.id ? q.id : '__default__';
     this.questWrongStreaks[qKey] = (this.questWrongStreaks[qKey] || 0) + 1;
@@ -2784,6 +3031,9 @@ class RocketGirlAcademyApp {
         wrongAnswer: this.lastWrongDetail,
         durationSec: elapsedSec
       });
+      if (!opts.skipSingleTwoStrikeModal && isStrictAntiGuessQuest(q) && !this.inReplayGateMode && this.stagePlayMode !== 'upgrade') {
+        this.recordStagePerfFlag(this.currentStage?.id, q, { wrongInc: 1 });
+      }
     }
     this.studyTutor?.notifyWrongAttempt(this.lastWrongDetail);
 
@@ -2791,7 +3041,21 @@ class RocketGirlAcademyApp {
       this.remindRoxyThinkAgain();
     }
 
-    // 自主破关门禁期间严禁直接揭晓标准答案，确保孩子真正独立思考破关
+    // v47：严格客观题（数/英/语文客观题/听写/阅读填空）最多试错 2 次，第 2 次立刻停止试错、讲解并收进房末换数复仇
+    if (
+      !opts.skipSingleTwoStrikeModal &&
+      q &&
+      q.type !== 'en_reading' &&
+      isStrictAntiGuessQuest(q) &&
+      !this.inReplayGateMode &&
+      this.stagePlayMode !== 'upgrade' &&
+      streak >= 2
+    ) {
+      await this.handleTwoStrikeLock(q);
+      return;
+    }
+
+    // 开放宽松题与门禁热身维持原启发/提示逻辑
     if (streak === 3) {
       if (q && !this.inReplayGateMode) {
         recordQuestEvent(this.analytics, { stage: this.currentStage, quest: q, eventType: 'hint' });
@@ -2985,134 +3249,146 @@ class RocketGirlAcademyApp {
   /**
    * 数学多题同页整组通关：一次性播放 1 次超爽双眼激光眼连射动画，再翻到下一组！
    */
-  async handleBatchSuccess(solvedList = []) {
+  async handleBatchSuccess(solvedList = [], summary = null) {
     if (this.isAnimatingAttack || !this.currentStage) return;
-    const count = Math.max(2, solvedList.length || 2);
+    const sum = summary || {
+      total: solvedList.length,
+      solvedCount: solvedList.length,
+      firstTryCleanCount: solvedList.length,
+      wrongOnceCount: 0,
+      lockedCount: 0,
+      lockedQuests: []
+    };
+    const count = Math.max(1, sum.solvedCount || solvedList.length || 1);
+    const hasLocked = sum.lockedCount > 0;
+    const allCleanFirstTry = !hasLocked && sum.wrongOnceCount === 0;
     this.isAnimatingAttack = true;
     this.clearIdleCheerTimer();
     this.hideRoxyBubble();
 
     try {
       for (const sq of solvedList) {
-        this.markQuestSolved(sq.id);
+        const isLocked = (sum.lockedQuests || []).some((lq) => lq.id === sq.id);
+        if (!isLocked) this.markQuestSolved(sq._origQuestId || sq.id);
       }
-      this.correctCombo += count;
-      this.battleCharge += count;
+      if (allCleanFirstTry) {
+        this.correctCombo += count;
+        this.battleCharge += count;
+      } else {
+        this.correctCombo = 0;
+      }
       this.scheduleStudentProgressPush(this.currentStage?.id || '');
       this.renderSubjectTabs();
       this.updateCombatMeters();
-      this.showFeedback(true, `⚡ 连对 ${count} 道数学题！超级激光眼一次性轰击反派！太阳能 +${count * 25}！`);
 
-      this.setStageFocusMode(false);
       const hudPanel = document.getElementById('floating-hud-panel');
-      hudPanel?.classList.add('combat-ducked');
-
-      const heroActor = document.getElementById('rg-stage-actor');
-      const heroArt = document.getElementById('rg-state-art');
-      const villainArt = document.getElementById('villain-state-art');
-      heroActor?.classList.remove('rg-action-patrol', 'rg-action-loop-cheer', 'rg-action-swoop-laser');
-      void heroActor?.offsetWidth;
-      heroActor?.classList.add('rg-action-swoop-laser');
-
-      const equippedWeapon = getWeaponById(this.progress.equippedWeapon || 'red_heat');
-      this.setHeroState('rg_laser', `${count}x ${equippedWeapon.enName}!!`);
-      playSfx(ASSET_PATHS.sfx.laser, this.settings.sfxEnabled);
-
-      const laserPromise = this.fx.fireDualEyeLaser(heroArt, villainArt, 1750, equippedWeapon, this.currentStage?.id || 'stage1');
-      await this.sleep(160);
-      this.triggerStageShake();
-      this.triggerVillainHit(true);
-      this.spawnComicWord(`${count}x BLAST!!`);
-
-      await this.sleep(660);
-      this.triggerStageShake();
-      playSfx(ASSET_PATHS.sfx.laser, this.settings.sfxEnabled);
-      this.spawnComicWord(`${count}x MEGA ZAP!`);
-
-      await laserPromise;
-      heroActor?.classList.remove('rg-action-swoop-laser');
-
-      this.setHeroState('rg_flying', `${count}x COMBO FLY!!`);
-      playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
-      const voicePick = count >= 3 ? ASSET_PATHS.voices.rgCombo3 : ASSET_PATHS.voices.rgCorrect1;
-      playVoice(voicePick, `Awesome! ${count} math quests cleared in a row!`, 'en-US', this.settings.sfxEnabled);
-
-      if (heroActor) {
-        heroActor.classList.remove('rg-action-loop-cheer', 'rg-action-patrol');
-        void heroActor.offsetWidth;
-        heroActor.classList.add('rg-action-loop-cheer');
-        this.fx.burstSparks(window.innerWidth * 0.25, window.innerHeight * 0.24, 34);
-        await this.sleep(1250);
-        heroActor.classList.remove('rg-action-loop-cheer');
-      } else {
+      if (hasLocked) {
+        this.showFeedback(true, `本组完成：答对 ${sum.solvedCount} 题，${sum.lockedCount} 题已收进房末换数复仇！继续加油！`);
         await this.sleep(820);
-      }
-
-      const sId = this.currentStage.id;
-      const doneArr = this.progress.completedQuests[sId] || [];
-      const doneSet = new Set(doneArr);
-      const trigMode = this.settings.minigameTrigger || 'mid_and_boss';
-      const chargeTarget = trigMode === 'every_3' ? 3 : 5;
-      const batchSpan = this.currentMathBatch.length || count;
-
-      if (this.activeDungeonRoom) {
-        const roomAllSolved = this.activeDungeonRoom.quests.every((rq) => doneSet.has(rq.id));
-        const justClearedNow = roomAllSolved && !this.activeRoomWasCleared;
-        const finishedReplayLast = this.activeRoomWasCleared && this.questIdx + batchSpan >= this.questList.length;
-        if (justClearedNow || finishedReplayLast) {
-          const unlockedGear = justClearedNow ? this.activeDungeonRoom.gear : null;
-          this.activeDungeonRoom = null;
-          this.activeRoomWasCleared = false;
-          this.currentMathBatch = [];
-          hudPanel?.classList.remove('combat-ducked');
-          document.getElementById('combat-view')?.classList.add('hidden');
-          this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
-            newlyUnlockedGear: unlockedGear,
-            isUpgradeMode: this.stagePlayMode === 'upgrade',
-            upgradeMeta: this.currentUpgradeBank
-          });
-          if (!justClearedNow) {
-            this.showToast('✅ 本房间复刷练习完成！可选择其他迷宫房间或开启满装 Boss 决战！');
-          }
-          return;
-        }
+      } else if (!allCleanFirstTry) {
+        await this.playBasicHitAnimation(`✅ 本组 ${sum.solvedCount} 题全部改对！下次一次全对放双眼激光眼哦！`);
       } else {
-        const fullTotal = (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length;
-        if (doneArr.length >= fullTotal) {
-          const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList);
-          const gears = computeEarnedGears(rooms, doneArr);
-          hudPanel?.classList.remove('combat-ducked');
-          await this.launchFullGearBossBattle(gears);
-          return;
-        }
-      }
+        this.showFeedback(true, `⚡ 一次全对 ${count} 道数学题！超级激光眼连射轰击反派！太阳能 +${count * 25}！`);
+        this.setStageFocusMode(false);
+        hudPanel?.classList.add('combat-ducked');
 
-      if ((trigMode === 'every_5' || trigMode === 'every_3') && this.battleCharge >= chargeTarget) {
-        this.battleCharge = 0;
-        this.updateBattleChargePill();
-        const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList);
-        const curGears = computeEarnedGears(rooms, doneArr);
-        const gem = getGemByStageId(sId);
-        await this.runBattleMinigamePromise(20, curGears, gem.sceneImg);
+        const heroActor = document.getElementById('rg-stage-actor');
+        const heroArt = document.getElementById('rg-state-art');
+        const villainArt = document.getElementById('villain-state-art');
+        heroActor?.classList.remove('rg-action-patrol', 'rg-action-loop-cheer', 'rg-action-swoop-laser');
+        void heroActor?.offsetWidth;
+        heroActor?.classList.add('rg-action-swoop-laser');
+
+        const equippedWeapon = getWeaponById(this.progress.equippedWeapon || 'red_heat');
+        this.setHeroState('rg_laser', `${count}x ${equippedWeapon.enName}!!`);
+        playSfx(ASSET_PATHS.sfx.laser, this.settings.sfxEnabled);
+
+        const laserPromise = this.fx.fireDualEyeLaser(heroArt, villainArt, 1650, equippedWeapon, this.currentStage?.id || 'stage1');
+        await this.sleep(160);
+        this.triggerStageShake();
+        this.triggerVillainHit(true);
+        this.spawnComicWord(`${count}x BLAST!!`);
+
+        await this.sleep(640);
+        this.triggerStageShake();
+        playSfx(ASSET_PATHS.sfx.laser, this.settings.sfxEnabled);
+        this.spawnComicWord(`${count}x MEGA ZAP!`);
+
+        await laserPromise;
+        heroActor?.classList.remove('rg-action-swoop-laser');
+
+        this.setHeroState('rg_flying', `${count}x COMBO FLY!!`);
+        playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
+        const voicePick = count >= 3 ? ASSET_PATHS.voices.rgCombo3 : ASSET_PATHS.voices.rgCorrect1;
+        playVoice(voicePick, `Awesome! ${count} math quests cleared in a row!`, 'en-US', this.settings.sfxEnabled);
+
+        if (heroActor) {
+          heroActor.classList.remove('rg-action-loop-cheer', 'rg-action-patrol');
+          void heroActor.offsetWidth;
+          heroActor.classList.add('rg-action-loop-cheer');
+          this.fx.burstSparks(window.innerWidth * 0.25, window.innerHeight * 0.24, 34);
+          await this.sleep(1150);
+          heroActor.classList.remove('rg-action-loop-cheer');
+        } else {
+          await this.sleep(720);
+        }
       }
 
       hudPanel?.classList.remove('combat-ducked');
-      const jumpStart = this.questIdx + batchSpan;
-      const nextAfter = this.questList.findIndex((item, idx) => idx >= jumpStart && !doneSet.has(item.id));
-      const anyEarlier = this.questList.findIndex((item) => !doneSet.has(item.id));
-      if (!this.activeRoomWasCleared && nextAfter >= 0) {
-        this.questIdx = nextAfter;
-        this.loadCurrentQuest();
-      } else if (!this.activeRoomWasCleared && anyEarlier >= 0) {
-        this.questIdx = anyEarlier;
-        this.loadCurrentQuest();
-      } else if (jumpStart < this.questList.length) {
-        this.questIdx = jumpStart;
-        this.loadCurrentQuest();
-      } else {
-        this.setHeroState('rg_idle', 'READY');
-        this.setStageFocusMode(true);
+      const sId = this.currentStage.id;
+      const doneArr = this.progress.completedQuests[sId] || [];
+      const doneSet = new Set(doneArr);
+      const batchSpan = this.currentMathBatch.length || sum.total || count;
+      const isDoneOrLocked = (it) => doneSet.has(it.id) || this.roomLockedIds.has(it.id);
+
+      if (this.activeDungeonRoom) {
+        const jumpStart = this.questIdx + batchSpan;
+        const nextAfter = this.questList.findIndex((item, idx) => idx >= jumpStart && !isDoneOrLocked(item));
+        const anyEarlier = this.questList.findIndex((item) => !isDoneOrLocked(item));
+        if (!this.activeRoomWasCleared && nextAfter >= 0) {
+          this.questIdx = nextAfter;
+          this.loadCurrentQuest();
+          return;
+        }
+        if (!this.activeRoomWasCleared && anyEarlier >= 0) {
+          this.questIdx = anyEarlier;
+          this.loadCurrentQuest();
+          return;
+        }
+        if (this.activeRoomWasCleared && jumpStart < this.questList.length) {
+          this.questIdx = jumpStart;
+          this.loadCurrentQuest();
+          return;
+        }
+        if (this.roomRetestQueue.length > 0 && !this.inRoomRetestMode) {
+          this.isAnimatingAttack = false;
+          await this.advanceRoomAfterStep();
+          return;
+        }
+        const roomAllSolved = this.activeDungeonRoom.quests.every((rq) => doneSet.has(rq.id));
+        const unlockedGear = roomAllSolved && !this.activeRoomWasCleared ? this.activeDungeonRoom.gear : null;
+        this.activeDungeonRoom = null;
+        this.activeRoomWasCleared = false;
+        this.currentMathBatch = [];
+        document.getElementById('combat-view')?.classList.add('hidden');
+        this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
+          newlyUnlockedGear: unlockedGear,
+          isUpgradeMode: this.stagePlayMode === 'upgrade',
+          upgradeMeta: this.currentUpgradeBank
+        });
+        return;
       }
+
+      const fullSet = new Set((this.fullStageQuestList || this.questList).map((q) => q.id));
+      const validDone = doneArr.filter((id) => fullSet.has(id));
+      if (validDone.length >= fullSet.size) {
+        const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList);
+        const gears = computeEarnedGears(rooms, doneArr);
+        await this.launchFullGearBossBattle(gears);
+        return;
+      }
+      this.setHeroState('rg_idle', 'READY');
+      this.setStageFocusMode(true);
     } finally {
       this.isAnimatingAttack = false;
     }
@@ -3134,6 +3410,9 @@ class RocketGirlAcademyApp {
       const rewardPerQ = this.stagePlayMode === 'upgrade' ? 50 : this.inReplayGateMode ? 0 : 25;
       const assistedByTutor = Boolean(this.studyTutor?.hasAcademicAssistForCurrentQuest());
       const qWrongStreak = this.questWrongStreaks[q.id] || 0;
+      const strictObj = isStrictAntiGuessQuest(q);
+      const isSecondTryBasic = strictObj && !this.inReplayGateMode && qWrongStreak === 1 && !assistedByTutor;
+      const isRetestCleanWin = Boolean(q._isRetestVariant && qWrongStreak === 0 && !assistedByTutor);
       const tutorPersonaName = this.studyTutor?.getPersona?.()?.displayName || '爸爸';
       if (!this.inReplayGateMode) {
         recordQuestEvent(this.analytics, {
@@ -3143,30 +3422,46 @@ class RocketGirlAcademyApp {
           durationSec: elapsedSec,
           assistedByTutor
         });
+        if (q._isRetestVariant) {
+          this.recordStagePerfFlag(this.currentStage?.id, q, { retestPassed: true });
+        } else {
+          this.recordStagePerfFlag(this.currentStage?.id, q, { solved: true, wrongCountOverride: qWrongStreak });
+        }
       }
 
-      this.markQuestSolved(q.id);
+      this.markQuestSolved(q._origQuestId || q.id);
       if (!this.inReplayGateMode) {
         this.scheduleStudentProgressPush(this.currentStage?.id || '');
       }
       this.renderSubjectTabs();
-      const honorBanner = assistedByTutor
-        ? `🤝 ${tutorPersonaName}助攻通关！一起把难题拿下真棒！太阳能 +${rewardPerQ}！`
-        : qWrongStreak > 0
-        ? `⭐ 独立金星！没放弃靠自己算出来太厉害了！太阳能 +${rewardPerQ}！`
-        : `⭐ 独立金星！靠自己想出来太棒了！太阳能 +${rewardPerQ}！`;
-      this.showFeedback(
-        true,
-        customMsg ||
-          (this.inReplayGateMode
-            ? `🔑 门禁热身突破！进度 ${this.replayGateSolvedIds.size} / ${this.questList.length}`
-            : honorBanner)
-      );
-
-      // 1. 题目完成！立刻切换至大片演出模式（点亮背景、收起答题面板，尽情欣赏激光与 Roxy 飞行动作）
-      this.setStageFocusMode(false);
       const hudPanel = document.getElementById('floating-hud-panel');
-      hudPanel?.classList.add('combat-ducked');
+      if (isSecondTryBasic) {
+        this.correctCombo = 0;
+        await this.playBasicHitAnimation(`✅ 改对啦！下题一次独立做对就能放双眼激光眼！太阳能 +${rewardPerQ}！`);
+        if (this.activeDungeonRoom || this.inRoomRetestMode) {
+          this.isAnimatingAttack = false;
+          await this.advanceRoomAfterStep();
+          return;
+        }
+      } else {
+        const honorBanner = isRetestCleanWin
+          ? `🔥 变式复仇成功！换数字也难不倒你，补放双眼激光眼！`
+          : assistedByTutor
+          ? `🤝 ${tutorPersonaName}助攻通关！一起把难题拿下真棒！太阳能 +${rewardPerQ}！`
+          : `⭐ 独立金星！靠自己想出来太棒了！太阳能 +${rewardPerQ}！`;
+        this.showFeedback(
+          true,
+          customMsg ||
+            (this.inReplayGateMode
+              ? `🔑 门禁热身突破！进度 ${this.replayGateSolvedIds.size} / ${this.questList.length}`
+              : honorBanner)
+        );
+      }
+
+      if (!isSecondTryBasic) {
+        // 1. 题目一次独立完成（或语文开放题）：播放完整双眼激光眼大片！
+        this.setStageFocusMode(false);
+        hudPanel?.classList.add('combat-ducked');
 
       // 2. Roxy 俯冲升空 + 翻倍时长（1600ms）双眼热射线持续轰击 + 两段震屏与拟声词
       const heroActor = document.getElementById('rg-stage-actor');
@@ -3226,9 +3521,16 @@ class RocketGirlAcademyApp {
       } else {
         await this.sleep(820);
       }
+      }
 
-      // 4. 门禁热身 / 迷宫房间破关分流
+      // 4. 门禁热身 / 房末复仇 / 迷宫房间破关分流
       const sId = this.currentStage.id;
+      if (this.inRoomRetestMode) {
+        hudPanel?.classList.remove('combat-ducked');
+        this.isAnimatingAttack = false;
+        await this.advanceRoomAfterStep();
+        return;
+      }
       if (this.inReplayGateMode) {
         const allGateCleared = this.questList.every((gq) => this.replayGateSolvedIds.has(gq.id));
         if (allGateCleared) {
@@ -3262,14 +3564,19 @@ class RocketGirlAcademyApp {
       const chargeTarget = trigMode === 'every_3' ? 3 : 5;
 
       if (this.activeDungeonRoom) {
-        const roomAllSolved = this.activeDungeonRoom.quests.every((rq) => doneSet.has(rq.id));
-        const justClearedNow = roomAllSolved && !this.activeRoomWasCleared;
+        const roomAllHandled = this.activeDungeonRoom.quests.every((rq) => doneSet.has(rq.id) || this.roomLockedIds.has(rq.id));
+        const justClearedNow = roomAllHandled && !this.activeRoomWasCleared;
         const finishedReplayLast = this.activeRoomWasCleared && this.questIdx >= this.questList.length - 1;
         if (justClearedNow || finishedReplayLast) {
-          const unlockedGear = justClearedNow ? this.activeDungeonRoom.gear : null;
+          hudPanel?.classList.remove('combat-ducked');
+          if (!this.activeRoomWasCleared && this.roomRetestQueue.length > 0) {
+            this.isAnimatingAttack = false;
+            await this.advanceRoomAfterStep();
+            return;
+          }
+          const unlockedGear = justClearedNow && this.roomLockedIds.size === 0 ? this.activeDungeonRoom.gear : null;
           this.activeDungeonRoom = null;
           this.activeRoomWasCleared = false;
-          hudPanel?.classList.remove('combat-ducked');
           document.getElementById('combat-view')?.classList.add('hidden');
           this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
             newlyUnlockedGear: unlockedGear,
@@ -3282,8 +3589,9 @@ class RocketGirlAcademyApp {
           return;
         }
       } else {
-        const fullTotal = (this.fullStageQuestList && this.fullStageQuestList.length) || this.questList.length;
-        if (doneArr.length >= fullTotal) {
+        const fullSet = new Set((this.fullStageQuestList || this.questList).map((x) => x.id));
+        const validDone = doneArr.filter((id) => fullSet.has(id));
+        if (validDone.length >= fullSet.size) {
           const rooms = buildDungeonRooms(this.currentStage, this.fullStageQuestList || this.questList, {
             isUpgradeMode: this.stagePlayMode === 'upgrade'
           });
@@ -3355,6 +3663,44 @@ class RocketGirlAcademyApp {
       : `"We did it, Haley! You won back the ${gem.nameEn} and saved Metro City with me!" Super Haley 与 Rocket Girl 联手击败 ${this.currentStage.villainName}，宝石已镶嵌进大都会底座！`;
     document.getElementById('victory-total-energy').textContent = String(this.progress.energy || 0);
     document.getElementById('victory-zones-count').textContent = `${clearedCount} / ${CURRICULUM_STAGES.length} 颗宝石`;
+
+    // v47：结算是否达标解锁「超时空蛋仔来探班」
+    const eggySlot = document.getElementById('victory-eggy-slot');
+    const stagePerf = this.stagePerfStats[this.currentStage.id] || {};
+    const eggyEval = evaluateEggyUnlockForStage(this.currentStage.id, stagePerf, this.progress);
+    this.lastEggyEval = eggyEval;
+    if (eggyEval.unlockedNew || eggyEval.secretUnlockedNew) {
+      saveProgress(this.progress);
+      this.scheduleStudentProgressPush(this.currentStage.id);
+      this.updateEggyBlindboxBadge();
+    }
+    if (eggySlot && eggyEval.eligibleMeta) {
+      const pct = Math.round(eggyEval.firstTryRate * 100);
+      const em = eggyEval.eligibleMeta;
+      eggySlot.classList.remove('hidden');
+      if (eggyEval.unlockedNew || eggyEval.secretUnlockedNew || eggyEval.reason === 'already_unlocked') {
+        const targetSkin = eggyEval.secretUnlockedNew ? 'red' : em.skin;
+        const targetName = eggyEval.secretUnlockedNew ? '隐藏款 · 蛋小红' : em.name;
+        eggySlot.innerHTML = `
+          <div>🎉 ${eggyEval.unlockedNew || eggyEval.secretUnlockedNew ? `新解锁超时空访客【${targetName}】！` : `老朋友【${em.name}】来基地庆功啦！`}${eggyEval.totalTracked > 0 ? `（一次独立正确率 ${pct}%）` : ''}</div>
+          <button type="button" id="btn-victory-open-eggy" class="tool-btn primary-fire-btn" style="min-height:42px;">🥚 召唤 ${em.emoji} ${em.name} 揉捏互动 ▶</button>
+        `;
+        document.getElementById('btn-victory-open-eggy')?.addEventListener('click', () => {
+          this.eggyGuestModal?.open({
+            initialSkin: targetSkin,
+            isNewUnlock: Boolean(eggyEval.unlockedNew || eggyEval.secretUnlockedNew),
+            stageTitle: this.currentStage.title,
+            firstTryRate: eggyEval.firstTryRate,
+            progress: this.progress
+          });
+        });
+      } else {
+        eggySlot.innerHTML = `<div>🥚 本关一次独立正确率 <strong>${pct}%</strong> · 冲到 75%+ 就能召唤【${em.emoji} ${em.name}】来基地探班哦！</div>`;
+      }
+    } else if (eggySlot) {
+      eggySlot.classList.add('hidden');
+      eggySlot.innerHTML = '';
+    }
 
     modal.classList.remove('hidden');
     const cx = window.innerWidth * 0.5;
@@ -3541,6 +3887,15 @@ class RocketGirlAcademyApp {
         return;
       }
       this.heroBaseModal.open('allies');
+    });
+
+    document.getElementById('btn-eggy-blindbox')?.addEventListener('click', () => {
+      const acc = evaluatePlayAccess(this.settings);
+      if (!acc.allowed) {
+        this.showStudentLockScreen(acc.expired, true, acc.frozen);
+        return;
+      }
+      this.eggyGuestModal?.open({ progress: this.progress });
     });
 
     document.getElementById('btn-writing-workshop')?.addEventListener('click', () => {

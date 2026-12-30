@@ -10680,3 +10680,685 @@ html.immersive-expand .fb-topbar {
   color: #ffffff !important;
   box-shadow: 0 0 12px rgba(0, 230, 118, 0.45);
 }
+
+/* ============================================================================
+   v47 新增：3×2 六题数学网格、排序/九宫格、英语纯英文阅读、防试错讲解与蛋仔客串
+   ============================================================================ */
+.math-batch-grid.cols-3x2 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.math-batch-grid.cols-3x2 .math-batch-card {
+  padding: 9px 11px !important;
+  gap: 4px !important;
+}
+.math-batch-grid.cols-3x2 .mbc-head {
+  gap: 5px !important;
+}
+.math-batch-grid.cols-3x2 .mbc-idx-pill {
+  font-size: 0.72rem !important;
+  padding: 2px 7px !important;
+}
+.math-batch-grid.cols-3x2 .mbc-sub-tag {
+  font-size: 0.72rem !important;
+}
+.math-batch-grid.cols-3x2 .mbc-state-pill {
+  font-size: 0.72rem !important;
+  padding: 2px 6px !important;
+}
+.math-batch-grid.cols-3x2 .mbc-expr-row.is-simple-4up {
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.math-batch-grid.cols-3x2 .mbc-expr {
+  font-size: 1.62rem !important;
+  font-weight: 900 !important;
+  color: #fff !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+}
+.math-batch-grid.cols-3x2 .math-batch-slot {
+  min-width: 82px !important;
+  height: 48px !important;
+  font-size: 1.55rem !important;
+  border-radius: 11px !important;
+}
+.math-batch-card.is-locked-card {
+  border-color: rgba(255, 171, 64, 0.8) !important;
+  background: rgba(64, 34, 12, 0.78) !important;
+}
+.mbc-locked-strip {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffe082;
+  background: rgba(255, 160, 0, 0.16);
+  border: 1px solid rgba(255, 213, 79, 0.45);
+  border-radius: 8px;
+  padding: 4px 8px;
+  text-align: center;
+}
+.retest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff6d00, #ff2e55);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+.math-visual-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  margin: 6px 0;
+}
+.math-data-table {
+  border-collapse: collapse;
+  background: rgba(8, 18, 40, 0.85);
+  border: 1.5px solid rgba(128, 216, 255, 0.45);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 0.96rem;
+}
+.math-data-table th,
+.math-data-table td {
+  padding: 7px 14px;
+  border: 1px solid rgba(128, 216, 255, 0.28);
+  text-align: center;
+  font-weight: 800;
+}
+.math-data-table th {
+  background: rgba(25, 118, 210, 0.45);
+  color: #ffd54f;
+}
+.math-teach-svg {
+  background: rgba(8, 18, 40, 0.85);
+  border: 1.5px solid rgba(128, 216, 255, 0.35);
+  border-radius: 12px;
+  padding: 4px;
+}
+.math-extra-label {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #fff;
+}
+.math-extra-slots-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.math-extra-slot-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.3rem;
+  color: #ffd54f;
+}
+
+/* 统一单位排序题 order_values */
+.order-values-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-section-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #80d8ff;
+}
+.ov-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  min-height: 58px;
+}
+.ov-card-btn {
+  padding: 12px 22px;
+  border-radius: 14px;
+  border: 2px solid #29b6f6;
+  background: linear-gradient(150deg, #163a70, #0d234a);
+  color: #fff;
+  font-size: 1.38rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.ov-card-btn:hover {
+  border-color: #ffd54f;
+  transform: translateY(-2px);
+}
+.ov-slots-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ov-slot {
+  min-width: 96px;
+  height: 58px;
+  border-radius: 12px;
+  border: 2px dashed rgba(255, 213, 79, 0.55);
+  background: rgba(8, 18, 40, 0.72);
+  color: #90caf9;
+  font-size: 1.25rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.ov-slot.filled {
+  border-style: solid;
+  border-color: #00e676;
+  background: rgba(0, 200, 83, 0.2);
+  color: #fff;
+}
+.ov-sep {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+/* 3×3 方向九宫格推理题 grid_map_fill */
+.grid9-layout,
+.quest-card-panel.grid9-layout {
+  display: grid !important;
+  grid-template-columns: 1.25fr 1fr !important;
+  flex-direction: row !important;
+  gap: 18px !important;
+  align-items: center !important;
+}
+.grid9-compass {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffd54f;
+  margin-bottom: 6px;
+}
+.grid9-clues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(8, 18, 40, 0.8);
+  border: 1.5px solid rgba(128, 216, 255, 0.35);
+  font-size: 0.94rem;
+  line-height: 1.48;
+}
+.grid9-tokens-title {
+  margin-top: 8px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #80d8ff;
+}
+.grid9-tokens-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+.grid9-token-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #29b6f6;
+  background: rgba(20, 50, 102, 0.85);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.grid9-token-btn.selected {
+  border-color: #ffea00;
+  background: #ff6d00;
+  transform: scale(1.04);
+}
+.grid9-token-btn.used {
+  opacity: 0.35;
+  cursor: default;
+}
+.grid9-board-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.grid9-north-tag {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffd54f;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 213, 79, 0.16);
+}
+.grid9-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(8, 18, 40, 0.88);
+  border: 2px solid #29b6f6;
+}
+.grid9-cell {
+  aspect-ratio: 1.25 / 1;
+  border-radius: 10px;
+  border: 2px dashed rgba(128, 216, 255, 0.45);
+  background: rgba(18, 40, 82, 0.72);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.grid9-cell.is-fixed {
+  border-style: solid;
+  border-color: #ffd54f;
+  background: linear-gradient(150deg, #ff8f00, #e65100);
+  cursor: default;
+}
+.grid9-cell.is-filled {
+  border-style: solid;
+  border-color: #00e676;
+  background: rgba(0, 200, 83, 0.24);
+}
+.grid9-cell.is-target {
+  border-color: #ffea00;
+  box-shadow: 0 0 10px rgba(255, 234, 0, 0.45);
+}
+
+/* 英语零中文纯英文阅读理解 en_reading */
+.en-reading-layout,
+.quest-card-panel.en-reading-layout {
+  display: grid !important;
+  grid-template-columns: 1.15fr 1fr !important;
+  flex-direction: row !important;
+  gap: 18px !important;
+  align-items: start !important;
+}
+.en-reading-passage-col,
+.en-reading-q-col {
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.en-read-opt {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  text-align: left !important;
+  padding: 10px 14px !important;
+}
+.en-read-opt.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.en-read-opt-text {
+  display: inline !important;
+  flex: 1 1 auto !important;
+  white-space: normal !important;
+  line-height: 1.45 !important;
+  font-size: 1.05rem !important;
+  font-weight: 800 !important;
+}
+.en-reading-paragraphs .en-tap-word,
+.en-reading-q-prompt .en-tap-word,
+.en-read-opt .en-tap-word,
+.en-reading-title .en-tap-word {
+  display: inline !important;
+  white-space: normal !important;
+}
+.en-reading-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.en-reading-title {
+  margin: 8px 0 6px;
+  font-size: 1.28rem;
+  color: #ffd54f;
+}
+.en-reading-paragraphs {
+  background: rgba(8, 18, 40, 0.85);
+  border: 1.5px solid rgba(128, 216, 255, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 1.12rem;
+  line-height: 1.72;
+  color: #eef6ff;
+}
+.en-reading-paragraphs p {
+  margin: 0 0 10px;
+}
+.en-reading-paragraphs p:last-child {
+  margin-bottom: 0;
+}
+.en-reading-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.en-read-dots {
+  display: flex;
+  gap: 8px;
+}
+.en-read-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid rgba(128, 216, 255, 0.45);
+  background: rgba(15, 36, 74, 0.8);
+  color: #fff;
+  font-weight: 900;
+  cursor: pointer;
+}
+.en-read-dot.is-cur {
+  border-color: #ffd54f;
+  background: #1976d2;
+}
+.en-read-dot.is-done {
+  border-color: #00e676;
+  background: rgba(0, 200, 83, 0.35);
+}
+.en-read-dot.is-locked {
+  border-color: #ffab40;
+  background: rgba(255, 109, 0, 0.35);
+}
+.en-reading-q-prompt {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 10px;
+  line-height: 1.48;
+}
+.en-read-choices-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.en-read-chip {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #29b6f6;
+  background: rgba(20, 50, 102, 0.85);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.en-read-input-row {
+  display: flex;
+  gap: 8px;
+}
+.en-read-input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #29b6f6;
+  background: rgba(8, 18, 40, 0.9);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.en-read-feedback {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+.en-read-feedback.ok {
+  background: rgba(0, 200, 83, 0.22);
+  color: #b9f6ca;
+}
+.en-read-feedback.err {
+  background: rgba(255, 82, 82, 0.22);
+  color: #ffcdd2;
+}
+.en-read-explain-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 160, 0, 0.2);
+  border: 1.5px solid #ffd54f;
+  color: #fff8e1;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+/* 房末变式复仇横幅 & 2次错题讲解卡 */
+.retest-revenge-banner {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff6d00, #d50000);
+  border: 2px solid #ffea00;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  box-shadow: 0 6px 20px rgba(255, 61, 0, 0.45);
+  pointer-events: none;
+}
+.two-strike-explain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: rgba(4, 10, 24, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.two-strike-explain-card {
+  width: min(520px, 95vw);
+  background: linear-gradient(160deg, #162a56, #0b1630);
+  border: 2px solid #ffd54f;
+  border-radius: 18px;
+  padding: 20px 22px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+}
+.two-strike-explain-card h3 {
+  margin: 0;
+  font-size: 1.24rem;
+  color: #ffd54f;
+}
+.two-strike-ans-box {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 230, 118, 0.14);
+  border: 1.5px solid #00e676;
+  font-size: 1.08rem;
+  font-weight: 900;
+}
+.two-strike-exp-box {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: #e3f2fd;
+}
+
+/* 3D 蛋仔客串弹窗与地图盲盒右下角悬浮入口 */
+.eggy-blindbox-fab {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 2px solid #ffd54f;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.92), rgba(255, 109, 0, 0.92));
+  color: #1f1300;
+  font-size: 0.92rem;
+  font-weight: 900;
+  box-shadow: 0 8px 24px rgba(255, 152, 0, 0.45), 0 0 0 3px rgba(9, 19, 42, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.eggy-blindbox-fab:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 12px 28px rgba(255, 152, 0, 0.58), 0 0 0 3px rgba(255, 213, 79, 0.5);
+}
+.eggy-blindbox-fab span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 18, 40, 0.85);
+  color: #ffe082;
+  font-size: 0.78rem;
+}
+.eggy-guest-backdrop {
+  z-index: 210 !important;
+}
+.eggy-guest-card {
+  width: min(560px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 15%, #1c3163 0%, #09132a 85%);
+  border: 2px solid #ffd54f;
+  border-radius: 22px;
+  padding: 16px 20px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+}
+.eggy-guest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.eggy-guest-head h3 {
+  margin: 4px 0 0;
+  font-size: 1.24rem;
+}
+.eggy-guest-banner {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(41, 182, 246, 0.16);
+  border: 1px solid rgba(128, 216, 255, 0.45);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: center;
+}
+.eggy-guest-banner.is-new {
+  background: linear-gradient(135deg, rgba(255, 213, 79, 0.28), rgba(255, 109, 0, 0.25));
+  border-color: #ffd54f;
+  color: #fff8e1;
+}
+.eggy-canvas-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 60%, rgba(41, 98, 255, 0.22), rgba(5, 10, 26, 0.72));
+  border: 1.5px solid rgba(128, 216, 255, 0.28);
+  padding: 6px;
+}
+#eggy-guest-canvas {
+  width: min(420px, 100%);
+  height: auto;
+  max-height: 300px;
+  touch-action: none;
+  cursor: grab;
+}
+.eggy-drag-hint {
+  font-size: 0.76rem;
+  color: #90caf9;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.eggy-action-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.eggy-act-btn {
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(128, 216, 255, 0.55);
+  background: rgba(25, 58, 118, 0.85);
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.eggy-act-btn.is-gold {
+  border-color: #ffd54f;
+  background: linear-gradient(135deg, #ff8f00, #ff6d00);
+}
+.eggy-skin-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.eggy-skin-chip {
+  padding: 6px 4px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(128, 216, 255, 0.35);
+  background: rgba(16, 36, 74, 0.8);
+  color: #eef6ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.eggy-skin-chip.active {
+  border-color: #ffd54f;
+  background: rgba(255, 193, 7, 0.25);
+  color: #fff;
+}
+.eggy-skin-chip.is-locked {
+  opacity: 0.5;
+}
+.eggy-lock-tip {
+  text-align: center;
+  font-size: 0.8rem;
+  color: #ffe082;
+  font-weight: 700;
+}
+.victory-eggy-slot {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.22), rgba(255, 109, 0, 0.2));
+  border: 1.5px solid #ffd54f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #fff8e1;
+}

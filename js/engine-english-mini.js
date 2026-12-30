@@ -6,10 +6,10 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v46';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v46';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v46';
-import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v46';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v47';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v47';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v47';
+import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v47';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -20,7 +20,7 @@ function escapeHtml(str) {
 }
 
 export class EnglishMiniEngine {
-  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onActiveSubQuestChange, onWordLookup }) {
+  constructor({ stageEl, subNavEl, fx, iseRecorder, getSettings, onAutoPass, onWrongAttempt, onAutoMistake, onActiveSubQuestChange, onWordLookup, onSubTwoStrikes }) {
     this.stageEl = stageEl;
     this.subNavEl = subNavEl;
     this.fx = fx;
@@ -31,6 +31,7 @@ export class EnglishMiniEngine {
     this.onAutoMistake = onAutoMistake;
     this.onActiveSubQuestChange = onActiveSubQuestChange || null;
     this.onWordLookup = onWordLookup || null;
+    this.onSubTwoStrikes = onSubTwoStrikes || null;
 
     // 绑定英语单词随时直点即查浮层（stopPropagation 防止误触发外层选项按钮）
     bindEnglishWordTapPopover(this.stageEl, {
@@ -215,6 +216,14 @@ export class EnglishMiniEngine {
     this.fillErr = false;
     this.fillFeedback = '';
 
+    // v47 en_reading state (zero-Chinese short English passage + 3 sub-questions)
+    this.enReadSubIdx = 0;
+    this.enReadDone = [];
+    this.enReadWrongCounts = [];
+    this.enReadLocked = [];
+    this.enReadFeedback = '';
+    this.enReadFillVal = '';
+
     this.render();
     this.playQuestAudio();
   }
@@ -236,6 +245,8 @@ export class EnglishMiniEngine {
       playVoice(this.quest.audio, this.quest.ttsText, 'en-US', sfxOn);
     } else if (this.quest.type === 'speak_sentence_en' && this.quest.promptEn) {
       playVoice(null, this.quest.promptEn, 'en-US', sfxOn);
+    } else if (this.quest.type === 'en_reading' && Array.isArray(this.quest.paragraphs)) {
+      playVoice(null, this.quest.paragraphs.join(' '), 'en-US', sfxOn);
     }
   }
 
@@ -277,6 +288,9 @@ export class EnglishMiniEngine {
         break;
       case 'speak_sentence_en':
         this.renderSpeakSentenceEn(q);
+        break;
+      case 'en_reading':
+        this.renderEnReading(q);
         break;
       default:
         this.stageEl.innerHTML = `<div class="quest-card-panel">Unknown English quest: ${escapeHtml(q.type)}</div>`;
@@ -1524,7 +1538,215 @@ export class EnglishMiniEngine {
       };
     }
 
+    if (q.type === 'en_reading') {
+      const subs = Array.isArray(q.subQuestions) ? q.subQuestions : [];
+      const doneAll = subs.length > 0 && subs.every((_, i) => this.enReadDone[i] || this.enReadLocked[i]);
+      if (doneAll) {
+        const hadLocked = this.enReadLocked.some(Boolean);
+        return {
+          ok: true,
+          hadLocked,
+          message: hadLocked ? 'Reading finished! Missed items saved for retry.' : '⚡ Reading master! Every question nailed!'
+        };
+      }
+      return {
+        ok: false,
+        wrongAnswer: `Reading ${this.enReadDone.filter(Boolean).length}/${subs.length}`,
+        message: 'Answer all 3 questions about the passage!'
+      };
+    }
+
     return { ok: false, message: 'Try again!' };
+  }
+
+  // --------------------------------------------------------------------------
+  // v47: Pure English Short Reading Comprehension (zero Chinese, tap-to-lookup)
+  // --------------------------------------------------------------------------
+  renderEnReading(q) {
+    const subs = Array.isArray(q.subQuestions) ? q.subQuestions : [];
+    if (this.enReadDone.length !== subs.length) {
+      this.enReadDone = subs.map(() => false);
+      this.enReadWrongCounts = subs.map(() => 0);
+      this.enReadLocked = subs.map(() => false);
+    }
+    const idx = Math.max(0, Math.min(subs.length - 1, this.enReadSubIdx || 0));
+    this.enReadSubIdx = idx;
+    const cur = subs[idx] || {};
+    const curDone = Boolean(this.enReadDone[idx]);
+    const curLocked = Boolean(this.enReadLocked[idx]);
+    const curWrongs = Number(this.enReadWrongCounts[idx] || 0);
+
+    const dotsHtml = subs
+      .map((_, i) => {
+        const st = this.enReadDone[i] ? 'is-done' : this.enReadLocked[i] ? 'is-locked' : i === idx ? 'is-cur' : '';
+        return `<button type="button" class="en-read-dot ${st}" data-enr-jump="${i}">${i + 1}</button>`;
+      })
+      .join('');
+
+    let bodyHtml = '';
+    if (cur.kind === 'choice') {
+      bodyHtml = `
+        <div class="choice-list en-read-choices">
+          ${(cur.options || [])
+            .map(
+              (opt) => `
+              <div role="button" tabindex="0" class="choice-option-btn en-read-opt ${curDone || curLocked ? 'is-disabled' : ''}" data-enr-opt="${opt.id}" ${curDone || curLocked ? 'aria-disabled="true"' : ''}>
+                <span class="zone-pill">${String(opt.id).toUpperCase()}</span>
+                <span class="en-read-opt-text">${wrapEnglishWordsHtml(opt.text)}</span>
+              </div>`
+            )
+            .join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="en-read-fill-wrap">
+          <div class="en-read-choices-row">
+            ${(cur.choices || [])
+              .map(
+                (ch) => `<button type="button" class="en-read-chip" data-enr-chip="${escapeHtml(ch)}" ${curDone || curLocked ? 'disabled' : ''}>${escapeHtml(ch)}</button>`
+              )
+              .join('')}
+          </div>
+          <div class="en-read-input-row">
+            <input type="text" id="en-read-fill-input" class="en-read-input" placeholder="Tap a word or type..." value="${escapeHtml(this.enReadFillVal)}" ${curDone || curLocked ? 'disabled' : ''} />
+            <button type="button" id="btn-enr-check-fill" class="tool-btn primary-fire-btn" ${curDone || curLocked ? 'disabled' : ''}>Check ✓</button>
+          </div>
+        </div>
+      `;
+    }
+
+    this.stageEl.innerHTML = `
+      <div class="quest-card-panel en-reading-layout">
+        <div class="en-reading-passage-col">
+          <div class="en-reading-head">
+            <span class="zone-pill gold">📖 English Reading</span>
+            ${q._retestTag ? `<span class="retest-pill">${escapeHtml(q._retestTag)}</span>` : ''}
+            <button type="button" id="btn-enr-listen" class="tool-btn" style="margin-left:auto;min-height:36px;">🔊 Read Aloud</button>
+          </div>
+          <h3 class="en-reading-title">${wrapEnglishWordsHtml(q.passageTitle || q.title || '')}</h3>
+          <div class="en-reading-paragraphs">
+            ${(q.paragraphs || []).map((p) => `<p>${wrapEnglishWordsHtml(p)}</p>`).join('')}
+          </div>
+        </div>
+
+        <div class="en-reading-q-col">
+          <div class="en-reading-dots-row">
+            <span style="font-size:0.86rem;font-weight:800;color:#80d8ff;">Questions</span>
+            <div class="en-read-dots">${dotsHtml}</div>
+          </div>
+          <div class="en-reading-q-prompt">${wrapEnglishWordsHtml(cur.prompt || '')}</div>
+          ${bodyHtml}
+          ${
+            curLocked
+              ? `<div class="en-read-explain-box">💡 Answer: <strong>${escapeHtml(cur.kind === 'fill' ? cur.answer : String(cur.answer || '').toUpperCase())}</strong> · ${escapeHtml(cur.explanation || '')}</div>`
+              : this.enReadFeedback
+              ? `<div class="en-read-feedback ${curDone ? 'ok' : 'err'}">${escapeHtml(this.enReadFeedback)}</div>`
+              : curWrongs === 1
+              ? `<div class="en-read-feedback err">Try once more! Tap words in the story for help.</div>`
+              : ''
+          }
+          ${
+            (curDone || curLocked) && idx < subs.length - 1
+              ? `<button type="button" id="btn-enr-next" class="tool-btn primary-fire-btn" style="margin-top:10px;width:100%;">Next Question ▶</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+
+    const advanceOrFinish = () => {
+      const nextTodo = subs.findIndex((_, i) => !this.enReadDone[i] && !this.enReadLocked[i]);
+      if (nextTodo < 0) {
+        this.scheduleAutoCheck(false);
+      } else {
+        this.enReadSubIdx = nextTodo;
+        this.enReadFillVal = '';
+        this.render();
+      }
+    };
+
+    const handleSubAnswer = (ok, wrongDetail) => {
+      if (ok) {
+        this.enReadDone[idx] = true;
+        this.enReadFeedback = `✅ Great! ${cur.explanation || ''}`;
+        playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        const allDone = subs.every((_, i) => this.enReadDone[i] || this.enReadLocked[i]);
+        if (allDone) {
+          this.scheduleAutoCheck(false);
+        } else {
+          window.setTimeout(() => {
+            if (this.quest && this.quest.id === q.id && this.enReadSubIdx === idx) advanceOrFinish();
+          }, 680);
+        }
+      } else {
+        this.enReadWrongCounts[idx] = (this.enReadWrongCounts[idx] || 0) + 1;
+        playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
+        if (this.enReadWrongCounts[idx] >= 2) {
+          this.enReadLocked[idx] = true;
+          this.enReadFeedback = '';
+          if (this.onSubTwoStrikes) this.onSubTwoStrikes(q, wrongDetail);
+          if (this.onWrongAttempt) this.onWrongAttempt(wrongDetail);
+          this.render();
+          const allDone = subs.every((_, i) => this.enReadDone[i] || this.enReadLocked[i]);
+          if (allDone) this.scheduleAutoCheck(false);
+        } else {
+          this.enReadFeedback = 'Almost! Check the story again (1 try left).';
+          if (this.onWrongAttempt) this.onWrongAttempt(wrongDetail);
+          this.render();
+        }
+      }
+    };
+
+    document.getElementById('btn-enr-listen')?.addEventListener('click', () => {
+      playVoice(null, (q.paragraphs || []).join(' '), 'en-US', this.getSettings().sfxEnabled);
+    });
+    this.stageEl.querySelectorAll('[data-enr-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.enReadSubIdx = parseInt(btn.getAttribute('data-enr-jump'), 10);
+        this.enReadFeedback = '';
+        this.enReadFillVal = '';
+        this.render();
+      });
+    });
+    this.stageEl.querySelectorAll('[data-enr-opt]').forEach((btn) => {
+      const fire = () => {
+        if (btn.getAttribute('aria-disabled') === 'true') return;
+        const picked = btn.getAttribute('data-enr-opt');
+        handleSubAnswer(picked === cur.answer, `reading_q${idx + 1}=${picked}`);
+      };
+      btn.addEventListener('click', (e) => {
+        if (e.target.closest('.en-tap-word')) return;
+        fire();
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fire();
+        }
+      });
+    });
+    this.stageEl.querySelectorAll('[data-enr-chip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.enReadFillVal = btn.getAttribute('data-enr-chip') || '';
+        const inp = document.getElementById('en-read-fill-input');
+        if (inp) inp.value = this.enReadFillVal;
+      });
+    });
+    document.getElementById('en-read-fill-input')?.addEventListener('input', (e) => {
+      this.enReadFillVal = e.target.value || '';
+    });
+    document.getElementById('btn-enr-check-fill')?.addEventListener('click', () => {
+      const val = String(this.enReadFillVal || '').trim().toLowerCase();
+      if (!val) return;
+      const accepts = (Array.isArray(cur.accept) ? cur.accept : [cur.answer]).map((a) => String(a || '').trim().toLowerCase());
+      handleSubAnswer(accepts.includes(val), `reading_fill_q${idx + 1}=${val}`);
+    });
+    document.getElementById('btn-enr-next')?.addEventListener('click', () => {
+      this.enReadFeedback = '';
+      advanceOrFinish();
+    });
   }
 
   // ==========================================================================

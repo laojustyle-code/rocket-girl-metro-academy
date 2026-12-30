@@ -3,7 +3,7 @@
 // 优先级：CloudBase AI+（部署在 WorkBuddy 上直扣资源点、免 API Key）→ 可选外部 API → 本地引擎
 // ============================================================================
 
-import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v46';
+import { callCloudBaseTextAI, callCloudBaseOcrProxy, callCloudBaseDeepSeekTutor } from './cloudbase-bridge.js?v=v47';
 
 // ============================================================================
 // v39：多角色学习辅导者（DeepSeek 极度耐心温柔启发 + Bug 自动识别归纳）

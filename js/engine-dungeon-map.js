@@ -5,11 +5,11 @@
 // - 集齐 4 件神装后开启终极 Boss 决战大门（Super Haley + Roxy + 光之巨人 30 秒满装合体战！）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v46';
-import { getGemByStageId } from './episodes-story.js?v=v46';
-import { playSfx, playVoice } from './asset-manager.js?v=v46';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v46';
-import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v46';
+import { ASSET_PATHS } from './config.js?v=v47';
+import { getGemByStageId } from './episodes-story.js?v=v47';
+import { playSfx, playVoice } from './asset-manager.js?v=v47';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v47';
+import { getMathQuestBatchLimit } from './engine-math-pad.js?v=v47';
 
 export const DUNGEON_GEARS = [
   {
@@ -61,16 +61,21 @@ export const DUNGEON_GEARS = [
  * - 复杂图示/购物/路线/高阶题（limit=1）独占 1 题大屏
  */
 function packMathIntoSmallGroups(mathArr) {
+  const simple6 = [];
   const simple4 = [];
   const pair2 = [];
   const solo1 = [];
   for (const q of mathArr) {
     const lim = q._engine === 'math_pad' ? getMathQuestBatchLimit(q) : 1;
-    if (lim >= 4) simple4.push(q);
+    if (lim >= 6) simple6.push(q);
+    else if (lim >= 4) simple4.push(q);
     else if (lim >= 2) pair2.push(q);
     else solo1.push(q);
   }
   const groups = [];
+  for (let i = 0; i < simple6.length; i += 6) {
+    groups.push(simple6.slice(i, i + 6));
+  }
   for (let i = 0; i < simple4.length; i += 4) {
     groups.push(simple4.slice(i, i + 4));
   }

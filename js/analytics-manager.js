@@ -518,11 +518,36 @@ export function formatStandardAnswer(quest) {
         explanation: hint || '先数清每行几个、有几整行，再看有没有多出或缺少的点。'
       };
     }
-    case 'calc_pad':
+    case 'calc_pad': {
+      if (Array.isArray(q.extraSlots) && q.extraSlots.length > 0) {
+        return {
+          shortAnswer: q.extraSlots.map((s) => `${s.answer}${s.label || ''}`).join('，'),
+          explanation: hint || q.note || ''
+        };
+      }
       return {
         shortAnswer: `${q.answer}`,
         explanation: hint || q.note || ''
       };
+    }
+    case 'order_values': {
+      const cmap = new Map((q.cards || []).map((c) => [c.id, c.label]));
+      const sep = ` ${q.comparator || '<'} `;
+      return {
+        shortAnswer: (q.correctOrder || []).map((id) => cmap.get(id) || id).join(sep),
+        explanation: hint || '先统一成相同单位再比大小排列。'
+      };
+    }
+    case 'grid_map_fill': {
+      const tmap = new Map((q.tokens || []).map((t) => [t.id, t.label]));
+      const solTxt = Object.entries(q.solution || {})
+        .map(([k, id]) => `(${k.replace('_', ',')})=${tmap.get(id) || id}`)
+        .join('；');
+      return {
+        shortAnswer: solTxt,
+        explanation: hint || '牢记平面图上北下南、左西右东，按线索依次推填。'
+      };
+    }
     case 'segment_diagram':
       return {
         shortAnswer: `第 1 步 = ${q.step1Answer}，最终答案 = ${q.answer}`,
@@ -643,6 +668,17 @@ export function formatStandardAnswer(quest) {
       return {
         shortAnswer: `${String(q.answer || '').toUpperCase()}. ${opt ? opt.text : ''}`,
         explanation: hint || ''
+      };
+    }
+    case 'en_reading': {
+      const subs = (q.subQuestions || []).map((sq, i) => {
+        if (sq.kind === 'fill') return `${i + 1}.${sq.answer}`;
+        const opt = (sq.options || []).find((o) => o.id === sq.answer);
+        return `${i + 1}.${String(sq.answer || '').toUpperCase()}(${opt ? opt.text : ''})`;
+      }).join('；');
+      return {
+        shortAnswer: subs,
+        explanation: `Reading: ${q.passageTitle || ''}`
       };
     }
     case 'choice_en': {

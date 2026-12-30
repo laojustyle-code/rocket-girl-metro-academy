@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#071022" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?mv=m1" />
-  <link rel="manifest" href="manifest.json?v=v46" />
+  <link rel="manifest" href="manifest.json?v=v47" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff2e55' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3ER%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v46" />
-  <link rel="stylesheet" href="css/tablet-11.css?v=v46" />
+  <link rel="stylesheet" href="css/theme.css?v=v47" />
+  <link rel="stylesheet" href="css/tablet-11.css?v=v47" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
 <body>
@@ -152,6 +152,11 @@
         <!-- 由 app.js 动态渲染 -->
       </div>
     </main>
+
+    <!-- 地图右下角独立悬浮：超时空蛋仔盲盒入口（不挤压顶栏标题） -->
+    <button id="btn-eggy-blindbox" class="eggy-blindbox-fab" type="button" title="超时空蛋仔探班盲盒 · 第2/4/5/6/7关达标解锁">
+      🥚 蛋仔盲盒 <span id="eggy-unlock-count">0/6</span>
+    </button>
   </section>
 
   <!-- =====================================================================
@@ -395,6 +400,7 @@
               <strong id="victory-zones-count">1 / 7</strong>
             </div>
           </div>
+          <div id="victory-eggy-slot" class="victory-eggy-slot hidden"></div>
           <div class="victory-actions">
             <button id="btn-victory-replay-clip" class="tool-btn" type="button">🎬 回看胜利动画</button>
             <button id="btn-victory-back-map" class="tool-btn primary-fire-btn" type="button">🗺️ 返回大都会地图</button>
@@ -716,6 +722,11 @@
   <!-- 浮层 16：📬 今日学校作业（报词听写 / 极简加速英语音频 / 看图写话） -->
   <div id="daily-homework-overlay" class="daily-homework-overlay hidden" role="dialog" aria-modal="true" aria-label="今日学校作业"></div>
 
-  <script type="module" src="js/app.js?v=v46"></script>
+  <!-- 浮层 17：🥚 超时空蛋仔来探班（仅打开时创建 WebGL，关闭立即 destroy 释放资源） -->
+  <div id="eggy-guest-overlay" class="modal-backdrop eggy-guest-backdrop hidden" role="dialog" aria-modal="true" aria-label="超时空蛋仔来探班"></div>
+
+  <script src="js/sfx-engine.js?v=v47"></script>
+  <script src="js/eggy-3d-engine.js?v=v47"></script>
+  <script type="module" src="js/app.js?v=v47"></script>
 </body>
 </html>

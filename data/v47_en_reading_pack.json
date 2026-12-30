@@ -1,0 +1,760 @@
+{
+  "zoneId": "v47_en_read",
+  "title": "v47 Zero-Chinese English Short Reading Comprehension (Stages 2/4/5/6/7)",
+  "quests": [
+    {
+      "id": "v47_enr_s2_1",
+      "stageId": "stage2",
+      "title": "Reading: At the Fruit Shop",
+      "passageTitle": "At the Fruit Shop",
+      "paragraphs": [
+        "Today is Saturday. Mia goes to the fruit shop with her dad. She sees red apples, yellow bananas, and sweet oranges. One apple is 3 yuan, and one banana is 2 yuan.",
+        "Mia buys two apples and three bananas for her family. She gives the shopkeeper 20 yuan. The shopkeeper smiles and gives her the change. Mia carries the heavy bag happily back home."
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. Who goes to the fruit shop with Mia?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Her dad"
+            },
+            {
+              "id": "b",
+              "text": "Her teacher"
+            },
+            {
+              "id": "c",
+              "text": "Her cat"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Read line 1: with her dad."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. How much are two apples and three bananas?",
+          "options": [
+            {
+              "id": "a",
+              "text": "10 yuan"
+            },
+            {
+              "id": "b",
+              "text": "12 yuan"
+            },
+            {
+              "id": "c",
+              "text": "15 yuan"
+            }
+          ],
+          "answer": "b",
+          "explanation": "2×3 + 3×2 = 6 + 6 = 12 yuan."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. The shopkeeper gives Mia ______ yuan back as change.",
+          "answer": "8",
+          "accept": [
+            "8",
+            "eight"
+          ],
+          "choices": [
+            "6",
+            "8",
+            "10",
+            "12"
+          ],
+          "explanation": "20 − 12 = 8 yuan."
+        }
+      ],
+      "retestVariant": {
+        "title": "Retry: At the Fruit Shop",
+        "subQuestions": [
+          {
+            "kind": "choice",
+            "prompt": "1. What day is it in the story?",
+            "options": [
+              {
+                "id": "a",
+                "text": "Monday"
+              },
+              {
+                "id": "b",
+                "text": "Saturday"
+              },
+              {
+                "id": "c",
+                "text": "Friday"
+              }
+            ],
+            "answer": "b",
+            "explanation": "Read line 1: Today is Saturday."
+          },
+          {
+            "kind": "choice",
+            "prompt": "2. How much is one yellow banana?",
+            "options": [
+              {
+                "id": "a",
+                "text": "2 yuan"
+              },
+              {
+                "id": "b",
+                "text": "3 yuan"
+              },
+              {
+                "id": "c",
+                "text": "5 yuan"
+              }
+            ],
+            "answer": "a",
+            "explanation": "One banana is 2 yuan."
+          },
+          {
+            "kind": "fill",
+            "prompt": "3. Mia gives the shopkeeper ______ yuan.",
+            "answer": "20",
+            "accept": [
+              "20",
+              "twenty"
+            ],
+            "choices": [
+              "10",
+              "12",
+              "15",
+              "20"
+            ],
+            "explanation": "She gives the shopkeeper 20 yuan."
+          }
+        ]
+      },
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s2_2",
+      "stageId": "stage2",
+      "title": "Reading: My Fast Metro Ride",
+      "passageTitle": "My Fast Metro Ride",
+      "paragraphs": [
+        "Tom loves riding the subway on Sunday mornings. The train is clean, quiet, and super fast. He always waits behind the yellow line before the doors open.",
+        "Inside the train, Tom sees an old lady standing. He stands up quickly and offers his seat. The lady says, 'Thank you, polite boy!' Tom feels proud all day."
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. Where does Tom wait before the doors open?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Behind the yellow line"
+            },
+            {
+              "id": "b",
+              "text": "In the park"
+            },
+            {
+              "id": "c",
+              "text": "Near the door handle"
+            }
+          ],
+          "answer": "a",
+          "explanation": "He always waits behind the yellow line."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. Why does the old lady say thank you?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Tom gives her his seat"
+            },
+            {
+              "id": "b",
+              "text": "Tom gives her an apple"
+            },
+            {
+              "id": "c",
+              "text": "Tom sings a song"
+            }
+          ],
+          "answer": "a",
+          "explanation": "He offers his seat to the old lady."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. The subway train is clean, quiet, and super ______.",
+          "answer": "fast",
+          "accept": [
+            "fast"
+          ],
+          "choices": [
+            "fast",
+            "slow",
+            "small",
+            "dark"
+          ],
+          "explanation": "Line 1 says: super fast."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s4_1",
+      "stageId": "stage4",
+      "title": "Reading: Four Seasons in My City",
+      "passageTitle": "Four Seasons in My City",
+      "paragraphs": [
+        "In spring, green leaves grow and butterflies dance in the garden. In summer, the sun is very hot, so children swim in the cool pool and eat sweet watermelon.",
+        "Autumn brings cool wind and golden trees. We like flying kites in the park. In winter, white snow covers the roofs and we wear warm coats and build funny snowmen."
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What do children eat in summer?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Sweet watermelon"
+            },
+            {
+              "id": "b",
+              "text": "Hot soup"
+            },
+            {
+              "id": "c",
+              "text": "Snowballs"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Children eat sweet watermelon in summer."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. When do we fly kites in the park?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Autumn"
+            },
+            {
+              "id": "b",
+              "text": "Winter"
+            },
+            {
+              "id": "c",
+              "text": "Night"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Autumn: We like flying kites in the park."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. In winter, we build funny ______.",
+          "answer": "snowmen",
+          "accept": [
+            "snowmen",
+            "snowman"
+          ],
+          "choices": [
+            "kites",
+            "snowmen",
+            "boats",
+            "trees"
+          ],
+          "explanation": "Paragraph 2 ends with: build funny snowmen."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s4_2",
+      "stageId": "stage4",
+      "title": "Reading: Walking to School",
+      "passageTitle": "Walking to School",
+      "paragraphs": [
+        "Ben lives near his school. Every morning, he walks north for two minutes to the bakery, then turns east to cross the green bridge. His school is right next to the library.",
+        "After school, Ben walks back west across the bridge. He loves waving to the friendly crossing guard and stopping to buy a warm bun with his mom."
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. Which direction does Ben walk first in the morning?",
+          "options": [
+            {
+              "id": "a",
+              "text": "North"
+            },
+            {
+              "id": "b",
+              "text": "South"
+            },
+            {
+              "id": "c",
+              "text": "West"
+            }
+          ],
+          "answer": "a",
+          "explanation": "He walks north for two minutes."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. What place is right next to Ben's school?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The library"
+            },
+            {
+              "id": "b",
+              "text": "The zoo"
+            },
+            {
+              "id": "c",
+              "text": "The cinema"
+            }
+          ],
+          "answer": "a",
+          "explanation": "His school is right next to the library."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. After school, Ben walks back ______ across the bridge.",
+          "answer": "west",
+          "accept": [
+            "west"
+          ],
+          "choices": [
+            "east",
+            "west",
+            "north",
+            "south"
+          ],
+          "explanation": "Paragraph 2: walks back west across the bridge."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s5_1",
+      "stageId": "stage5",
+      "title": "Reading: Sorting My Desk",
+      "passageTitle": "Sorting My Desk",
+      "paragraphs": [
+        "Leo's desk was messy after art class. He found blue pens, comic books, toy robots, and green crayons everywhere. So Leo decided to sort everything into three boxes.",
+        "He put all pens and crayons in the yellow box. He stacked his books neatly in the blue box. Finally, he placed his toys in the red box. Now his desk looks clean and bright!"
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. How many boxes did Leo use?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Two"
+            },
+            {
+              "id": "b",
+              "text": "Three"
+            },
+            {
+              "id": "c",
+              "text": "Four"
+            }
+          ],
+          "answer": "b",
+          "explanation": "He sorted everything into three boxes."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. What went into the blue box?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Books"
+            },
+            {
+              "id": "b",
+              "text": "Toys"
+            },
+            {
+              "id": "c",
+              "text": "Crayons"
+            }
+          ],
+          "answer": "a",
+          "explanation": "He stacked his books neatly in the blue box."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. Leo put pens and crayons in the ______ box.",
+          "answer": "yellow",
+          "accept": [
+            "yellow"
+          ],
+          "choices": [
+            "red",
+            "blue",
+            "yellow",
+            "green"
+          ],
+          "explanation": "Paragraph 2: yellow box."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s5_2",
+      "stageId": "stage5",
+      "title": "Reading: Grandma's Berry Basket",
+      "passageTitle": "Grandma's Berry Basket",
+      "paragraphs": [
+        "Grandma loves making fresh fruit salad. Today she picked sweet red strawberries, tiny blue blueberries, and juicy green kiwi slices. She washes every berry carefully under cool water.",
+        "Grandma says berries are colorful and healthy snacks. When Lily visits, she helps mix the salad in a big white bowl and shares it with Grandpa."
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What color are the blueberries?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Blue"
+            },
+            {
+              "id": "b",
+              "text": "Red"
+            },
+            {
+              "id": "c",
+              "text": "Yellow"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Tiny blue blueberries."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. Who helps mix the fruit salad?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Lily"
+            },
+            {
+              "id": "b",
+              "text": "Tom"
+            },
+            {
+              "id": "c",
+              "text": "A robot"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Lily helps mix the salad."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. The berries are colorful and ______ snacks.",
+          "answer": "healthy",
+          "accept": [
+            "healthy"
+          ],
+          "choices": [
+            "healthy",
+            "noisy",
+            "heavy",
+            "old"
+          ],
+          "explanation": "Grandma says: colorful and healthy snacks."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s6_1",
+      "stageId": "stage6",
+      "title": "Reading: My Five Senses Walk",
+      "passageTitle": "My Five Senses Walk",
+      "paragraphs": [
+        "On Sunday afternoon, Emma walks in the park using all five senses. She sees pink flowers and hears happy birds singing in tall trees. She smells sweet grass after rain.",
+        "She touches smooth round stones near the pond. Finally, her dad buys her a lemon ice pop. She tastes something sour and sweet at the same time!"
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What does Emma hear in the tall trees?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Happy birds singing"
+            },
+            {
+              "id": "b",
+              "text": "Loud cars"
+            },
+            {
+              "id": "c",
+              "text": "Ocean waves"
+            }
+          ],
+          "answer": "a",
+          "explanation": "She hears happy birds singing."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. How do the stones near the pond feel?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Smooth and round"
+            },
+            {
+              "id": "b",
+              "text": "Sharp and hot"
+            },
+            {
+              "id": "c",
+              "text": "Soft and wet"
+            }
+          ],
+          "answer": "a",
+          "explanation": "She touches smooth round stones."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. The lemon ice pop tastes ______ and sweet.",
+          "answer": "sour",
+          "accept": [
+            "sour"
+          ],
+          "choices": [
+            "sour",
+            "salty",
+            "spicy",
+            "bitter"
+          ],
+          "explanation": "Last line: tastes something sour and sweet."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s6_2",
+      "stageId": "stage6",
+      "title": "Reading: The Lantern Pattern",
+      "passageTitle": "The Lantern Pattern",
+      "paragraphs": [
+        "Tonight is a fun festival in the square. Grandpa hangs glowing lanterns in a special pattern: red, yellow, blue, red, yellow, blue. Each lantern shines like a tiny star.",
+        "Sam counts the lanterns carefully from left to right. He smiles and says, 'I know! The seventh lantern must be red, and the ninth lantern must be blue!'"
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What is the lantern color pattern?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Red, yellow, blue"
+            },
+            {
+              "id": "b",
+              "text": "Blue, green, red"
+            },
+            {
+              "id": "c",
+              "text": "Yellow, red, black"
+            }
+          ],
+          "answer": "a",
+          "explanation": "Read line 1: red, yellow, blue repeating."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. What color is the eighth lantern?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Red"
+            },
+            {
+              "id": "b",
+              "text": "Yellow"
+            },
+            {
+              "id": "c",
+              "text": "Blue"
+            }
+          ],
+          "answer": "b",
+          "explanation": "7=red, 8=yellow, 9=blue."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. Each lantern shines like a tiny ______.",
+          "answer": "star",
+          "accept": [
+            "star"
+          ],
+          "choices": [
+            "cloud",
+            "star",
+            "book",
+            "cup"
+          ],
+          "explanation": "Shines like a tiny star."
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s7_1",
+      "stageId": "stage7",
+      "title": "Reading: A Superhero Rescue",
+      "passageTitle": "A Superhero Rescue",
+      "paragraphs": [
+        "High above the city, a fluffy orange cat climbed up a tall pine tree and could not get down. Below the tree, a little girl cried loudly because she was worried.",
+        "Rocket Girl flew up fast and spoke softly to the scared cat. She held the cat carefully with both arms and landed safely on the grass. Everyone clapped and cheered for the brave hero!"
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What animal got stuck in the tall pine tree?",
+          "options": [
+            {
+              "id": "a",
+              "text": "An orange cat"
+            },
+            {
+              "id": "b",
+              "text": "A white rabbit"
+            },
+            {
+              "id": "c",
+              "text": "A blue bird"
+            }
+          ],
+          "answer": "a",
+          "explanation": "A fluffy orange cat."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. How did Rocket Girl talk to the scared cat?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Softly"
+            },
+            {
+              "id": "b",
+              "text": "Angrily"
+            },
+            {
+              "id": "c",
+              "text": "Loudly"
+            }
+          ],
+          "answer": "a",
+          "explanation": "She spoke softly to the scared cat."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. Everyone clapped and cheered for the ______ hero.",
+          "answer": "brave",
+          "accept": [
+            "brave"
+          ],
+          "choices": [
+            "brave",
+            "sleepy",
+            "tiny",
+            "shy"
+          ],
+          "explanation": "Last line: the brave hero!"
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    },
+    {
+      "id": "v47_enr_s7_2",
+      "stageId": "stage7",
+      "title": "Reading: Guess My Mystery Fruit",
+      "passageTitle": "Guess My Mystery Fruit",
+      "paragraphs": [
+        "I grow on a big green vine in summer. On the outside, I have thick dark green skin with funny stripes. I am very heavy to lift with one hand!",
+        "When you cut me open, my inside is bright red and full of cool sweet juice. Many people eat me chilled on hot sunny days. What fruit am I?"
+      ],
+      "subQuestions": [
+        {
+          "kind": "choice",
+          "prompt": "1. What color is the inside of this mystery fruit?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Bright red"
+            },
+            {
+              "id": "b",
+              "text": "Yellow"
+            },
+            {
+              "id": "c",
+              "text": "Purple"
+            }
+          ],
+          "answer": "a",
+          "explanation": "My inside is bright red."
+        },
+        {
+          "kind": "choice",
+          "prompt": "2. When do many people love eating this fruit?",
+          "options": [
+            {
+              "id": "a",
+              "text": "On hot sunny days"
+            },
+            {
+              "id": "b",
+              "text": "On snowy nights"
+            },
+            {
+              "id": "c",
+              "text": "In winter storms"
+            }
+          ],
+          "answer": "a",
+          "explanation": "On hot sunny days."
+        },
+        {
+          "kind": "fill",
+          "prompt": "3. This mystery fruit is a ______.",
+          "answer": "watermelon",
+          "accept": [
+            "watermelon",
+            "a watermelon"
+          ],
+          "choices": [
+            "apple",
+            "banana",
+            "watermelon",
+            "lemon"
+          ],
+          "explanation": "Green striped skin + red juicy inside = watermelon!"
+        }
+      ],
+      "type": "en_reading",
+      "local_hint": "Tap any English word to hear its pronunciation first, then reveal Chinese only if needed!"
+    }
+  ]
+}

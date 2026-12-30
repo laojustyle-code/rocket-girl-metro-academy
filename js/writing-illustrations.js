@@ -20,7 +20,12 @@ export const WRITING_ILLUSTRATION_META = {
   ws6_lantern_row: { file: 'writing_ws6_lantern_row', alt: '夜晚广场上按红黄蓝红黄蓝顺序挂着六盏发光圆灯笼' },
   ws6_library_borrow: { file: 'writing_ws6_library_borrow', alt: '安静图书馆的借阅服务台前，小男孩双手礼貌借阅恐龙绘本' },
   ws7_badminton_play: { file: 'writing_ws7_badminton_play', alt: '阳光下的公园球场，Haley跳起挥拍把羽毛球打过白色球网' },
-  ws7_snow_victory: { file: 'writing_ws7_snow_victory', alt: '五彩极光冰雪广场上，Super Haley和Roxy在极光星钻下击掌庆祝' }
+  ws7_snow_victory: { file: 'writing_ws7_snow_victory', alt: '五彩极光冰雪广场上，Super Haley和Roxy在极光星钻下击掌庆祝' },
+  v47_s2_mom_home: { file: 'v47_s2_mom_home', ver: 'm2', alt: '温馨客厅里妈妈拎菜进门，小男孩边迎接边把玩具小汽车收进蓝色收纳箱' },
+  v47_s4_sapling: { file: 'v47_s4_sapling', ver: 'm2', alt: '三格连环画：把跳绳绑在小树上被劝阻，改绑在两张小凳子上开心跳，最后立爱护小树牌' },
+  v47_s5_hat_umbrella: { file: 'v47_s5_hat_umbrella', ver: 'm2', alt: '两格漫画：下雨看见树枝淋湿的小鸟，小男孩把黄色鸭舌帽架在树枝给小鸟遮雨' },
+  v47_s6_camera: { file: 'v47_s6_camera', ver: 'm2', alt: '客厅里小男孩举黄色相机眯眼给爸爸拍照，蓝色SD存储卡忘在了旁边圆桌上' },
+  v47_s7_protect_birds: { file: 'v47_s7_protect_birds', ver: 'm2', alt: '四格漫画：劝阻弹弓打鸟、广场看航模、一起拼装航模飞机、草坪高高放飞航模' }
 };
 
 function escapeAttr(str) {
@@ -37,7 +42,7 @@ export function getWritingIllustrationMeta(sceneKey) {
 
 export function renderWritingIllustrationSvg(sceneKey) {
   const meta = getWritingIllustrationMeta(sceneKey);
-  const src = `assets/img/stories/${meta.file}.webp?mv=${WRITING_ART_VERSION}`;
+  const src = `assets/img/stories/${meta.file}.webp?mv=${meta.ver || WRITING_ART_VERSION}`;
   const alt = escapeAttr(meta.alt);
   return `<img class="story-hd-img" src="${src}" alt="${alt}" loading="eager" decoding="async" data-story-zoom-src="${src}" data-story-zoom-alt="${alt}" onerror="this.onerror=null;this.closest('.story-illustration-frame,.ww-scene-frame,.ww-card-thumb')?.classList.add('is-img-fallback');" /><span class="story-zoom-badge" aria-hidden="true">🔍 点图放大看细节</span>`;
 }
