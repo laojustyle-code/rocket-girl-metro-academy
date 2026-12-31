@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071022" />
-  <link rel="manifest" href="manifest.json?v=v51" />
+  <link rel="manifest" href="manifest.json?v=v52" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231976d2' stroke='%23ffd54f' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23ffd54f' font-family='sans-serif'%3EP%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/theme.css?v=v51" />
+  <link rel="stylesheet" href="css/theme.css?v=v52" />
   <style>
     html.parent-scroll-page,
     html.parent-scroll-page body {
@@ -350,6 +350,57 @@
               <h2>🏃 体能充能 · 限时表扬 · 密码与玩法</h2>
             </div>
 
+            <!-- 卡片 0：v52 跨年 / 元旦 B 站音乐会节目单管理（贴链接或 BV 号即刻同步平板） -->
+            <div class="settings-panel sp-concert-panel" style="margin-bottom:14px;">
+              <div class="sp-concert-head">
+                <div>
+                  <h3>🎻 跨年 / 元旦音乐会节目单（贴 B 站链接或 BV 号随时换曲）</h3>
+                  <p class="settings-note">今天（12.31）默认开「年终超英场」，明天（1.1–1.3）默认开「新年交响场」。支持直接粘贴 B 站网址、手机分享文案或 BV 号，添加后自动同步至孩子平板！</p>
+                </div>
+                <div class="sp-concert-preview-links">
+                  <a href="index.html?concert=year_end" class="tool-btn sp-mini-link-btn">👁️ 预览年终场</a>
+                  <a href="index.html?concert=new_year" class="tool-btn sp-mini-link-btn">👁️ 预览新年场</a>
+                </div>
+              </div>
+
+              <div class="sp-concert-form">
+                <label class="field-row" style="grid-column:1 / -1;">
+                  <span>粘贴 B 站视频链接 / 分享文案 / BV 号</span>
+                  <input id="sp-concert-bili-input" type="text" placeholder="例：https://www.bilibili.com/video/BV11t411U7QM/?p=1 或直接粘贴 BV11t411U7QM" autocomplete="off" />
+                  <small id="sp-concert-parse-hint" class="sp-concert-hint">等待粘贴（自动识别 BV 号、分 P 与【标题】）</small>
+                </label>
+                <label class="field-row">
+                  <span>加入场次</span>
+                  <select id="sp-concert-show">
+                    <option value="year_end">🎻 12.31 年终超英场</option>
+                    <option value="new_year">🎆 1.1 新年交响场</option>
+                  </select>
+                </label>
+                <label class="field-row">
+                  <span>曲名（选填，留空自动识别）</span>
+                  <input id="sp-concert-title" type="text" maxlength="60" placeholder="如：久石让《天空之城》万人合唱" />
+                </label>
+                <label class="field-row">
+                  <span>时长标签（选填，如 3:00）</span>
+                  <input id="sp-concert-duration" type="text" maxlength="12" placeholder="如 2:30" />
+                </label>
+                <label class="field-row">
+                  <span>起播秒数（选填，可直接跳到高潮）</span>
+                  <input id="sp-concert-start" type="number" min="0" max="7200" value="0" placeholder="0" />
+                </label>
+                <label class="field-row" style="grid-column:1 / -1;">
+                  <span>一句话看点（选填，给孩子看的引导语）</span>
+                  <input id="sp-concert-tip" type="text" maxlength="80" placeholder="如：直接跳到副歌高潮！听完随时切歌！" />
+                </label>
+                <div class="sp-concert-form-actions" style="grid-column:1 / -1;">
+                  <button type="button" id="btn-sp-concert-add" class="tool-btn primary-fire-btn">➕ 添加曲目并同步平板</button>
+                  <button type="button" id="btn-sp-concert-reset" class="tool-btn">🔄 恢复默认 10 首精选</button>
+                </div>
+              </div>
+
+              <div id="sp-concert-list" class="sp-concert-list"></div>
+            </div>
+
             <!-- 卡片 1：超英体能 & 护眼充能站（含本机示范视频管理） -->
             <div class="settings-panel" style="margin-bottom:14px;">
               <h3>⚡ 超英体能 &amp; 护眼充能站（街舞 / 羽毛球 / 校运会）</h3>
@@ -578,6 +629,6 @@
     </footer>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v51"></script>
+  <script type="module" src="js/parent-entry.js?v=v52"></script>
 </body>
 </html>

@@ -3,6 +3,8 @@
 // Safe localStorage Persistence (Zero hardcoded API keys)
 // ============================================================================
 
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v52';
+
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',
   PROGRESS: 'rg_metro_academy_progress_v1',
@@ -20,7 +22,8 @@ export function normalizeDailyHomework(rawHw) {
     date: String(hw.date || ''),
     updatedAt: Number(hw.updatedAt || 0),
     items: Array.isArray(hw.items) ? hw.items : [],
-    gateEnabled: Boolean(hw.gateEnabled === true)
+    gateEnabled: Boolean(hw.gateEnabled === true),
+    concertConfig: normalizeConcertConfig(hw.concertConfig)
   };
 }
 
@@ -442,7 +445,7 @@ export const DEFAULT_SETTINGS = {
   tutorVoiceEnabled: true, // 导师回复是否默认温柔语音朗读
   dailyPoemEnabled: true, // 每单元 4 首看画背古诗（进每间未通关迷宫房前背 1 首，共 24 首山水画）
   mathReadCheckMode: 'iat', // 数学第 1 阶读题检测模式：'iat'（讯飞语音转文字核对）| 'volume'（本地声波检测）
-  dailyHomework: { date: '', updatedAt: 0, items: [], gateEnabled: false }, // 当日学校布置作业（默认关闭门禁，家长可在后台随时开启）
+  dailyHomework: { date: '', updatedAt: 0, items: [], gateEnabled: false, concertConfig: { customTracks: [], hiddenDefaultIds: [], updatedAt: 0 } }, // 当日学校布置作业（默认关闭门禁，家长可在后台随时开启）
   homeworkParentConfirmedDate: '', // 家长确认今日作业已完成的日期（YYYY-MM-DD，次日自动重置）
   playAllowed: false, // 默认锁定：需完成学校与家长任务后由家长后台点击开启
   gameFrozen: false, // 家长紧急一键冻结游戏总开关（优先级高于 playAllowed 与限时）

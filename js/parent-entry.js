@@ -12,8 +12,8 @@ import {
   resetAllProgress,
   mergeProgressSafe,
   normalizeParentPin
-} from './config.js?v=v51';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v51';
+} from './config.js?v=v52';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v52';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -21,8 +21,8 @@ import {
   mergeAnalyticsSafe,
   toggleBugReportResolved,
   toggleEnWordMastered
-} from './analytics-manager.js?v=v51';
-import { ParentDashboard } from './parent-dashboard.js?v=v51';
+} from './analytics-manager.js?v=v52';
+import { ParentDashboard } from './parent-dashboard.js?v=v52';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,
@@ -30,15 +30,20 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v51';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v51';
+} from './cloudbase-bridge.js?v=v52';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v52';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v51';
+} from './engine-fitness-break.js?v=v52';
+import {
+  CONCERT_SHOWS,
+  parseBilibiliInput,
+  normalizeConcertConfig
+} from './concert-hall-data.js?v=v52';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
@@ -512,7 +517,111 @@ class StandaloneParentApp {
     const tk = document.getElementById('sp-takeoff-enabled');
     if (tk) tk.checked = Boolean(s.enableTakeoff);
 
+    this.renderConcertSettingsCard();
     this.renderFitnessSettingsList();
+  }
+
+  getConcertConfig() {
+    return normalizeConcertConfig(this.settings?.dailyHomework?.concertConfig);
+  }
+
+  async persistConcertConfig(nextCfg, toastOkText) {
+    const clean = normalizeConcertConfig({ ...nextCfg, updatedAt: Date.now() });
+    const curHw = this.settings.dailyHomework && typeof this.settings.dailyHomework === 'object'
+      ? this.settings.dailyHomework
+      : { date: '', updatedAt: 0, items: [], gateEnabled: false };
+    this.settings = saveSettings({
+      ...this.settings,
+      settingsUpdatedAt: Date.now(),
+      dailyHomework: {
+        ...curHw,
+        concertConfig: clean
+      }
+    });
+    this.lastLocalParentWriteAt = Date.now();
+    this.renderConcertSettingsCard();
+    const syncRes = await syncParentControlToCloudBase(this.settings);
+    if (syncRes && syncRes.channel) this.syncChannel = syncRes.channel;
+    this.showToast(
+      syncRes.mode === 'error'
+        ? `⚠️ 已保存到本机，但云同步失败：${syncRes.error}`
+        : syncRes.mode === 'cloudbase'
+        ? `☁️ ${toastOkText}`
+        : `✅ ${toastOkText}`
+    );
+  }
+
+  renderConcertSettingsCard() {
+    const host = document.getElementById('sp-concert-list');
+    if (!host) return;
+    const cfg = this.getConcertConfig();
+    const hiddenSet = new Set(cfg.hiddenDefaultIds);
+    const esc = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    host.innerHTML = CONCERT_SHOWS.map((show) => {
+      const customRows = cfg.customTracks.filter((t) => t.showId === show.id);
+      const customHtml = customRows.map((t) => `
+        <div class="sp-concert-row is-custom">
+          <div class="sp-cr-meta">
+            <strong><span class="sp-cr-badge custom">✨ 家长精选</span> ${esc(t.title)}</strong>
+            <small>${esc(t.bvid)} · P${t.page || 1}${t.startSec > 0 ? ` · ${t.startSec}s 起播` : ''} · ${esc(t.durationLabel || '精选')}</small>
+          </div>
+          <button type="button" class="sp-fit-btn danger" data-concert-del="${esc(t.id)}">删除</button>
+        </div>
+      `).join('');
+
+      const defaultHtml = show.tracks.map((t) => {
+        const isHidden = hiddenSet.has(t.id);
+        return `
+          <div class="sp-concert-row ${isHidden ? 'is-hidden' : ''}">
+            <div class="sp-cr-meta">
+              <strong><span class="sp-cr-badge">${isHidden ? '已隐藏' : esc(t.tag)}</span> ${esc(t.title)}</strong>
+              <small>${esc(t.bvid)} · ${esc(t.durationLabel)}</small>
+            </div>
+            <button type="button" class="sp-fit-btn ${isHidden ? '' : 'muted'}" data-concert-toggle-def="${esc(t.id)}">${isHidden ? '恢复' : '隐藏'}</button>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="sp-concert-group">
+          <div class="sp-concert-group-title">${esc(show.shortLabel)}（${customRows.length} 自选 + ${show.tracks.filter((x) => !hiddenSet.has(x.id)).length} 默认）</div>
+          ${customHtml}${defaultHtml}
+        </div>
+      `;
+    }).join('');
+
+    host.querySelectorAll('[data-concert-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-concert-del');
+        if (!id) return;
+        const cur = this.getConcertConfig();
+        this.persistConcertConfig(
+          { ...cur, customTracks: cur.customTracks.filter((t) => t.id !== id) },
+          '已移除自定义曲目并同步平板！'
+        );
+      });
+    });
+
+    host.querySelectorAll('[data-concert-toggle-def]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-concert-toggle-def');
+        if (!id) return;
+        const cur = this.getConcertConfig();
+        const set = new Set(cur.hiddenDefaultIds);
+        const hiding = !set.has(id);
+        if (hiding) set.add(id);
+        else set.delete(id);
+        this.persistConcertConfig(
+          { ...cur, hiddenDefaultIds: [...set] },
+          hiding ? '已隐藏该默认曲目并同步！' : '已恢复该默认曲目并同步！'
+        );
+      });
+    });
   }
 
   async renderFitnessSettingsList() {
@@ -706,6 +815,78 @@ class StandaloneParentApp {
           : '✅ 设置已保存到本机！'
       );
     };
+
+    document.getElementById('sp-concert-bili-input')?.addEventListener('input', (e) => {
+      const hint = document.getElementById('sp-concert-parse-hint');
+      if (!hint) return;
+      const val = String(e.target.value || '').trim();
+      if (!val) {
+        hint.textContent = '等待粘贴（自动识别 BV 号、分 P 与【标题】）';
+        hint.className = 'sp-concert-hint';
+        return;
+      }
+      const parsed = parseBilibiliInput(val);
+      if (!parsed) {
+        hint.textContent = '⚠️ 未识别到有效 BV 号（需要类似 BV11t411U7QM 的 12 位编号）';
+        hint.className = 'sp-concert-hint is-err';
+        return;
+      }
+      hint.textContent = `✅ 已识别：${parsed.bvid} · 第 ${parsed.page} P${parsed.guessedTitle ? ` · 标题「${parsed.guessedTitle}」` : ''}`;
+      hint.className = 'sp-concert-hint is-ok';
+      const titleInp = document.getElementById('sp-concert-title');
+      if (titleInp && !titleInp.value.trim() && parsed.guessedTitle) {
+        titleInp.value = parsed.guessedTitle;
+      }
+    });
+
+    document.getElementById('btn-sp-concert-add')?.addEventListener('click', () => {
+      const raw = document.getElementById('sp-concert-bili-input')?.value || '';
+      const parsed = parseBilibiliInput(raw);
+      if (!parsed) {
+        this.showToast('⚠️ 请先粘贴有效的 B 站链接、分享文案或 BV 号！');
+        return;
+      }
+      const showId = document.getElementById('sp-concert-show')?.value === 'new_year' ? 'new_year' : 'year_end';
+      const title = (document.getElementById('sp-concert-title')?.value || '').trim() || parsed.guessedTitle || `家长精选 ${parsed.bvid}`;
+      const durationLabel = (document.getElementById('sp-concert-duration')?.value || '').trim() || '精选';
+      const startSec = Math.max(0, Math.min(7200, parseInt(document.getElementById('sp-concert-start')?.value || '0', 10) || 0));
+      const tip = (document.getElementById('sp-concert-tip')?.value || '').trim() || '家长特别为你挑选的音乐会曲目，想换歌随时切下一首！';
+      const cur = this.getConcertConfig();
+      const nextTrack = {
+        id: `cu_${Date.now()}_${parsed.bvid}`,
+        showId,
+        bvid: parsed.bvid,
+        page: parsed.page,
+        startSec,
+        title,
+        durationLabel,
+        tip,
+        tag: '家长精选',
+        isCustom: true
+      };
+      this.persistConcertConfig(
+        { ...cur, customTracks: [nextTrack, ...cur.customTracks].slice(0, 24) },
+        `已加入「${title}」并同步至平板！`
+      );
+      ['sp-concert-bili-input', 'sp-concert-title', 'sp-concert-duration', 'sp-concert-tip'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const stEl = document.getElementById('sp-concert-start');
+      if (stEl) stEl.value = '0';
+      const hint = document.getElementById('sp-concert-parse-hint');
+      if (hint) {
+        hint.textContent = '等待粘贴（自动识别 BV 号、分 P 与【标题】）';
+        hint.className = 'sp-concert-hint';
+      }
+    });
+
+    document.getElementById('btn-sp-concert-reset')?.addEventListener('click', () => {
+      this.persistConcertConfig(
+        { customTracks: [], hiddenDefaultIds: [], updatedAt: Date.now() },
+        '已恢复默认 10 首精选节目单！'
+      );
+    });
 
     document.getElementById('btn-sp-save')?.addEventListener('click', handleSaveAllSettings);
     document.getElementById('btn-sp-save-basic')?.addEventListener('click', handleSaveAllSettings);

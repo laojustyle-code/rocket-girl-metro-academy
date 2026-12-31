@@ -21,27 +21,27 @@ import {
   normalizeResumePoint,
   loadLocalResumePoint,
   saveLocalResumePoint
-} from './config.js?v=v51';
+} from './config.js?v=v52';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v51';
+} from './curriculum-stages.js?v=v52';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v51';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v51';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v51';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v51';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v51';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v51';
-import { HanziSealEngine } from './engine-hanzi.js?v=v51';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v51';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v51';
+} from './asset-manager.js?v=v52';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v52';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v52';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v52';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v52';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v52';
+import { HanziSealEngine } from './engine-hanzi.js?v=v52';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v52';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v52';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -57,11 +57,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v51';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v51';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v51';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v51';
-import { ParentDashboard } from './parent-dashboard.js?v=v51';
+} from './analytics-manager.js?v=v52';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v52';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v52';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v52';
+import { ParentDashboard } from './parent-dashboard.js?v=v52';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -69,26 +69,28 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v51';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v51';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v51';
-import { HeroBaseModal } from './hero-base-ui.js?v=v51';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v51';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v51';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v51';
-import { getGemByStageId } from './episodes-story.js?v=v51';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v51';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v51';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v51';
+} from './cloudbase-bridge.js?v=v52';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v52';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v52';
+import { HeroBaseModal } from './hero-base-ui.js?v=v52';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v52';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v52';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v52';
+import { getGemByStageId } from './episodes-story.js?v=v52';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v52';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v52';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v52';
+import { getDefaultConcertShowId } from './concert-hall-data.js?v=v52';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v52';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v51';
+} from './eggy-guest-stage.js?v=v52';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v51';
+} from './retest-variant.js?v=v52';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -196,22 +198,38 @@ class RocketGirlAcademyApp {
       onToast: (msg, dur) => this.showToast(msg, dur)
     });
 
+    const handleHolidayGiftClaim = (holiday, giftKey) => {
+      if (!this.progress.holidayGiftClaimed) this.progress.holidayGiftClaimed = {};
+      if (!this.progress.holidayGiftClaimed[giftKey]) {
+        this.progress.holidayGiftClaimed[giftKey] = true;
+        this.progress.energy = (this.progress.energy || 0) + Number(holiday.giftEnergy || 50);
+        saveProgress(this.progress);
+        this.scheduleStudentProgressPush(this.currentStage?.id || '');
+        const energyEl = document.getElementById('hud-total-energy');
+        if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
+        playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
+        this.showToast(`🎁 拆开${holiday.nameCn}彩蛋礼物成功！获得 +${holiday.giftEnergy || 50} 太阳能量！`, 3600);
+      } else {
+        this.showToast(`✨ 今年${holiday.nameCn}礼物已收进仓库啦，尽情欣赏吧！`, 2600);
+      }
+    };
+
+    this.concertHall = new ConcertHallEngine({
+      overlayEl: document.getElementById('concert-hall-overlay'),
+      getSettings: () => this.settings,
+      getProgress: () => this.progress,
+      onClaimGift: handleHolidayGiftClaim,
+      onOpenEggyEncore: () => {
+        this.eggyGuestModal?.open({ progress: this.progress });
+      },
+      onToast: (msg, dur) => this.showToast(msg, dur)
+    });
+
     this.holidayEgg = new HolidayEggPlayer({
       overlayEl: document.getElementById('holiday-egg-overlay'),
-      onClaimGift: (holiday, giftKey) => {
-        if (!this.progress.holidayGiftClaimed) this.progress.holidayGiftClaimed = {};
-        if (!this.progress.holidayGiftClaimed[giftKey]) {
-          this.progress.holidayGiftClaimed[giftKey] = true;
-          this.progress.energy = (this.progress.energy || 0) + Number(holiday.giftEnergy || 50);
-          saveProgress(this.progress);
-          this.scheduleStudentProgressPush(this.currentStage?.id || '');
-          const energyEl = document.getElementById('hud-total-energy');
-          if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
-          playSfx(ASSET_PATHS.sfx.ding, this.settings.sfxEnabled);
-          this.showToast(`🎁 拆开${holiday.nameCn}彩蛋礼物成功！获得 +${holiday.giftEnergy || 50} 太阳能量！`, 3600);
-        } else {
-          this.showToast(`✨ 今年${holiday.nameCn}礼物已收进仓库啦，尽情重温舞蹈吧！`, 2600);
-        }
+      onClaimGift: handleHolidayGiftClaim,
+      onEnterConcert: (holiday) => {
+        this.openConcertHall({ showId: holiday?.defaultConcertShowId, holiday });
       }
     });
 
@@ -742,7 +760,9 @@ class RocketGirlAcademyApp {
     // 若已绑定 CloudBase 云开发，带 3.2s 超时熔断同步家长端远程配置与进度
     await this.syncSettingsFromCloud({ timeoutMs: 3200 });
 
-    const needHolidayEgg = Boolean(this.activeHoliday && this.holidayEgg.shouldAutoPlayToday(this.activeHoliday));
+    const forcedConcert = (params.get('concert') || '').trim().toLowerCase();
+    const needDirectConcert = forcedConcert === 'year_end' || forcedConcert === 'new_year';
+    const needHolidayEgg = !needDirectConcert && Boolean(this.activeHoliday && this.holidayEgg.shouldAutoPlayToday(this.activeHoliday));
 
     const proceedToLanding = async () => {
       if (params.get('role') === 'student') {
@@ -754,11 +774,15 @@ class RocketGirlAcademyApp {
 
     // 命中特殊节日且今日首次打开：先单独播完 8 秒彩蛋，再进入学生/市长任务（绝不双弹窗叠罗汉！）
     const needWhatsNew =
+      !needDirectConcert &&
       !needHolidayEgg &&
       !window.__QA_SKIP_WHATS_NEW__ &&
       window.localStorage.getItem('rg_seen_whats_new_v51') !== '1';
 
-    if (needHolidayEgg) {
+    if (needDirectConcert) {
+      this.renderRoleSelectView();
+      this.openConcertHall({ showId: forcedConcert, holiday: this.activeHoliday });
+    } else if (needHolidayEgg) {
       if (params.get('role') !== 'student') {
         this.renderRoleSelectView();
       }
@@ -791,18 +815,31 @@ class RocketGirlAcademyApp {
     await this.fetchSourceJson('zone7');
   }
 
+  openConcertHall({ showId = '', holiday = null } = {}) {
+    const resolvedShowId = showId === 'year_end' || showId === 'new_year' ? showId : getDefaultConcertShowId();
+    this.concertHall?.open({ showId: resolvedShowId, holiday: holiday || this.activeHoliday });
+  }
+
   bindHolidayEggBadges() {
-    if (!this.activeHoliday) return;
-    const label = this.activeHoliday.badgeLabel || `${this.activeHoliday.icon} 节日彩蛋`;
+    const badgeHoliday = this.activeHoliday;
+    const isConcertBadge = Boolean(badgeHoliday && badgeHoliday.hasConcertHall);
+    const label = badgeHoliday
+      ? badgeHoliday.badgeLabel || `${badgeHoliday.icon} 节日彩蛋`
+      : '🎻 跨年音乐会';
     ['btn-holiday-egg-role', 'btn-holiday-egg-map'].forEach((id) => {
       const btn = document.getElementById(id);
       if (!btn) return;
+      if (!badgeHoliday) return;
       btn.textContent = label;
       btn.classList.remove('hidden');
       btn.addEventListener('click', () => {
-        const gKey = this.holidayEgg.getGiftKey(this.activeHoliday);
+        if (isConcertBadge) {
+          this.openConcertHall({ showId: badgeHoliday.defaultConcertShowId, holiday: badgeHoliday });
+          return;
+        }
+        const gKey = this.holidayEgg.getGiftKey(badgeHoliday);
         const claimed = Boolean(this.progress.holidayGiftClaimed && this.progress.holidayGiftClaimed[gKey]);
-        this.holidayEgg.play(this.activeHoliday, { manualReplay: true, giftAlreadyClaimed: claimed });
+        this.holidayEgg.play(badgeHoliday, { manualReplay: true, giftAlreadyClaimed: claimed });
       });
     });
   }
@@ -839,7 +876,7 @@ class RocketGirlAcademyApp {
           </div>
         </div>
         <div class="whats-new-video-wrap">
-          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v51" controls playsinline autoplay preload="metadata"></video>
+          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v52" controls playsinline autoplay preload="metadata"></video>
         </div>
         <div class="whats-new-foot">
           <span class="whats-new-tips">⭐ 1次全对放双眼激光 · 🎙️ 免摄像头念数动起来 · 🥚 冲75%+招蛋仔六小只</span>
@@ -1672,6 +1709,9 @@ class RocketGirlAcademyApp {
     } catch (_e) {}
     try {
       this.holidayEgg?.stop();
+    } catch (_e) {}
+    try {
+      this.concertHall?.close();
     } catch (_e) {}
     try {
       this.replayGateModal?.close();

@@ -11247,7 +11247,7 @@ html.immersive-expand .fb-topbar {
   font-size: 0.78rem;
 }
 .eggy-guest-backdrop {
-  z-index: 210 !important;
+  z-index: 2400 !important;
 }
 .eggy-guest-card {
   width: min(560px, 94vw);
@@ -12256,4 +12256,512 @@ html.immersive-expand .fb-topbar {
   color: #cbe5ff;
   font-size: 0.9rem;
   font-weight: 700;
+}
+
+/* ============================================================================
+   v52：大都会跨年双场次音乐会剧场 & 家长端 B 站 BV 号节目单管理
+   ============================================================================ */
+.he-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.he-gift-sec-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(255, 213, 79, 0.16) !important;
+  border: 1.5px solid rgba(255, 213, 79, 0.6) !important;
+  color: #ffe082 !important;
+  font-weight: 800;
+}
+.concert-hall-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  background: radial-gradient(circle at 24% 12%, #2a1452 0%, #091229 52%, #050a18 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.concert-hall-overlay.hidden {
+  display: none !important;
+}
+.ch-fireworks-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2105;
+}
+.ch-shell {
+  position: relative;
+  z-index: 2102;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ch-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 106px 8px 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  border-bottom: 1.5px solid rgba(255, 213, 79, 0.45);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.ch-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ch-brand-ico {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+.ch-brand h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #fffde7;
+  line-height: 1.2;
+}
+.ch-brand small {
+  display: block;
+  font-size: 0.74rem;
+  color: rgba(255, 248, 225, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
+}
+.ch-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ch-show-switch {
+  display: flex;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 3px;
+  border-radius: 999px;
+}
+.ch-show-tab {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.8);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ch-show-tab.active {
+  background: #ffd54f;
+  color: #211138;
+  box-shadow: 0 2px 10px rgba(255, 213, 79, 0.45);
+}
+.ch-top-btn {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(7, 16, 40, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ch-top-btn.eggy-btn {
+  background: linear-gradient(135deg, #ff9100, #ff4081);
+  border-color: #ffe082;
+}
+.ch-top-btn.close-btn {
+  background: rgba(0, 0, 0, 0.5);
+}
+.ch-main-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr);
+  gap: 12px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ch-screen-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.ch-screen-frame {
+  flex: 1 1 auto;
+  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 213, 79, 0.65);
+  background: #02050d;
+  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.6), 0 0 28px rgba(255, 213, 79, 0.16);
+}
+.ch-bili-iframe,
+.ch-local-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  background: #02050d;
+}
+.ch-local-audio-box {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #fffde7;
+  padding: 16px;
+}
+.ch-local-audio-ico {
+  font-size: 3.4rem;
+}
+.ch-empty-screen {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbe5ff;
+  font-weight: 700;
+}
+.ch-now-bar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(12, 24, 56, 0.9);
+  border: 1px solid rgba(128, 216, 255, 0.35);
+}
+.ch-now-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ch-now-pill {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffe082;
+  background: rgba(255, 213, 79, 0.16);
+  border: 1px solid rgba(255, 213, 79, 0.4);
+}
+.ch-now-meta strong {
+  font-size: 1rem;
+  color: #ffffff;
+}
+.ch-now-meta small {
+  font-size: 0.78rem;
+  color: #b9dcff;
+}
+.ch-now-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ch-next-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.88rem;
+}
+.ch-clap-btn,
+.ch-gift-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+.ch-gift-btn {
+  background: linear-gradient(135deg, #ff8f00, #ff4081) !important;
+  color: #fff !important;
+  border-color: #ffe082 !important;
+}
+.ch-gift-btn.is-claimed {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #b0bec5 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+.ch-ext-link {
+  margin-left: auto;
+  font-size: 0.76rem;
+  color: #80d8ff;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.ch-playlist-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(8, 18, 44, 0.86);
+  border: 1.5px solid rgba(255, 213, 79, 0.34);
+}
+.ch-list-head strong {
+  display: block;
+  font-size: 0.94rem;
+  color: #ffe082;
+}
+.ch-list-head small {
+  font-size: 0.74rem;
+  color: #9fc5f8;
+}
+.ch-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 4px;
+}
+.ch-track-card {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 34, 72, 0.72);
+  color: #e6f2ff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.ch-track-card:hover {
+  border-color: rgba(255, 213, 79, 0.65);
+  background: rgba(30, 52, 102, 0.88);
+}
+.ch-track-card.is-active {
+  border-color: #ffd54f;
+  background: linear-gradient(135deg, rgba(106, 27, 154, 0.52), rgba(255, 143, 0, 0.28));
+  box-shadow: 0 0 18px rgba(255, 213, 79, 0.26);
+}
+.ch-track-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.76rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fffde7;
+  margin-top: 2px;
+}
+.ch-track-card.is-active .ch-track-num {
+  background: #ffd54f;
+  color: #211138;
+}
+.ch-track-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ch-track-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ch-track-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #80d8ff;
+  background: rgba(0, 176, 255, 0.16);
+}
+.ch-track-tag.is-custom {
+  color: #211138;
+  background: #ffd54f;
+}
+.ch-track-dur {
+  font-size: 0.7rem;
+  color: #ffe082;
+  font-weight: 700;
+}
+.ch-track-title {
+  font-size: 0.86rem;
+  color: #ffffff;
+  line-height: 1.3;
+}
+.ch-track-tip {
+  font-size: 0.72rem;
+  color: #a8caf5;
+  line-height: 1.28;
+}
+.ch-local-upload-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(128, 216, 255, 0.6);
+  background: rgba(0, 176, 255, 0.12);
+  color: #e1f5fe;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ch-local-upload-btn:hover {
+  background: rgba(0, 176, 255, 0.22);
+}
+
+/* 家长端音乐会 BV 管理卡片 */
+.sp-concert-panel {
+  border-color: rgba(255, 213, 79, 0.55) !important;
+  background: linear-gradient(150deg, rgba(44, 20, 82, 0.62), rgba(12, 26, 58, 0.82)) !important;
+}
+.sp-concert-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sp-concert-preview-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp-mini-link-btn {
+  text-decoration: none;
+  min-height: 34px !important;
+  padding: 4px 10px !important;
+  font-size: 0.78rem !important;
+}
+.sp-concert-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.sp-concert-hint {
+  font-size: 0.75rem;
+  color: #9fc5f8;
+  margin-top: 3px;
+}
+.sp-concert-hint.is-ok {
+  color: #b9f6ca;
+  font-weight: 700;
+}
+.sp-concert-hint.is-err {
+  color: #ffab91;
+  font-weight: 700;
+}
+.sp-concert-form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sp-concert-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sp-concert-group {
+  background: rgba(6, 14, 34, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-concert-group-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #ffe082;
+}
+.sp-concert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.sp-concert-row.is-custom {
+  background: rgba(255, 213, 79, 0.12);
+  border: 1px solid rgba(255, 213, 79, 0.35);
+}
+.sp-concert-row.is-hidden {
+  opacity: 0.5;
+}
+.sp-cr-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-cr-meta strong {
+  font-size: 0.8rem;
+  color: #ffffff;
+  line-height: 1.25;
+}
+.sp-cr-meta small {
+  font-size: 0.7rem;
+  color: #9fc5f8;
+}
+.sp-cr-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  background: rgba(128, 216, 255, 0.18);
+  color: #80d8ff;
+  margin-right: 4px;
+}
+.sp-cr-badge.custom {
+  background: #ffd54f;
+  color: #211138;
+  font-weight: 900;
+}
+@media (max-width: 900px) {
+  .ch-main-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .ch-screen-frame {
+    flex: 0 0 auto;
+  }
+  .ch-playlist-col {
+    min-height: 260px;
+  }
+  .sp-concert-form,
+  .sp-concert-list {
+    grid-template-columns: 1fr;
+  }
 }

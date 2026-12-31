@@ -3,8 +3,9 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe, normalizeParentPin } from './config.js?v=v51';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v51';
+import { mergeProgressSafe, normalizeParentPin } from './config.js?v=v52';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v52';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v52';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -103,9 +104,16 @@ export function extractParentControlFields(settings = {}) {
             date: String(settings.dailyHomework.date || ''),
             updatedAt: Number(settings.dailyHomework.updatedAt || 0),
             items: Array.isArray(settings.dailyHomework.items) ? settings.dailyHomework.items.slice(0, 12) : [],
-            gateEnabled: Boolean(settings.dailyHomework.gateEnabled === true)
+            gateEnabled: Boolean(settings.dailyHomework.gateEnabled === true),
+            concertConfig: normalizeConcertConfig(settings.dailyHomework.concertConfig)
           }
-        : { date: '', updatedAt: 0, items: [], gateEnabled: false },
+        : {
+            date: '',
+            updatedAt: 0,
+            items: [],
+            gateEnabled: false,
+            concertConfig: normalizeConcertConfig(null)
+          },
     homeworkParentConfirmedDate: String(settings.homeworkParentConfirmedDate || '')
   };
 }

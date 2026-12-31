@@ -9,9 +9,9 @@
 //      街舞按节拍报遍数，羽毛球/跳远/仰卧起坐/开合跳按真实数量报数，做完照样满电领奖！
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v51';
-import { playSfx, playVoice } from './asset-manager.js?v=v51';
-import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v51';
+import { ASSET_PATHS } from './config.js?v=v52';
+import { playSfx, playVoice } from './asset-manager.js?v=v52';
+import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v52';
 
 export const DANCE_EXERCISE_IDS = [
   'dance_knee_lock',

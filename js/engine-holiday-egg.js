@@ -21,18 +21,36 @@ export const HOLIDAY_CALENDAR = [
     windows: [{ start: '12-23', end: '12-27' }]
   },
   {
+    id: 'year_end_concert',
+    icon: '🎻',
+    nameCn: '年终音乐会',
+    badgeLabel: '🎻 年终音乐会',
+    headline: '🎻 2026 大都会年终超英音乐会开演啦！',
+    enLine: 'Bravo, Super Haley! Enjoy the Year-End Concert!',
+    videoUrl: '',
+    particleType: 'firework',
+    giftEnergy: 80,
+    durationSec: 8,
+    hasConcertHall: true,
+    defaultConcertShowId: 'year_end',
+    accentGrad: 'linear-gradient(135deg, #6a1b9a, #c62828, #ff8f00)',
+    windows: [{ start: '12-31', end: '12-31' }]
+  },
+  {
     id: 'new_year',
     icon: '🎆',
-    nameCn: '元旦',
-    badgeLabel: '🎆 元旦彩蛋',
-    headline: '🎆 新年快乐！大都会跨年烟花超英派对！',
+    nameCn: '新年音乐会',
+    badgeLabel: '🎆 新年音乐会',
+    headline: '🎆 2027 新年快乐！大都会新年交响音乐会！',
     enLine: 'Happy New Year, Haley! New adventures await in Metro City!',
     videoUrl: '',
     particleType: 'firework',
-    giftEnergy: 50,
+    giftEnergy: 80,
     durationSec: 8,
+    hasConcertHall: true,
+    defaultConcertShowId: 'new_year',
     accentGrad: 'linear-gradient(135deg, #ff6f00, #d500f9)',
-    windows: [{ start: '12-31', end: '12-31' }, { start: '01-01', end: '01-03' }]
+    windows: [{ start: '01-01', end: '01-03' }]
   },
   {
     id: 'spring_festival',
@@ -129,9 +147,10 @@ export function getActiveHoliday(now = new Date()) {
 }
 
 export class HolidayEggPlayer {
-  constructor({ overlayEl, onClaimGift, onClosed } = {}) {
+  constructor({ overlayEl, onClaimGift, onEnterConcert, onClosed } = {}) {
     this.overlayEl = overlayEl;
     this.onClaimGift = onClaimGift;
+    this.onEnterConcert = onEnterConcert;
     this.onClosed = onClosed;
     this.rafId = null;
     this.timerId = null;
@@ -215,7 +234,12 @@ export class HolidayEggPlayer {
             </div>
             <div class="he-progress-track"><div id="he-progress-fill" class="he-progress-fill" style="width:0%;"></div></div>
             <div class="he-actions">
-              <button type="button" id="btn-he-gift" class="tool-btn primary-fire-btn he-gift-btn">${giftBtnText}</button>
+              ${
+                holiday.hasConcertHall
+                  ? `<button type="button" id="btn-he-enter-concert" class="tool-btn primary-fire-btn he-gift-btn">🎻 进入大都会音乐会剧场（多首精选·随时切歌）</button>
+                     <button type="button" id="btn-he-gift" class="tool-btn he-gift-sec-btn">${giftBtnText}</button>`
+                  : `<button type="button" id="btn-he-gift" class="tool-btn primary-fire-btn he-gift-btn">${giftBtnText}</button>`
+              }
             </div>
           </div>
         </div>
@@ -254,6 +278,16 @@ export class HolidayEggPlayer {
     }
 
     document.getElementById('btn-he-skip')?.addEventListener('click', () => this.stop());
+    document.getElementById('btn-he-enter-concert')?.addEventListener('click', () => {
+      const targetHoliday = this.activeHoliday;
+      if (this.onClaimGift && targetHoliday) {
+        this.onClaimGift(targetHoliday, this.getGiftKey(targetHoliday));
+      }
+      this.stop({ skipOnClosed: true });
+      if (typeof this.onEnterConcert === 'function' && targetHoliday) {
+        this.onEnterConcert(targetHoliday);
+      }
+    });
     document.getElementById('btn-he-gift')?.addEventListener('click', () => {
       if (this.onClaimGift && this.activeHoliday) {
         this.onClaimGift(this.activeHoliday, this.getGiftKey(this.activeHoliday));
@@ -340,7 +374,7 @@ export class HolidayEggPlayer {
     this.rafId = window.requestAnimationFrame(tick);
   }
 
-  stop() {
+  stop({ skipOnClosed = false } = {}) {
     if (this.rafId) {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -366,7 +400,7 @@ export class HolidayEggPlayer {
     if (this.onClosed) {
       const fn = this.onClosed;
       this.onClosed = null;
-      fn();
+      if (!skipOnClosed) fn();
     }
   }
 }
