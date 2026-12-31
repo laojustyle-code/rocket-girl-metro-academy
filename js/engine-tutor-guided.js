@@ -6,7 +6,7 @@
 // - 语文阅读理解：原文句子荧光高亮定位 → 缩小关键词 → 骨架 → 讲透
 // ============================================================================
 
-import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v53';
+import { generateWordUsageInOtherScene, explainMathFullWithDad } from './api-deepseek.js?v=v54';
 
 function esc(str) {
   return String(str ?? '')

@@ -15,33 +15,34 @@ import {
   hasProgressMeaningfulDiff,
   evaluatePlayAccess,
   getActiveAssignedStageId,
+  getActiveAssignedStageIds,
   getLocalDateKey,
   evaluateHomeworkGate,
   normalizeParentPin,
   normalizeResumePoint,
   loadLocalResumePoint,
   saveLocalResumePoint
-} from './config.js?v=v53';
+} from './config.js?v=v54';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v53';
+} from './curriculum-stages.js?v=v54';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v53';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v53';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v53';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v53';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v53';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v53';
-import { HanziSealEngine } from './engine-hanzi.js?v=v53';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v53';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v53';
+} from './asset-manager.js?v=v54';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v54';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v54';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v54';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v54';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v54';
+import { HanziSealEngine } from './engine-hanzi.js?v=v54';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v54';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v54';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -57,11 +58,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v53';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v53';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v53';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v53';
-import { ParentDashboard } from './parent-dashboard.js?v=v53';
+} from './analytics-manager.js?v=v54';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v54';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v54';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v54';
+import { ParentDashboard } from './parent-dashboard.js?v=v54';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -69,28 +70,29 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v53';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v53';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v53';
-import { HeroBaseModal } from './hero-base-ui.js?v=v53';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v53';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v53';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v53';
-import { getGemByStageId } from './episodes-story.js?v=v53';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v53';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v53';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v53';
-import { getDefaultConcertShowId } from './concert-hall-data.js?v=v53';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v53';
+} from './cloudbase-bridge.js?v=v54';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v54';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v54';
+import { HeroBaseModal } from './hero-base-ui.js?v=v54';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v54';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v54';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v54';
+import { getGemByStageId } from './episodes-story.js?v=v54';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v54';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v54';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v54';
+import { getDefaultConcertShowId } from './concert-hall-data.js?v=v54';
+import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v54';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v54';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v53';
+} from './eggy-guest-stage.js?v=v54';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v53';
+} from './retest-variant.js?v=v54';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -188,6 +190,9 @@ class RocketGirlAcademyApp {
     this.inRoomRetestMode = false;
     this.stagePerfStats = {};
     this.lastEggyEval = null;
+    this.activeSessionId = '';
+    this.roxyBriefTimer = null;
+    this.victoryPopupTimer = null;
 
     this.fx = new LaserFxEngine();
     this.iseRecorder = new XunfeiIseRecorder();
@@ -196,6 +201,38 @@ class RocketGirlAcademyApp {
       overlayEl: document.getElementById('eggy-guest-overlay'),
       getProgress: () => this.progress,
       onToast: (msg, dur) => this.showToast(msg, dur)
+    });
+
+    this.roxyWishModal = new RoxyWishModal({
+      overlayEl: document.getElementById('roxy-wish-overlay'),
+      iseRecorder: this.iseRecorder,
+      getSettings: () => this.settings,
+      onToast: (msg, dur) => this.showToast(msg, dur),
+      onSubmitWish: async ({ text, stageTitle, accuracyPct }) => {
+        const mailRes = await sendFamilyMailNotification({
+          kind: 'wish',
+          content: text,
+          stageTitle,
+          accuracyPct,
+          settings: this.settings
+        });
+        recordTutorLog(this.analytics, {
+          questId: this.currentStage?.id || '',
+          stageTag: this.currentStage?.shortTag || '',
+          questTitle: `${stageTitle || this.currentStage?.title || ''} · 通关许愿`,
+          personaId: 'roxy_wish',
+          personaName: 'Roxy 许愿池',
+          mood: 'happy',
+          userText: text,
+          reply: 'Roxy 已经收到愿望并悄悄寄给爸爸咯！',
+          isBug: false,
+          kind: 'wish',
+          mailStatus: mailRes.mailStatus || 'saved_only',
+          accuracyPct
+        });
+        saveAnalytics(this.analytics);
+        this.pushStudentProgressMerged(this.currentStage?.id || '');
+      }
     });
 
     const handleHolidayGiftClaim = (holiday, giftKey) => {
@@ -500,6 +537,34 @@ class RocketGirlAcademyApp {
         const nextMode = mode === 'volume' ? 'volume' : 'iat';
         this.settings = saveSettings({ ...this.settings, mathReadCheckMode: nextMode });
         this.showToast(nextMode === 'volume' ? '已切换为本地声波检测读题！' : '已切换为讯飞语音转文字核对读题！');
+      },
+      onDadCasualChat: async ({ stage, quest, text }) => {
+        const mailRes = await sendFamilyMailNotification({
+          kind: 'dad_chat',
+          content: text,
+          stageTitle: stage?.title || this.currentStage?.title || '',
+          questTitle: quest?.title || quest?.char || quest?.id || '',
+          settings: this.settings
+        });
+        const reply = mailRes.sent
+          ? '哈哈，爸爸都听到啦！已经立刻发邮件告诉真爸爸咯～继续加油！'
+          : '哈哈，爸爸都听到啦！已经把你的想法放进爸爸信箱并准备发邮件咯～继续加油！';
+        recordTutorLog(this.analytics, {
+          questId: quest?.id || '',
+          stageTag: stage?.shortTag || this.currentStage?.shortTag || '',
+          questTitle: quest?.title || quest?.char || quest?.id || '跟爸爸说闲话',
+          personaId: 'dad_chat',
+          personaName: '爸爸悄悄话',
+          mood: 'happy',
+          userText: text,
+          reply,
+          isBug: false,
+          kind: 'dad_chat',
+          mailStatus: mailRes.mailStatus || 'saved_only'
+        });
+        saveAnalytics(this.analytics);
+        this.pushStudentProgressMerged(stage?.id || this.currentStage?.id || '');
+        return { ok: true, reply, mailStatus: mailRes.mailStatus };
       }
     });
 
@@ -876,7 +941,7 @@ class RocketGirlAcademyApp {
           </div>
         </div>
         <div class="whats-new-video-wrap">
-          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v53" controls playsinline autoplay preload="metadata"></video>
+          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v54" controls playsinline autoplay preload="metadata"></video>
         </div>
         <div class="whats-new-foot">
           <span class="whats-new-tips">⭐ 1次全对放双眼激光 · 🎙️ 免摄像头念数动起来 · 🥚 冲75%+招蛋仔六小只</span>
@@ -1247,6 +1312,92 @@ class RocketGirlAcademyApp {
     return true;
   }
 
+  recordStudentLoginSession(stageId = '') {
+    const now = Date.now();
+    if (!this.progress.takeoffUnlockedSession || typeof this.progress.takeoffUnlockedSession !== 'object') {
+      this.progress.takeoffUnlockedSession = {};
+    }
+    const bag = this.progress.takeoffUnlockedSession;
+    const list = Array.isArray(bag._sessions) ? bag._sessions : [];
+    let cur = this.activeSessionId ? list.find((s) => s && s.sid === this.activeSessionId) : null;
+    if (!cur || now - Number(cur.lastActiveAt || 0) > 30 * 60 * 1000) {
+      this.activeSessionId = `ses_${now}_${Math.random().toString(36).slice(2, 6)}`;
+      cur = {
+        sid: this.activeSessionId,
+        loginAt: now,
+        lastActiveAt: now,
+        firstAnswerAt: 0,
+        lastAnswerAt: 0,
+        answeredCount: 0,
+        stageId: String(stageId || this.currentStage?.id || '')
+      };
+      list.push(cur);
+    } else {
+      cur.lastActiveAt = now;
+      if (stageId) cur.stageId = String(stageId);
+    }
+    bag._sessions = list.slice(-15);
+    bag._lastLoginAt = Number(cur.loginAt || now);
+    saveProgress(this.progress);
+  }
+
+  touchStudentAnswerSession(stageId = '') {
+    const now = Date.now();
+    if (!this.activeSessionId) {
+      this.recordStudentLoginSession(stageId);
+    }
+    const bag = this.progress.takeoffUnlockedSession;
+    if (!bag || !Array.isArray(bag._sessions)) return;
+    const cur = bag._sessions.find((s) => s && s.sid === this.activeSessionId);
+    if (!cur) return;
+    cur.lastActiveAt = now;
+    if (!cur.firstAnswerAt) cur.firstAnswerAt = now;
+    cur.lastAnswerAt = now;
+    cur.answeredCount = Number(cur.answeredCount || 0) + 1;
+    if (stageId) cur.stageId = String(stageId);
+    saveProgress(this.progress);
+  }
+
+  showRoxyRoomBrief() {
+    const el = document.getElementById('roxy-room-brief-toast');
+    if (!el) return;
+    if (this.roxyBriefTimer) {
+      window.clearTimeout(this.roxyBriefTimer);
+      this.roxyBriefTimer = null;
+    }
+    el.innerHTML = `
+      <img src="assets/img/rg_idle.webp" alt="Roxy" class="rrb-avatar" />
+      <div class="rrb-body">
+        <strong>Roxy 出发小叮嘱</strong>
+        <span>这一段一定要<strong>想清楚、算好了再去填写</strong>哦！有想法也可以点右下角<strong>爸爸头像</strong>跟爸爸说说话～</span>
+      </div>
+      <button type="button" id="btn-rrb-ok" class="rrb-ok-btn">👌 记住啦</button>
+    `;
+    el.classList.remove('hidden');
+    document.getElementById('btn-rrb-ok')?.addEventListener('click', () => {
+      el.classList.add('hidden');
+      if (this.roxyBriefTimer) {
+        window.clearTimeout(this.roxyBriefTimer);
+        this.roxyBriefTimer = null;
+      }
+    });
+    const curQ = this.questList && this.questList[this.questIdx];
+    const isEnAudio = Boolean(curQ && (curQ._subject === 'en' || curQ._engine === 'english'));
+    if (!isEnAudio && this.settings.sfxEnabled !== false && typeof window.speechSynthesis !== 'undefined') {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('这一段开始啦！记住 Roxy 的话：一定要想清楚、算好了再去填写哦！有想法也可以点右下角爸爸头像跟爸爸说说话！');
+        u.lang = 'zh-CN';
+        u.rate = 1.04;
+        window.speechSynthesis.speak(u);
+      } catch (_e) {}
+    }
+    this.roxyBriefTimer = window.setTimeout(() => {
+      el.classList.add('hidden');
+      this.roxyBriefTimer = null;
+    }, 6200);
+  }
+
   sendStudentHeartbeat(force = false) {
     if (document.hidden && !force) return;
     const inLockOverlay = !document.getElementById('student-lock-overlay')?.classList.contains('hidden');
@@ -1256,8 +1407,16 @@ class RocketGirlAcademyApp {
     const minGapMs = inLockOverlay ? 120000 : 75000;
     if (!force && now - (this.lastHeartbeatSentAt || 0) < minGapMs) return;
     this.lastHeartbeatSentAt = now;
+    if (this.activeSessionId && this.progress.takeoffUnlockedSession?._sessions) {
+      const cur = this.progress.takeoffUnlockedSession._sessions.find((s) => s && s.sid === this.activeSessionId);
+      if (cur) {
+        cur.lastActiveAt = now;
+        saveProgress(this.progress);
+      }
+    }
     syncStudentProgressToCloudBase({
       settings: this.settings,
+      progress: this.progress,
       currentStageId: this.currentStage?.id || ''
     }).catch(() => {});
   }
@@ -1326,7 +1485,8 @@ class RocketGirlAcademyApp {
 
       if (inRoleHome) return;
 
-      const prevAssigned = getActiveAssignedStageId(this.settings);
+      const prevAssignedIds = getActiveAssignedStageIds(this.settings);
+      const prevAssignedKey = prevAssignedIds.join(',');
       const prevToken = String(this.settings.missionAuthToken || '');
 
       await this.syncSettingsFromCloud();
@@ -1350,9 +1510,11 @@ class RocketGirlAcademyApp {
         return;
       }
 
-      const nextAssigned = getActiveAssignedStageId(this.settings);
+      const nextAssignedIds = getActiveAssignedStageIds(this.settings);
+      const nextAssignedKey = nextAssignedIds.join(',');
+      const nextAssigned = nextAssignedIds[0];
       const nextToken = String(this.settings.missionAuthToken || '');
-      if (prevAssigned !== nextAssigned || (nextToken && nextToken !== prevToken)) {
+      if (prevAssignedKey !== nextAssignedKey || (nextToken && nextToken !== prevToken)) {
         const inMapView = !document.getElementById('map-view')?.classList.contains('hidden');
         const inWriting = !document.getElementById('writing-workshop-overlay')?.classList.contains('hidden');
         const inHeroBase = !document.getElementById('hero-base-modal')?.classList.contains('hidden');
@@ -1444,7 +1606,8 @@ class RocketGirlAcademyApp {
   }
 
   async resolveResumeTarget({ allowFreshStage = false } = {}) {
-    const assignedStageId = getActiveAssignedStageId(this.settings);
+    const assignedStageIds = getActiveAssignedStageIds(this.settings);
+    const assignedStageId = assignedStageIds[0];
     const clearedZones = Array.isArray(this.progress.clearedZones) ? this.progress.clearedZones : [];
     const resume = this.getBestResumePoint();
 
@@ -1453,13 +1616,17 @@ class RocketGirlAcademyApp {
     if (
       resume &&
       resume.stageId &&
-      (resume.stageId === assignedStageId || (resume.mode === 'upgrade' && clearedZones.includes(resume.stageId)))
+      (assignedStageIds.includes(resume.stageId) || (resume.mode === 'upgrade' && clearedZones.includes(resume.stageId)))
     ) {
       stageId = resume.stageId;
       mode = resume.mode === 'upgrade' && clearedZones.includes(resume.stageId) ? 'upgrade' : 'normal';
     } else if (clearedZones.includes(assignedStageId)) {
-      if (this.settings.replayApprovedStageId === assignedStageId) {
-        stageId = assignedStageId;
+      const nextUnclearedAssigned = assignedStageIds.find((id) => !clearedZones.includes(id));
+      if (nextUnclearedAssigned) {
+        stageId = nextUnclearedAssigned;
+        mode = 'normal';
+      } else if (this.settings.replayApprovedStageId && assignedStageIds.includes(this.settings.replayApprovedStageId)) {
+        stageId = this.settings.replayApprovedStageId;
         mode = 'upgrade';
       } else {
         return null;
@@ -1552,6 +1719,7 @@ class RocketGirlAcademyApp {
   async resumeDirectToTarget(target) {
     if (!target || !target.stageCfg) return false;
     this.hideStudentLockScreen();
+    this.recordStudentLoginSession(this.currentStage?.id || '');
     this.sendStudentHeartbeat(true);
     this.startActivePlayWatchdog();
 
@@ -1649,6 +1817,7 @@ class RocketGirlAcademyApp {
       this.dailyHomeworkModal.close();
     }
     this.hideStudentLockScreen();
+    this.recordStudentLoginSession(this.currentStage?.id || '');
     this.sendStudentHeartbeat(true);
     this.startActivePlayWatchdog();
 
@@ -1927,20 +2096,28 @@ class RocketGirlAcademyApp {
         '学校作业和每日练习全部出色完成！布鲁姆市长正式批准开启大都会超英行动！';
     }
 
-    const assignedStageId = getActiveAssignedStageId(this.settings);
-    const targetStage = CURRICULUM_STAGES.find((st) => st.id === assignedStageId) || CURRICULUM_STAGES[0];
+    const assignedStageIds = getActiveAssignedStageIds(this.settings);
+    const assignedStages = assignedStageIds.map((id) => CURRICULUM_STAGES.find((st) => st.id === id)).filter(Boolean);
+    const targetStage = assignedStages[0] || CURRICULUM_STAGES[0];
     const targetGem = getGemByStageId(targetStage.id);
     this.pendingSingleTargetStageId = targetStage.id;
 
     const pillsEl = document.getElementById('dispatch-targets-pills');
     if (pillsEl) {
-      pillsEl.innerHTML = `<span class="dispatch-target-chip">${targetGem.icon} 夺回【${targetGem.nameCn}】· ${targetStage.title}（反派 ${targetStage.villainName}）</span>`;
+      pillsEl.innerHTML = assignedStages
+        .map((st) => {
+          const g = getGemByStageId(st.id);
+          return `<span class="dispatch-target-chip">${g.icon} 夺回【${g.nameCn}】· ${st.title}</span>`;
+        })
+        .join('');
     }
 
     const mainBtn = document.getElementById('btn-accept-mayor-dispatch');
     const mapBtn = document.getElementById('btn-dispatch-go-map');
     if (mainBtn) {
-      mainBtn.textContent = `🦸‍♂️ 收到市长指令！Super Haley 直飞夺回【${targetGem.nameCn}】！`;
+      mainBtn.textContent = assignedStages.length > 1
+        ? `🦸‍♂️ 收到！今天放行 ${assignedStages.length} 颗宝石，先飞【${targetGem.nameCn}】！`
+        : `🦸‍♂️ 收到市长指令！Super Haley 直飞夺回【${targetGem.nameCn}】！`;
     }
     mapBtn?.classList.remove('hidden');
 
@@ -2325,13 +2502,18 @@ class RocketGirlAcademyApp {
     const grid = document.getElementById('zone-cards-grid');
     if (!grid) return;
 
-    // 严格单关开放：每次只允许进入家长指派的唯一 1 颗宝石任务（不按一二三四顺序，完全以 7 宝石集齐为主线！）
-    const assignedStageId = getActiveAssignedStageId(this.settings);
+    // 支持家长端同时放行多个单元（1–7 颗宝石）
+    const assignedStageIds = getActiveAssignedStageIds(this.settings);
+    const assignedSet = new Set(assignedStageIds);
+    const assignedStageId = assignedStageIds[0];
     const assignedCfg = CURRICULUM_STAGES.find((s) => s.id === assignedStageId) || CURRICULUM_STAGES[0];
     const assignedGem = getGemByStageId(assignedCfg.id);
     const mapTextEl = document.getElementById('mayor-map-text');
     if (mapTextEl && assignedCfg) {
-      mapTextEl.textContent = `Super Haley! ${assignedCfg.villainName} stole the ${assignedGem.nameEn}! Tap the glowing beacon to watch the story and save Roxy!`;
+      mapTextEl.textContent =
+        assignedStageIds.length > 1
+          ? `Super Haley! ${assignedStageIds.length} glowing Power Gem missions are open today! Pick any glowing city beacon and go save Roxy!`
+          : `Super Haley! ${assignedCfg.villainName} stole the ${assignedGem.nameEn}! Tap the glowing beacon to watch the story and save Roxy!`;
     }
     const quickResumeBtn = document.getElementById('btn-map-quick-resume');
     if (quickResumeBtn) {
@@ -2359,7 +2541,7 @@ class RocketGirlAcademyApp {
       const pct = Math.min(100, Math.round((doneArr.length / Math.max(1, total)) * 100));
       const cleared = clearedStages.includes(st.id);
       const hasPlayed = cleared || doneArr.length > 0;
-      const isAssigned = st.id === assignedStageId;
+      const isAssigned = assignedSet.has(st.id);
       const isCrown = Number(masteryMap[st.id] || 0) >= 2;
       const canClick = isAssigned || cleared;
 
@@ -2442,13 +2624,13 @@ class RocketGirlAcademyApp {
     const stageCfg = CURRICULUM_STAGES.find((s) => s.id === stageId);
     if (!stageCfg) return;
 
-    const assignedStageId = getActiveAssignedStageId(this.settings);
+    const assignedStageIds = getActiveAssignedStageIds(this.settings);
     const validIdSet = new Set(stageCfg.items.map((it) => it.id));
     const doneArr = (this.progress.completedQuests[stageId] || []).filter((id) => validIdSet.has(id));
     const isCleared = (this.progress.clearedZones || []).includes(stageId);
 
-    if (!isCleared && stageId !== assignedStageId) {
-      this.showToast('🔒 未通关关卡只能进入家长本次指派的那 1 关哦！');
+    if (!isCleared && !assignedStageIds.includes(stageId)) {
+      this.showToast('🔒 该关卡尚未放行哦，请进入今天发光的宝石关卡，或请家长在后台勾选放行！');
       return;
     }
 
@@ -2596,6 +2778,7 @@ class RocketGirlAcademyApp {
     const gem = getGemByStageId(this.currentStage.id);
     // 一次性准备舞台并只加载一次当前题，避免英语听力题触发双声道叠音
     this.prepareCombatStage(this.currentStage, room.quests, { room, gem });
+    this.showRoxyRoomBrief();
   }
 
   /**
@@ -3114,6 +3297,7 @@ class RocketGirlAcademyApp {
           const elapsedSec = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
           const assistedByTutor = Boolean(this.studyTutor?.hasAcademicAssistForCurrentQuest());
           this.questStartTs = Date.now();
+          this.touchStudentAnswerSession(this.currentStage?.id || '');
           recordQuestEvent(this.analytics, {
             stage: this.currentStage,
             quest: solvedQ,
@@ -3499,6 +3683,7 @@ class RocketGirlAcademyApp {
     const elapsedSec = this.questStartTs ? Math.round((Date.now() - this.questStartTs) / 1000) : 0;
     if (q) {
       this.questStartTs = Date.now();
+      this.touchStudentAnswerSession(this.currentStage?.id || '');
       recordQuestEvent(this.analytics, {
         stage: this.currentStage,
         quest: q,
@@ -3893,6 +4078,7 @@ class RocketGirlAcademyApp {
       const isRetestCleanWin = Boolean(q._isRetestVariant && qWrongStreak === 0 && !assistedByTutor);
       const tutorPersonaName = this.studyTutor?.getPersona?.()?.displayName || '爸爸';
       if (!this.inReplayGateMode) {
+        this.touchStudentAnswerSession(this.currentStage?.id || '');
         recordQuestEvent(this.analytics, {
           stage: this.currentStage,
           quest: q,
@@ -4145,16 +4331,46 @@ class RocketGirlAcademyApp {
     document.getElementById('victory-total-energy').textContent = String(this.progress.energy || 0);
     document.getElementById('victory-zones-count').textContent = `${clearedCount} / ${CURRICULUM_STAGES.length} 颗宝石`;
 
-    // v47：结算是否达标解锁「超时空蛋仔来探班」
+    // v47 + v54：结算蛋仔解锁 / 玻璃罩露脸馋人 / Roxy 优异通关许愿池
     const eggySlot = document.getElementById('victory-eggy-slot');
     const stagePerf = this.stagePerfStats[this.currentStage.id] || {};
     const eggyEval = evaluateEggyUnlockForStage(this.currentStage.id, stagePerf, this.progress);
     this.lastEggyEval = eggyEval;
+    if (this.victoryPopupTimer) {
+      window.clearTimeout(this.victoryPopupTimer);
+      this.victoryPopupTimer = null;
+    }
     if (eggyEval.unlockedNew || eggyEval.secretUnlockedNew) {
       saveProgress(this.progress);
       this.scheduleStudentProgressPush(this.currentStage.id);
       this.updateEggyBlindboxBadge();
     }
+
+    const perfEntries = Object.values(stagePerf);
+    const localRate = perfEntries.length > 0
+      ? perfEntries.filter((r) => r && r.firstTryClean).length / perfEntries.length
+      : 1;
+    const isGoodForWish = Boolean(
+      eggyEval.unlockedNew ||
+      eggyEval.secretUnlockedNew ||
+      (eggyEval.totalTracked > 0 && eggyEval.firstTryRate >= 0.75 && eggyEval.unresolvedRetestCount === 0) ||
+      isUp ||
+      (!eggyEval.eligibleMeta && localRate >= 0.75)
+    );
+    const displayRatePct = eggyEval.totalTracked > 0
+      ? Math.round(eggyEval.firstTryRate * 100)
+      : Math.round(localRate * 100);
+    const wishStageTitle = this.currentStage.title;
+    const openWishNow = () => {
+      this.roxyWishModal?.open({
+        stageTitle: wishStageTitle,
+        gemName: gem.nameCn,
+        accuracyPct: displayRatePct
+      });
+    };
+
+    const popupDelay = window.__QA_INSTANT_VICTORY_POPUP__ ? 120 : 1100;
+
     if (eggySlot && eggyEval.eligibleMeta) {
       const pct = Math.round(eggyEval.firstTryRate * 100);
       const em = eggyEval.eligibleMeta;
@@ -4164,7 +4380,10 @@ class RocketGirlAcademyApp {
         const targetName = eggyEval.secretUnlockedNew ? '隐藏款 · 蛋小红' : em.name;
         eggySlot.innerHTML = `
           <div>🎉 ${eggyEval.unlockedNew || eggyEval.secretUnlockedNew ? `新解锁超时空访客【${targetName}】！` : `老朋友【${em.name}】来基地庆功啦！`}${eggyEval.totalTracked > 0 ? `（一次独立正确率 ${pct}%）` : ''}</div>
-          <button type="button" id="btn-victory-open-eggy" class="tool-btn primary-fire-btn" style="min-height:42px;">🥚 召唤 ${em.emoji} ${em.name} 揉捏互动 ▶</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+            <button type="button" id="btn-victory-open-eggy" class="tool-btn primary-fire-btn" style="min-height:42px;">🥚 召唤 ${em.emoji} ${em.name} 揉捏互动 ▶</button>
+            ${isGoodForWish ? `<button type="button" id="btn-victory-open-wish" class="tool-btn" style="min-height:42px;border-color:#ffd54f;color:#ffe082;">🌟 给 Roxy 许个新愿望！</button>` : ''}
+          </div>
         `;
         document.getElementById('btn-victory-open-eggy')?.addEventListener('click', () => {
           this.eggyGuestModal?.open({
@@ -4175,9 +4394,44 @@ class RocketGirlAcademyApp {
             progress: this.progress
           });
         });
+        document.getElementById('btn-victory-open-wish')?.addEventListener('click', openWishNow);
+        if (isGoodForWish) {
+          this.victoryPopupTimer = window.setTimeout(() => {
+            this.victoryPopupTimer = null;
+            openWishNow();
+          }, popupDelay);
+        }
       } else {
-        eggySlot.innerHTML = `<div>🥚 本关一次独立正确率 <strong>${pct}%</strong> · 冲到 75%+ 就能召唤【${em.emoji} ${em.name}】来基地探班哦！</div>`;
+        const openTeaseEggy = () => {
+          this.eggyGuestModal?.open({
+            initialSkin: em.skin,
+            teaseLocked: true,
+            stageTitle: this.currentStage.title,
+            firstTryRate: eggyEval.firstTryRate,
+            progress: this.progress
+          });
+        };
+        eggySlot.innerHTML = `
+          <div>😜 本关一次独立正确率 <strong>${pct}%</strong> · 还差一点到 75%+，【${em.emoji} ${em.name}】躲进玻璃罩露脸馋馋你！</div>
+          <button type="button" id="btn-victory-tease-eggy" class="tool-btn" style="min-height:40px;margin-top:6px;border-color:#ffd54f;color:#ffe082;">👀 再看看玻璃罩里的 ${em.name}</button>
+        `;
+        document.getElementById('btn-victory-tease-eggy')?.addEventListener('click', openTeaseEggy);
+        this.victoryPopupTimer = window.setTimeout(() => {
+          this.victoryPopupTimer = null;
+          openTeaseEggy();
+        }, popupDelay);
       }
+    } else if (eggySlot && isGoodForWish) {
+      eggySlot.classList.remove('hidden');
+      eggySlot.innerHTML = `
+        <div>🌟 这关表现超棒！（一次独立正确率 ${displayRatePct}%）Roxy 准备了一个超英许愿池送给你！</div>
+        <button type="button" id="btn-victory-open-wish" class="tool-btn primary-fire-btn" style="min-height:42px;margin-top:6px;">🌟 给 Roxy 许个下一关的新愿望！</button>
+      `;
+      document.getElementById('btn-victory-open-wish')?.addEventListener('click', openWishNow);
+      this.victoryPopupTimer = window.setTimeout(() => {
+        this.victoryPopupTimer = null;
+        openWishNow();
+      }, popupDelay);
     } else if (eggySlot) {
       eggySlot.classList.add('hidden');
       eggySlot.innerHTML = '';

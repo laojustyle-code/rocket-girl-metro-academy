@@ -3,7 +3,7 @@
 // Safe localStorage Persistence (Zero hardcoded API keys)
 // ============================================================================
 
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v53';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v54';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',
@@ -462,16 +462,33 @@ export const DEFAULT_SETTINGS = {
 };
 
 /**
- * 严格返回当前唯一允许进入的 1 个关卡 ID（防止多关同时开启让孩子乱选）
+ * 返回当前允许进入的全部关卡 ID 列表（支持家长端多选同时放行多个单元，去重保序，至少 1 关）
+ */
+export function getActiveAssignedStageIds(settings = {}) {
+  const validIds = new Set(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']);
+  const source =
+    settings && Array.isArray(settings.missionTargetStageIds) && settings.missionTargetStageIds.length > 0
+      ? settings.missionTargetStageIds
+      : settings && Array.isArray(settings.unlockedStages) && settings.unlockedStages.length > 0
+      ? settings.unlockedStages
+      : [];
+  const out = [];
+  const seen = new Set();
+  for (const id of source) {
+    const clean = String(id || '').trim();
+    if (clean && validIds.has(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out.length > 0 ? out : ['stage1'];
+}
+
+/**
+ * 返回当前放行的首选关卡 ID（保持旧调用方兼容）
  */
 export function getActiveAssignedStageId(settings = {}) {
-  if (settings && Array.isArray(settings.missionTargetStageIds) && settings.missionTargetStageIds.length > 0) {
-    return settings.missionTargetStageIds[0];
-  }
-  if (settings && Array.isArray(settings.unlockedStages) && settings.unlockedStages.length > 0) {
-    return settings.unlockedStages[0];
-  }
-  return 'stage1';
+  return getActiveAssignedStageIds(settings)[0];
 }
 
 /**

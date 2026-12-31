@@ -171,6 +171,12 @@ export function recordTutorLog(analytics, entry = {}) {
     scaffoldStep: Math.max(0, Math.round(Number(entry.scaffoldStep || 0))),
     earlyGuard: Boolean(entry.earlyGuard),
     source: String(entry.source || ''),
+    kind: String(entry.kind || 'tutor'),
+    mailStatus: String(entry.mailStatus || ''),
+    accuracyPct:
+      entry.accuracyPct !== undefined && entry.accuracyPct !== null && Number.isFinite(Number(entry.accuracyPct))
+        ? Math.round(Number(entry.accuracyPct))
+        : null,
     createdAt: new Date().toISOString()
   };
   analytics.tutorLogs.unshift(log);
@@ -1100,4 +1106,83 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
     .slice(0, 120);
 
   return { quests, dailyTime, writingLogs, tutorLogs, bugReports, enWordbook, cnHardChars, homeworkWrongWords };
+}
+
+/**
+ * 计算孩子实时在线状态、具体登录时间、今日做题时间段与心愿/悄悄话信箱汇总
+ */
+export function computePresenceAndStudySummary({
+  progress = {},
+  analytics = {},
+  studentLastSeenAt = 0,
+  nowMs = Date.now()
+} = {}) {
+  const sessionBag =
+    progress && progress.takeoffUnlockedSession && typeof progress.takeoffUnlockedSession === 'object'
+      ? progress.takeoffUnlockedSession
+      : {};
+  const rawSessions = Array.isArray(sessionBag._sessions) ? sessionBag._sessions : [];
+  const sessions = rawSessions
+    .filter((s) => s && typeof s === 'object' && Number(s.loginAt || 0) > 0)
+    .map((s) => ({
+      sid: String(s.sid || ''),
+      loginAt: Number(s.loginAt || 0),
+      lastActiveAt: Number(s.lastActiveAt || s.loginAt || 0),
+      firstAnswerAt: Number(s.firstAnswerAt || 0),
+      lastAnswerAt: Number(s.lastAnswerAt || 0),
+      answeredCount: Number(s.answeredCount || 0),
+      stageId: String(s.stageId || '')
+    }))
+    .sort((a, b) => b.loginAt - a.loginAt);
+
+  const latestSession = sessions[0] || null;
+  const latestSeenAt = Math.max(Number(studentLastSeenAt || 0), Number(latestSession?.lastActiveAt || 0));
+  const isOnline = latestSeenAt > 0 && nowMs - latestSeenAt <= 90 * 1000;
+  const lastLoginAt = Number(latestSession?.loginAt || sessionBag._lastLoginAt || 0);
+
+  const todayKey = getTodayKey();
+  const dailyTime = analytics && analytics.dailyTime && typeof analytics.dailyTime === 'object' ? analytics.dailyTime : {};
+  const todayStudySec = Math.max(0, Number(dailyTime[todayKey] || 0));
+
+  let todayFirstAnswerAt = 0;
+  let todayLastAnswerAt = 0;
+  const updateBounds = (ts) => {
+    const n = Number(ts || 0);
+    if (!Number.isFinite(n) || n <= 0) return;
+    if (getTodayKey(new Date(n)) !== todayKey) return;
+    if (!todayFirstAnswerAt || n < todayFirstAnswerAt) todayFirstAnswerAt = n;
+    if (n > todayLastAnswerAt) todayLastAnswerAt = n;
+  };
+  for (const s of sessions) {
+    updateBounds(s.firstAnswerAt);
+    updateBounds(s.lastAnswerAt);
+  }
+  const questMap = analytics && analytics.quests && typeof analytics.quests === 'object' ? analytics.quests : {};
+  for (const q of Object.values(questMap)) {
+    if (!q || typeof q !== 'object') continue;
+    if (q.lastAttemptAt) updateBounds(Date.parse(q.lastAttemptAt));
+    if (q.solvedAt) updateBounds(Date.parse(q.solvedAt));
+  }
+
+  const allLogs = Array.isArray(analytics?.tutorLogs) ? analytics.tutorLogs : [];
+  const mailboxEntries = allLogs.filter((l) => {
+    if (!l || typeof l !== 'object') return false;
+    return (
+      l.kind === 'wish' ||
+      l.kind === 'dad_chat' ||
+      l.personaId === 'roxy_wish' ||
+      l.personaId === 'dad_chat'
+    );
+  });
+
+  return {
+    isOnline,
+    latestSeenAt,
+    lastLoginAt,
+    todayStudySec,
+    todayFirstAnswerAt,
+    todayLastAnswerAt,
+    recentSessions: sessions.slice(0, 10),
+    mailboxEntries
+  };
 }

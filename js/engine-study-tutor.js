@@ -12,8 +12,8 @@ import {
   chatWithStudyTutor,
   maskSecretTextForStudent,
   extractSecretWordTokens
-} from './api-deepseek.js?v=v53';
-import { stopVoice } from './asset-manager.js?v=v53';
+} from './api-deepseek.js?v=v54';
+import { stopVoice } from './asset-manager.js?v=v54';
 import {
   detectTutorTrack,
   collectPickableTargets,
@@ -30,7 +30,7 @@ import {
   buildCnWriteHintCopy,
   buildCnBasicHintCopy,
   explainMathFullWithDad
-} from './engine-tutor-guided.js?v=v53';
+} from './engine-tutor-guided.js?v=v54';
 
 const DEFAULT_THINK_GUARD_SEC = 15;
 
@@ -87,7 +87,8 @@ export class StudyTutorDrawer {
     onHardCharRecorded,
     onMathFullExplained,
     onInsertTrainDraft,
-    onSwitchReadMode
+    onSwitchReadMode,
+    onDadCasualChat
   }) {
     this.fabEl = fabEl;
     this.drawerEl = drawerEl;
@@ -102,6 +103,12 @@ export class StudyTutorDrawer {
     this.onMathFullExplained = onMathFullExplained || null;
     this.onInsertTrainDraft = onInsertTrainDraft || null;
     this.onSwitchReadMode = onSwitchReadMode || null;
+    this.onDadCasualChat = onDadCasualChat || null;
+
+    this.casualChatMode = false;
+    this.casualChatRec = false;
+    this.casualChatBusy = false;
+    this.casualChatReply = '';
 
     this.currentStage = null;
     this.currentQuest = null;
@@ -691,6 +698,10 @@ export class StudyTutorDrawer {
 
   setContext({ stage = null, quest = null, standardAnswer = '', wrongHistory = [] } = {}) {
     this.pickedDictIdx = 0;
+    this.casualChatMode = false;
+    this.casualChatRec = false;
+    this.casualChatBusy = false;
+    this.casualChatReply = '';
     this.resetForQuest({ stage, quest, standardAnswer, wrongHistory, subContextText: '', anchorSelector: '' }, false);
   }
 
@@ -810,7 +821,10 @@ export class StudyTutorDrawer {
     window.removeEventListener('resize', this.repositionBound);
     document.getElementById('quest-stage')?.removeEventListener('scroll', this.repositionBound);
     this.isOpen = false;
-    this.drawerEl?.classList.remove('is-pick-bar', 'has-reply', 'is-grid9-dock');
+    this.casualChatMode = false;
+    this.casualChatRec = false;
+    this.casualChatBusy = false;
+    this.drawerEl?.classList.remove('is-pick-bar', 'has-reply', 'is-grid9-dock', 'is-casual-chat');
     if (this.drawerEl) this.drawerEl.style.maxHeight = '';
     this.drawerEl?.classList.add('hidden');
     if (this.fabVisible !== false) this.fabEl?.classList.remove('hidden');
@@ -1558,6 +1572,83 @@ export class StudyTutorDrawer {
       ? `<img src="${p.avatar}" alt="${esc(p.displayName)}" class="st-head-avatar" />`
       : `<span class="st-head-emoji" aria-hidden="true">${p.icon}</span>`;
 
+    // 💬 跟爸爸说几句闲话专属暖心卡片（语音后台转文字，屏幕绝不显示识别内容）
+    if (this.casualChatMode) {
+      this.drawerEl.classList.remove('is-pick-bar', 'is-compact');
+      this.drawerEl.classList.add('is-casual-chat');
+      this.drawerEl.innerHTML = `
+        <header class="st-header is-casual-head">
+          <div class="st-head-left">
+            ${avatarHtml}
+            <div style="min-width:0;">
+              <strong>💬 跟${esc(p.displayName)}说几句闲话</strong>
+              <small>有关无关的想法都可以说，后台会悄悄发邮件给真爸爸</small>
+            </div>
+          </div>
+          <div class="st-head-actions">
+            <button type="button" id="btn-casual-back" class="st-icon-btn" title="回题目辅导">↩</button>
+            <button type="button" id="btn-tutor-close" class="st-icon-btn" title="收起">✕</button>
+          </div>
+        </header>
+        <div class="st-casual-body">
+          <p class="st-casual-tip">今天学校里发生什么开心事？觉得哪道题好玩还是太难？直接按下面按钮跟我说吧，<strong>你说的话会直接保密寄给真爸爸，不在屏幕上乱跳字哦！</strong></p>
+          <button type="button" id="btn-casual-rec" class="st-casual-rec-btn ${this.casualChatRec ? 'is-rec' : ''}" ${this.casualChatBusy ? 'disabled' : ''}>
+            ${this.casualChatRec ? '⏹ 说完啦，悄悄寄给爸爸' : this.casualChatBusy ? '📨 正在悄悄寄给爸爸…' : '🎙️ 点我跟爸爸说几句'}
+          </button>
+          <div id="st-casual-status" class="st-casual-status">${
+            this.casualChatRec
+              ? '🎙️ 爸爸正在认真听你说…（后台悄悄识别中，屏幕不显示文字）'
+              : this.casualChatReply
+              ? esc(this.casualChatReply)
+              : '也可以打字悄悄发给爸爸：'
+          }</div>
+          <div class="st-input-row">
+            <input id="st-casual-input" type="text" maxlength="400" placeholder="打字也可以，发送后直接保密寄给真爸爸…" ${this.casualChatBusy ? 'disabled' : ''} />
+            <button type="button" id="btn-casual-send" class="st-send-btn" ${this.casualChatBusy ? 'disabled' : ''}>悄悄寄出</button>
+          </div>
+          <div class="st-casual-foot">
+            <button type="button" id="btn-casual-back-2" class="tg-btn">← 回到题目辅导</button>
+            <button type="button" id="btn-casual-done" class="tg-btn is-primary">🚀 继续做题</button>
+          </div>
+        </div>
+      `;
+      this.drawerEl.querySelector('#btn-tutor-close')?.addEventListener('click', () => this.close());
+      this.drawerEl.querySelector('#btn-casual-done')?.addEventListener('click', () => this.close());
+      const goBack = () => {
+        if (this.casualChatRec) {
+          this.casualChatRec = false;
+          try { this.iseRecorder?.stopStoryRecording?.(); } catch (_e) {}
+        }
+        this.casualChatMode = false;
+        this.drawerEl?.classList.remove('is-casual-chat');
+        this.renderDrawer();
+        this.updateSmartDock();
+      };
+      this.drawerEl.querySelector('#btn-casual-back')?.addEventListener('click', goBack);
+      this.drawerEl.querySelector('#btn-casual-back-2')?.addEventListener('click', goBack);
+      this.drawerEl.querySelector('#btn-casual-rec')?.addEventListener('click', () => this.toggleCasualChatVoice());
+      this.drawerEl.querySelector('#btn-casual-send')?.addEventListener('click', () => {
+        const inp = this.drawerEl?.querySelector('#st-casual-input');
+        const val = String(inp?.value || '').trim();
+        if (!val) return;
+        inp.value = '';
+        this.submitCasualChat(val);
+      });
+      this.drawerEl.querySelector('#st-casual-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          const val = String(e.target.value || '').trim();
+          if (!val) return;
+          e.target.value = '';
+          this.submitCasualChat(val);
+        }
+      });
+      this.updateSmartDock();
+      return;
+    }
+
+    this.drawerEl.classList.remove('is-casual-chat');
+
     // 顶部极简 48px 指题横幅：0% 遮挡任何题卡与键盘
     if (this.pickMode) {
       this.drawerEl.classList.add('is-pick-bar');
@@ -1570,9 +1661,16 @@ export class StudyTutorDrawer {
         <div class="st-pick-bar-inner">
           ${avatarHtml}
           <span class="st-pick-bar-text">👆 哪一题卡住啦？直接用手指点一下发光的那道题！</span>
+          <button type="button" id="btn-tutor-casual-chat" class="st-quick-chip is-casual-chip">💬 说闲话</button>
           <button type="button" id="btn-tutor-close" class="st-icon-btn" title="取消">✕</button>
         </div>
       `;
+      this.drawerEl.querySelector('#btn-tutor-casual-chat')?.addEventListener('click', () => {
+        this.clearPickMode();
+        this.casualChatMode = true;
+        this.casualChatReply = '';
+        this.renderDrawer();
+      });
       this.drawerEl.querySelector('#btn-tutor-close')?.addEventListener('click', () => this.close());
       return;
     }
@@ -1625,11 +1723,14 @@ export class StudyTutorDrawer {
     const isSecret = isSecretWordQuest(this.currentQuest);
 
     const quickRowHtml = quiet
-      ? `<button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 画面卡住/报问题</button>`
-      : guidedHtml
-      ? `${canRepick ? `<button type="button" id="btn-tutor-repick" class="st-quick-chip is-repick">👆 换一题</button>` : ''}
+      ? `<button type="button" id="btn-tutor-casual-chat" class="st-quick-chip is-casual-chip">💬 跟爸爸说闲话</button>
          <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>`
-      : `<button type="button" class="st-quick-chip" data-st-quick="confused" data-st-text="这题没看懂" ${this.isBusy ? 'disabled' : ''}>🤔 没看懂</button>
+      : guidedHtml
+      ? `<button type="button" id="btn-tutor-casual-chat" class="st-quick-chip is-casual-chip">💬 跟爸爸说闲话</button>
+         ${canRepick ? `<button type="button" id="btn-tutor-repick" class="st-quick-chip is-repick">👆 换一题</button>` : ''}
+         <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>`
+      : `<button type="button" id="btn-tutor-casual-chat" class="st-quick-chip is-casual-chip">💬 跟爸爸说闲话</button>
+         <button type="button" class="st-quick-chip" data-st-quick="confused" data-st-text="这题没看懂" ${this.isBusy ? 'disabled' : ''}>🤔 没看懂</button>
          <button type="button" class="st-quick-chip" data-st-quick="hint" data-st-text="指个小提示" ${this.isBusy ? 'disabled' : ''}>👆 指一步</button>
          <button type="button" class="st-quick-chip is-bug" data-st-quick="report_bug" data-st-text="这里卡住出问题了" ${this.isBusy ? 'disabled' : ''}>🐞 报问题</button>`;
 
@@ -1686,6 +1787,12 @@ export class StudyTutorDrawer {
     this.drawerEl.querySelector('#btn-tutor-mute')?.addEventListener('click', () => {
       this.voiceMuted = !this.voiceMuted;
       if (this.voiceMuted) this.cancelSpeak();
+      this.renderDrawer();
+    });
+    this.drawerEl.querySelector('#btn-tutor-casual-chat')?.addEventListener('click', () => {
+      this.stopRecordingIfNeeded();
+      this.casualChatMode = true;
+      this.casualChatReply = '';
       this.renderDrawer();
     });
     this.drawerEl.querySelector('#btn-tutor-repick')?.addEventListener('click', () => {
@@ -1979,9 +2086,10 @@ export class StudyTutorDrawer {
           if (el) el.textContent = this.mathReadStatus;
         }
       },
-      onTranscript: (live) => {
-        if (this.mathReadBusy && live) {
-          this.mathReadStatus = `听到：${live.slice(-28)}`;
+      onTranscript: () => {
+        // 语音识别全程在后台进行，不在屏幕上回显文字
+        if (this.mathReadBusy) {
+          this.mathReadStatus = '🎙️ 爸爸正在认真核对你读的题目…';
         }
       },
       onComplete: ({ transcript, error }) => {
@@ -2036,6 +2144,73 @@ export class StudyTutorDrawer {
     if (box) box.scrollTop = box.scrollHeight;
   }
 
+  async toggleCasualChatVoice() {
+    if (this.casualChatBusy) return;
+    if (this.casualChatRec) {
+      this.casualChatRec = false;
+      this.renderDrawer();
+      try { this.iseRecorder?.stopStoryRecording?.(); } catch (_e) {}
+      return;
+    }
+    if (!this.iseRecorder || typeof this.iseRecorder.startStoryRecording !== 'function') {
+      const st = this.drawerEl?.querySelector('#st-casual-status');
+      if (st) st.textContent = '麦克风暂不可用，请在下面输入框打字悄悄发给爸爸哦～';
+      return;
+    }
+    stopVoice();
+    this.cancelSpeak();
+    this.casualChatRec = true;
+    this.casualChatReply = '';
+    this.renderDrawer();
+    await this.iseRecorder.startStoryRecording({
+      settings: this.getSettings(),
+      lang: 'zh_cn',
+      onStatus: () => {
+        const st = this.drawerEl?.querySelector('#st-casual-status');
+        if (st && this.casualChatRec) {
+          st.textContent = '🎙️ 爸爸正在认真听你说…（后台悄悄识别，屏幕不显示文字）';
+        }
+      },
+      onTranscript: () => {
+        // 严格不在屏幕显示语音识别文字
+      },
+      onComplete: ({ transcript }) => {
+        this.casualChatRec = false;
+        const clean = String(transcript || '').trim();
+        if (clean && this.isOpen && this.casualChatMode) {
+          this.submitCasualChat(clean);
+        } else if (this.isOpen) {
+          this.casualChatReply = '刚才声音太轻没听清，再点一次跟我说说吧～';
+          this.renderDrawer();
+        }
+      }
+    });
+  }
+
+  async submitCasualChat(rawText) {
+    const clean = String(rawText || '').trim();
+    if (!clean || this.casualChatBusy) return;
+    this.casualChatBusy = true;
+    this.renderDrawer();
+    let reply = '哈哈，爸爸都听到啦！已经把你的想法悄悄发邮件告诉真爸爸咯～咱们继续加油！';
+    if (this.onDadCasualChat) {
+      try {
+        const res = await this.onDadCasualChat({
+          stage: this.currentStage,
+          quest: this.currentQuest,
+          text: clean
+        });
+        if (res && res.reply) reply = res.reply;
+      } catch (_e) {}
+    }
+    this.casualChatBusy = false;
+    this.casualChatReply = `✅ ${reply}`;
+    if (this.isOpen && this.casualChatMode) {
+      this.renderDrawer();
+    }
+    this.speakGentle(reply);
+  }
+
   async toggleVoiceInput() {
     if (this.isBusy) return;
     if (this.isRecording) {
@@ -2065,25 +2240,21 @@ export class StudyTutorDrawer {
     await this.iseRecorder.startStoryRecording({
       settings: this.getSettings(),
       lang: 'zh_cn',
-      onStatus: (msg) => {
+      onStatus: () => {
         const st = this.drawerEl?.querySelector('#st-voice-status');
         if (st && this.isRecording) {
-          st.textContent = secretMode
-            ? '🎙️ 正在听你提问…（已隐去字形，放心说）'
-            : String(msg || '🎙️ 正在听你说…');
+          st.textContent = '🎙️ 正在认真听你说…（后台识别中，说完点停止）';
           st.classList.remove('hidden');
         }
       },
-      onTranscript: (liveText) => {
-        if (secretMode) return;
-        const inp = this.drawerEl?.querySelector('#tutor-text-input');
-        if (inp && liveText) inp.value = liveText;
+      onTranscript: () => {
+        // 严格不在屏幕上显示任何语音识别文字，仅在后台接收转写结果
       },
       onComplete: ({ transcript }) => {
         this.isRecording = false;
         const clean = String(transcript || '').trim();
         if (clean && this.isOpen) {
-          this.submitMessage(clean, '');
+          this.submitMessage(clean, '', { fromVoice: true });
         } else {
           this.renderDrawer();
         }
@@ -2091,17 +2262,20 @@ export class StudyTutorDrawer {
     });
   }
 
-  async submitMessage(rawText, quickIntent = '') {
+  async submitMessage(rawText, quickIntent = '', opts = {}) {
     if (this.isBusy) return;
     this.stopRecordingIfNeeded();
     const userText = String(rawText || '').trim();
     if (!userText) return;
 
+    const fromVoice = Boolean(opts && opts.fromVoice);
     const p = this.getPersona();
     const elapsedSec = this.getElapsedSec();
     const isBugTap = isBugMessageText(userText, quickIntent);
     const isSpecificAsk = isThoughtfulSpecificQuestion(userText, quickIntent);
-    const maskedUserDisplay = maskSecretTextForStudent(userText, this.currentQuest);
+    const maskedUserDisplay = fromVoice
+      ? '🎙️ 语音已悄悄告诉爸爸'
+      : maskSecretTextForStudent(userText, this.currentQuest);
 
     if (this.isQuietGuardActive() && !isBugTap && !isSpecificAsk) {
       const waitLeft = Math.max(1, getConfiguredGuardSec() - elapsedSec);
@@ -2127,6 +2301,7 @@ export class StudyTutorDrawer {
     }
 
     const nextStep = isBugTap ? 0 : Math.min(3, (this.guidanceRound || 0) + 1);
+    if (this.pickMode) this.clearPickMode();
     this.messages.push({ role: 'user', text: userText, displayText: maskedUserDisplay });
     this.isBusy = true;
     this.renderDrawer();

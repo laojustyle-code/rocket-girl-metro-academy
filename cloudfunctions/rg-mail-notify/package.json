@@ -1,0 +1,10 @@
+{
+  "name": "rg-mail-notify",
+  "version": "1.0.0",
+  "description": "Email notification cloud function for Super Haley wishes & dad casual chats",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  }
+}

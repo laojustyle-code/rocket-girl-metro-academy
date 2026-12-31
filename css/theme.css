@@ -11247,7 +11247,7 @@ html.immersive-expand .fb-topbar {
   font-size: 0.78rem;
 }
 .eggy-guest-backdrop {
-  z-index: 2400 !important;
+  z-index: 9200 !important;
 }
 .eggy-guest-card {
   width: min(560px, 94vw);
@@ -12764,4 +12764,395 @@ html.immersive-expand .fb-topbar {
   .sp-concert-list {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================================================
+   v54：多选放行 · 在线登录时间 · 蛋仔玻璃罩 · Roxy 许愿池 · 爸爸闲话 & 叮嘱浮条
+   ============================================================================ */
+.pl-presence-mini {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(12, 34, 68, 0.72);
+  border: 1px solid rgba(128, 216, 255, 0.25);
+  color: #cbe5ff;
+  font-size: 0.75rem;
+}
+.pl-presence-mini strong {
+  color: #ffe082;
+}
+.pl-multi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pl-multi-btns {
+  display: flex;
+  gap: 6px;
+}
+.parent-mailbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.parent-mail-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(8, 18, 44, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.parent-mail-card.is-wish {
+  border-color: rgba(255, 213, 79, 0.55);
+  background: rgba(58, 34, 14, 0.52);
+}
+.parent-mail-card.is-chat {
+  border-color: rgba(64, 196, 255, 0.45);
+  background: rgba(12, 34, 68, 0.62);
+}
+.pmc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.pmc-body {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid #ffd54f;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  color: #fffde7;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* 蛋仔防搓揉玻璃罩 */
+.eggy-guest-card.is-tease-card {
+  border-color: rgba(129, 212, 250, 0.85) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68), 0 0 38px rgba(79, 195, 247, 0.25) !important;
+}
+.eggy-guest-banner.is-tease {
+  background: rgba(2, 119, 189, 0.26) !important;
+  border-color: rgba(129, 212, 250, 0.65) !important;
+  color: #e1f5fe !important;
+}
+.eggy-canvas-wrap.is-tease-wrap {
+  position: relative;
+}
+.eggy-guest-canvas.is-tease-locked,
+#eggy-guest-canvas.is-tease-locked {
+  pointer-events: none !important;
+  filter: saturate(1.06);
+}
+.eggy-tease-shield {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 2.5px solid rgba(179, 229, 252, 0.85);
+  background: linear-gradient(135deg, rgba(225, 245, 254, 0.22) 0%, rgba(129, 212, 250, 0.06) 38%, rgba(255, 255, 255, 0.14) 55%, rgba(2, 136, 209, 0.12) 100%);
+  box-shadow: inset 0 0 32px rgba(179, 229, 252, 0.42), inset 0 2px 10px rgba(255, 255, 255, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  cursor: not-allowed;
+  z-index: 5;
+  overflow: hidden;
+}
+.eggy-tease-shield.is-shake {
+  animation: eggyShieldShake 0.36s ease;
+}
+@keyframes eggyShieldShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-3px); }
+}
+.ets-glare {
+  position: absolute;
+  top: -30%;
+  left: -15%;
+  width: 45%;
+  height: 160%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+  transform: rotate(22deg);
+  pointer-events: none;
+}
+.ets-lock-pill {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(6, 28, 60, 0.85);
+  border: 1px solid rgba(129, 212, 250, 0.8);
+  color: #e1f5fe;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+.ets-bubble {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 193, 7, 0.94);
+  color: #1c1028;
+  font-size: 0.8rem;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.eggy-act-btn.is-disabled-lock,
+.eggy-act-btn:disabled,
+.eggy-skin-chip:disabled {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.45);
+}
+.eggy-tease-cta {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.96rem;
+  margin-top: 6px;
+}
+
+/* Roxy 许愿池浮层 */
+.roxy-wish-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 12, 34, 0.84);
+  backdrop-filter: blur(8px);
+}
+.roxy-wish-overlay.hidden {
+  display: none !important;
+}
+.roxy-wish-card {
+  width: min(560px, 95vw);
+  border-radius: 22px;
+  border: 2px solid #ffd54f;
+  background: linear-gradient(155deg, #271754 0%, #0d2148 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 38px rgba(255, 213, 79, 0.25);
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #fff;
+}
+.roxy-wish-card.is-done {
+  align-items: center;
+  text-align: center;
+}
+.rw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rw-close-btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+}
+.rw-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rw-roxy-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: contain;
+  border: 2.5px solid #ffd54f;
+  background: radial-gradient(circle, rgba(255, 213, 79, 0.26), rgba(12, 24, 58, 0.9));
+  flex-shrink: 0;
+}
+.rw-star-burst {
+  font-size: 2.4rem;
+}
+.rw-bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 213, 79, 0.42);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.rw-bubble p {
+  margin: 4px 0 0;
+}
+.rw-mic-btn {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 2px solid #ffd54f;
+  background: linear-gradient(135deg, #ff4081, #7c4dff);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.rw-mic-btn.is-rec {
+  background: linear-gradient(135deg, #d50000, #ff6f00);
+  animation: fbCountPop 0.9s infinite alternate;
+}
+.rw-status {
+  font-size: 0.82rem;
+  color: #cbe5ff;
+  text-align: center;
+}
+.rw-status.is-ok {
+  color: #b9f6ca;
+  font-weight: 800;
+}
+.rw-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1.5px solid rgba(128, 216, 255, 0.45);
+  background: rgba(5, 12, 30, 0.78);
+  color: #fff;
+  padding: 9px 12px;
+  font-size: 0.95rem;
+  resize: vertical;
+}
+.rw-main-btn {
+  width: 100%;
+  min-height: 46px;
+  font-size: 1rem;
+}
+.rw-desc {
+  margin: 0;
+  color: #d6ecff;
+  line-height: 1.55;
+}
+
+/* Roxy 段落开场叮嘱浮条 */
+.roxy-room-brief {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  width: min(680px, 92vw);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 2px solid #ffd54f;
+  background: linear-gradient(135deg, rgba(24, 34, 86, 0.96), rgba(66, 22, 92, 0.96));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(255, 213, 79, 0.25);
+  color: #fffde7;
+}
+.roxy-room-brief.hidden {
+  display: none !important;
+}
+.rrb-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: contain;
+  border: 2px solid #ffd54f;
+  flex-shrink: 0;
+}
+.rrb-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.88rem;
+  line-height: 1.38;
+}
+.rrb-body strong {
+  color: #ffd54f;
+  font-size: 0.82rem;
+}
+.rrb-ok-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: #ffd54f;
+  color: #1c1028;
+  font-weight: 900;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 爸爸闲话卡片与快捷按钮 */
+.st-quick-chip.is-casual-chip {
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.28), rgba(255, 111, 0, 0.34)) !important;
+  border-color: #ffd54f !important;
+  color: #fffde7 !important;
+  font-weight: 900 !important;
+}
+.study-tutor-drawer.is-casual-chat {
+  width: min(370px, 92vw) !important;
+  max-height: 76vh !important;
+}
+.st-header.is-casual-head {
+  background: linear-gradient(135deg, rgba(255, 143, 0, 0.38), rgba(25, 118, 210, 0.42)) !important;
+}
+.st-casual-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.st-casual-tip {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #e3f2fd;
+  line-height: 1.48;
+}
+.st-casual-rec-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 13px;
+  border: 2px solid #ffd54f;
+  background: linear-gradient(135deg, #1976d2, #00acc1);
+  color: #fff;
+  font-size: 0.96rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.st-casual-rec-btn.is-rec {
+  background: linear-gradient(135deg, #c62828, #ff6f00);
+}
+.st-casual-status {
+  font-size: 0.82rem;
+  color: #b9f6ca;
+  line-height: 1.42;
+  min-height: 20px;
+}
+.st-casual-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#st-casual-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1.5px solid rgba(128, 216, 255, 0.5);
+  background: rgba(5, 14, 34, 0.88);
+  color: #ffffff;
+  padding: 8px 10px;
+  font-size: 0.86rem;
+}
+#st-casual-input::placeholder {
+  color: #90caf9;
 }

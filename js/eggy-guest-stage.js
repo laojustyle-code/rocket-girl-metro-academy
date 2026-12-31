@@ -166,36 +166,43 @@ export class EggyGuestModal {
     this.activeSkin = 'yellow';
     this.isFrozen = false;
     this.isPhoenix = false;
+    this.teaseAnimTimer = null;
+    this.onClosed = null;
     this.escHandler = null;
   }
 
-  open({ initialSkin = '', isNewUnlock = false, stageTitle = '', firstTryRate = null, progress = null } = {}) {
+  open({ initialSkin = '', isNewUnlock = false, teaseLocked = false, stageTitle = '', firstTryRate = null, progress = null, onClosed = null } = {}) {
     if (!this.overlayEl) return;
-    this.close();
+    this.close({ silent: true });
 
     const prog = progress || this.getProgress() || {};
     const unlocked = getUnlockedEggySkins(prog);
     const unlockedSet = new Set(unlocked);
 
-    let chosenSkin = initialSkin && unlockedSet.has(initialSkin)
+    let chosenSkin = teaseLocked
+      ? (initialSkin || 'yellow')
+      : initialSkin && unlockedSet.has(initialSkin)
       ? initialSkin
       : (unlocked[0] || (initialSkin || 'yellow'));
     this.activeSkin = chosenSkin;
     this.isFrozen = false;
     this.isPhoenix = false;
+    this.onClosed = typeof onClosed === 'function' ? onClosed : null;
 
-    const previewLocked = unlocked.length === 0 && !unlockedSet.has(chosenSkin);
+    const previewLocked = !teaseLocked && unlocked.length === 0 && !unlockedSet.has(chosenSkin);
     const activeMeta = findEggyMetaBySkin(chosenSkin);
     const ratePct = typeof firstTryRate === 'number' ? Math.round(firstTryRate * 100) : null;
 
-    const bannerText = isNewUnlock
+    const bannerText = teaseLocked
+      ? `😜 ${activeMeta.emoji} ${activeMeta.name}出来露个脸馋馋你！${stageTitle ? `（${stageTitle} ` : ''}一次独立正确率 ${ratePct ?? 0}%，还差一点到 75%+，所以被锁进防搓玻璃罩啦——现在不能点也不能揉哦！${stageTitle ? '）' : ''}`
+      : isNewUnlock
       ? `🎉 恭喜解锁超时空访客【${activeMeta.emoji} ${activeMeta.name} · ${activeMeta.tag}】！${stageTitle ? `（${stageTitle} 独立正确率 ${ratePct ?? 100}%）` : ''}`
       : previewLocked
       ? '✨ 在第 2、4、5、6、7 关冲到 75%+ 一次独立正确率，就能永久召唤蛋仔五小只来揉捏解压哦！先偷看一眼吧～'
       : `🥚 基地蛋仔盲盒已收集 ${unlocked.length} / 6 只 · 点蛋仔能揉捏凹陷，按按钮玩梗互动！`;
 
     const chipsHtml = EGGY_UNLOCK_MAP.map((item) => {
-      const hasIt = unlockedSet.has(item.skin);
+      const hasIt = !teaseLocked && unlockedSet.has(item.skin);
       const isCur = item.skin === chosenSkin;
       const lockedTitle = hasIt ? `${item.name} · ${item.tag}` : `🔒 ${item.ruleText}`;
       return `
@@ -204,6 +211,7 @@ export class EggyGuestModal {
           class="eggy-skin-chip ${isCur ? 'active' : ''} ${hasIt ? '' : 'is-locked'}"
           data-eggy-skin="${item.skin}"
           data-eggy-unlocked="${hasIt ? '1' : '0'}"
+          ${teaseLocked ? 'disabled' : ''}
           title="${esc(lockedTitle)}"
         >
           <span>${hasIt ? item.emoji : '🔒'}</span>
@@ -213,31 +221,43 @@ export class EggyGuestModal {
     }).join('');
 
     this.overlayEl.innerHTML = `
-      <div class="eggy-guest-card">
+      <div class="eggy-guest-card ${teaseLocked ? 'is-tease-card' : ''}">
         <div class="eggy-guest-head">
           <div>
-            <span class="zone-pill gold">🥚 超时空蛋仔来探班</span>
+            <span class="zone-pill ${teaseLocked ? '' : 'gold'}">${teaseLocked ? '🔒 隔着玻璃罩偷看' : '🥚 超时空蛋仔来探班'}</span>
             <h3 id="eggy-guest-title">${activeMeta.emoji} ${esc(activeMeta.name)} · <small>${esc(activeMeta.tag)}</small></h3>
           </div>
           <button type="button" id="btn-eggy-close" class="tool-btn clear-btn" style="min-height:38px;padding:6px 14px;">✕ 关闭</button>
         </div>
 
-        <div class="eggy-guest-banner ${isNewUnlock ? 'is-new' : ''}">${esc(bannerText)}</div>
+        <div class="eggy-guest-banner ${isNewUnlock ? 'is-new' : ''} ${teaseLocked ? 'is-tease' : ''}">${esc(bannerText)}</div>
 
-        <div class="eggy-canvas-wrap">
-          <canvas id="eggy-guest-canvas" width="420" height="360"></canvas>
-          <div class="eggy-drag-hint">👆 手指拖动/戳一戳蛋仔，会软绵绵凹陷弹飞哦！</div>
+        <div class="eggy-canvas-wrap ${teaseLocked ? 'is-tease-wrap' : ''}">
+          <canvas id="eggy-guest-canvas" class="${teaseLocked ? 'is-tease-locked' : ''}" width="420" height="360"></canvas>
+          ${
+            teaseLocked
+              ? `<div id="eggy-tease-shield" class="eggy-tease-shield" role="button" aria-label="防搓揉玻璃罩">
+                   <div class="ets-glare"></div>
+                   <div class="ets-lock-pill">🔒 玻璃罩保护中 · 不能点不能揉</div>
+                   <div id="ets-bubble" class="ets-bubble">😜 隔着玻璃罩搓不到我呀！下把冲 75%+ 再来揉！</div>
+                 </div>`
+              : `<div class="eggy-drag-hint">👆 手指拖动/戳一戳蛋仔，会软绵绵凹陷弹飞哦！</div>`
+          }
         </div>
 
         <div class="eggy-action-row">
-          <button type="button" class="eggy-act-btn" id="btn-eggy-slap">🐟 咸鱼拍晕</button>
-          <button type="button" class="eggy-act-btn" id="btn-eggy-roll">🌀 滚蛋冲刺</button>
-          <button type="button" class="eggy-act-btn" id="btn-eggy-freeze">❄️ 冰冻破冰</button>
-          <button type="button" class="eggy-act-btn is-gold" id="btn-eggy-phoenix">👑 凤凰变身</button>
+          <button type="button" class="eggy-act-btn ${teaseLocked ? 'is-disabled-lock' : ''}" id="btn-eggy-slap" ${teaseLocked ? 'disabled' : ''}>${teaseLocked ? '🔒' : '🐟'} 咸鱼拍晕</button>
+          <button type="button" class="eggy-act-btn ${teaseLocked ? 'is-disabled-lock' : ''}" id="btn-eggy-roll" ${teaseLocked ? 'disabled' : ''}>${teaseLocked ? '🔒' : '🌀'} 滚蛋冲刺</button>
+          <button type="button" class="eggy-act-btn ${teaseLocked ? 'is-disabled-lock' : ''}" id="btn-eggy-freeze" ${teaseLocked ? 'disabled' : ''}>${teaseLocked ? '🔒' : '❄️'} 冰冻破冰</button>
+          <button type="button" class="eggy-act-btn is-gold ${teaseLocked ? 'is-disabled-lock' : ''}" id="btn-eggy-phoenix" ${teaseLocked ? 'disabled' : ''}>${teaseLocked ? '🔒' : '👑'} 凤凰变身</button>
         </div>
 
         <div class="eggy-skin-row">${chipsHtml}</div>
-        <div id="eggy-lock-tip" class="eggy-lock-tip">${previewLocked ? `🔓 试玩预览中 · 通关第 2 关一次正确率 ≥ 75% 永久解锁【蛋小黄】` : `当前收集进度：${unlocked.length} / 6`}</div>
+        ${
+          teaseLocked
+            ? `<button type="button" id="btn-eggy-tease-ok" class="tool-btn primary-fire-btn eggy-tease-cta">🔥 哼！下把一定冲到 75%+ 把你抱出来揉！</button>`
+            : `<div id="eggy-lock-tip" class="eggy-lock-tip">${previewLocked ? `🔓 试玩预览中 · 通关第 2 关一次正确率 ≥ 75% 永久解锁【蛋小黄】` : `当前收集进度：${unlocked.length} / 6`}</div>`
+        }
       </div>
     `;
 
@@ -250,15 +270,25 @@ export class EggyGuestModal {
         this.stage = new api.Eggy3DStage(canvasEl, {
           skin: chosenSkin,
           lightTheme: false,
-          onSquish: () => { try { api.SFX?.play('squish'); } catch (_e) {} },
+          onSquish: () => {
+            if (teaseLocked) return;
+            try { api.SFX?.play('squish'); } catch (_e) {}
+          },
           onIceBreak: () => {
+            if (teaseLocked) return;
             this.isFrozen = false;
             try { api.SFX?.play('shatter'); } catch (_e) {}
             const tip = document.getElementById('eggy-lock-tip');
             if (tip) tip.textContent = '💥 咔嚓！冰块破开啦！';
           }
         });
-        if (isNewUnlock) {
+        if (teaseLocked) {
+          this.stage.act?.({ skin: chosenSkin, expr: 'happy', anim: 'bounce' });
+          this.teaseAnimTimer = window.setInterval(() => {
+            if (!this.stage) return;
+            this.stage.act?.({ skin: chosenSkin, expr: 'happy', anim: 'bounce' });
+          }, 2400);
+        } else if (isNewUnlock) {
           try { api.SFX?.play('gacha'); } catch (_e) {}
           this.stage.act?.({ skin: chosenSkin, expr: 'happy', anim: 'bounce' });
         }
@@ -279,6 +309,29 @@ export class EggyGuestModal {
       if (e.target === this.overlayEl) this.close();
     };
     document.getElementById('btn-eggy-close')?.addEventListener('click', () => this.close());
+    document.getElementById('btn-eggy-tease-ok')?.addEventListener('click', () => this.close());
+
+    const shieldEl = document.getElementById('eggy-tease-shield');
+    if (shieldEl) {
+      const teaseLines = [
+        '😜 玻璃罩锁死啦，戳不到我呀！',
+        '😝 差一点到 75%+，下把加油哦！',
+        '🔒 不能点也不能揉，快去冲高分吧！'
+      ];
+      let teaseIdx = 0;
+      shieldEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        shieldEl.classList.remove('is-shake');
+        void shieldEl.offsetWidth;
+        shieldEl.classList.add('is-shake');
+        const msg = teaseLines[teaseIdx % teaseLines.length];
+        teaseIdx += 1;
+        const bEl = document.getElementById('ets-bubble');
+        if (bEl) bEl.textContent = msg;
+        this.onToast(msg, 2000);
+      });
+    }
 
     document.getElementById('btn-eggy-slap')?.addEventListener('click', () => {
       if (!this.stage) return;
@@ -336,7 +389,11 @@ export class EggyGuestModal {
     document.addEventListener('keydown', this.escHandler);
   }
 
-  close() {
+  close({ silent = false } = {}) {
+    if (this.teaseAnimTimer) {
+      window.clearInterval(this.teaseAnimTimer);
+      this.teaseAnimTimer = null;
+    }
     if (this.escHandler) {
       document.removeEventListener('keydown', this.escHandler);
       this.escHandler = null;
@@ -351,6 +408,13 @@ export class EggyGuestModal {
       this.overlayEl.onclick = null;
       this.overlayEl.classList.add('hidden');
       this.overlayEl.innerHTML = '';
+    }
+    if (!silent && this.onClosed) {
+      const fn = this.onClosed;
+      this.onClosed = null;
+      fn();
+    } else if (silent) {
+      this.onClosed = null;
     }
   }
 }

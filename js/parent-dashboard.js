@@ -2,19 +2,20 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v53';
+import { evaluatePlayAccess, getActiveAssignedStageId, getActiveAssignedStageIds, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v54';
 import {
   formatDuration,
   formatStandardAnswer,
-  computeLearningReport
-} from './analytics-manager.js?v=v53';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v53';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v53';
-import { getGemByStageId } from './episodes-story.js?v=v53';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v53';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v53';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v53';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v53';
+  computeLearningReport,
+  computePresenceAndStudySummary
+} from './analytics-manager.js?v=v54';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v54';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v54';
+import { getGemByStageId } from './episodes-story.js?v=v54';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v54';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v54';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v54';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v54';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -65,6 +66,7 @@ export class ParentDashboard {
     this.lastSyncState = 'idle'; // 'idle' | 'syncing' | 'cloud_ok' | 'local_ok' | 'error'
     this.lastSyncError = '';
     this.selectedStageId = '';
+    this.selectedStageIds = [];
     this.pagerOrder = ['launch', 'homework', 'overview', 'details', 'basic', 'advanced'];
     this.pagerScrollTimer = null;
     this.hwDraftWords = [];
@@ -323,30 +325,53 @@ export class ParentDashboard {
     const completedMap = prog.completedQuests || {};
     const clearedSet = new Set(prog.clearedZones || []);
     const masteryMap = prog.stageMasteryCount || {};
-    const assignedStageId = getActiveAssignedStageId(s);
+    const assignedStageIds = getActiveAssignedStageIds(s);
+    const assignedStageId = assignedStageIds[0];
+    const assignedSet = new Set(assignedStageIds);
     const recommendedStageId = this.getRecommendedStageId(s, prog);
 
-    if (!this.selectedStageId || !CURRICULUM_STAGES.some((st) => st.id === this.selectedStageId)) {
-      this.selectedStageId = status.allowed ? assignedStageId : recommendedStageId;
+    if (!Array.isArray(this.selectedStageIds) || this.selectedStageIds.length === 0) {
+      this.selectedStageIds = status.allowed ? [...assignedStageIds] : [recommendedStageId];
+    } else {
+      const validIds = this.selectedStageIds.filter((id) => CURRICULUM_STAGES.some((st) => st.id === id));
+      this.selectedStageIds = validIds.length > 0 ? validIds : [recommendedStageId];
     }
+    this.selectedStageId = this.selectedStageIds[0];
+    const selectedSet = new Set(this.selectedStageIds);
+    const selectedObjs = this.selectedStageIds
+      .map((id) => CURRICULUM_STAGES.find((st) => st.id === id))
+      .filter(Boolean);
 
-    const selectedObj =
-      CURRICULUM_STAGES.find((st) => st.id === this.selectedStageId) || CURRICULUM_STAGES[0];
+    const selectedObj = selectedObjs[0] || CURRICULUM_STAGES[0];
     const selectedGem = getGemByStageId(selectedObj.id);
     const selectedDoneCnt = (completedMap[selectedObj.id] || []).length;
     const selectedIsCleared = clearedSet.has(selectedObj.id);
-    const isSelectedCurrentlyOpen = status.allowed && selectedObj.id === assignedStageId;
+    const isSelectedCurrentlyOpen =
+      status.allowed &&
+      selectedObjs.length === assignedStageIds.length &&
+      selectedObjs.every((st) => assignedSet.has(st.id));
     const durLabel = draftDur > 0 ? `限时 ${draftDur} 分钟` : '不限时长';
 
     if (isPagerMode) {
+      const fmtClockShort = (ts) => {
+        const n = Number(ts || 0);
+        if (!n) return '暂无';
+        const d = new Date(n);
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}-${dd} ${hh}:${mi}`;
+      };
+
       const stageCardsHtml = CURRICULUM_STAGES.map((st, idx) => {
         const gem = getGemByStageId(st.id);
         const doneCnt = (completedMap[st.id] || []).length;
         const totalCnt = st.items.length;
         const isCleared = clearedSet.has(st.id);
         const isCrown = Number(masteryMap[st.id] || 0) >= 2;
-        const isSelected = st.id === selectedObj.id;
-        const isNowOpen = status.allowed && st.id === assignedStageId;
+        const isSelected = selectedSet.has(st.id);
+        const isNowOpen = status.allowed && assignedSet.has(st.id);
         const badge = isNowOpen
           ? isCleared
             ? '👑 升级版已放行'
@@ -363,9 +388,10 @@ export class ParentDashboard {
             type="button"
             class="pl-stage-card ${isSelected ? 'is-selected' : ''} ${isNowOpen ? 'is-open' : ''} ${isCleared ? 'is-cleared' : ''}"
             data-pl-select-stage="${st.id}"
+            aria-pressed="${isSelected ? 'true' : 'false'}"
           >
             <div class="pl-sc-top">
-              <span class="pl-sc-gem">${gem.icon} ${escapeHtml(gem.nameCn)}</span>
+              <span class="pl-sc-gem">${isSelected ? '☑️' : '⬜'} ${gem.icon} ${escapeHtml(gem.nameCn)}</span>
               <span class="pl-sc-badge">${badge}</span>
             </div>
             <div class="pl-sc-title">${idx + 1}. ${escapeHtml(st.title)}</div>
@@ -374,13 +400,25 @@ export class ParentDashboard {
       }).join('');
 
       const dev = this.getDeviceStatus ? this.getDeviceStatus() : { isCloudConfigured: false, syncChannel: '', studentLastSeenAt: 0, dbReadBlocked: false };
-      const agoSec = dev.studentLastSeenAt > 0 ? Math.max(0, Math.round((Date.now() - dev.studentLastSeenAt) / 1000)) : 9999;
-      const isTabletOnline = dev.studentLastSeenAt > 0 && agoSec <= 180;
+      const presence = computePresenceAndStudySummary({
+        progress: prog,
+        analytics: this.getAnalytics ? this.getAnalytics() : {},
+        studentLastSeenAt: dev.studentLastSeenAt
+      });
+      const agoSec = presence.latestSeenAt > 0 ? Math.max(0, Math.round((Date.now() - presence.latestSeenAt) / 1000)) : 9999;
+      const isTabletOnline = presence.isOnline;
       const onlineLabel = !isTabletOnline
-        ? '⚪ 等待平板连线'
+        ? presence.latestSeenAt > 0
+          ? `⚪ 离线（${fmtClockShort(presence.latestSeenAt)}）`
+          : '⚪ 等待平板连线'
         : agoSec <= 20
-        ? '🟢 平板在线（刚刚）'
-        : `🟢 平板在线（${agoSec}秒前）`;
+        ? '🟢 正在登录使用中（刚刚）'
+        : `🟢 正在登录使用中（${agoSec}秒前）`;
+      const loginInfoStr = presence.lastLoginAt > 0 ? fmtClockShort(presence.lastLoginAt) : '暂无记录';
+      const studyRangeStr =
+        presence.todayFirstAnswerAt > 0
+          ? `${fmtClockShort(presence.todayFirstAnswerAt).slice(6)}–${fmtClockShort(presence.todayLastAnswerAt).slice(6)}（累计 ${formatDuration(presence.todayStudySec)}）`
+          : `今日做题 ${formatDuration(presence.todayStudySec)}`;
       const channelLabel =
         dev.syncChannel === 'db_direct'
           ? '☁️ 低耗直读同步'
@@ -395,9 +433,19 @@ export class ParentDashboard {
         ? `<div class="pl-device-line online">
             <span>📱 遥控平板 · ${channelLabel}</span>
             <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${onlineLabel}</span>
-          </div>${costTipHtml}`
+          </div>
+          <div class="pl-presence-mini">
+            <span>🕒 最近登录：<strong>${escapeHtml(loginInfoStr)}</strong></span>
+            <span>⏱️ ${escapeHtml(studyRangeStr)}</span>
+          </div>
+          ${costTipHtml}`
         : `<div class="pl-device-line local">
-            <span>💻 当前为单机本地模式（打开线上正式网址即可手机远程遥控平板）</span>
+            <span>💻 本地模式</span>
+            <span class="pl-dev-badge ${isTabletOnline ? 'is-live' : ''}">${onlineLabel}</span>
+          </div>
+          <div class="pl-presence-mini">
+            <span>🕒 最近登录：<strong>${escapeHtml(loginInfoStr)}</strong></span>
+            <span>⏱️ ${escapeHtml(studyRangeStr)}</span>
           </div>`;
 
       const syncHtml =
@@ -480,7 +528,13 @@ export class ParentDashboard {
             }</span>
           </div>
 
-          <div class="pl-section-label">第一步：点选今日唯一关卡（7 选 1）</div>
+          <div class="pl-multi-head">
+            <div class="pl-section-label">第一步：勾选要放行的单元（可多选，已选 ${selectedObjs.length} 关）</div>
+            <div class="pl-multi-btns">
+              <button type="button" id="btn-pl-select-all-uncleared" class="pg-mini-btn">全选未通关</button>
+              <button type="button" id="btn-pl-select-rec" class="pg-mini-btn">只选推荐</button>
+            </div>
+          </div>
           <div class="pl-stage-grid">
             ${stageCardsHtml}
           </div>
@@ -493,9 +547,11 @@ export class ParentDashboard {
           >
             ${
               status.frozen
-                ? `🔥 一键解冻并远程发射 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
+                ? `🔥 一键解冻并放行 ${selectedObjs.length} 关 ·【${selectedObjs.map((st) => getGemByStageId(st.id).icon + st.shortTag).join(' + ')}】`
                 : isSelectedCurrentlyOpen
-                ? `📡 已远程放行【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)}】· 再推一次指令给平板`
+                ? `📡 已放行 ${selectedObjs.length} 关（${selectedObjs.map((st) => st.shortTag).join(' / ')}）· 再推一次指令`
+                : selectedObjs.length > 1
+                ? `🚀 同时远程放行 ${selectedObjs.length} 个单元 ·【${selectedObjs.map((st) => getGemByStageId(st.id).icon + st.shortTag).join(' + ')}】`
                 : selectedIsCleared
                 ? `👑 远程批准升级版 ·【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
                 : `🚀 远程批准发射 · 解锁平板【${selectedGem.icon} ${escapeHtml(selectedGem.nameCn)} · ${escapeHtml(selectedObj.title)}】`
@@ -519,10 +575,17 @@ export class ParentDashboard {
         </div>
       `;
 
-      const launchStage = async (stageId, isRepush = false) => {
-        const stObj = CURRICULUM_STAGES.find((st) => st.id === stageId) || CURRICULUM_STAGES[0];
-        const gObj = getGemByStageId(stObj.id);
-        const stCleared = clearedSet.has(stObj.id);
+      const launchStages = async (stageIds, isRepush = false) => {
+        const cleanIds = [...new Set((Array.isArray(stageIds) ? stageIds : [stageIds]).filter((id) => CURRICULUM_STAGES.some((st) => st.id === id)))];
+        const targetIds = cleanIds.length > 0 ? cleanIds : ['stage1'];
+        const firstClearedId = targetIds.find((id) => clearedSet.has(id)) || '';
+        const namesStr = targetIds
+          .map((id) => {
+            const st = CURRICULUM_STAGES.find((x) => x.id === id);
+            const g = getGemByStageId(id);
+            return `${g.icon}${st ? st.shortTag : id}`;
+          })
+          .join(' + ');
         const curHwGate = evaluateHomeworkGate(this.getSettings(), this.getProgress ? this.getProgress() : {});
         const hwHintSuffix = curHwGate.cleared
           ? ''
@@ -532,32 +595,55 @@ export class ParentDashboard {
             playAllowed: true,
             gameFrozen: false,
             frozenAt: 0,
-            unlockedStages: [stageId],
-            missionTargetStageIds: [stageId],
-            replayApprovedStageId: stCleared ? stageId : '',
+            unlockedStages: targetIds,
+            missionTargetStageIds: targetIds,
+            replayApprovedStageId: firstClearedId,
             missionAuthToken: `mission_${Date.now()}`,
             missionOrderNote: curNote,
             missionDurationMin: draftDur,
             missionGrantedAt: Date.now()
           },
           (isRepush
-            ? `☁️ 已再次通知孩子平板解锁【${gObj.icon} ${gObj.nameCn}】，4 秒内自动生效！`
-            : stCleared
-            ? `👑 已解冻并远程批准升级版！【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`
-            : `🚀 已远程批准发射！平板将解锁【${gObj.icon} ${gObj.nameCn} · ${stObj.title}】`) + hwHintSuffix
+            ? `☁️ 已再次通知孩子平板解锁【${namesStr}】，4 秒内自动生效！`
+            : `🚀 已同时远程放行 ${targetIds.length} 个单元！【${namesStr}】`) + hwHintSuffix
         );
       };
 
       host.querySelectorAll('[data-pl-select-stage]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          this.selectedStageId = btn.getAttribute('data-pl-select-stage') || 'stage1';
+          const sid = btn.getAttribute('data-pl-select-stage') || 'stage1';
+          const cur = Array.isArray(this.selectedStageIds) ? [...this.selectedStageIds] : [];
+          const idx = cur.indexOf(sid);
+          if (idx >= 0) {
+            if (cur.length === 1) {
+              this.onToast?.('至少保留 1 个放行单元哦！');
+              return;
+            }
+            cur.splice(idx, 1);
+          } else {
+            cur.push(sid);
+          }
+          this.selectedStageIds = cur;
+          this.selectedStageId = cur[0];
           this.renderPlayGateBanner();
         });
       });
 
+      document.getElementById('btn-pl-select-all-uncleared')?.addEventListener('click', () => {
+        const uncleared = CURRICULUM_STAGES.filter((st) => !clearedSet.has(st.id)).map((st) => st.id);
+        this.selectedStageIds = uncleared.length > 0 ? uncleared : [recommendedStageId];
+        this.selectedStageId = this.selectedStageIds[0];
+        this.renderPlayGateBanner();
+      });
+
+      document.getElementById('btn-pl-select-rec')?.addEventListener('click', () => {
+        this.selectedStageIds = [recommendedStageId];
+        this.selectedStageId = recommendedStageId;
+        this.renderPlayGateBanner();
+      });
+
       document.getElementById('btn-pl-fire-launch')?.addEventListener('click', async () => {
-        // 家长手机端点击「已远程放行」只重推指令，绝不误把手机跳进学生端！
-        await launchStage(selectedObj.id, isSelectedCurrentlyOpen);
+        await launchStages(this.selectedStageIds, isSelectedCurrentlyOpen);
       });
 
       document.getElementById('btn-pl-freeze-game')?.addEventListener('click', async () => {
@@ -979,7 +1065,93 @@ export class ParentDashboard {
       )
       .join('');
 
+    const devStatus = this.getDeviceStatus ? this.getDeviceStatus() : { studentLastSeenAt: 0 };
+    const presence = computePresenceAndStudySummary({
+      progress: this.getProgress ? this.getProgress() : {},
+      analytics: this.getAnalytics ? this.getAnalytics() : {},
+      studentLastSeenAt: devStatus.studentLastSeenAt
+    });
+    const fmtFullTime = (ts) => {
+      const n = Number(ts || 0);
+      if (!n) return '暂无';
+      const d = new Date(n);
+      const y = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${y}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+    };
+    const fmtHm = (ts) => {
+      const n = Number(ts || 0);
+      if (!n) return '--:--';
+      const d = new Date(n);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    const sessionRowsHtml = presence.recentSessions.length === 0
+      ? `<div style="color:#90caf9;font-size:0.84rem;">孩子下次打开学生端后，这里会精确记录每次登录时间、最后活跃与做题起止时间。</div>`
+      : `<div class="parent-table-wrap"><table class="parent-detail-table"><thead><tr><th>登录时间</th><th>最后活跃</th><th>做题时间段</th><th>答题数</th><th>关卡</th></tr></thead><tbody>${presence.recentSessions
+          .map((se) => {
+            const stObj = CURRICULUM_STAGES.find((x) => x.id === se.stageId);
+            const range = se.firstAnswerAt > 0 ? `${fmtHm(se.firstAnswerAt)}–${fmtHm(se.lastAnswerAt)}` : '暂未作答';
+            return `<tr><td>${escapeHtml(fmtFullTime(se.loginAt))}</td><td>${escapeHtml(fmtFullTime(se.lastActiveAt))}</td><td>${escapeHtml(range)}</td><td>${se.answeredCount}</td><td>${escapeHtml(stObj ? stObj.shortTag : se.stageId || '-')}</td></tr>`;
+          })
+          .join('')}</tbody></table></div>`;
+
+    const mailboxHtml = presence.mailboxEntries.length === 0
+      ? `<div style="color:#90caf9;font-size:0.84rem;">暂无新来信。孩子通关优异向 Roxy 许愿，或点右下角爸爸头像「💬 跟爸爸说闲话」后，原话会第一时间出现在这里并同步发往 547815581@qq.com。</div>`
+      : `<div class="parent-mailbox-list">${presence.mailboxEntries
+          .slice(0, 20)
+          .map((m) => {
+            const isWish = m.kind === 'wish' || m.personaId === 'roxy_wish';
+            const mailBadge =
+              m.mailStatus === 'sent'
+                ? '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">📧 已发邮箱</span>'
+                : m.mailStatus === 'pending'
+                ? '<span class="zone-pill gold">⏳ 待填授权码发信</span>'
+                : '<span class="zone-pill">💾 已存信箱</span>';
+            return `
+              <article class="parent-mail-card ${isWish ? 'is-wish' : 'is-chat'}">
+                <div class="pmc-head">
+                  <div>
+                    <span class="zone-pill ${isWish ? 'gold' : ''}">${isWish ? '🌟 Roxy 许愿' : '💬 爸爸悄悄话'}</span>
+                    <strong style="margin-left:6px;color:#fff;">${escapeHtml(m.stageTag || '')} ${escapeHtml(m.questTitle || '')}</strong>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    ${mailBadge}
+                    <small style="color:#9fc5f8;">${escapeHtml(m.createdAt ? fmtFullTime(Date.parse(m.createdAt)).slice(0, 16) : '')}</small>
+                  </div>
+                </div>
+                <blockquote class="pmc-body">${escapeHtml(m.userText || '')}</blockquote>
+              </article>`;
+          })
+          .join('')}</div>`;
+
     pane.innerHTML = `
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;border-color:rgba(64,196,255,0.45);background:rgba(10,28,62,0.68);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>📡 孩子实时在线状态、登录与做题时间</h3>
+          <span class="pl-dev-badge ${presence.isOnline ? 'is-live' : ''}">${presence.isOnline ? '🟢 正在登录使用中' : '⚪ 当前未在线'}</span>
+        </div>
+        <div class="parent-kpi-grid" style="margin-bottom:6px;">
+          <div class="parent-kpi-card"><small>当前状态</small><strong>${presence.isOnline ? '🟢 在线' : '⚪ 离线'}</strong></div>
+          <div class="parent-kpi-card"><small>最近登录时间</small><strong style="font-size:0.94rem;">${escapeHtml(presence.lastLoginAt ? fmtFullTime(presence.lastLoginAt) : '暂无')}</strong></div>
+          <div class="parent-kpi-card"><small>今日做题时间段</small><strong style="font-size:0.94rem;">${presence.todayFirstAnswerAt ? `${fmtHm(presence.todayFirstAnswerAt)}–${fmtHm(presence.todayLastAnswerAt)}` : '今日未做题'}</strong></div>
+          <div class="parent-kpi-card"><small>今日累计做题</small><strong>${formatDuration(presence.todayStudySec)}</strong></div>
+        </div>
+        ${sessionRowsHtml}
+      </div>
+
+      <div class="settings-panel" style="gap:10px;margin-bottom:14px;border-color:rgba(255,213,79,0.5);background:rgba(46,24,72,0.58);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <h3>💌 孩子心愿 &amp; 给爸爸的悄悄话信箱（547815581@qq.com）</h3>
+          <span class="zone-pill gold">共 ${presence.mailboxEntries.length} 封来信</span>
+        </div>
+        <p class="settings-note" style="margin:0;">孩子说话全程后台识别、不在孩子屏幕显字；每次许愿或闲话都会同步存进这里并调用 <code>rg-mail-notify</code> 发信（在腾讯云控制台给该函数填好 <code>SMTP_PASS</code> 16 位 QQ 邮箱授权码后即可实时进收件箱）。</p>
+        ${mailboxHtml}
+      </div>
+
       <div class="parent-kpi-grid">
         <div class="parent-kpi-card"><small>总完成进度</small><strong>${report.totalSolved} / ${report.totalCatalog}</strong></div>
         <div class="parent-kpi-card"><small>一次答对率</small><strong>${report.firstTryRate}%</strong></div>
