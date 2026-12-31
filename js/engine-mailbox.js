@@ -4,8 +4,8 @@
 // - 任何语音识别原话绝不回显在 Roxy/爸爸可见提示干扰中；许愿提交后可安全展示寄出确认
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v54';
-import { playSfx, stopVoice } from './asset-manager.js?v=v54';
+import { ASSET_PATHS } from './config.js?v=v55';
+import { playSfx, stopVoice } from './asset-manager.js?v=v55';
 
 function esc(str) {
   return String(str ?? '')

@@ -6,8 +6,8 @@
 // - 支持放映本机学校音乐会实拍视频（纯本地 ObjectURL，关闭即销毁零流量）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v54';
-import { playSfx } from './asset-manager.js?v=v54';
+import { ASSET_PATHS } from './config.js?v=v55';
+import { playSfx } from './asset-manager.js?v=v55';
 import {
   CONCERT_SHOWS,
   getConcertShowById,
@@ -15,7 +15,7 @@ import {
   resolveConcertPlaylist,
   buildBilibiliEmbedUrl,
   buildBilibiliWatchUrl
-} from './concert-hall-data.js?v=v54';
+} from './concert-hall-data.js?v=v55';
 
 function escapeHtml(str) {
   return String(str ?? '')

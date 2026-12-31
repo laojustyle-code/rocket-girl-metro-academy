@@ -3,7 +3,7 @@
 // Safe localStorage Persistence (Zero hardcoded API keys)
 // ============================================================================
 
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v54';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v55';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',
@@ -829,6 +829,83 @@ export function mergeProgressSafe(localProg = {}, remoteProg = {}) {
     ...(a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession === 'object' ? a.takeoffUnlockedSession : {}),
     ...(b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession === 'object' ? b.takeoffUnlockedSession : {})
   };
+  const rawSessA = Array.isArray(a.takeoffUnlockedSession && a.takeoffUnlockedSession._sessions) ? a.takeoffUnlockedSession._sessions : [];
+  const rawSessB = Array.isArray(b.takeoffUnlockedSession && b.takeoffUnlockedSession._sessions) ? b.takeoffUnlockedSession._sessions : [];
+  const sessMap = new Map();
+  for (const s of [...rawSessA, ...rawSessB]) {
+    if (!s || typeof s !== 'object' || !s.sid) continue;
+    const prev = sessMap.get(s.sid);
+    if (!prev) {
+      sessMap.set(s.sid, { ...s });
+    } else {
+      const fA = Number(prev.firstAnswerAt || 0);
+      const fB = Number(s.firstAnswerAt || 0);
+      sessMap.set(s.sid, {
+        ...prev,
+        ...s,
+        loginAt: Math.min(Number(prev.loginAt || s.loginAt || 0), Number(s.loginAt || prev.loginAt || 0)),
+        lastActiveAt: Math.max(Number(prev.lastActiveAt || 0), Number(s.lastActiveAt || 0)),
+        firstAnswerAt: fA > 0 && fB > 0 ? Math.min(fA, fB) : Math.max(fA, fB, 0),
+        lastAnswerAt: Math.max(Number(prev.lastAnswerAt || 0), Number(s.lastAnswerAt || 0)),
+        answeredCount: Math.max(Number(prev.answeredCount || 0), Number(s.answeredCount || 0)),
+        stageId: String((Number(s.lastActiveAt || 0) >= Number(prev.lastActiveAt || 0) ? s.stageId : prev.stageId) || '')
+      });
+    }
+  }
+  if (sessMap.size > 0) {
+    takeoffUnlockedSession._sessions = [...sessMap.values()]
+      .sort((x, y) => Number(x.loginAt || 0) - Number(y.loginAt || 0))
+      .slice(-15);
+  }
+
+  const psA = a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession._pageStats === 'object' ? a.takeoffUnlockedSession._pageStats : {};
+  const psB = b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession._pageStats === 'object' ? b.takeoffUnlockedSession._pageStats : {};
+  const psDays = [...new Set([...Object.keys(psA), ...Object.keys(psB)])]
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .slice(-14);
+  if (psDays.length > 0) {
+    const mergedPs = {};
+    for (const d of psDays) {
+      const dayA = psA[d] && typeof psA[d] === 'object' ? psA[d] : {};
+      const dayB = psB[d] && typeof psB[d] === 'object' ? psB[d] : {};
+      const dayOut = {};
+      for (const pk of new Set([...Object.keys(dayA), ...Object.keys(dayB)])) {
+        const iA = dayA[pk] && typeof dayA[pk] === 'object' ? dayA[pk] : null;
+        const iB = dayB[pk] && typeof dayB[pk] === 'object' ? dayB[pk] : null;
+        if (!iA && !iB) continue;
+        dayOut[pk] = {
+          label: String((iB && iB.label) || (iA && iA.label) || pk).slice(0, 40),
+          sec: Math.max(Number(iA?.sec || 0), Number(iB?.sec || 0)),
+          visits: Math.max(Number(iA?.visits || 0), Number(iB?.visits || 0))
+        };
+      }
+      if (Object.keys(dayOut).length > 0) mergedPs[d] = dayOut;
+    }
+    takeoffUnlockedSession._pageStats = mergedPs;
+  }
+
+  const alA = Array.isArray(a.takeoffUnlockedSession && a.takeoffUnlockedSession._actionLog) ? a.takeoffUnlockedSession._actionLog : [];
+  const alB = Array.isArray(b.takeoffUnlockedSession && b.takeoffUnlockedSession._actionLog) ? b.takeoffUnlockedSession._actionLog : [];
+  if (alA.length > 0 || alB.length > 0) {
+    const actMap = new Map();
+    for (const item of [...alA, ...alB]) {
+      if (!item || typeof item !== 'object') continue;
+      const key = item.id ? String(item.id) : `${item.ts || 0}|${item.act || ''}|${item.text || ''}`;
+      if (!actMap.has(key)) actMap.set(key, item);
+    }
+    takeoffUnlockedSession._actionLog = [...actMap.values()]
+      .sort((x, y) => Number(x.ts || 0) - Number(y.ts || 0))
+      .slice(-120);
+  }
+
+  const lpA = a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession._livePage === 'object' ? a.takeoffUnlockedSession._livePage : null;
+  const lpB = b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession._livePage === 'object' ? b.takeoffUnlockedSession._livePage : null;
+  if (lpA || lpB) {
+    takeoffUnlockedSession._livePage =
+      Number(lpB?.updatedAt || 0) >= Number(lpA?.updatedAt || 0) ? (lpB || lpA) : lpA;
+  }
+
   const resA = normalizeResumePoint(a.takeoffUnlockedSession && a.takeoffUnlockedSession._resume);
   const resB = normalizeResumePoint(b.takeoffUnlockedSession && b.takeoffUnlockedSession._resume);
   if (resA || resB) {
@@ -939,6 +1016,25 @@ export function hasProgressMeaningfulDiff(beforeProg = {}, afterProg = {}) {
   const resB = normalizeResumePoint(b.takeoffUnlockedSession && b.takeoffUnlockedSession._resume);
   const keyOfRes = (r) => (r ? `${r.stageId}|${r.roomKey}|${r.questId}|${r.mode}|${r.updatedAt}` : '');
   if (keyOfRes(resA) !== keyOfRes(resB)) return true;
+  const bagA = a.takeoffUnlockedSession && typeof a.takeoffUnlockedSession === 'object' ? a.takeoffUnlockedSession : {};
+  const bagB = b.takeoffUnlockedSession && typeof b.takeoffUnlockedSession === 'object' ? b.takeoffUnlockedSession : {};
+  const sumPageSec = (ps) => {
+    if (!ps || typeof ps !== 'object') return 0;
+    let total = 0;
+    for (const dayObj of Object.values(ps)) {
+      if (!dayObj || typeof dayObj !== 'object') continue;
+      for (const item of Object.values(dayObj)) {
+        total += Number(item?.sec || 0);
+      }
+    }
+    return total;
+  };
+  if (sumPageSec(bagA._pageStats) !== sumPageSec(bagB._pageStats)) return true;
+  const alA = Array.isArray(bagA._actionLog) ? bagA._actionLog : [];
+  const alB = Array.isArray(bagB._actionLog) ? bagB._actionLog : [];
+  if (alA.length !== alB.length) return true;
+  if (alA.length > 0 && String(alA[alA.length - 1]?.id || '') !== String(alB[alB.length - 1]?.id || '')) return true;
+  if (Number(bagA._livePage?.updatedAt || 0) !== Number(bagB._livePage?.updatedAt || 0)) return true;
   return false;
 }
 

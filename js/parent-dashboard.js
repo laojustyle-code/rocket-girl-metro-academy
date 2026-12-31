@@ -2,20 +2,21 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getActiveAssignedStageIds, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v54';
+import { evaluatePlayAccess, getActiveAssignedStageId, getActiveAssignedStageIds, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v55';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport,
-  computePresenceAndStudySummary
-} from './analytics-manager.js?v=v54';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v54';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v54';
-import { getGemByStageId } from './episodes-story.js?v=v54';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v54';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v54';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v54';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v54';
+  computePresenceAndStudySummary,
+  computeActivityReport
+} from './analytics-manager.js?v=v55';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v55';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v55';
+import { getGemByStageId } from './episodes-story.js?v=v55';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v55';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v55';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v55';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v55';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -87,6 +88,9 @@ export class ParentDashboard {
     this.hwWrMinChars = 30;
     this.hwWrBusy = false;
     this.hwWrStatus = '';
+    this.activityDateFilter = 'today'; // 'today' | '7d' | 'all'
+    this.activityCatFilter = 'all'; // 'all' | 'study' | 'nav' | 'tutor' | 'fun'
+    this.activityShowAll = false;
   }
 
   getPagerTrack() {
@@ -437,6 +441,7 @@ export class ParentDashboard {
           <div class="pl-presence-mini">
             <span>🕒 最近登录：<strong>${escapeHtml(loginInfoStr)}</strong></span>
             <span>⏱️ ${escapeHtml(studyRangeStr)}</span>
+            ${presence.livePage && presence.livePage.label ? `<span>📍 当前：<strong>${escapeHtml(presence.livePage.label)}</strong></span>` : ''}
           </div>
           ${costTipHtml}`
         : `<div class="pl-device-line local">
@@ -446,6 +451,7 @@ export class ParentDashboard {
           <div class="pl-presence-mini">
             <span>🕒 最近登录：<strong>${escapeHtml(loginInfoStr)}</strong></span>
             <span>⏱️ ${escapeHtml(studyRangeStr)}</span>
+            ${presence.livePage && presence.livePage.label ? `<span>📍 当前：<strong>${escapeHtml(presence.livePage.label)}</strong></span>` : ''}
           </div>`;
 
       const syncHtml =
@@ -1128,12 +1134,78 @@ export class ParentDashboard {
           })
           .join('')}</div>`;
 
+    const activityDateFilter = this.activityDateFilter || 'today';
+    const activityCatFilter = this.activityCatFilter || 'all';
+    const activityReport = computeActivityReport(this.getProgress ? this.getProgress() : {}, {
+      dateFilter: activityDateFilter
+    });
+    const catLabelMap = {
+      all: '全部',
+      study: '📐 答题学习',
+      nav: '🔀 页面跳转',
+      tutor: '👨 爸爸与许愿',
+      fun: '🎮 彩蛋与娱乐'
+    };
+    const catClassMap = {
+      study: 'is-study',
+      fun: 'is-fun',
+      tutor: 'is-tutor',
+      nav: 'is-nav',
+      system: 'is-system'
+    };
+    const pageRowsHtml = activityReport.pageRows.length === 0
+      ? `<div style="color:#90caf9;font-size:0.84rem;padding:6px 0;">当前时间范围内暂无页面停留记录。孩子打开学生端切换页面、听歌或做题后，这里会自动汇总每个页面的停留时间与访问次数。</div>`
+      : `<div class="pa-bars-list">${activityReport.pageRows
+          .map(
+            (r) => `
+          <div class="pa-bar-row">
+            <div class="pa-bar-meta">
+              <strong class="pa-bar-label">${escapeHtml(r.label)}</strong>
+              <span class="pa-bar-nums">${escapeHtml(formatDuration(r.sec))} · ${r.pct}% · ${r.visits}次</span>
+            </div>
+            <div class="pa-bar-track">
+              <div class="pa-bar-fill ${catClassMap[r.cat] || 'is-nav'}" style="width:${Math.max(r.sec > 0 ? 4 : 2, r.pct)}%"></div>
+            </div>
+          </div>`
+          )
+          .join('')}</div>`;
+
+    const filteredActions = activityReport.actionLog.filter((item) => {
+      if (activityCatFilter === 'all') return true;
+      if (activityCatFilter === 'nav') return item.cat === 'nav' || item.cat === 'system';
+      return item.cat === activityCatFilter;
+    });
+    const visibleActions = this.activityShowAll ? filteredActions : filteredActions.slice(0, 40);
+    const actionRowsHtml = filteredActions.length === 0
+      ? `<div style="color:#90caf9;font-size:0.84rem;padding:6px 0;">当前筛选下暂无操作记录。</div>`
+      : `<div class="pa-action-list">${visibleActions
+          .map((item) => {
+            const tsStr = fmtFullTime(item.ts).slice(5);
+            const durHtml = item.dur > 0 ? `<span class="pa-dur-chip">${escapeHtml(formatDuration(item.dur))}</span>` : '';
+            return `
+              <div class="pa-action-item ${catClassMap[item.cat] || 'is-nav'}">
+                <span class="pa-act-time">${escapeHtml(tsStr)}</span>
+                <span class="pa-act-page">${escapeHtml(item.pageLabel || item.page)}</span>
+                <span class="pa-act-text">${escapeHtml(item.text)} ${durHtml}</span>
+              </div>`;
+          })
+          .join('')}</div>
+        ${filteredActions.length > 40 && !this.activityShowAll ? `<button type="button" id="btn-pa-show-all" class="tool-btn" style="width:100%;margin-top:8px;min-height:38px;">展开全部 ${filteredActions.length} 条记录 ▾</button>` : ''}`;
+
+    const livePageStripHtml = presence.livePage && presence.livePage.label
+      ? `<div class="pa-live-strip">
+          <span>📍 <strong>${presence.isOnline ? '正在停留' : '上次停留'}：</strong>${escapeHtml(presence.livePage.label)}</span>
+          ${presence.livePage.lastAction ? `<span class="pa-live-last">最近动作：${escapeHtml(presence.livePage.lastAction)}</span>` : ''}
+        </div>`
+      : '';
+
     pane.innerHTML = `
       <div class="settings-panel" style="gap:10px;margin-bottom:14px;border-color:rgba(64,196,255,0.45);background:rgba(10,28,62,0.68);">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <h3>📡 孩子实时在线状态、登录与做题时间</h3>
           <span class="pl-dev-badge ${presence.isOnline ? 'is-live' : ''}">${presence.isOnline ? '🟢 正在登录使用中' : '⚪ 当前未在线'}</span>
         </div>
+        ${livePageStripHtml}
         <div class="parent-kpi-grid" style="margin-bottom:6px;">
           <div class="parent-kpi-card"><small>当前状态</small><strong>${presence.isOnline ? '🟢 在线' : '⚪ 离线'}</strong></div>
           <div class="parent-kpi-card"><small>最近登录时间</small><strong style="font-size:0.94rem;">${escapeHtml(presence.lastLoginAt ? fmtFullTime(presence.lastLoginAt) : '暂无')}</strong></div>
@@ -1143,12 +1215,50 @@ export class ParentDashboard {
         ${sessionRowsHtml}
       </div>
 
+      <div class="settings-panel pa-activity-panel" style="gap:12px;margin-bottom:14px;">
+        <div class="pa-panel-head">
+          <div>
+            <h3>🧭 页面停留时长 &amp; 主要操作行为记录</h3>
+            <p class="settings-note" style="margin:2px 0 0;">自动感知孩子停留在哪个页面（无操作 3 分钟自动暂停防虚算），记录做题、切关、看音乐会、找爸爸等主要动作。</p>
+          </div>
+          <div class="pa-date-pills">
+            <button type="button" class="pa-pill ${activityDateFilter === 'today' ? 'active' : ''}" data-pa-date="today">今日</button>
+            <button type="button" class="pa-pill ${activityDateFilter === '7d' ? 'active' : ''}" data-pa-date="7d">近 7 天</button>
+            <button type="button" class="pa-pill ${activityDateFilter === 'all' ? 'active' : ''}" data-pa-date="all">近 14 天</button>
+          </div>
+        </div>
+        <div class="parent-kpi-grid" style="margin-bottom:2px;">
+          <div class="parent-kpi-card"><small>累计活跃停留</small><strong>${formatDuration(activityReport.totalActiveSec)}</strong></div>
+          <div class="parent-kpi-card"><small>页面进入次数</small><strong>${activityReport.totalVisits} 次</strong></div>
+          <div class="parent-kpi-card"><small>主要操作次数</small><strong>${activityReport.totalActions} 次</strong></div>
+          <div class="parent-kpi-card"><small>停留最久页面</small><strong style="font-size:0.92rem;">${escapeHtml(activityReport.topPage ? activityReport.topPage.label : '暂无')}</strong></div>
+        </div>
+        <div class="pa-sub-block">
+          <div class="pa-sub-title">📊 各页面停留时长与占比</div>
+          ${pageRowsHtml}
+        </div>
+        <div class="pa-sub-block">
+          <div class="pa-sub-head-row">
+            <div class="pa-sub-title">🕒 主要操作行为时间线（共 ${filteredActions.length} 条）</div>
+            <div class="pa-cat-pills">
+              ${Object.entries(catLabelMap)
+                .map(
+                  ([k, lbl]) =>
+                    `<button type="button" class="pa-pill is-small ${activityCatFilter === k ? 'active' : ''}" data-pa-cat="${k}">${lbl}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+          ${actionRowsHtml}
+        </div>
+      </div>
+
       <div class="settings-panel" style="gap:10px;margin-bottom:14px;border-color:rgba(255,213,79,0.5);background:rgba(46,24,72,0.58);">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <h3>💌 孩子心愿 &amp; 给爸爸的悄悄话信箱（547815581@qq.com）</h3>
           <span class="zone-pill gold">共 ${presence.mailboxEntries.length} 封来信</span>
         </div>
-        <p class="settings-note" style="margin:0;">孩子说话全程后台识别、不在孩子屏幕显字；每次许愿或闲话都会同步存进这里并调用 <code>rg-mail-notify</code> 发信（在腾讯云控制台给该函数填好 <code>SMTP_PASS</code> 16 位 QQ 邮箱授权码后即可实时进收件箱）。</p>
+        <p class="settings-note" style="margin:0;">孩子说话全程后台识别、不在孩子屏幕显字；已接通 QQ 邮箱实时直发，每次许愿或悄悄话都会同步存进这里并即时送达 <code>547815581@qq.com</code>。</p>
         ${mailboxHtml}
       </div>
 
@@ -1389,6 +1499,27 @@ export class ParentDashboard {
         )}</div>
       </div>
     `;
+
+    pane.querySelectorAll('[data-pa-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.activityDateFilter = btn.getAttribute('data-pa-date') || 'today';
+        this.activityShowAll = false;
+        this.renderOverviewTab();
+      });
+    });
+
+    pane.querySelectorAll('[data-pa-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.activityCatFilter = btn.getAttribute('data-pa-cat') || 'all';
+        this.activityShowAll = false;
+        this.renderOverviewTab();
+      });
+    });
+
+    document.getElementById('btn-pa-show-all')?.addEventListener('click', () => {
+      this.activityShowAll = true;
+      this.renderOverviewTab();
+    });
 
     document.getElementById('btn-parent-copy-bugs')?.addEventListener('click', async () => {
       const openBugs = (this.getAnalytics().bugReports || []).filter((b) => !b.resolved);

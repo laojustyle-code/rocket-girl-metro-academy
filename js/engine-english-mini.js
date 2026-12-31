@@ -6,10 +6,10 @@
 // - New: speak_sentence_en (target words + iFlytek IAT en_us + AI grading)
 // ============================================================================
 
-import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v54';
-import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v54';
-import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v54';
-import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v54';
+import { renderItemSvg, playVoice, stopVoice, playSfx, isLikelyPalmTouch, getSpeechModeBadgeHtml } from './asset-manager.js?v=v55';
+import { evaluateEnglishSpeechWithAI, matchEnglishTargetWord } from './api-deepseek.js?v=v55';
+import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v55';
+import { wrapEnglishWordsHtml, bindEnglishWordTapPopover, closeEnglishWordPopover } from './en-wordbook.js?v=v55';
 
 function escapeHtml(str) {
   return String(str ?? '')

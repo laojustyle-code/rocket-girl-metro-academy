@@ -13156,3 +13156,345 @@ html.immersive-expand .fb-topbar {
 #st-casual-input::placeholder {
   color: #90caf9;
 }
+
+/* ============================================================================
+   v55: PWA「发送到桌面」按钮与引导弹窗 + 家长端「页面停留时长 & 操作轨迹」看板
+   ============================================================================ */
+.pwa-install-role-chip {
+  position: fixed;
+  top: 62px;
+  left: 18px;
+  z-index: 42;
+  background: linear-gradient(135deg, #00897b 0%, #00acc1 60%, #1e88e5 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid rgba(128, 216, 255, 0.9) !important;
+  font-weight: 900 !important;
+  box-shadow: 0 6px 20px rgba(0, 172, 193, 0.45) !important;
+}
+.pwa-guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 10, 26, 0.86);
+  backdrop-filter: blur(8px);
+}
+.pwa-guide-overlay.hidden {
+  display: none !important;
+}
+.pwa-guide-card {
+  position: relative;
+  width: min(720px, 95vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 20px;
+  align-items: center;
+  padding: 24px 22px;
+  border-radius: 22px;
+  border: 2px solid rgba(128, 216, 255, 0.55);
+  background: linear-gradient(155deg, rgba(16, 36, 78, 0.98) 0%, rgba(7, 16, 34, 0.98) 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  color: #eef4ff;
+}
+.pwa-guide-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pwa-guide-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.pwa-icon-frame {
+  width: 132px;
+  height: 132px;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 213, 79, 0.85);
+  box-shadow: 0 12px 32px rgba(0, 176, 255, 0.42), 0 0 24px rgba(255, 213, 79, 0.25);
+}
+.pwa-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pwa-icon-caption {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #ffe082;
+  letter-spacing: 0.3px;
+}
+.pwa-guide-copy h2 {
+  margin: 0 0 6px;
+  font-size: 1.24rem;
+  color: #ffffff;
+}
+.pwa-guide-sub {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: #cfe3ff;
+  line-height: 1.5;
+}
+.pwa-steps-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pwa-step-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(128, 216, 255, 0.25);
+  background: rgba(10, 22, 48, 0.65);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #dbeaff;
+}
+.pwa-step-box.is-recommended {
+  border-color: rgba(255, 213, 79, 0.72);
+  background: rgba(34, 52, 92, 0.85);
+}
+.pwa-step-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.pwa-step-title .zone-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pwa-step-box ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.pwa-guide-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 680px) {
+  .pwa-guide-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .pwa-steps-grid {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+  .pwa-guide-actions {
+    justify-content: center;
+  }
+}
+
+/* 家长端「页面停留时长 & 主要操作轨迹」看板 */
+.pa-live-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(0, 176, 255, 0.14);
+  border: 1px solid rgba(128, 216, 255, 0.42);
+  font-size: 0.84rem;
+  color: #e3f2fd;
+}
+.pa-live-last {
+  color: #ffe082;
+  font-weight: 700;
+}
+.pa-activity-panel {
+  border-color: rgba(128, 216, 255, 0.46) !important;
+  background: rgba(11, 27, 58, 0.76) !important;
+}
+.pa-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pa-date-pills,
+.pa-cat-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pa-pill {
+  border: 1px solid rgba(128, 216, 255, 0.4);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfe3ff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pa-pill.is-small {
+  padding: 3px 10px;
+  font-size: 0.74rem;
+}
+.pa-pill.active {
+  background: linear-gradient(135deg, #1e88e5, #00acc1);
+  border-color: #ffd54f;
+  color: #ffffff;
+}
+.pa-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pa-sub-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pa-sub-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #ffe082;
+}
+.pa-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pa-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pa-bar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.pa-bar-label {
+  color: #ffffff;
+  font-weight: 800;
+}
+.pa-bar-nums {
+  color: #a9d1ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pa-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.pa-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.pa-bar-fill.is-study {
+  background: linear-gradient(90deg, #00e676, #00b0ff);
+}
+.pa-bar-fill.is-fun {
+  background: linear-gradient(90deg, #b388ff, #ff6d00);
+}
+.pa-bar-fill.is-tutor {
+  background: linear-gradient(90deg, #ffd54f, #ffab00);
+}
+.pa-bar-fill.is-nav,
+.pa-bar-fill.is-system {
+  background: linear-gradient(90deg, #536dfe, #40c4ff);
+}
+.pa-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.pa-action-item {
+  display: grid;
+  grid-template-columns: 98px 118px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 3px solid #40c4ff;
+}
+.pa-action-item.is-study {
+  border-left-color: #00e676;
+}
+.pa-action-item.is-fun {
+  border-left-color: #ff9100;
+}
+.pa-action-item.is-tutor {
+  border-left-color: #ffd54f;
+}
+.pa-action-item.is-nav,
+.pa-action-item.is-system {
+  border-left-color: #82b1ff;
+}
+.pa-act-time {
+  color: #90caf9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+.pa-act-page {
+  color: #ffe082;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-act-text {
+  color: #f3f8ff;
+  min-width: 0;
+  word-break: break-word;
+}
+.pa-dur-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(0, 229, 255, 0.16);
+  color: #80deea;
+}
+@media (max-width: 680px) {
+  .pa-action-item {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

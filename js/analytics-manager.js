@@ -1175,6 +1175,17 @@ export function computePresenceAndStudySummary({
     );
   });
 
+  const livePage =
+    sessionBag && sessionBag._livePage && typeof sessionBag._livePage === 'object'
+      ? {
+          page: String(sessionBag._livePage.page || ''),
+          label: String(sessionBag._livePage.label || ''),
+          enteredAt: Number(sessionBag._livePage.enteredAt || 0),
+          updatedAt: Number(sessionBag._livePage.updatedAt || 0),
+          lastAction: String(sessionBag._livePage.lastAction || '')
+        }
+      : null;
+
   return {
     isOnline,
     latestSeenAt,
@@ -1183,6 +1194,119 @@ export function computePresenceAndStudySummary({
     todayFirstAnswerAt,
     todayLastAnswerAt,
     recentSessions: sessions.slice(0, 10),
-    mailboxEntries
+    mailboxEntries,
+    livePage
+  };
+}
+
+/**
+ * 汇总孩子在全平台的页面停留时长与主要操作行为轨迹
+ * dateFilter: 'today' | '7d' | 'all'
+ */
+export function computeActivityReport(progress = {}, { dateFilter = 'today', nowMs = Date.now() } = {}) {
+  const bag =
+    progress && progress.takeoffUnlockedSession && typeof progress.takeoffUnlockedSession === 'object'
+      ? progress.takeoffUnlockedSession
+      : {};
+  const pageStats = bag._pageStats && typeof bag._pageStats === 'object' ? bag._pageStats : {};
+  const rawActionLog = Array.isArray(bag._actionLog) ? bag._actionLog : [];
+
+  const getDayKeyFromMs = (ms) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const todayKey = getDayKeyFromMs(nowMs);
+  const min7dKey = getDayKeyFromMs(nowMs - 6 * 24 * 3600 * 1000);
+
+  const matchDay = (dayKey) => {
+    if (!dayKey || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return false;
+    if (dateFilter === 'today') return dayKey === todayKey;
+    if (dateFilter === '7d') return dayKey >= min7dKey;
+    return true;
+  };
+
+  const pageCatMap = {
+    lock_screen: 'system',
+    homework: 'study',
+    concert: 'fun',
+    eggy: 'fun',
+    wish: 'tutor',
+    whats_new: 'fun',
+    holiday_egg: 'fun',
+    poem: 'study',
+    writing: 'study',
+    fitness: 'fun',
+    hero_base: 'fun',
+    battle: 'fun',
+    cinema: 'study',
+    dungeon: 'nav',
+    dispatch: 'nav',
+    victory: 'nav',
+    replay_gate: 'study',
+    dad_tutor: 'tutor',
+    quest_math: 'study',
+    quest_cn: 'study',
+    quest_en: 'study',
+    map: 'nav',
+    role_home: 'nav'
+  };
+
+  const aggMap = new Map();
+  let totalActiveSec = 0;
+  let totalVisits = 0;
+  for (const [dayKey, dayObj] of Object.entries(pageStats)) {
+    if (!matchDay(dayKey) || !dayObj || typeof dayObj !== 'object') continue;
+    for (const [pk, info] of Object.entries(dayObj)) {
+      if (!info || typeof info !== 'object') continue;
+      const sec = Math.max(0, Math.round(Number(info.sec || 0)));
+      const visits = Math.max(0, Math.round(Number(info.visits || 0)));
+      const prev = aggMap.get(pk) || {
+        pageKey: pk,
+        label: String(info.label || pk),
+        cat: pageCatMap[pk] || 'nav',
+        sec: 0,
+        visits: 0
+      };
+      if (info.label) prev.label = String(info.label);
+      prev.sec += sec;
+      prev.visits += visits;
+      aggMap.set(pk, prev);
+      totalActiveSec += sec;
+      totalVisits += visits;
+    }
+  }
+
+  const pageRows = [...aggMap.values()]
+    .sort((a, b) => b.sec - a.sec || b.visits - a.visits)
+    .map((row) => ({
+      ...row,
+      pct: totalActiveSec > 0 ? Math.max(row.sec > 0 ? 1 : 0, Math.round((row.sec / totalActiveSec) * 100)) : 0
+    }));
+
+  const actionLog = rawActionLog
+    .filter((item) => {
+      if (!item || typeof item !== 'object' || !item.ts) return false;
+      return matchDay(getDayKeyFromMs(Number(item.ts)));
+    })
+    .map((item) => ({
+      id: String(item.id || ''),
+      ts: Number(item.ts || 0),
+      page: String(item.page || ''),
+      pageLabel: String(item.pageLabel || item.page || ''),
+      cat: String(item.cat || 'nav'),
+      act: String(item.act || ''),
+      text: String(item.text || ''),
+      dur: Math.max(0, Math.round(Number(item.dur || 0)))
+    }))
+    .sort((a, b) => b.ts - a.ts);
+
+  return {
+    dateFilter,
+    totalActiveSec,
+    totalVisits,
+    totalActions: actionLog.length,
+    topPage: pageRows.length > 0 && pageRows[0].sec > 0 ? pageRows[0] : (pageRows[0] || null),
+    pageRows,
+    actionLog
   };
 }

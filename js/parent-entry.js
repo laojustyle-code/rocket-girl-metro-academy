@@ -12,8 +12,8 @@ import {
   resetAllProgress,
   mergeProgressSafe,
   normalizeParentPin
-} from './config.js?v=v54';
-import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v54';
+} from './config.js?v=v55';
+import { SOURCE_DATA_FILES } from './curriculum-stages.js?v=v55';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -21,8 +21,8 @@ import {
   mergeAnalyticsSafe,
   toggleBugReportResolved,
   toggleEnWordMastered
-} from './analytics-manager.js?v=v54';
-import { ParentDashboard } from './parent-dashboard.js?v=v54';
+} from './analytics-manager.js?v=v55';
+import { ParentDashboard } from './parent-dashboard.js?v=v55';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,
@@ -30,20 +30,20 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v54';
-import { initFullscreenSystem } from './fullscreen-helper.js?v=v54';
+} from './cloudbase-bridge.js?v=v55';
+import { initFullscreenSystem } from './fullscreen-helper.js?v=v55';
 import {
   FITNESS_EXERCISES,
   DEFAULT_FITNESS_IDS,
   saveFitnessDemoVideo,
   deleteFitnessDemoVideo,
   listSavedFitnessDemoMeta
-} from './engine-fitness-break.js?v=v54';
+} from './engine-fitness-break.js?v=v55';
 import {
   CONCERT_SHOWS,
   parseBilibiliInput,
   normalizeConcertConfig
-} from './concert-hall-data.js?v=v54';
+} from './concert-hall-data.js?v=v55';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 
