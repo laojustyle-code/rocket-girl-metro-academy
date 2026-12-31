@@ -21,27 +21,27 @@ import {
   normalizeResumePoint,
   loadLocalResumePoint,
   saveLocalResumePoint
-} from './config.js?v=v52';
+} from './config.js?v=v53';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v52';
+} from './curriculum-stages.js?v=v53';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v52';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v52';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v52';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v52';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v52';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v52';
-import { HanziSealEngine } from './engine-hanzi.js?v=v52';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v52';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v52';
+} from './asset-manager.js?v=v53';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v53';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v53';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v53';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v53';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v53';
+import { HanziSealEngine } from './engine-hanzi.js?v=v53';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v53';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v53';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -57,11 +57,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v52';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v52';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v52';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v52';
-import { ParentDashboard } from './parent-dashboard.js?v=v52';
+} from './analytics-manager.js?v=v53';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v53';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v53';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v53';
+import { ParentDashboard } from './parent-dashboard.js?v=v53';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -69,28 +69,28 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v52';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v52';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v52';
-import { HeroBaseModal } from './hero-base-ui.js?v=v52';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v52';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v52';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v52';
-import { getGemByStageId } from './episodes-story.js?v=v52';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v52';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v52';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v52';
-import { getDefaultConcertShowId } from './concert-hall-data.js?v=v52';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v52';
+} from './cloudbase-bridge.js?v=v53';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v53';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v53';
+import { HeroBaseModal } from './hero-base-ui.js?v=v53';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v53';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v53';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v53';
+import { getGemByStageId } from './episodes-story.js?v=v53';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v53';
+import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v53';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v53';
+import { getDefaultConcertShowId } from './concert-hall-data.js?v=v53';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v53';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v52';
+} from './eggy-guest-stage.js?v=v53';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v52';
+} from './retest-variant.js?v=v53';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -876,7 +876,7 @@ class RocketGirlAcademyApp {
           </div>
         </div>
         <div class="whats-new-video-wrap">
-          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v52" controls playsinline autoplay preload="metadata"></video>
+          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v53" controls playsinline autoplay preload="metadata"></video>
         </div>
         <div class="whats-new-foot">
           <span class="whats-new-tips">⭐ 1次全对放双眼激光 · 🎙️ 免摄像头念数动起来 · 🥚 冲75%+招蛋仔六小只</span>

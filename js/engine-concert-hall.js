@@ -6,8 +6,8 @@
 // - 支持放映本机学校音乐会实拍视频（纯本地 ObjectURL，关闭即销毁零流量）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v52';
-import { playSfx } from './asset-manager.js?v=v52';
+import { ASSET_PATHS } from './config.js?v=v53';
+import { playSfx } from './asset-manager.js?v=v53';
 import {
   CONCERT_SHOWS,
   getConcertShowById,
@@ -15,7 +15,7 @@ import {
   resolveConcertPlaylist,
   buildBilibiliEmbedUrl,
   buildBilibiliWatchUrl
-} from './concert-hall-data.js?v=v52';
+} from './concert-hall-data.js?v=v53';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -159,13 +159,14 @@ export class ConcertHallEngine {
       bvid: track.bvid,
       page: track.page || 1,
       startSec: track.startSec || 0,
-      autoplay: this._autoplayNext ? 1 : 0
+      autoplay: 1
     });
     return `
       <iframe
         id="ch-bili-iframe"
         class="ch-bili-iframe"
         src="${embedUrl}"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
         allowfullscreen="true"
         allow="autoplay; fullscreen; encrypted-media"
         scrolling="no"
@@ -249,7 +250,7 @@ export class ConcertHallEngine {
                   this.localMediaUrl
                     ? '纯本地放映 · 不上传云端、不耗流量！'
                     : curTrack
-                    ? `${curTrack.tip || ''}（点击播放键开始，想换歌随时点右侧或「换下一首」！）`
+                    ? `${curTrack.tip || ''}（打开自动开播；如果浏览器拦截自动声音，点左下角播放键即可，点画面绝不乱跳广告！）`
                     : ''
                 )}</small>
               </div>

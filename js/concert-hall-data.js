@@ -17,12 +17,12 @@ export const CONCERT_SHOWS = [
     tracks: [
       {
         id: 'ye_avengers',
-        bvid: 'BV11t411Z7hn',
+        bvid: 'BV1D1421i7cF',
         page: 1,
-        startSec: 0,
-        title: '《复仇者联盟》主题曲 · 作曲家亲执棒现场',
-        durationLabel: '2:29',
-        tip: '超英集结号角拉响！跟 Super Haley 一起燃起来！',
+        startSec: 15,
+        title: '《复仇者联盟 & 漫威超英》顶级交响乐团震撼现场',
+        durationLabel: '高燃组曲',
+        tip: '蓝光大舞台超英集结！想换歌随时点「换下一首」！',
         tag: '超英燃曲'
       },
       {
@@ -49,7 +49,7 @@ export const CONCERT_SHOWS = [
         id: 'ye_tom_bowl',
         bvid: 'BV1VWhEzBEBs',
         page: 1,
-        startSec: 0,
+        startSec: 22,
         title: '《猫和老鼠：万能指挥家》交响乐大作战',
         durationLabel: '7:23',
         tip: '汤姆和杰瑞抢指挥棒！看累了随时点下一首哦！',
@@ -77,11 +77,11 @@ export const CONCERT_SHOWS = [
     tracks: [
       {
         id: 'ny_radetzky',
-        bvid: 'BV1gp6EYGEsy',
+        bvid: 'BV1Eg4y1r7tC',
         page: 1,
         startSec: 0,
-        title: '维也纳新年音乐会《拉德茨基进行曲》现场',
-        durationLabel: '2:57',
+        title: '2024 维也纳新年音乐会《拉德茨基进行曲》金色大厅现场',
+        durationLabel: '3:25',
         tip: '全世界最著名的跨年拍手神曲！跟着指挥一起拍手！',
         tag: '维也纳拍手'
       },
@@ -119,7 +119,7 @@ export const CONCERT_SHOWS = [
         id: 'ny_starwars',
         bvid: 'BV14x411k7xF',
         page: 1,
-        startSec: 0,
+        startSec: 22,
         title: '维也纳爱乐乐团《星球大战》太空主题曲',
         durationLabel: '5:38',
         tip: '世界顶级乐团奏响宇宙星辰，送给 2027 的小英雄！',
@@ -161,14 +161,14 @@ export function parseBilibiliInput(rawText) {
 }
 
 /**
- * 拼装 B 站官方外链播放器地址（默认关弹幕、高画质）
+ * 拼装 B 站官方纯净 HTML5 播放器地址（兼容安卓平板/PC 零 403，默认关弹幕、自动播、支持 t 跳高潮）
  */
-export function buildBilibiliEmbedUrl({ bvid, page = 1, startSec = 0, autoplay = 0 } = {}) {
+export function buildBilibiliEmbedUrl({ bvid, page = 1, startSec = 0, autoplay = 1 } = {}) {
   const safeBv = String(bvid || '').trim();
   const safePage = Math.max(1, parseInt(page, 10) || 1);
   const safeStart = Math.max(0, Math.min(7200, parseInt(startSec, 10) || 0));
   const safeAuto = autoplay ? 1 : 0;
-  let url = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(safeBv)}&page=${safePage}&high_quality=1&danmaku=0&autoplay=${safeAuto}`;
+  let url = `https://www.bilibili.com/blackboard/html5mobileplayer.html?bvid=${encodeURIComponent(safeBv)}&p=${safePage}&danmaku=0&autoplay=${safeAuto}`;
   if (safeStart > 0) {
     url += `&t=${safeStart}`;
   }
