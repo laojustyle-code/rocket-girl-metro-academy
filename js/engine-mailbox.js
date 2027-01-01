@@ -4,8 +4,8 @@
 // - 任何语音识别原话绝不回显在 Roxy/爸爸可见提示干扰中；许愿提交后可安全展示寄出确认
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v55';
-import { playSfx, stopVoice } from './asset-manager.js?v=v55';
+import { ASSET_PATHS, isParentSandboxMode } from './config.js?v=v56';
+import { playSfx, stopVoice } from './asset-manager.js?v=v56';
 
 function esc(str) {
   return String(str ?? '')
@@ -68,6 +68,9 @@ export async function sendFamilyMailNotification({
   accuracyPct = null,
   settings = {}
 } = {}) {
+  if (isParentSandboxMode()) {
+    return { ok: true, sent: false, mailStatus: 'saved_only', reason: 'parent_sandbox' };
+  }
   const cleanText = String(content || '').trim();
   if (!cleanText) {
     return { ok: false, sent: false, mailStatus: 'saved_only', reason: 'empty_content' };

@@ -3,9 +3,9 @@
 // 跨设备原子状态同步适配层（家长手机 + 孩子平板分离读写 + 多端进度无损合并）
 // ============================================================================
 
-import { mergeProgressSafe, normalizeParentPin } from './config.js?v=v55';
-import { mergeAnalyticsSafe } from './analytics-manager.js?v=v55';
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v55';
+import { mergeProgressSafe, normalizeParentPin, isParentSandboxMode } from './config.js?v=v56';
+import { mergeAnalyticsSafe } from './analytics-manager.js?v=v56';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v56';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
@@ -268,6 +268,9 @@ export async function callCloudBaseTextAI({ systemPrompt, userPrompt, settings =
  * - 降级直连数据库时只 update 家长字段，绝不触碰或清空孩子平板的 progress/analytics
  */
 export async function syncParentControlToCloudBase(settings = {}) {
+  if (isParentSandboxMode()) {
+    return { ok: true, mode: 'sandbox_noop', skipped: true };
+  }
   if (!readLocalEnvConfigured(settings)) {
     return { ok: true, mode: 'local_only', channel: 'local', serverUpdatedAt: Date.now(), commandSeq: 0, error: '' };
   }
@@ -399,6 +402,9 @@ export async function syncParentControlToCloudBase(settings = {}) {
  * - 彻底杜绝学生平板覆盖家长手机刚刚下发的冻结/发射指令
  */
 export async function syncStudentProgressToCloudBase({ settings = {}, progress, analytics, currentStageId = '' }) {
+  if (isParentSandboxMode()) {
+    return { ok: true, mode: 'sandbox_noop', skipped: true };
+  }
   if (!readLocalEnvConfigured(settings)) {
     return {
       ok: true,
@@ -542,6 +548,9 @@ export async function syncStudentProgressToCloudBase({ settings = {}, progress, 
  * 家长端专用：重置孩子云端学情与进度（递增 progressResetSeq，防旧设备离线进度诈尸覆盖）
  */
 export async function resetStudentProgressInCloudBase({ settings = {}, progress = {}, analytics = {} }) {
+  if (isParentSandboxMode()) {
+    return { ok: true, mode: 'sandbox_noop', skipped: true, progressResetSeq: Number(progress?.resetSeq || 0) };
+  }
   if (!readLocalEnvConfigured(settings)) {
     return {
       ok: true,
@@ -596,6 +605,9 @@ export async function resetStudentProgressInCloudBase({ settings = {}, progress 
  * 兼容旧调用签名：默认根据 parentOnly 分流，绝不双边全量互踩
  */
 export async function syncStateToCloudBaseDetailed({ settings, progress, analytics, parentOnly = false }) {
+  if (isParentSandboxMode()) {
+    return { ok: true, mode: 'sandbox_noop', skipped: true };
+  }
   if (parentOnly) {
     return await syncParentControlToCloudBase(settings);
   }
@@ -603,6 +615,9 @@ export async function syncStateToCloudBaseDetailed({ settings, progress, analyti
 }
 
 export async function syncStateToCloudBase({ settings, progress, analytics }) {
+  if (isParentSandboxMode()) {
+    return { ok: true, mode: 'sandbox_noop', skipped: true };
+  }
   const res = await syncStudentProgressToCloudBase({ settings, progress, analytics });
   return Boolean(res.ok && res.mode === 'cloudbase');
 }
@@ -623,6 +638,9 @@ function isValidFamilyStateDoc(doc) {
 }
 
 export async function pullStateFromCloudBase(settings = {}, opts = {}) {
+  if (isParentSandboxMode()) {
+    return null;
+  }
   if (!readLocalEnvConfigured(settings)) return null;
   const timeoutMs = Math.max(1200, Number(opts.timeoutMs || 4500));
   const doPull = async () => {

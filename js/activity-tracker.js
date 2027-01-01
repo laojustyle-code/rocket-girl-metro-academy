@@ -327,6 +327,9 @@ export class StudentActivityTracker {
   }
 
   logAction({ act = 'op', cat = '', text = '', page = '', dur = 0 } = {}) {
+    try {
+      if (new URLSearchParams(window.location.search || '').get('sandbox') === 'parent') return;
+    } catch (_err) {}
     const nowMs = Date.now();
     const safeText = String(text || '').trim().slice(0, 120);
     if (!safeText) return;
@@ -357,6 +360,9 @@ export class StudentActivityTracker {
 
   start() {
     if (this.started) return;
+    try {
+      if (new URLSearchParams(window.location.search || '').get('sandbox') === 'parent') return;
+    } catch (_err) {}
     this.started = true;
     const markInteract = () => {
       this.lastInteractAt = Date.now();

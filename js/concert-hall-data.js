@@ -69,12 +69,22 @@ export const CONCERT_SHOWS = [
   },
   {
     id: 'new_year',
-    shortLabel: '🎆 1.1 新年交响场',
-    name: '2027 大都会新年交响音乐会',
-    subtitle: '维也纳拍手神曲 + 梦幻动画古典 + 宇宙星辰 · 随时切换喜欢的旋律！',
+    shortLabel: '🎆 1.1 新春交响场',
+    name: '2027 大都会新春交响音乐会',
+    subtitle: '9 首经典短曲精选（约 20 分钟+ 自由畅听）· 随时切歌 · 鼓掌放烟花 & 蛋仔返场！',
     icon: '🎆',
     accentGrad: 'linear-gradient(135deg, #d84315 0%, #ad1457 52%, #283593 100%)',
     tracks: [
+      {
+        id: 'ny_spring_overture',
+        bvid: 'BV1xf4y1z7Q8',
+        page: 1,
+        startSec: 0,
+        title: '国家大剧院《春节序曲》新春交响现场',
+        durationLabel: '4:39',
+        tip: '大红喜庆年味开场！跟着锣鼓声一起欢呼迎新年！',
+        tag: '新春开场'
+      },
       {
         id: 'ny_radetzky',
         bvid: 'BV1Eg4y1r7tC',
@@ -84,6 +94,16 @@ export const CONCERT_SHOWS = [
         durationLabel: '3:25',
         tip: '全世界最著名的跨年拍手神曲！跟着指挥一起拍手！',
         tag: '维也纳拍手'
+      },
+      {
+        id: 'ny_polka_thunder',
+        bvid: 'BV1Bq4y127Xt',
+        page: 1,
+        startSec: 0,
+        title: '小约翰·施特劳斯《雷电波尔卡》交响现场',
+        durationLabel: '3:37',
+        tip: '大鼓和铙钹模仿闪电雷鸣，超刺激的新年经典！',
+        tag: '电闪雷鸣'
       },
       {
         id: 'ny_aquarium',
@@ -104,6 +124,26 @@ export const CONCERT_SHOWS = [
         durationLabel: '1:47',
         tip: '梦幻清脆的钢片琴，不到 2 分钟超精致！',
         tag: '梦幻钢片琴'
+      },
+      {
+        id: 'ny_cancan',
+        bvid: 'BV1sr421c7vW',
+        page: 1,
+        startSec: 0,
+        title: '科隆西德广播交响乐团《康康舞曲》欢乐现场',
+        durationLabel: '2:43',
+        tip: '一响起就想跳起来的超燃快节奏古典神曲！',
+        tag: '超燃舞曲'
+      },
+      {
+        id: 'ny_ponyo',
+        bvid: 'BV18K4y1V7kg',
+        page: 1,
+        startSec: 0,
+        title: '久石让武道馆《悬崖上的金鱼公主（波妞）》千人现场',
+        durationLabel: '3:24',
+        tip: '可爱又元气的波妞大合唱，超级欢乐治愈！',
+        tag: '宫崎骏现场'
       },
       {
         id: 'ny_totoro',

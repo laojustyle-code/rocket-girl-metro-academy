@@ -39,9 +39,9 @@ export const HOLIDAY_CALENDAR = [
   {
     id: 'new_year',
     icon: '🎆',
-    nameCn: '新年音乐会',
-    badgeLabel: '🎆 新年音乐会',
-    headline: '🎆 2027 新年快乐！大都会新年交响音乐会！',
+    nameCn: '新春音乐会',
+    badgeLabel: '🎆 新春音乐会',
+    headline: '🎆 2027 新年快乐！大都会新春交响音乐会！',
     enLine: 'Happy New Year, Haley! New adventures await in Metro City!',
     videoUrl: '',
     particleType: 'firework',
@@ -49,6 +49,8 @@ export const HOLIDAY_CALENDAR = [
     durationSec: 8,
     hasConcertHall: true,
     defaultConcertShowId: 'new_year',
+    minClearedStages: 1,
+    requiredStages: ['stage3', 'stage2'],
     accentGrad: 'linear-gradient(135deg, #ff6f00, #d500f9)',
     windows: [{ start: '01-01', end: '01-03' }]
   },
@@ -146,6 +148,43 @@ export function getActiveHoliday(now = new Date()) {
   return null;
 }
 
+/**
+ * 统一判定学生端节日彩蛋 / 新春音乐会解锁门槛：
+ * - 所有彩蛋至少完成 1 个单元任务（minClearedStages >= 1）
+ * - 指定单元彩蛋（如 2027 新春音乐会 requiredStages: ['stage3', 'stage2']）须全部完成才解锁
+ */
+export function evaluateHolidayEggUnlock(holiday, progress = {}) {
+  const clearedZones = Array.isArray(progress?.clearedZones) ? progress.clearedZones : [];
+  const clearedSet = new Set(clearedZones.filter((id) => /^stage\d+$/.test(String(id || ''))));
+  const clearedCount = clearedSet.size;
+  const minClearedStages = Math.max(1, Number(holiday?.minClearedStages || 1));
+  const reqList = Array.isArray(holiday?.requiredStages)
+    ? holiday.requiredStages.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+
+  if (reqList.length > 0) {
+    const missingStageIds = reqList.filter((sid) => !clearedSet.has(sid));
+    const unlocked = clearedCount >= minClearedStages && missingStageIds.length === 0;
+    return {
+      unlocked,
+      isSpecialStageRule: true,
+      requiredStageIds: reqList,
+      missingStageIds,
+      clearedCount,
+      minClearedStages
+    };
+  }
+
+  return {
+    unlocked: clearedCount >= minClearedStages,
+    isSpecialStageRule: false,
+    requiredStageIds: [],
+    missingStageIds: [],
+    clearedCount,
+    minClearedStages
+  };
+}
+
 export class HolidayEggPlayer {
   constructor({ overlayEl, onClaimGift, onEnterConcert, onClosed } = {}) {
     this.overlayEl = overlayEl;
@@ -171,6 +210,7 @@ export class HolidayEggPlayer {
     if (!holiday) return false;
     try {
       const params = new URLSearchParams(window.location.search || '');
+      if (params.get('sandbox') === 'parent') return false;
       if (params.get('holiday')) return true;
       return window.localStorage.getItem(this.getSeenStorageKey(holiday, now)) !== '1';
     } catch (_e) {
@@ -180,6 +220,7 @@ export class HolidayEggPlayer {
 
   markSeenToday(holiday, now = new Date()) {
     try {
+      if (new URLSearchParams(window.location.search || '').get('sandbox') === 'parent') return;
       window.localStorage.setItem(this.getSeenStorageKey(holiday, now), '1');
     } catch (_e) {
       // ignore

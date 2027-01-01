@@ -21,28 +21,29 @@ import {
   normalizeParentPin,
   normalizeResumePoint,
   loadLocalResumePoint,
-  saveLocalResumePoint
-} from './config.js?v=v55';
+  saveLocalResumePoint,
+  isParentSandboxMode
+} from './config.js?v=v56';
 import {
   SOURCE_DATA_FILES,
   CURRICULUM_STAGES,
   buildStageQuestList
-} from './curriculum-stages.js?v=v55';
+} from './curriculum-stages.js?v=v56';
 import {
   mountSmartImage,
   releaseSceneImages,
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v55';
-import { LaserFxEngine } from './engine-fx-laser.js?v=v55';
-import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v55';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v55';
-import { DragTreeEngine } from './engine-drag-tree.js?v=v55';
-import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v55';
-import { HanziSealEngine } from './engine-hanzi.js?v=v55';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v55';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v55';
+} from './asset-manager.js?v=v56';
+import { LaserFxEngine } from './engine-fx-laser.js?v=v56';
+import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v56';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v56';
+import { DragTreeEngine } from './engine-drag-tree.js?v=v56';
+import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v56';
+import { HanziSealEngine } from './engine-hanzi.js?v=v56';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v56';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v56';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -58,11 +59,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v55';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v55';
-import { DailyPoemModal } from './engine-daily-poem.js?v=v55';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v55';
-import { ParentDashboard } from './parent-dashboard.js?v=v55';
+} from './analytics-manager.js?v=v56';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v56';
+import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v56';
+import { ParentDashboard } from './parent-dashboard.js?v=v56';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -70,31 +71,31 @@ import {
   pullStateFromCloudBase,
   getCloudBaseStatusText,
   getCloudReadMode
-} from './cloudbase-bridge.js?v=v55';
-import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v55';
-import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v55';
-import { HeroBaseModal } from './hero-base-ui.js?v=v55';
-import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v55';
-import { FitnessBreakEngine } from './engine-fitness-break.js?v=v55';
-import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v55';
-import { getGemByStageId } from './episodes-story.js?v=v55';
-import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v55';
-import { getActiveHoliday, HolidayEggPlayer } from './engine-holiday-egg.js?v=v55';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v55';
-import { getDefaultConcertShowId } from './concert-hall-data.js?v=v55';
-import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v55';
-import { StudentActivityTracker } from './activity-tracker.js?v=v55';
-import { initPwaInstallHelper } from './pwa-install-helper.js?v=v55';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v55';
+} from './cloudbase-bridge.js?v=v56';
+import { initFullscreenSystem, tryAutoEnterFullscreen } from './fullscreen-helper.js?v=v56';
+import { BattleMinigameEngine, getWeaponById, ALLY_CATALOG } from './engine-battle-minigame.js?v=v56';
+import { HeroBaseModal } from './hero-base-ui.js?v=v56';
+import { EpisodeCinemaEngine } from './engine-episode-cinema.js?v=v56';
+import { FitnessBreakEngine } from './engine-fitness-break.js?v=v56';
+import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-dungeon-map.js?v=v56';
+import { getGemByStageId } from './episodes-story.js?v=v56';
+import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v56';
+import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v56';
+import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v56';
+import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
+import { StudentActivityTracker } from './activity-tracker.js?v=v56';
+import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v56';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,
   evaluateEggyUnlockForStage
-} from './eggy-guest-stage.js?v=v55';
+} from './eggy-guest-stage.js?v=v56';
 import {
   isStrictAntiGuessQuest,
   buildRetestVariantQuest
-} from './retest-variant.js?v=v55';
+} from './retest-variant.js?v=v56';
 
 const COMIC_SFX_WORDS = [
   { text: 'ZAP!', cls: '' },
@@ -820,6 +821,28 @@ class RocketGirlAcademyApp {
       }
     });
 
+    this.isParentSandbox = isParentSandboxMode();
+    if (this.isParentSandbox) {
+      const allIds = CURRICULUM_STAGES.map((s) => s.id);
+      this.settings = {
+        ...this.settings,
+        playAllowed: true,
+        gameFrozen: false,
+        frozenAt: 0,
+        missionDurationMin: 0,
+        missionGrantedAt: Date.now(),
+        unlockedStages: allIds,
+        missionTargetStageIds: allIds,
+        dailyPoemEnabled: false,
+        dailyHomework: {
+          ...(this.settings.dailyHomework || {}),
+          gateEnabled: false
+        }
+      };
+    }
+    this.mysteryHintShownOnce = false;
+    this.lastEggUnlockedBeforeVictory = false;
+
     this.parentDashboard = new ParentDashboard({
       getSettings: () => this.settings,
       saveSettingsAndApply: async (patch) => {
@@ -854,6 +877,13 @@ class RocketGirlAcademyApp {
     this.bindHolidayEggBadges();
     this.bindWhatsNewBadges();
     this.parentDashboard.bindTabs();
+    const params = new URLSearchParams(window.location.search || '');
+
+    if (this.isParentSandbox) {
+      await this.initParentSandboxMode(params);
+      return;
+    }
+
     initPwaInstallHelper({
       onToast: (msg, dur) => this.showToast(msg, dur),
       onInstalled: () => {
@@ -868,17 +898,25 @@ class RocketGirlAcademyApp {
     this.activityTracker?.start();
 
     // 立刻先渲染本地身份启动页，绝不让云端慢网导致首屏白屏或卡死
-    const params = new URLSearchParams(window.location.search || '');
     if (params.get('role') !== 'student') {
       this.renderRoleSelectView();
     }
 
     // 若已绑定 CloudBase 云开发，带 3.2s 超时熔断同步家长端远程配置与进度
     await this.syncSettingsFromCloud({ timeoutMs: 3200 });
+    this.refreshHolidayEggBadges();
 
+    const eggStatus = this.getActiveEggUnlockStatus();
     const forcedConcert = (params.get('concert') || '').trim().toLowerCase();
+    const isPreviewBypass = params.get('preview') === '1';
     const needDirectConcert = forcedConcert === 'year_end' || forcedConcert === 'new_year';
-    const needHolidayEgg = !needDirectConcert && Boolean(this.activeHoliday && this.holidayEgg.shouldAutoPlayToday(this.activeHoliday));
+    const needHolidayEgg =
+      !needDirectConcert &&
+      Boolean(
+        this.activeHoliday &&
+        (isPreviewBypass || eggStatus.unlocked) &&
+        this.holidayEgg.shouldAutoPlayToday(this.activeHoliday)
+      );
 
     const proceedToLanding = async () => {
       if (params.get('role') === 'student') {
@@ -886,9 +924,10 @@ class RocketGirlAcademyApp {
       } else {
         this.renderRoleSelectView();
       }
+      this.maybeShowMysteryEggHint();
     };
 
-    // 命中特殊节日且今日首次打开：先单独播完 8 秒彩蛋，再进入学生/市长任务（绝不双弹窗叠罗汉！）
+    // 命中特殊节日且今日首次打开：仅在满足单元解锁条件时自动弹出，未解锁绝不剧透！
     const needWhatsNew =
       !needDirectConcert &&
       !needHolidayEgg &&
@@ -896,8 +935,13 @@ class RocketGirlAcademyApp {
       window.localStorage.getItem('rg_seen_whats_new_v51') !== '1';
 
     if (needDirectConcert) {
-      this.renderRoleSelectView();
-      this.openConcertHall({ showId: forcedConcert, holiday: this.activeHoliday });
+      if (isPreviewBypass || eggStatus.unlocked) {
+        this.renderRoleSelectView();
+        this.openConcertHall({ showId: forcedConcert, holiday: this.activeHoliday });
+      } else {
+        this.renderRoleSelectView();
+        this.openMysteryEggLockModal(eggStatus);
+      }
     } else if (needHolidayEgg) {
       if (params.get('role') !== 'student') {
         this.renderRoleSelectView();
@@ -942,20 +986,242 @@ class RocketGirlAcademyApp {
     this.concertHall?.open({ showId: resolvedShowId, holiday: holiday || this.activeHoliday });
   }
 
-  bindHolidayEggBadges() {
+  getActiveEggUnlockStatus() {
+    if (!this.activeHoliday) {
+      return { unlocked: false, isSpecialStageRule: false, requiredStageIds: [], missingStageIds: [], clearedCount: 0, minClearedStages: 1 };
+    }
+    return evaluateHolidayEggUnlock(this.activeHoliday, this.progress);
+  }
+
+  maybeShowMysteryEggHint() {
+    if (this.isParentSandbox || this.mysteryHintShownOnce || !this.activeHoliday) return;
+    const status = this.getActiveEggUnlockStatus();
+    if (status.unlocked) return;
+    this.mysteryHintShownOnce = true;
+    this.showToast('🤫 神秘信号！基地里藏了一份超赞的神秘大彩蛋（先保密不能说是什么哦），完成任务就能揭晓！', 5500);
+  }
+
+  refreshHolidayEggBadges() {
     const badgeHoliday = this.activeHoliday;
-    const isConcertBadge = Boolean(badgeHoliday && badgeHoliday.hasConcertHall);
-    const label = badgeHoliday
-      ? badgeHoliday.badgeLabel || `${badgeHoliday.icon} 节日彩蛋`
-      : '🎻 跨年音乐会';
+    const eggStatus = this.getActiveEggUnlockStatus();
     ['btn-holiday-egg-role', 'btn-holiday-egg-map'].forEach((id) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      if (!badgeHoliday) return;
-      btn.textContent = label;
+      if (!badgeHoliday) {
+        btn.classList.add('hidden');
+        return;
+      }
       btn.classList.remove('hidden');
+      if (eggStatus.unlocked) {
+        btn.textContent = '🎁 神秘彩蛋已解锁！';
+        btn.classList.remove('is-mystery-locked');
+        btn.classList.add('is-mystery-unlocked');
+        btn.title = '封印已解开！点击立刻揭晓神秘惊喜！';
+      } else {
+        btn.textContent = '🎁 神秘彩蛋 · 待解锁';
+        btn.classList.add('is-mystery-locked');
+        btn.classList.remove('is-mystery-unlocked');
+        btn.title = '藏着一份保密的神秘惊喜！点击查看解锁进度';
+      }
+    });
+  }
+
+  openMysteryEggLockModal(eggStatusArg = null) {
+    const overlay = document.getElementById('mystery-egg-lock-overlay');
+    if (!overlay) return;
+    const status = eggStatusArg || this.getActiveEggUnlockStatus();
+    if (status.unlocked) {
+      if (this.activeHoliday?.hasConcertHall) {
+        this.openConcertHall({ showId: this.activeHoliday.defaultConcertShowId, holiday: this.activeHoliday });
+      } else if (this.activeHoliday) {
+        const gKey = this.holidayEgg.getGiftKey(this.activeHoliday);
+        const claimed = Boolean(this.progress.holidayGiftClaimed && this.progress.holidayGiftClaimed[gKey]);
+        this.holidayEgg.play(this.activeHoliday, { manualReplay: true, giftAlreadyClaimed: claimed });
+      }
+      return;
+    }
+
+    const clearedSet = new Set((this.progress.clearedZones || []).filter((id) => /^stage\d+$/.test(id)));
+    let cardsHtml = '';
+    if (status.isSpecialStageRule && status.requiredStageIds.length > 0) {
+      cardsHtml = status.requiredStageIds
+        .map((sid) => {
+          const stCfg = CURRICULUM_STAGES.find((x) => x.id === sid);
+          const gem = getGemByStageId(sid);
+          const unitNum = sid.replace(/\D/g, '') || '?';
+          const title = stCfg ? stCfg.title : sid;
+          const validIds = new Set((stCfg?.items || []).map((it) => it.id));
+          const doneArr = (this.progress.completedQuests?.[sid] || []).filter((qid) => validIds.has(qid));
+          const total = validIds.size || 1;
+          const doneCnt = Math.min(total, doneArr.length);
+          const isCleared = clearedSet.has(sid);
+          const remain = Math.max(0, total - doneCnt);
+          const pct = isCleared ? 100 : Math.min(99, Math.round((doneCnt / total) * 100));
+          const noteTxt = isCleared
+            ? '已完成！'
+            : remain <= 3 && doneCnt > 0
+            ? `已完成 ${doneCnt} / ${total} 题 · 只差最后 ${remain} 题！`
+            : `已完成 ${doneCnt} / ${total} 题 · 继续冲刺！`;
+          return `
+            <div class="mel-stage-card ${isCleared ? 'is-done' : ''}">
+              <div class="mel-sc-top">
+                <span class="mel-sc-name">${isCleared ? '✅' : remain <= 3 && doneCnt > 0 ? '🔥' : '⭐'} ${gem.icon} 第 ${unitNum} 单元 · ${title}</span>
+                <span class="mel-sc-pct">${pct}%</span>
+              </div>
+              <div class="mel-bar-track"><div class="mel-bar-fill" style="width:${pct}%"></div></div>
+              <div class="mel-sc-note">${noteTxt}</div>
+            </div>
+          `;
+        })
+        .join('');
+    } else {
+      const pct = Math.min(100, Math.round((status.clearedCount / Math.max(1, status.minClearedStages)) * 100));
+      cardsHtml = `
+        <div class="mel-stage-card">
+          <div class="mel-sc-top">
+            <span class="mel-sc-name">⭐ 任意完成 ${status.minClearedStages} 个单元任务</span>
+            <span class="mel-sc-pct">${status.clearedCount} / ${status.minClearedStages}</span>
+          </div>
+          <div class="mel-bar-track"><div class="mel-bar-fill" style="width:${pct}%"></div></div>
+          <div class="mel-sc-note">完成任意 1 颗超能宝石的单元挑战，封印立刻解开！</div>
+        </div>
+      `;
+    }
+
+    overlay.innerHTML = `
+      <div class="mystery-egg-card">
+        <div class="mel-chest-icon" aria-hidden="true">🎁<span class="mel-lock-badge">🔒</span></div>
+        <h2>🤫 神秘超级彩蛋 · 封印中</h2>
+        <p class="mel-subtitle">大都会总部藏了一份超震撼的神秘惊喜（嘘——现在还不能告诉你是什么哦！），完成下面的任务后封印就会自动解开，到时候立刻为你揭晓！</p>
+        <div class="mel-cards-list">${cardsHtml}</div>
+        <div class="mel-actions">
+          <button type="button" id="btn-mel-go-play" class="tool-btn primary-fire-btn mel-go-btn">🚀 立刻去完成任务解锁彩蛋！</button>
+          <button type="button" id="btn-mel-close" class="tool-btn clear-btn">先收起</button>
+        </div>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+
+    const closeModal = () => overlay.classList.add('hidden');
+    overlay.querySelector('#btn-mel-close')?.addEventListener('click', closeModal);
+    overlay.querySelector('#btn-mel-go-play')?.addEventListener('click', () => {
+      closeModal();
+      const inRoleHome = !document.getElementById('role-select-view')?.classList.contains('hidden');
+      if (inRoleHome) {
+        this.enterStudentModeWithGate(false);
+      }
+    });
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal();
+    }, { once: true });
+  }
+
+  mountParentSandboxBar() {
+    if (document.getElementById('parent-sandbox-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'parent-sandbox-bar';
+    bar.className = 'parent-sandbox-bar';
+    bar.innerHTML = `
+      <span class="psb-label">🛡️ 家长试做沙盒 · 与孩子进度 100% 隔离</span>
+      <button type="button" id="btn-psb-next" class="psb-btn">⏭️ 跳下一题</button>
+      <button type="button" id="btn-psb-map" class="psb-btn is-alt">🗺️ 切换关卡地图</button>
+    `;
+    document.body.appendChild(bar);
+    bar.querySelector('#btn-psb-next')?.addEventListener('click', () => {
+      const inCombat = !document.getElementById('combat-view')?.classList.contains('hidden');
+      if (!inCombat || !Array.isArray(this.questList) || this.questList.length === 0) {
+        this.showToast('先点进任意一间房做题，就能点「跳下一题」快速巡检哦！');
+        return;
+      }
+      const step = this.currentMathBatch && this.currentMathBatch.length > 0 ? this.currentMathBatch.length : 1;
+      const nextIdx = (this.questIdx + step) % this.questList.length;
+      this.questIdx = nextIdx;
+      this.loadCurrentQuest();
+      this.showToast(`⏭️ 已跳到第 ${this.questIdx + 1} / ${this.questList.length} 题（沙盒预览）`, 1800);
+    });
+    bar.querySelector('#btn-psb-map')?.addEventListener('click', () => {
+      this.renderMapView();
+    });
+  }
+
+  async initParentSandboxMode(params) {
+    document.getElementById('role-select-view')?.classList.add('hidden');
+    this.mountParentSandboxBar();
+    const stageId = (params.get('stage') || '').trim();
+    const mode = params.get('mode') === 'upgrade' ? 'upgrade' : 'normal';
+    const questId = (params.get('quest') || '').trim();
+
+    if (!stageId) {
+      this.renderMapView();
+      return;
+    }
+
+    const stageCfg = CURRICULUM_STAGES.find((s) => s.id === stageId);
+    if (!stageCfg) {
+      this.renderMapView();
+      return;
+    }
+
+    if (mode === 'upgrade') {
+      const upBank = await loadStageUpgradeBank(stageId);
+      if (upBank && Array.isArray(upBank.quests) && upBank.quests.length > 0) {
+        const decorated = upBank.quests.map((q) => ({ ...q, _isUpgrade: true, _sourceData: null }));
+        this.stagePlayMode = 'upgrade';
+        this.inReplayGateMode = false;
+        this.currentStage = stageCfg;
+        this.currentUpgradeBank = upBank;
+        this.fullStageQuestList = decorated;
+        if (questId) {
+          const rooms = buildDungeonRooms(stageCfg, decorated, { isUpgradeMode: true });
+          const targetRoom = rooms.find((r) => r.quests.some((q) => q.id === questId)) || rooms[0];
+          const gem = getGemByStageId(stageCfg.id);
+          if (targetRoom) {
+            this.activeDungeonRoom = targetRoom;
+            this.prepareCombatStage(stageCfg, targetRoom.quests, { room: targetRoom, gem, preferredQuestId: questId });
+            return;
+          }
+        }
+        this.startUpgradeStage(stageCfg, upBank);
+        return;
+      }
+    }
+
+    await Promise.all(stageCfg.sources.map((srcKey) => this.fetchSourceJson(srcKey)));
+    const baseQuestList = buildStageQuestList(stageCfg, this.sourceCache);
+    this.stagePlayMode = 'normal';
+    this.inReplayGateMode = false;
+    this.currentStage = stageCfg;
+    this.currentUpgradeBank = null;
+    this.fullStageQuestList = baseQuestList;
+
+    if (questId) {
+      const rooms = buildDungeonRooms(stageCfg, baseQuestList, { isUpgradeMode: false });
+      const targetRoom = rooms.find((r) => r.quests.some((q) => q.id === questId)) || rooms[0];
+      const gem = getGemByStageId(stageCfg.id);
+      if (targetRoom) {
+        this.activeDungeonRoom = targetRoom;
+        this.prepareCombatStage(stageCfg, targetRoom.quests, { room: targetRoom, gem, preferredQuestId: questId });
+        return;
+      }
+    }
+    this.dungeonMap.open(stageCfg, baseQuestList, { isUpgradeMode: false });
+  }
+
+  bindHolidayEggBadges() {
+    this.refreshHolidayEggBadges();
+    ['btn-holiday-egg-role', 'btn-holiday-egg-map'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn || btn.dataset.eggBound === '1') return;
+      btn.dataset.eggBound = '1';
       btn.addEventListener('click', () => {
-        if (isConcertBadge) {
+        const badgeHoliday = this.activeHoliday;
+        if (!badgeHoliday) return;
+        const status = this.getActiveEggUnlockStatus();
+        if (!status.unlocked) {
+          this.openMysteryEggLockModal(status);
+          return;
+        }
+        if (badgeHoliday.hasConcertHall) {
           this.openConcertHall({ showId: badgeHoliday.defaultConcertShowId, holiday: badgeHoliday });
           return;
         }
@@ -984,9 +1250,11 @@ class RocketGirlAcademyApp {
       return;
     }
     this._whatsNewOnClosed = typeof onClosed === 'function' ? onClosed : null;
-    try {
-      window.localStorage.setItem('rg_seen_whats_new_v51', '1');
-    } catch (_e) {}
+    if (!this.isParentSandbox) {
+      try {
+        window.localStorage.setItem('rg_seen_whats_new_v51', '1');
+      } catch (_e) {}
+    }
 
     overlay.innerHTML = `
       <div class="whats-new-card">
@@ -998,7 +1266,7 @@ class RocketGirlAcademyApp {
           </div>
         </div>
         <div class="whats-new-video-wrap">
-          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v55" controls playsinline autoplay preload="metadata"></video>
+          <video id="whats-new-video-el" class="whats-new-video" src="assets/video/updates/super_haley_v51_guide.mp4?v=v56" controls playsinline autoplay preload="metadata"></video>
         </div>
         <div class="whats-new-foot">
           <span class="whats-new-tips">⭐ 1次全对放双眼激光 · 🎙️ 免摄像头念数动起来 · 🥚 冲75%+招蛋仔六小只</span>
@@ -1064,6 +1332,7 @@ class RocketGirlAcademyApp {
    * 统一多端进度上报（附带 resetSeq 代际保护，并接收云端合并后的权威快照写回本地）
    */
   scheduleStudentProgressPush(currentStageId = '') {
+    if (this.isParentSandbox) return;
     this.progressPushPendingStageId = currentStageId || this.currentStage?.id || '';
     if (this.progressPushDebounceTimer) {
       window.clearTimeout(this.progressPushDebounceTimer);
@@ -1077,6 +1346,7 @@ class RocketGirlAcademyApp {
   }
 
   flushPendingProgressPush() {
+    if (this.isParentSandbox) return;
     if (!this.progressPushDebounceTimer) return;
     const sid = this.progressPushPendingStageId || this.currentStage?.id || '';
     window.clearTimeout(this.progressPushDebounceTimer);
@@ -1086,6 +1356,7 @@ class RocketGirlAcademyApp {
   }
 
   async pushStudentProgressMerged(currentStageId = '') {
+    if (this.isParentSandbox) return { ok: true, mode: 'sandbox_noop', skipped: true };
     if (this.progressPushDebounceTimer) {
       window.clearTimeout(this.progressPushDebounceTimer);
       this.progressPushDebounceTimer = null;
@@ -1360,7 +1631,8 @@ class RocketGirlAcademyApp {
         date: String(cloudDoc.dailyHomework.date || ''),
         updatedAt: Number(cloudDoc.dailyHomework.updatedAt || 0),
         items: Array.isArray(cloudDoc.dailyHomework.items) ? cloudDoc.dailyHomework.items : [],
-        gateEnabled: Boolean(cloudDoc.dailyHomework.gateEnabled === true)
+        gateEnabled: Boolean(cloudDoc.dailyHomework.gateEnabled === true),
+        concertConfig: normalizeConcertConfig(cloudDoc.dailyHomework.concertConfig)
       };
     }
     if (typeof cloudDoc.homeworkParentConfirmedDate === 'string') {
@@ -1468,6 +1740,7 @@ class RocketGirlAcademyApp {
   }
 
   sendStudentHeartbeat(force = false) {
+    if (this.isParentSandbox) return;
     if (document.hidden && !force) return;
     const inLockOverlay = !document.getElementById('student-lock-overlay')?.classList.contains('hidden');
     if (inLockOverlay && this.lockSleepPaused && !force) return;
@@ -1520,7 +1793,7 @@ class RocketGirlAcademyApp {
       } catch (_e) {}
       this.renderMapView();
       const nextToken = String(this.settings.missionAuthToken || '');
-      if (nextToken) {
+      if (nextToken && !this.isParentSandbox) {
         window.localStorage.setItem('rg_seen_mission_token_v1', nextToken);
       }
       this.showMayorDispatchCeremony(access || evaluatePlayAccess(this.settings));
@@ -1594,7 +1867,7 @@ class RocketGirlAcademyApp {
           document.getElementById('remote-stage-switch-banner')?.remove();
           this.renderMapView();
           const seenKey = 'rg_seen_mission_token_v1';
-          if (nextToken && nextToken !== (window.localStorage.getItem(seenKey) || '')) {
+          if (!this.isParentSandbox && nextToken && nextToken !== (window.localStorage.getItem(seenKey) || '')) {
             window.localStorage.setItem(seenKey, nextToken);
             this.showMayorDispatchCeremony(acc);
           }
@@ -1894,8 +2167,8 @@ class RocketGirlAcademyApp {
     // 检查是否是家长新下达的市长行动指令（每次新开启演一次震撼的市长来电下达任务！）
     const token = String(this.settings.missionAuthToken || '');
     const seenKey = 'rg_seen_mission_token_v1';
-    const seenToken = window.localStorage.getItem(seenKey) || '';
-    const hasNewMission = Boolean(token && token !== seenToken);
+    const seenToken = this.isParentSandbox ? token : (window.localStorage.getItem(seenKey) || '');
+    const hasNewMission = !this.isParentSandbox && Boolean(token && token !== seenToken);
     if (hasNewMission) {
       this.renderMapView();
       window.localStorage.setItem(seenKey, token);
@@ -2538,6 +2811,7 @@ class RocketGirlAcademyApp {
     document.getElementById('role-select-view')?.classList.add('hidden');
     document.getElementById('combat-view')?.classList.add('hidden');
     document.getElementById('map-view')?.classList.remove('hidden');
+    this.refreshHolidayEggBadges();
 
     mountSmartImage(document.getElementById('map-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
     mountSmartImage(document.getElementById('mayor-map-avatar'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
@@ -3056,6 +3330,7 @@ class RocketGirlAcademyApp {
 
     releaseSceneImages(document.getElementById('map-bg-layer'));
 
+    document.getElementById('role-select-view')?.classList.add('hidden');
     document.getElementById('map-view')?.classList.add('hidden');
     document.getElementById('combat-view')?.classList.remove('hidden');
     document.getElementById('floating-hud-panel')?.classList.remove('combat-ducked');
@@ -4443,6 +4718,26 @@ class RocketGirlAcademyApp {
       this.updateEggyBlindboxBadge();
     }
 
+    this.updateEggyBlindboxBadge();
+    this.refreshHolidayEggBadges();
+    const afterVictoryEgg = this.getActiveEggUnlockStatus();
+    if (afterVictoryEgg.unlocked && this.activeHoliday && !this.isParentSandbox && eggySlot) {
+      const unlockBanner = document.createElement('div');
+      unlockBanner.className = 'victory-mystery-unlock-strip';
+      unlockBanner.innerHTML = `
+        <div>🎉 <strong>哇！！隐藏的神秘超级彩蛋已经为你解锁啦！</strong></div>
+        <button type="button" id="btn-victory-open-mystery-egg" class="tool-btn primary-fire-btn" style="min-height:42px;margin-top:6px;">🎁 立刻揭晓神秘大彩蛋！</button>
+      `;
+      window.setTimeout(() => {
+        if (!eggySlot.querySelector('#btn-victory-open-mystery-egg')) {
+          eggySlot.classList.remove('hidden');
+          eggySlot.appendChild(unlockBanner);
+          unlockBanner.querySelector('#btn-victory-open-mystery-egg')?.addEventListener('click', () => {
+            this.openMysteryEggLockModal(afterVictoryEgg);
+          });
+        }
+      }, 60);
+    }
     const perfEntries = Object.values(stagePerf);
     const localRate = perfEntries.length > 0
       ? perfEntries.filter((r) => r && r.firstTryClean).length / perfEntries.length

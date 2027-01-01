@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071022" />
   <meta name="apple-mobile-web-app-title" content="Super Haley 家长端" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v55" />
-  <link rel="manifest" href="manifest.json?v=v55" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=v56" />
+  <link rel="manifest" href="manifest.json?v=v56" />
   <title>家长端管理后台 · 火箭女孩大都会学院</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v55" />
-  <link rel="stylesheet" href="css/theme.css?v=v55" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v56" />
+  <link rel="stylesheet" href="css/theme.css?v=v56" />
   <style>
     html.parent-scroll-page,
     html.parent-scroll-page body {
@@ -208,11 +208,11 @@
     @media (max-width: 760px) {
       .pp-brand small { display: none; }
       .parent-tab-btn {
-        font-size: 0.72rem !important;
-        padding: 5px 4px !important;
+        font-size: 0.74rem !important;
+        padding: 5px 10px !important;
         white-space: nowrap !important;
-        flex: 1 1 0 !important;
-        min-width: 0 !important;
+        flex: 0 0 auto !important;
+        min-width: auto !important;
       }
       .parent-pager-page {
         padding: 10px 10px 24px;
@@ -298,9 +298,11 @@
         <button type="button" class="parent-tab-btn active" data-parent-tab="launch" data-page-idx="0">🚀 发射</button>
         <button type="button" class="parent-tab-btn" data-parent-tab="homework" data-page-idx="1">📋 作业</button>
         <button type="button" class="parent-tab-btn" data-parent-tab="overview" data-page-idx="2">📊 学情</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="details" data-page-idx="3">📝 答案</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="basic" data-page-idx="4">🏃 运动</button>
-        <button type="button" class="parent-tab-btn" data-parent-tab="advanced" data-page-idx="5">☁️ 高级</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="catalog" data-page-idx="3">📚 题库</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="practice" data-page-idx="4">🧪 试做</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="details" data-page-idx="5">📝 答案</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="basic" data-page-idx="6">🏃 运动</button>
+        <button type="button" class="parent-tab-btn" data-parent-tab="advanced" data-page-idx="7">☁️ 高级</button>
       </nav>
       <button id="btn-pp-next" type="button" class="pp-arrow-btn" aria-label="下一页">›</button>
     </div>
@@ -334,8 +336,25 @@
         </div>
       </section>
 
-      <!-- 第 4 页：177 题逐题答案 -->
+      <!-- 第 4 页：📚 全单元题目总览（一目了然查看 7 单元全部题目与标准答案） -->
       <section class="parent-pager-page" data-page-idx="3">
+        <div class="parent-pager-inner pp-catalog-inner">
+          <div class="pp-page-toolbar">
+            <h2>📚 各单元全部题目一览（基础版 &amp; 升级进阶版）</h2>
+          </div>
+          <div id="parent-pane-catalog"></div>
+        </div>
+      </section>
+
+      <!-- 第 5 页：🧪 家长试做独立沙盒（与孩子进度和云端 100% 物理隔离） -->
+      <section class="parent-pager-page" data-page-idx="4">
+        <div class="parent-pager-inner pp-practice-inner">
+          <div id="parent-pane-practice"></div>
+        </div>
+      </section>
+
+      <!-- 第 6 页：177 题逐题答案 -->
+      <section class="parent-pager-page" data-page-idx="5">
         <div class="parent-pager-inner">
           <div class="pp-page-toolbar">
             <h2>📝 逐题作答明细、行为时间线与标准答案</h2>
@@ -344,8 +363,8 @@
         </div>
       </section>
 
-      <!-- 第 5 页：超英体能充能站 + 限时夸奖 + 密码与玩法 -->
-      <section class="parent-pager-page" data-page-idx="4">
+      <!-- 第 7 页：超英体能充能站 + 限时夸奖 + 密码与玩法 -->
+      <section class="parent-pager-page" data-page-idx="6">
         <div class="parent-pager-inner">
           <div id="parent-pane-basic">
             <div class="pp-page-toolbar">
@@ -360,8 +379,8 @@
                   <p class="settings-note">今天（12.31）默认开「年终超英场」，明天（1.1–1.3）默认开「新年交响场」。支持直接粘贴 B 站网址、手机分享文案或 BV 号，添加后自动同步至孩子平板！</p>
                 </div>
                 <div class="sp-concert-preview-links">
-                  <a href="index.html?concert=year_end" class="tool-btn sp-mini-link-btn">👁️ 预览年终场</a>
-                  <a href="index.html?concert=new_year" class="tool-btn sp-mini-link-btn">👁️ 预览新年场</a>
+                  <a href="index.html?concert=year_end&preview=1" class="tool-btn sp-mini-link-btn">👁️ 预览年终场</a>
+                  <a href="index.html?concert=new_year&preview=1" class="tool-btn sp-mini-link-btn">👁️ 预览新春场</a>
                 </div>
               </div>
 
@@ -542,8 +561,8 @@
         </div>
       </section>
 
-      <!-- 第 6 页：高级接口、快捷入口与数据重置 -->
-      <section class="parent-pager-page" data-page-idx="5">
+      <!-- 第 8 页：高级接口、快捷入口与数据重置 -->
+      <section class="parent-pager-page" data-page-idx="7">
         <div class="parent-pager-inner">
           <div id="parent-pane-advanced">
             <div class="pp-page-toolbar">
@@ -624,13 +643,15 @@
       <button type="button" class="pp-dot active" data-pp-dot="0" aria-label="第1页 发射"></button>
       <button type="button" class="pp-dot" data-pp-dot="1" aria-label="第2页 作业"></button>
       <button type="button" class="pp-dot" data-pp-dot="2" aria-label="第3页 学情"></button>
-      <button type="button" class="pp-dot" data-pp-dot="3" aria-label="第4页 答案"></button>
-      <button type="button" class="pp-dot" data-pp-dot="4" aria-label="第5页 运动与玩法"></button>
-      <button type="button" class="pp-dot" data-pp-dot="5" aria-label="第6页 高级"></button>
-      <span id="pp-page-label" class="pp-swipe-tip">1 / 6 · 左右滑动切页</span>
+      <button type="button" class="pp-dot" data-pp-dot="3" aria-label="第4页 题库"></button>
+      <button type="button" class="pp-dot" data-pp-dot="4" aria-label="第5页 试做"></button>
+      <button type="button" class="pp-dot" data-pp-dot="5" aria-label="第6页 答案"></button>
+      <button type="button" class="pp-dot" data-pp-dot="6" aria-label="第7页 运动与玩法"></button>
+      <button type="button" class="pp-dot" data-pp-dot="7" aria-label="第8页 高级"></button>
+      <span id="pp-page-label" class="pp-swipe-tip">1 / 8 · 左右滑动切页</span>
     </footer>
   </main>
 
-  <script type="module" src="js/parent-entry.js?v=v55"></script>
+  <script type="module" src="js/parent-entry.js?v=v56"></script>
 </body>
 </html>

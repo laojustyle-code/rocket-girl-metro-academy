@@ -1,6 +1,6 @@
 // ============================================================================
 // pwa-install-helper.js — Super Haley 桌面图标一键安装 / iPad & 安卓平板引导
-// - 注册零缓存隐患 Service Worker (./sw.js?v=v55)，满足 Chromium PWA 安装条件
+// - 注册零缓存隐患 Service Worker (./sw.js?v=v56)，满足 Chromium PWA 安装条件
 // - 已从桌面独立窗口启动时自动隐藏「📲 发送到桌面」按钮
 // ============================================================================
 
@@ -49,7 +49,7 @@ function openGuideModal({ onToast } = {}) {
       <button type="button" id="btn-pwa-guide-close" class="pwa-guide-close" aria-label="关闭">✕</button>
       <div class="pwa-guide-preview">
         <div class="pwa-icon-frame">
-          <img src="assets/img/app-icon-512.png?v=v55" alt="Super Haley 桌面图标" class="pwa-preview-img" />
+          <img src="assets/img/app-icon-512.png?v=v56" alt="Super Haley 桌面图标" class="pwa-preview-img" />
         </div>
         <span class="pwa-icon-caption">Super Haley</span>
       </div>
@@ -102,7 +102,7 @@ export function initPwaInstallHelper({ onInstalled = null, onToast = null } = {}
     window.addEventListener(
       'load',
       () => {
-        navigator.serviceWorker.register('./sw.js?v=v55').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=v56').catch(() => {});
       },
       { once: true }
     );

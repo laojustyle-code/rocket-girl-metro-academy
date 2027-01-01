@@ -3,13 +3,33 @@
 // Safe localStorage Persistence (Zero hardcoded API keys)
 // ============================================================================
 
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v55';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v56';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',
   PROGRESS: 'rg_metro_academy_progress_v1',
   RESUME_POINT: 'rg_last_resume_point_v1'
 };
+
+export function isParentSandboxMode() {
+  try {
+    return new URLSearchParams(window.location.search || '').get('sandbox') === 'parent';
+  } catch (_err) {
+    return false;
+  }
+}
+
+export function getPersistenceStore() {
+  return isParentSandboxMode() ? window.sessionStorage : window.localStorage;
+}
+
+export function getStorageKey(logicalKey) {
+  if (!isParentSandboxMode()) return logicalKey;
+  if (logicalKey === STORAGE_KEYS.SETTINGS) return 'rg_psbx_settings_v1';
+  if (logicalKey === STORAGE_KEYS.PROGRESS) return 'rg_psbx_progress_v1';
+  if (logicalKey === STORAGE_KEYS.RESUME_POINT) return 'rg_psbx_resume_v1';
+  return `rg_psbx_${logicalKey}`;
+}
 
 export function normalizeParentPin(raw) {
   const cleaned = String(raw ?? '').trim();
@@ -44,7 +64,7 @@ export function normalizeResumePoint(raw) {
 
 export function loadLocalResumePoint() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.RESUME_POINT);
+    const raw = getPersistenceStore().getItem(getStorageKey(STORAGE_KEYS.RESUME_POINT));
     if (!raw) return null;
     return normalizeResumePoint(JSON.parse(raw));
   } catch (_err) {
@@ -55,10 +75,12 @@ export function loadLocalResumePoint() {
 export function saveLocalResumePoint(point) {
   const norm = normalizeResumePoint(point);
   try {
+    const store = getPersistenceStore();
+    const key = getStorageKey(STORAGE_KEYS.RESUME_POINT);
     if (!norm) {
-      window.localStorage.removeItem(STORAGE_KEYS.RESUME_POINT);
+      store.removeItem(key);
     } else {
-      window.localStorage.setItem(STORAGE_KEYS.RESUME_POINT, JSON.stringify(norm));
+      store.setItem(key, JSON.stringify(norm));
     }
   } catch (_err) {
     // Ignore storage quota errors
@@ -594,7 +616,7 @@ function expandLegacyFitnessIds(ids) {
 
 export function loadSettings() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    const raw = getPersistenceStore().getItem(getStorageKey(STORAGE_KEYS.SETTINGS));
     if (!raw) return { ...DEFAULT_SETTINGS, dailyHomework: normalizeDailyHomework(DEFAULT_SETTINGS.dailyHomework) };
     const parsed = JSON.parse(raw);
     const merged = { ...DEFAULT_SETTINGS, ...parsed };
@@ -612,7 +634,7 @@ export function saveSettings(nextSettings) {
   merged.parentPin = normalizeParentPin(merged.parentPin);
   merged.dailyHomework = normalizeDailyHomework(merged.dailyHomework);
   try {
-    window.localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+    getPersistenceStore().setItem(getStorageKey(STORAGE_KEYS.SETTINGS), JSON.stringify(merged));
   } catch (_err) {
     // Ignore storage quota errors in restricted WebViews
   }
@@ -621,7 +643,7 @@ export function saveSettings(nextSettings) {
 
 export function loadProgress() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.PROGRESS);
+    const raw = getPersistenceStore().getItem(getStorageKey(STORAGE_KEYS.PROGRESS));
     if (!raw) return structuredCloneSafe(DEFAULT_PROGRESS);
     const parsed = JSON.parse(raw);
     return {
@@ -659,7 +681,7 @@ export function saveProgress(progress, opts = {}) {
     next.updatedAt = Number(next.updatedAt || 0);
   }
   try {
-    window.localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(next));
+    getPersistenceStore().setItem(getStorageKey(STORAGE_KEYS.PROGRESS), JSON.stringify(next));
   } catch (_err) {
     // Ignore storage errors
   }

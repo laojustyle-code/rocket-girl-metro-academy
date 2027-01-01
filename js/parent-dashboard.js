@@ -2,21 +2,23 @@
 // parent-dashboard.js — 家长端 4 标签页全维度学情后台、逐题标准答案库与关卡开放中心
 // ============================================================================
 
-import { evaluatePlayAccess, getActiveAssignedStageId, getActiveAssignedStageIds, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v55';
+import { evaluatePlayAccess, getActiveAssignedStageId, getActiveAssignedStageIds, getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v56';
 import {
   formatDuration,
   formatStandardAnswer,
   computeLearningReport,
   computePresenceAndStudySummary,
   computeActivityReport
-} from './analytics-manager.js?v=v55';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v55';
-import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v55';
-import { getGemByStageId } from './episodes-story.js?v=v55';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v55';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v55';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v55';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v55';
+} from './analytics-manager.js?v=v56';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v56';
+import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v56';
+import { getGemByStageId } from './episodes-story.js?v=v56';
+import { buildDungeonRooms } from './engine-dungeon-map.js?v=v56';
+import { loadStageUpgradeBank } from './engine-upgrade-mode.js?v=v56';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v56';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v56';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v56';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v56';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -68,8 +70,19 @@ export class ParentDashboard {
     this.lastSyncError = '';
     this.selectedStageId = '';
     this.selectedStageIds = [];
-    this.pagerOrder = ['launch', 'homework', 'overview', 'details', 'basic', 'advanced'];
+    this.pagerOrder = ['launch', 'homework', 'overview', 'catalog', 'practice', 'details', 'basic', 'advanced'];
     this.pagerScrollTimer = null;
+    this.catalogStageId = 'stage1';
+    this.catalogMode = 'normal'; // 'normal' | 'upgrade'
+    this.catalogSubject = 'all'; // 'all' | 'math' | 'cn' | 'en'
+    this.catalogGroupBy = 'room'; // 'room' | 'subject'
+    this.catalogUpgradeCache = {};
+    this.practiceStageId = 'stage1';
+    this.practiceMode = 'normal';
+    this.practiceQuestId = '';
+    this.practiceNonce = 1;
+    this.practiceMounted = false;
+    this.practiceExpanded = false;
     this.hwDraftWords = [];
     this.hwDraftDictTitle = '今日复习词语听写';
     this.hwDraftGroupSize = 12;
@@ -127,6 +140,8 @@ export class ParentDashboard {
     if (this.activeTab === 'launch') this.renderPlayGateBanner();
     else if (this.activeTab === 'homework') this.renderHomeworkTab();
     else if (this.activeTab === 'overview') this.renderOverviewTab();
+    else if (this.activeTab === 'catalog') this.renderCatalogTab();
+    else if (this.activeTab === 'practice') this.renderPracticeTab();
     else if (this.activeTab === 'details') this.renderDetailsTab();
     else if (this.activeTab === 'stages') this.renderStageLocksTab();
     this.updatePagerIndicators();
@@ -180,11 +195,11 @@ export class ParentDashboard {
         this.activateTab(this.pagerOrder[idx], { fromScroll: false, smooth: true });
       });
 
-      // 防止明细大表格横向拖拽时触发外层翻页
+      // 防止明细大表格横向拖拽或沙盒 iframe 内交互时触发外层翻页
       track.addEventListener(
         'touchstart',
         (ev) => {
-          if (ev.target && ev.target.closest && ev.target.closest('.parent-table-wrap')) {
+          if (ev.target && ev.target.closest && (ev.target.closest('.parent-table-wrap') || ev.target.closest('.pp-practice-stage-wrap') || ev.target.closest('.pc-stage-strip'))) {
             ev.stopPropagation();
           }
         },
@@ -193,7 +208,7 @@ export class ParentDashboard {
       track.addEventListener(
         'touchmove',
         (ev) => {
-          if (ev.target && ev.target.closest && ev.target.closest('.parent-table-wrap')) {
+          if (ev.target && ev.target.closest && (ev.target.closest('.parent-table-wrap') || ev.target.closest('.pp-practice-stage-wrap') || ev.target.closest('.pc-stage-strip'))) {
             ev.stopPropagation();
           }
         },
@@ -204,7 +219,13 @@ export class ParentDashboard {
 
   syncTabUI({ skipScroll = false, smooth = false } = {}) {
     document.querySelectorAll('[data-parent-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-parent-tab') === this.activeTab);
+      const isAct = btn.getAttribute('data-parent-tab') === this.activeTab;
+      btn.classList.toggle('active', isAct);
+      if (isAct && typeof btn.scrollIntoView === 'function') {
+        try {
+          btn.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
+        } catch (_e) {}
+      }
     });
     const track = this.getPagerTrack();
     if (track) {
@@ -212,7 +233,7 @@ export class ParentDashboard {
       this.updatePagerIndicators();
       return;
     }
-    ['launch', 'homework', 'overview', 'details', 'stages', 'basic', 'advanced', 'settings'].forEach((t) => {
+    ['launch', 'homework', 'overview', 'catalog', 'practice', 'details', 'stages', 'basic', 'advanced', 'settings'].forEach((t) => {
       const pane = document.getElementById(`parent-pane-${t}`);
       if (pane) pane.classList.toggle('hidden', this.activeTab !== t);
     });
@@ -225,6 +246,8 @@ export class ParentDashboard {
     this.renderHomeworkTab();
     await this.ensureCatalogLoaded();
     this.renderOverviewTab();
+    this.renderCatalogTab();
+    if (this.activeTab === 'practice') this.renderPracticeTab();
     this.renderDetailsTab();
     this.renderStageLocksTab();
     this.updatePagerIndicators();
@@ -2057,6 +2080,470 @@ export class ParentDashboard {
       this.hwWrWords = '';
       this.hwWrStatus = '';
       await commitTodayItems([...items, newItem], '✅ 已发布今日看图写话作业！');
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 标签页 3.5：📚 全单元全部题目一览（基础版 & 升级进阶版）
+  // --------------------------------------------------------------------------
+  getQuestTypeCnLabel(q) {
+    const typeMap = {
+      matrix_fill: '乘法能量矩阵',
+      chant_equations: '一句口诀两算式',
+      dot_array: '点阵看图列式',
+      calc_pad: '口算与竖式',
+      calc_batch: '口算速算',
+      segment_diagram: '线段图应用题',
+      convert_compare: '元角分换算',
+      dual_pay: '两种付钱法',
+      enough_change: '购物与找零',
+      money_table: '购物三量表',
+      sort_compare: '混合排序比较',
+      route_trace: '东南西北路线',
+      facing_compass: '面向判方向',
+      magic_square: '三阶幻方',
+      hanzi_write: '田字格写字',
+      word_dictation: '看拼音写词语',
+      reading_comprehension: '短文阅读理解',
+      picture_writing: '看图写话',
+      writing_photo: '看图写句子',
+      ise_poem: '古诗朗读',
+      story_picture: '看图说话',
+      order_cards: '课文排序',
+      splice_sentence: '关联句拼装',
+      choice_card: '语文选择',
+      spell_en: '单词拼写',
+      speak_sentence_en: '口语造句',
+      en_reading: '纯英文阅读理解',
+      vocab_match: '词汇配对',
+      classify_en: '英文词汇分类'
+    };
+    if (!q) return '练习题';
+    if (q._engine === 'drag_tree' || q.stage4) return '分类树与统计';
+    return typeMap[q.type] || q.type || q._engine || '练习题';
+  }
+
+  extractReadableQuestPreview(q) {
+    if (!q) return { stemHtml: '', answerExtra: '' };
+    const lines = [];
+    const extraAns = [];
+
+    const mainPrompt = q.storyPrompt || q.promptCn || q.question || q.prompt || q.promptEn || q.instruction || '';
+    if (mainPrompt) lines.push(`<div class="pc-q-stem">${escapeHtml(mainPrompt)}</div>`);
+
+    // 数学算式 / 表达式
+    if (q.expr || q.expression) {
+      lines.push(`<div class="pc-q-expr">${escapeHtml(q.expr || q.expression)}</div>`);
+    }
+    if (Array.isArray(q.equations) && q.equations.length > 0) {
+      lines.push(`<div class="pc-q-expr">${q.equations.map((e) => escapeHtml(typeof e === 'string' ? e : e.expr || e.text || JSON.stringify(e))).join('　|　')}</div>`);
+    }
+    if (Array.isArray(q.items) && q.items.length > 0 && q.type !== 'en_reading' && q.type !== 'reading_comprehension') {
+      const sample = q.items.slice(0, 8).map((it) => (typeof it === 'string' ? it : it.expr || it.label || it.text || it.prompt || '')).filter(Boolean);
+      if (sample.length > 0) {
+        lines.push(`<div class="pc-q-chips">${sample.map((s) => `<span class="pc-mini-chip">${escapeHtml(s)}</span>`).join('')}</div>`);
+      }
+    }
+    // 听写词表
+    if (q.type === 'word_dictation' && Array.isArray(q.words) && q.words.length > 0) {
+      const wList = q.words.map((w) => (typeof w === 'string' ? w : `${w.word || ''}${w.pinyin ? `(${w.pinyin})` : ''}`)).filter(Boolean);
+      lines.push(`<div class="pc-q-chips">${wList.map((w) => `<span class="pc-mini-chip is-cn">${escapeHtml(w)}</span>`).join('')}</div>`);
+      extraAns.push(q.words.map((w) => (typeof w === 'string' ? w : w.word || '')).filter(Boolean).join('、'));
+    }
+    // 看图写话/说话：必用词语
+    if (Array.isArray(q.wordBank) && q.wordBank.length > 0) {
+      lines.push(`<div class="pc-q-meta-line"><strong>必用词语：</strong>${q.wordBank.map((w) => `<span class="pc-mini-chip is-gold">${escapeHtml(w)}</span>`).join(' ')}</div>`);
+    }
+    // 选择题选项
+    if (Array.isArray(q.options) && q.options.length > 0) {
+      const opts = q.options.map((o, i) => {
+        const lbl = typeof o === 'string' ? o : o.label || o.text || o.word || '';
+        return `<span class="pc-mini-chip">${String.fromCharCode(65 + i)}. ${escapeHtml(lbl)}</span>`;
+      });
+      lines.push(`<div class="pc-q-chips">${opts.join('')}</div>`);
+    }
+    // 古诗原文
+    if (Array.isArray(q.lines) && q.lines.length > 0) {
+      lines.push(`<div class="pc-q-passage">${q.lines.map((l) => escapeHtml(typeof l === 'string' ? l : l.text || '')).join('<br/>')}</div>`);
+    }
+    // 语文/英语阅读理解短文 + 逐小题
+    const passageRaw = q.passage || q.passageEn || q.article || q.text || '';
+    if ((q.type === 'reading_comprehension' || q.type === 'en_reading') && passageRaw) {
+      const pTxt = Array.isArray(passageRaw) ? passageRaw.join('\n') : String(passageRaw);
+      lines.push(`<details class="pc-q-passage-fold"><summary>📄 展开阅读短文（${pTxt.length} 字符）</summary><div class="pc-q-passage">${escapeHtml(pTxt).replace(/\n/g, '<br/>')}</div></details>`);
+    }
+    const subQs = Array.isArray(q.questions) ? q.questions : Array.isArray(q.subQuestions) ? q.subQuestions : [];
+    if (subQs.length > 0) {
+      lines.push(
+        `<ol class="pc-subq-list">${subQs
+          .map((sq) => {
+            const qt = sq.q || sq.question || sq.prompt || sq.promptCn || sq.promptEn || '';
+            let ansTxt = '';
+            if (sq.answer !== undefined) ansTxt = String(sq.answer);
+            else if (typeof sq.correctIdx === 'number' && Array.isArray(sq.options)) ansTxt = String(sq.options[sq.correctIdx] || '');
+            else if (typeof sq.answerIdx === 'number' && Array.isArray(sq.options)) ansTxt = String(sq.options[sq.answerIdx] || '');
+            if (ansTxt) extraAns.push(ansTxt);
+            return `<li>${escapeHtml(qt)}${ansTxt ? ` <span class="pc-subq-ans">〔答：${escapeHtml(ansTxt)}〕</span>` : ''}</li>`;
+          })
+          .join('')}</ol>`
+      );
+    }
+    // 拼写 / 口语目标词
+    if (q.targetWord || q.word) {
+      lines.push(`<div class="pc-q-meta-line"><strong>目标词：</strong><code>${escapeHtml(q.targetWord || q.word)}</code>${q.meaning ? `（${escapeHtml(q.meaning)}）` : ''}</div>`);
+    }
+    if (q.targetSentence) {
+      lines.push(`<div class="pc-q-meta-line"><strong>参考句式：</strong>${escapeHtml(q.targetSentence)}</div>`);
+    }
+    // 表格/田字格
+    if (q.char) {
+      lines.push(`<div class="pc-q-meta-line"><strong>书写汉字：</strong><span class="pc-hanzi-big">${escapeHtml(q.char)}</span>${q.pinyin ? `（${escapeHtml(q.pinyin)}）` : ''}</div>`);
+    }
+    // 二周目情报卡简述
+    if (q.intelCard && Array.isArray(q.intelCard.lines) && q.intelCard.lines.length > 0) {
+      lines.push(`<div class="pc-q-passage">${q.intelCard.lines.map((l) => escapeHtml(l)).join('<br/>')}</div>`);
+    }
+
+    return {
+      stemHtml: lines.join('') || `<div class="pc-q-stem" style="color:#90caf9;">（互动操作题 · 可直接点击右侧「试做此题」完整体验）</div>`,
+      answerExtra: extraAns.length > 0 ? extraAns.join(' ｜ ') : ''
+    };
+  }
+
+  async ensureUpgradeBankForCatalog(stageId) {
+    if (!stageId) return null;
+    if (this.catalogUpgradeCache[stageId]) return this.catalogUpgradeCache[stageId];
+    const bank = await loadStageUpgradeBank(stageId);
+    if (bank) this.catalogUpgradeCache[stageId] = bank;
+    return bank;
+  }
+
+  async renderCatalogTab() {
+    const pane = document.getElementById('parent-pane-catalog');
+    if (!pane) return;
+
+    const progress = this.getProgress ? this.getProgress() : {};
+    const analytics = this.getAnalytics ? this.getAnalytics() : {};
+    const qRecs = analytics.quests || {};
+    const completedMap = progress.completedQuests || {};
+    const upgradedMap = progress.upgradedCompletedQuests || {};
+    const clearedSet = new Set(progress.clearedZones || []);
+
+    const stageObj = CURRICULUM_STAGES.find((st) => st.id === this.catalogStageId) || CURRICULUM_STAGES[0];
+    this.catalogStageId = stageObj.id;
+
+    let questList = [];
+    let isUpgradeMode = this.catalogMode === 'upgrade';
+    if (isUpgradeMode) {
+      const upBank = await this.ensureUpgradeBankForCatalog(stageObj.id);
+      if (upBank && Array.isArray(upBank.quests)) {
+        questList = upBank.quests.map((q) => ({ ...q, _isUpgrade: true, _subject: q._subject || 'math' }));
+      }
+    } else {
+      await this.ensureCatalogLoaded();
+      questList = this.catalogCache
+        .filter((it) => it.stageId === stageObj.id)
+        .map((it) => it.quest);
+    }
+
+    const doneArr = isUpgradeMode ? (upgradedMap[stageObj.id] || []) : (completedMap[stageObj.id] || []);
+    const doneSet = new Set(doneArr);
+
+    const stageStripHtml = CURRICULUM_STAGES.map((st, idx) => {
+      const gem = getGemByStageId(st.id);
+      const validIds = new Set(st.items.map((it) => it.id));
+      const dCnt = (completedMap[st.id] || []).filter((id) => validIds.has(id)).length;
+      const tot = st.items.length;
+      const mCnt = st.items.filter((x) => x.subject === 'math').length;
+      const cCnt = st.items.filter((x) => x.subject === 'cn').length;
+      const eCnt = st.items.filter((x) => x.subject === 'en').length;
+      const isAct = st.id === stageObj.id;
+      const isCleared = clearedSet.has(st.id);
+      return `
+        <button type="button" class="pc-stage-chip ${isAct ? 'active' : ''} ${isCleared ? 'is-cleared' : ''}" data-pc-stage="${st.id}">
+          <div class="pc-sc-top">${gem.icon} 第${idx + 1}单元 ${isCleared ? '✅' : ''}</div>
+          <div class="pc-sc-title">${escapeHtml(st.title)}</div>
+          <div class="pc-sc-stat">已做 ${dCnt}/${tot} · 数${mCnt}/语${cCnt}/英${eCnt}</div>
+        </button>
+      `;
+    }).join('');
+
+    const subjFilter = this.catalogSubject || 'all';
+    const filterFn = (q) => subjFilter === 'all' || (q._subject || 'math') === subjFilter;
+
+    const renderCard = (q, orderNum, badgePrefix = '') => {
+      const subj = q._subject || 'math';
+      const subjLbl = subj === 'cn' ? '📖 语文' : subj === 'en' ? '🔤 英语' : '📐 数学';
+      const rec = qRecs[q.id];
+      const solved = doneSet.has(q.id) || Boolean(rec && rec.solved && !isUpgradeMode);
+      const statusHtml = solved
+        ? rec && rec.tutorAssisted && !rec.independentStar
+          ? '<span class="zone-pill">🤝 爸爸助攻</span>'
+          : '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">✅ 已完成</span>'
+        : rec && Number(rec.wrongCount || 0) > 0
+        ? `<span class="zone-pill danger-pill">⚠️ 错${rec.wrongCount}次</span>`
+        : '<span class="pc-status-idle">⚪ 未做</span>';
+
+      const prev = this.extractReadableQuestPreview(q);
+      const std = formatStandardAnswer(q);
+      const finalAns = std && std.shortAnswer && std.shortAnswer !== '暂无标准答案'
+        ? std.shortAnswer
+        : prev.answerExtra || '（开放表达 / 拍照批改 / 跟读通关题）';
+
+      return `
+        <article class="pc-quest-card is-${subj}">
+          <div class="pc-qc-head">
+            <div class="pc-qc-tags">
+              <span class="pc-num-badge">#${orderNum}</span>
+              ${badgePrefix ? `<span class="pc-room-badge">${escapeHtml(badgePrefix)}</span>` : ''}
+              <span class="zone-pill">${subjLbl}</span>
+              <span class="pc-type-badge">${escapeHtml(this.getQuestTypeCnLabel(q))}</span>
+              ${q.challenge ? '<span class="challenge-pill" style="font-size:0.68rem;padding:1px 6px;">🔥 进阶</span>' : ''}
+              ${statusHtml}
+            </div>
+            <button type="button" class="pc-try-btn" data-pc-try-quest="${escapeHtml(q.id)}">🧪 试做此题</button>
+          </div>
+          <div class="pc-qc-title">${escapeHtml(cleanQuestDisplayTitle(q.title || q.char || q.id, subj === 'en'))}</div>
+          <div class="pc-qc-body">${prev.stemHtml}</div>
+          <div class="pc-qc-ans">
+            <strong>标准答案：</strong>${escapeHtml(finalAns)}
+            ${std && std.explanation ? `<div class="pc-qc-exp">解析：${escapeHtml(std.explanation)}</div>` : ''}
+          </div>
+        </article>
+      `;
+    };
+
+    let bodyHtml = '';
+    if (questList.length === 0) {
+      bodyHtml = `<div class="settings-panel" style="color:#90caf9;">当前单元暂未加载到${isUpgradeMode ? '升级进阶' : '基础'}题库。</div>`;
+    } else if (this.catalogGroupBy === 'room') {
+      const rooms = buildDungeonRooms(stageObj, questList, { isUpgradeMode });
+      bodyHtml = rooms
+        .map((rm) => {
+          const shown = rm.quests.filter(filterFn);
+          if (shown.length === 0) return '';
+          return `
+            <section class="pc-group-section">
+              <div class="pc-group-head">
+                <strong>${rm.icon} ${escapeHtml(rm.title)}</strong>
+                <span class="zone-pill gold">共 ${shown.length} 题 · 掉落${escapeHtml(rm.gear?.name || '神装')}</span>
+              </div>
+              <div class="pc-cards-grid">
+                ${shown.map((q, i) => renderCard(q, i + 1, rm.title.replace(/^房间\d+·/, ''))).join('')}
+              </div>
+            </section>
+          `;
+        })
+        .join('');
+    } else {
+      const groups = [
+        { key: 'math', title: '📐 数学', arr: questList.filter((q) => (q._subject || 'math') === 'math') },
+        { key: 'cn', title: '📖 语文', arr: questList.filter((q) => q._subject === 'cn') },
+        { key: 'en', title: '🔤 英语', arr: questList.filter((q) => q._subject === 'en') }
+      ];
+      bodyHtml = groups
+        .filter((g) => (subjFilter === 'all' || g.key === subjFilter) && g.arr.length > 0)
+        .map(
+          (g) => `
+          <section class="pc-group-section">
+            <div class="pc-group-head">
+              <strong>${g.title}</strong>
+              <span class="zone-pill gold">共 ${g.arr.length} 题</span>
+            </div>
+            <div class="pc-cards-grid">
+              ${g.arr.map((q, i) => renderCard(q, i + 1, '')).join('')}
+            </div>
+          </section>
+        `
+        )
+        .join('');
+    }
+
+    const totalShown = questList.filter(filterFn).length;
+    const gem = getGemByStageId(stageObj.id);
+    pane.innerHTML = `
+      <div class="pc-shell">
+        <div class="pc-stage-strip">${stageStripHtml}</div>
+
+        <div class="settings-panel pc-toolbar-card">
+          <div class="pc-tb-top">
+            <div>
+              <h3 style="margin:0;">${gem.icon} ${escapeHtml(stageObj.shortTag)} · ${escapeHtml(stageObj.title)}（当前显示 ${totalShown} / ${questList.length} 题）</h3>
+              <small style="color:#9ec5f8;">${escapeHtml(stageObj.desc || '')}</small>
+            </div>
+            <button type="button" id="btn-pc-try-unit" class="tool-btn primary-fire-btn" style="min-height:42px;white-space:nowrap;">
+              🧪 家长亲自试做本单元 ▶
+            </button>
+          </div>
+
+          <div class="pc-tb-filters">
+            <div class="pa-cat-pills">
+              <button type="button" class="pa-pill is-small ${!isUpgradeMode ? 'active' : ''}" data-pc-mode="normal">📘 基础闯关题</button>
+              <button type="button" class="pa-pill is-small ${isUpgradeMode ? 'active' : ''}" data-pc-mode="upgrade">👑 升级进阶题</button>
+            </div>
+            <div class="pa-cat-pills">
+              <button type="button" class="pa-pill is-small ${subjFilter === 'all' ? 'active' : ''}" data-pc-subj="all">全部学科</button>
+              <button type="button" class="pa-pill is-small ${subjFilter === 'math' ? 'active' : ''}" data-pc-subj="math">📐 数学</button>
+              <button type="button" class="pa-pill is-small ${subjFilter === 'cn' ? 'active' : ''}" data-pc-subj="cn">📖 语文</button>
+              <button type="button" class="pa-pill is-small ${subjFilter === 'en' ? 'active' : ''}" data-pc-subj="en">🔤 英语</button>
+            </div>
+            <div class="pa-cat-pills">
+              <button type="button" class="pa-pill is-small ${this.catalogGroupBy === 'room' ? 'active' : ''}" data-pc-group="room">🧭 按迷宫4间房</button>
+              <button type="button" class="pa-pill is-small ${this.catalogGroupBy === 'subject' ? 'active' : ''}" data-pc-group="subject">📚 按三科分组</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pc-body-wrap">${bodyHtml}</div>
+      </div>
+    `;
+
+    pane.querySelectorAll('[data-pc-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.catalogStageId = btn.getAttribute('data-pc-stage') || 'stage1';
+        this.renderCatalogTab();
+      });
+    });
+    pane.querySelectorAll('[data-pc-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.catalogMode = btn.getAttribute('data-pc-mode') || 'normal';
+        this.renderCatalogTab();
+      });
+    });
+    pane.querySelectorAll('[data-pc-subj]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.catalogSubject = btn.getAttribute('data-pc-subj') || 'all';
+        this.renderCatalogTab();
+      });
+    });
+    pane.querySelectorAll('[data-pc-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.catalogGroupBy = btn.getAttribute('data-pc-group') || 'room';
+        this.renderCatalogTab();
+      });
+    });
+    document.getElementById('btn-pc-try-unit')?.addEventListener('click', () => {
+      this.openPracticeSandbox({ stageId: stageObj.id, mode: this.catalogMode, questId: '' });
+    });
+    pane.querySelectorAll('[data-pc-try-quest]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qid = btn.getAttribute('data-pc-try-quest') || '';
+        this.openPracticeSandbox({ stageId: stageObj.id, mode: this.catalogMode, questId: qid });
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 标签页 4.5：🧪 家长试做独立沙盒（进度与孩子/云端 100% 物理隔离）
+  // --------------------------------------------------------------------------
+  buildPracticeSandboxUrl() {
+    const qp = new URLSearchParams();
+    qp.set('sandbox', 'parent');
+    if (this.practiceStageId) qp.set('stage', this.practiceStageId);
+    qp.set('mode', this.practiceMode === 'upgrade' ? 'upgrade' : 'normal');
+    if (this.practiceQuestId) qp.set('quest', this.practiceQuestId);
+    qp.set('n', String(this.practiceNonce || 1));
+    qp.set('v', 'v56');
+    return `index.html?${qp.toString()}`;
+  }
+
+  openPracticeSandbox({ stageId = 'stage1', mode = 'normal', questId = '' } = {}) {
+    this.practiceStageId = CURRICULUM_STAGES.some((s) => s.id === stageId) ? stageId : 'stage1';
+    this.practiceMode = mode === 'upgrade' ? 'upgrade' : 'normal';
+    this.practiceQuestId = String(questId || '').trim();
+    this.practiceNonce = (this.practiceNonce || 1) + 1;
+    this.practiceMounted = true;
+    this.activateTab('practice', { fromScroll: false, smooth: true });
+    this.renderPracticeTab({ forceReload: true });
+  }
+
+  renderPracticeTab({ forceReload = false } = {}) {
+    const pane = document.getElementById('parent-pane-practice');
+    if (!pane) return;
+
+    const existingIframe = document.getElementById('parent-sandbox-iframe');
+    const targetUrl = this.buildPracticeSandboxUrl();
+
+    if (!forceReload && existingIframe && pane.dataset.practiceReady === '1') {
+      // 保留当前试做现场，避免切换选项卡时把家长做到一半的题冲掉
+      const selStage = document.getElementById('pp-practice-stage');
+      const selMode = document.getElementById('pp-practice-mode');
+      if (selStage) selStage.value = this.practiceStageId;
+      if (selMode) selMode.value = this.practiceMode;
+      return;
+    }
+
+    this.practiceMounted = true;
+    const stageOptionsHtml = CURRICULUM_STAGES.map((st, idx) => {
+      const gem = getGemByStageId(st.id);
+      return `<option value="${st.id}" ${st.id === this.practiceStageId ? 'selected' : ''}>${gem.icon} 第${idx + 1}单元 · ${escapeHtml(st.title)}</option>`;
+    }).join('');
+
+    pane.dataset.practiceReady = '1';
+    pane.innerHTML = `
+      <div class="pp-practice-shell ${this.practiceExpanded ? 'pp-practice-fullscreen' : ''}">
+        <div class="pp-practice-toolbar">
+          <div class="pp-practice-badge">🛡️ 家长试做沙盒 · 与孩子进度/云端 100% 互不影响</div>
+          <div class="pp-practice-controls">
+            <select id="pp-practice-stage" aria-label="选择试做单元">${stageOptionsHtml}</select>
+            <select id="pp-practice-mode" aria-label="选择试做版本">
+              <option value="normal" ${this.practiceMode !== 'upgrade' ? 'selected' : ''}>📘 基础闯关版</option>
+              <option value="upgrade" ${this.practiceMode === 'upgrade' ? 'selected' : ''}>👑 升级进阶版</option>
+            </select>
+            <button type="button" id="btn-pp-practice-reset" class="tool-btn" style="min-height:36px;padding:4px 10px;font-size:0.8rem;">🔄 重置试做进度</button>
+            <button type="button" id="btn-pp-practice-expand" class="tool-btn primary-fire-btn" style="min-height:36px;padding:4px 12px;font-size:0.8rem;">
+              ${this.practiceExpanded ? '🗗 退出全屏试做' : '⛶ 放大全屏试做'}
+            </button>
+          </div>
+        </div>
+        <div class="pp-practice-stage-wrap">
+          <iframe
+            id="parent-sandbox-iframe"
+            class="pp-practice-iframe"
+            src="${escapeHtml(targetUrl)}"
+            title="家长试做独立沙盒"
+            allow="microphone; camera; fullscreen"
+          ></iframe>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('pp-practice-stage')?.addEventListener('change', (e) => {
+      this.practiceStageId = e.target.value || 'stage1';
+      this.practiceQuestId = '';
+      this.practiceNonce += 1;
+      const ifr = document.getElementById('parent-sandbox-iframe');
+      if (ifr) ifr.src = this.buildPracticeSandboxUrl();
+    });
+
+    document.getElementById('pp-practice-mode')?.addEventListener('change', (e) => {
+      this.practiceMode = e.target.value === 'upgrade' ? 'upgrade' : 'normal';
+      this.practiceQuestId = '';
+      this.practiceNonce += 1;
+      const ifr = document.getElementById('parent-sandbox-iframe');
+      if (ifr) ifr.src = this.buildPracticeSandboxUrl();
+    });
+
+    document.getElementById('btn-pp-practice-reset')?.addEventListener('click', () => {
+      try {
+        window.sessionStorage.removeItem('rg_psbx_settings_v1');
+        window.sessionStorage.removeItem('rg_psbx_progress_v1');
+        window.sessionStorage.removeItem('rg_psbx_analytics_v1');
+        window.sessionStorage.removeItem('rg_psbx_resume_v1');
+      } catch (_e) {}
+      this.practiceQuestId = '';
+      this.practiceNonce += 1;
+      const ifr = document.getElementById('parent-sandbox-iframe');
+      if (ifr) ifr.src = this.buildPracticeSandboxUrl();
+      if (this.onToast) this.onToast('🔄 已清空沙盒试做进度（孩子真实记录丝毫未动）！');
+    });
+
+    document.getElementById('btn-pp-practice-expand')?.addEventListener('click', () => {
+      this.practiceExpanded = !this.practiceExpanded;
+      const shell = pane.querySelector('.pp-practice-shell');
+      const btn = document.getElementById('btn-pp-practice-expand');
+      shell?.classList.toggle('pp-practice-fullscreen', this.practiceExpanded);
+      if (btn) btn.textContent = this.practiceExpanded ? '🗗 退出全屏试做' : '⛶ 放大全屏试做';
     });
   }
 

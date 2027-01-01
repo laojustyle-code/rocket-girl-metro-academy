@@ -6,8 +6,8 @@
 // - 支持放映本机学校音乐会实拍视频（纯本地 ObjectURL，关闭即销毁零流量）
 // ============================================================================
 
-import { ASSET_PATHS } from './config.js?v=v55';
-import { playSfx } from './asset-manager.js?v=v55';
+import { ASSET_PATHS } from './config.js?v=v56';
+import { playSfx } from './asset-manager.js?v=v56';
 import {
   CONCERT_SHOWS,
   getConcertShowById,
@@ -15,7 +15,7 @@ import {
   resolveConcertPlaylist,
   buildBilibiliEmbedUrl,
   buildBilibiliWatchUrl
-} from './concert-hall-data.js?v=v55';
+} from './concert-hall-data.js?v=v56';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -271,7 +271,7 @@ export class ConcertHallEngine {
 
           <aside class="ch-playlist-col">
             <div class="ch-list-head">
-              <strong>🎼 本场节目单（${this.playlist.length} 首短曲）</strong>
+              <strong>🎼 本场节目单（${this.playlist.length} 首精选${this.showId === 'new_year' ? ' · 畅听 15–20+ 分钟' : ''}）</strong>
               <small>不用从头听到尾，想听哪首点哪首</small>
             </div>
             <div class="ch-list-scroll">

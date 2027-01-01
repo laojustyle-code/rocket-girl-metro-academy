@@ -7,6 +7,22 @@
 
 export const ANALYTICS_STORAGE_KEY = 'rg_metro_academy_analytics_v1';
 
+function isSandboxAnalytics() {
+  try {
+    return new URLSearchParams(window.location.search || '').get('sandbox') === 'parent';
+  } catch (_err) {
+    return false;
+  }
+}
+
+function getAnalyticsStore() {
+  return isSandboxAnalytics() ? window.sessionStorage : window.localStorage;
+}
+
+function getAnalyticsKey() {
+  return isSandboxAnalytics() ? 'rg_psbx_analytics_v1' : ANALYTICS_STORAGE_KEY;
+}
+
 export function loadAnalytics() {
   const empty = () => ({
     quests: {},
@@ -19,7 +35,7 @@ export function loadAnalytics() {
     homeworkWrongWords: []
   });
   try {
-    const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
+    const raw = getAnalyticsStore().getItem(getAnalyticsKey());
     if (!raw) return empty();
     const parsed = JSON.parse(raw);
     return {
@@ -39,7 +55,7 @@ export function loadAnalytics() {
 
 export function saveAnalytics(data) {
   try {
-    window.localStorage.setItem(ANALYTICS_STORAGE_KEY, JSON.stringify(data));
+    getAnalyticsStore().setItem(getAnalyticsKey(), JSON.stringify(data));
   } catch (_err) {
     // 忽略存储限额异常
   }
