@@ -63,7 +63,7 @@ import {
 import { StudyTutorDrawer } from './engine-study-tutor.js?v=v61';
 import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
 import { DailyHomeworkModal } from './engine-daily-homework.js?v=v60';
-import { ParentDashboard } from './parent-dashboard.js?v=v58';
+import { ParentDashboard } from './parent-dashboard.js?v=v64';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -83,7 +83,7 @@ import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './
 import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
 import { ConcertHallEngine } from './engine-concert-hall.js?v=v58';
 import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v58';
-import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v58';
+import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v64';
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
 import { StudentActivityTracker } from './activity-tracker.js?v=v56';
 import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';
@@ -1392,6 +1392,9 @@ class RocketGirlAcademyApp {
 
     if (!stageId) {
       this.renderMapView();
+      if (params.get('bird') === '1') {
+        this.birdRescue?.open();
+      }
       return;
     }
 
@@ -2034,6 +2037,7 @@ class RocketGirlAcademyApp {
   }
 
   async runImmediateRemoteCheck() {
+    if (this.isParentSandbox) return;
     if (document.hidden || this.remoteCheckInFlight) return;
     const now = Date.now();
     if (now - (this.lastRemoteCheckAt || 0) < 800) return;
@@ -2060,6 +2064,7 @@ class RocketGirlAcademyApp {
       }
 
       if (inRoleHome) return;
+      if (this.birdRescue && this.birdRescue.isOpen) return;
 
       const prevAssignedIds = getActiveAssignedStageIds(this.settings);
       const prevAssignedKey = prevAssignedIds.join(',');
@@ -2714,6 +2719,7 @@ class RocketGirlAcademyApp {
   }
 
   startActivePlayWatchdog() {
+    if (this.isParentSandbox) return;
     if (this.activeWatchdogTimer) {
       window.clearTimeout(this.activeWatchdogTimer);
       this.activeWatchdogTimer = null;
@@ -2798,6 +2804,7 @@ class RocketGirlAcademyApp {
 
     // 同浏览器跨标签页秒级联动：家长端一点「一键冻结」/「批准发射」，学生端零延迟响应（不打断进行中的作业）
     window.addEventListener('storage', (e) => {
+      if (this.isParentSandbox || (this.birdRescue && this.birdRescue.isOpen)) return;
       if (e.key !== 'rg_metro_academy_settings_v1') return;
       this.settings = loadSettings();
       const acc = evaluatePlayAccess(this.settings);
@@ -5319,11 +5326,7 @@ class RocketGirlAcademyApp {
     });
 
     const openBirdRescueDirect = () => {
-      const acc = evaluatePlayAccess(this.settings);
-      if (!acc.allowed) {
-        this.showStudentLockScreen(acc.expired, true, acc.frozen);
-        return;
-      }
+      document.getElementById('student-lock-overlay')?.classList.add('hidden');
       playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
       this.activityTracker?.logAction({
         act: 'bird_rescue_open',

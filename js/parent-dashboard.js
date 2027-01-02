@@ -897,6 +897,13 @@ export class ParentDashboard {
           </button>
 
           ${syncHtml}
+          <div class="pg-bird-free-card">
+            <div class="pg-bird-free-info">
+              <strong>🐦 愤怒小鸟 · 数学应用题彩蛋（免锁常开 · 已破案 ${(Array.isArray(completedMap.bird_rescue) ? completedMap.bird_rescue.length : 0)}/30 题）</strong>
+              <span>无需单独解锁：孩子在首页左上角或大都会地图左下角，直接点击「🐦 愤怒小鸟彩蛋 ▶」即可进入（先做 2 道必考数学应用题再拉弹弓，做完可听《唐宋好声音》）。</span>
+            </div>
+            <a class="pg-bird-free-btn" href="index.html?sandbox=parent&bird=1" target="_blank" rel="noopener noreferrer">🎮 家长试玩小鸟世界 ▶</a>
+          </div>
           <a href="index.html?role=student" class="pl-same-device-link">同机临时体验：切换本机学生端 →</a>
         </div>
       `;
@@ -1131,6 +1138,14 @@ export class ParentDashboard {
       <div class="launch-clean-stack">
         ${statusCardHtml}
         ${this.renderSyncStatusHtml(status.allowed, status.frozen)}
+
+        <div class="pg-bird-free-card">
+          <div class="pg-bird-free-info">
+            <strong>🐦 愤怒小鸟 · 数学应用题彩蛋（免锁常开 · 已破案 ${(Array.isArray(completedMap.bird_rescue) ? completedMap.bird_rescue.length : 0)}/30 题）</strong>
+            <span>无需单独解锁：孩子在首页左上角或大都会地图左下角，直接点击「🐦 愤怒小鸟彩蛋 ▶」即可进入（先做 2 道必考数学应用题再拉弹弓，做完可听《唐宋好声音》）。</span>
+          </div>
+          <a class="pg-bird-free-btn" href="index.html?sandbox=parent&bird=1" target="_blank" rel="noopener noreferrer">🎮 家长试玩小鸟世界 ▶</a>
+        </div>
 
         <!-- 选哪颗宝石就点哪张：一步直出放行！ -->
         <div class="launch-step-card">
