@@ -1045,13 +1045,6 @@ class RocketGirlAcademyApp {
       this.maybeShowMysteryEggHint();
     };
 
-    // 命中特殊节日且今日首次打开：仅在满足单元解锁条件时自动弹出，未解锁绝不剧透！
-    const needWhatsNew =
-      !needDirectConcert &&
-      !needHolidayEgg &&
-      !window.__QA_SKIP_WHATS_NEW__ &&
-      window.localStorage.getItem('rg_seen_whats_new_v51') !== '1';
-
     if (needDirectConcert) {
       if (isPreviewBypass || eggStatus.unlocked) {
         this.renderRoleSelectView();
@@ -1073,16 +1066,6 @@ class RocketGirlAcademyApp {
           if (params.get('role') === 'student') {
             this.enterStudentModeWithGate();
           }
-        }
-      });
-    } else if (needWhatsNew) {
-      if (params.get('role') !== 'student') {
-        this.renderRoleSelectView();
-      }
-      this.openWhatsNewVideo({
-        autoOpened: true,
-        onClosed: () => {
-          proceedToLanding();
         }
       });
     } else {
@@ -2064,7 +2047,7 @@ class RocketGirlAcademyApp {
       }
 
       if (inRoleHome) return;
-      if (this.birdRescue && this.birdRescue.isOpen) return;
+      if ((this.birdRescue && this.birdRescue.isOpen) || (this.concertHall && this.concertHall.isOpen)) return;
 
       const prevAssignedIds = getActiveAssignedStageIds(this.settings);
       const prevAssignedKey = prevAssignedIds.join(',');
@@ -2804,7 +2787,7 @@ class RocketGirlAcademyApp {
 
     // 同浏览器跨标签页秒级联动：家长端一点「一键冻结」/「批准发射」，学生端零延迟响应（不打断进行中的作业）
     window.addEventListener('storage', (e) => {
-      if (this.isParentSandbox || (this.birdRescue && this.birdRescue.isOpen)) return;
+      if (this.isParentSandbox || (this.birdRescue && this.birdRescue.isOpen) || (this.concertHall && this.concertHall.isOpen)) return;
       if (e.key !== 'rg_metro_academy_settings_v1') return;
       this.settings = loadSettings();
       const acc = evaluatePlayAccess(this.settings);
@@ -5341,11 +5324,7 @@ class RocketGirlAcademyApp {
     document.getElementById('btn-bird-egg-role')?.addEventListener('click', openBirdRescueDirect);
 
     document.getElementById('btn-tangsong-concert-map')?.addEventListener('click', () => {
-      const acc = evaluatePlayAccess(this.settings);
-      if (!acc.allowed) {
-        this.showStudentLockScreen(acc.expired, true, acc.frozen);
-        return;
-      }
+      document.getElementById('student-lock-overlay')?.classList.add('hidden');
       playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
       this.openConcertHall({ showId: 'tang_song', holiday: this.activeHoliday });
     });
