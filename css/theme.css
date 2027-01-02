@@ -8993,6 +8993,19 @@ html.immersive-expand .fb-topbar {
   background: #40c4ff;
   color: #06132b;
 }
+.en-key-btn.is-case {
+  min-width: 44px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(148, 163, 184, 0.6);
+  color: #e2e8f0;
+}
+.en-key-btn.is-case.active {
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  border-color: #93c5fd;
+  color: #fff;
+}
 .en-key-btn.is-del {
   min-width: 62px;
   background: #6d2138;

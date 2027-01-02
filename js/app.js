@@ -38,12 +38,12 @@ import {
 } from './asset-manager.js?v=v59';
 import { LaserFxEngine } from './engine-fx-laser.js?v=v56';
 import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v56';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v58';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v61';
 import { DragTreeEngine } from './engine-drag-tree.js?v=v56';
 import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v56';
 import { HanziSealEngine } from './engine-hanzi.js?v=v56';
 import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v60';
-import { EnglishMiniEngine } from './engine-english-mini.js?v=v56';
+import { EnglishMiniEngine } from './engine-english-mini.js?v=v61';
 import {
   loadAnalytics,
   saveAnalytics,
@@ -60,7 +60,7 @@ import {
   formatStandardAnswer,
   getTodayKey
 } from './analytics-manager.js?v=v56';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v56';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v61';
 import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
 import { DailyHomeworkModal } from './engine-daily-homework.js?v=v60';
 import { ParentDashboard } from './parent-dashboard.js?v=v58';
@@ -175,6 +175,7 @@ class RocketGirlAcademyApp {
     this.introAbortController = null;
     this.comicWordIdx = 0;
     this.roxyThinkIdx = 0;
+    this.roxyQuestMissCount = 0;
     this.roxyBubbleTimer = null;
     this.idleCheerTimer = null;
     this.patrolTimer = null;
@@ -1938,6 +1939,11 @@ class RocketGirlAcademyApp {
   }
 
   showRoxyRoomBrief() {
+    // 安静专注模式：仅当天首次进房间静默闪一条 2.4 秒小提示，不再每关弹窗念长语音
+    const todayKey = new Date().toISOString().slice(0, 10);
+    if (this._roxyBriefShownDay === todayKey) return;
+    this._roxyBriefShownDay = todayKey;
+
     const el = document.getElementById('roxy-room-brief-toast');
     if (!el) return;
     if (this.roxyBriefTimer) {
@@ -1947,10 +1953,10 @@ class RocketGirlAcademyApp {
     el.innerHTML = `
       <img src="assets/img/rg_idle.webp" alt="Roxy" class="rrb-avatar" />
       <div class="rrb-body">
-        <strong>Roxy 出发小叮嘱</strong>
-        <span>这一段一定要<strong>想清楚、算好了再去填写</strong>哦！有想法也可以点右下角<strong>爸爸头像</strong>跟爸爸说说话～</span>
+        <strong>Roxy 小提示</strong>
+        <span>想清楚再填哦～卡住了随时点右下角<strong>爸爸头像</strong>！</span>
       </div>
-      <button type="button" id="btn-rrb-ok" class="rrb-ok-btn">👌 记住啦</button>
+      <button type="button" id="btn-rrb-ok" class="rrb-ok-btn">👌</button>
     `;
     el.classList.remove('hidden');
     document.getElementById('btn-rrb-ok')?.addEventListener('click', () => {
@@ -1960,21 +1966,10 @@ class RocketGirlAcademyApp {
         this.roxyBriefTimer = null;
       }
     });
-    const curQ = this.questList && this.questList[this.questIdx];
-    const isEnAudio = Boolean(curQ && (curQ._subject === 'en' || curQ._engine === 'english'));
-    if (!isEnAudio && this.settings.sfxEnabled !== false && typeof window.speechSynthesis !== 'undefined') {
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance('这一段开始啦！记住 Roxy 的话：一定要想清楚、算好了再去填写哦！有想法也可以点右下角爸爸头像跟爸爸说说话！');
-        u.lang = 'zh-CN';
-        u.rate = 1.04;
-        window.speechSynthesis.speak(u);
-      } catch (_e) {}
-    }
     this.roxyBriefTimer = window.setTimeout(() => {
       el.classList.add('hidden');
       this.roxyBriefTimer = null;
-    }, 6200);
+    }, 2400);
   }
 
   sendStudentHeartbeat(force = false) {
@@ -3818,6 +3813,7 @@ class RocketGirlAcademyApp {
     this.hideHintBox();
     this.hideRevealAnswerBox();
     this.hideRoxyBubble();
+    this.roxyQuestMissCount = 0;
     this.clearIdleCheerTimer();
     this.stopRoxyPatrolLoop();
     // 每次切题强制重置 Roxy 静立姿态 + 开启静谧固定专注背景，杜绝残留动画分心
@@ -4043,12 +4039,14 @@ class RocketGirlAcademyApp {
   }
 
   remindRoxyThinkAgain() {
+    this.roxyQuestMissCount = Number(this.roxyQuestMissCount || 0) + 1;
+    // 安静专注模式：第 1 次答错安静留给页面自带文字与木鱼音；仅同一题连续答错 ≥ 2 次且距上次提醒 > 25 秒才轻轻鼓励一次
+    if (this.roxyQuestMissCount < 2) return;
     const now = Date.now();
+    if (now - this.lastRoxyRemindTs < 25000) return;
     const pick = ROXY_THINK_LINES[this.roxyThinkIdx % ROXY_THINK_LINES.length];
     this.roxyThinkIdx += 1;
-    // 防连点刷屏：2.4 秒内重复报错仅更新气泡文字不打断正在播放的语音
-    const canSpeak = now - this.lastRoxyRemindTs > 2400;
-    this.showRoxyBubble(pick.text, canSpeak ? pick.audio : null, canSpeak);
+    this.showRoxyBubble(pick.text, pick.audio, true);
   }
 
   async handleAutoMistake(result) {

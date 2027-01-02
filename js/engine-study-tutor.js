@@ -12,7 +12,7 @@ import {
   chatWithStudyTutor,
   maskSecretTextForStudent,
   extractSecretWordTokens
-} from './api-deepseek.js?v=v56';
+} from './api-deepseek.js?v=v61';
 import { stopVoice } from './asset-manager.js?v=v56';
 import {
   detectTutorTrack,
@@ -1312,28 +1312,64 @@ export class StudyTutorDrawer {
       const isSpell = q.type === 'spell_en' || (Array.isArray(q.fillBlanks) && q.fillBlanks.length > 0);
       const curWordObj = this.resolveActiveEnglishWordObj(q);
       if (isSpell && curWordObj) {
+        const rawW = String(curWordObj.word || '').trim().toLowerCase();
+        const wLen = rawW.length;
+        const skeleton =
+          wLen <= 2
+            ? `${rawW[0] || ''}${' _'.repeat(Math.max(0, wLen - 1))}`
+            : `${rawW[0]} ${'_ '.repeat(Math.max(0, wLen - 2))}${rawW[wLen - 1]}`;
+        const rawSyl = String(curWordObj.syllables || rawW).toLowerCase();
+        const sylParts = rawSyl.split(/[-·.\s]+/).filter(Boolean);
+        const partialSyl =
+          sylParts.length >= 2
+            ? sylParts.map((part, idx) => (idx === 1 ? '_'.repeat(Math.max(2, part.length)) : part)).join(' · ')
+            : wLen >= 4
+            ? `${rawW.slice(0, 2)} ${'_ '.repeat(Math.max(1, wLen - 3))}${rawW[wLen - 1]}`
+            : skeleton;
+        const step = Math.max(1, Math.min(4, Number(this.enStep) || 1));
+        const dotsHtml = [1, 2, 3, 4]
+          .map((n) => `<span class="tg-dot ${step === n ? 'active' : step > n ? 'done' : ''}">${n}</span>`)
+          .join('');
+        let bodyHtml = '';
+        if (step === 1) {
+          bodyHtml = `
+            <p class="tg-tip">先听一遍单词发音（共 <strong>${wLen} 个字母</strong>），试着根据读音写出开头的字母！</p>
+            <div class="tg-actions">
+              <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 再听单词</button>
+              <button type="button" class="tg-btn" data-tg-en-step="2">给头尾字母 →</button>
+            </div>`;
+        } else if (step === 2) {
+          bodyHtml = `
+            <p class="tg-tip">爸爸给你搭个小骨架：<strong>${esc(skeleton)}</strong>（共 ${wLen} 个字母），边读边把中间补上试试！</p>
+            <div class="tg-actions">
+              <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 听发音</button>
+              <button type="button" class="tg-btn" data-tg-en-step="3">再按音节拆开 →</button>
+              <button type="button" class="tg-btn" data-tg-en-step="1">↺</button>
+            </div>`;
+        } else if (step === 3) {
+          bodyHtml = `
+            <p class="tg-tip">按音节慢慢拼：<strong>${esc(partialSyl)}</strong>（${sylParts.length >= 2 ? `共 ${sylParts.length} 节` : `共 ${wLen} 个字母`}），差一点就拼出来啦！</p>
+            <div class="tg-actions">
+              <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 慢听发音</button>
+              <button type="button" class="tg-btn is-warn" data-tg-en-step="4">👀 还是想不起，看一遍跟着拼</button>
+              <button type="button" class="tg-btn" data-tg-en-step="2">↺</button>
+            </div>`;
+        } else {
+          bodyHtml = `
+            <p class="tg-tip">没关系，复杂单词多写两次就熟啦！<br/>跟着拼：<strong>${esc(rawW)}</strong>${rawSyl !== rawW ? `（${esc(rawSyl.replace(/[-·.\s]+/g, ' · '))}）` : ''}</p>
+            <div class="tg-status ok">记住它，亲手用小键盘敲一遍，后面还会再遇到它巩固哦！</div>
+            <div class="tg-actions">
+              <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 跟读发音</button>
+              <button type="button" class="tg-btn" data-tg-en-step="2">🙈 遮起来自己拼</button>
+            </div>`;
+        }
         return `
           <div class="tg-card">
             <div class="tg-head">
-              <span>🔤 英语小帮手</span>
-              <div class="tg-dots">
-                <span class="tg-dot ${this.enStep === 1 ? 'active' : 'done'}">1</span>
-                <span class="tg-dot ${this.enStep >= 2 ? 'active' : ''}">2</span>
-              </div>
+              <span>🔤 爸爸拼写小阶梯</span>
+              <div class="tg-dots">${dotsHtml}</div>
             </div>
-            ${
-              this.enStep < 2
-                ? `<p class="tg-tip">先听一遍单词发音，看看纯英文线索猜一猜！不认识线索里的词就<strong>直接点那个词</strong>听读音和例句哦。</p>
-                   <div class="tg-actions">
-                     <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 再听单词</button>
-                     <button type="button" class="tg-btn" data-tg-en-step="2">按音节拆读 →</button>
-                   </div>`
-                : `<p class="tg-tip">按音节读出节奏：<strong>${esc(curWordObj.syllables || curWordObj.word || '')}</strong>（共 ${String(curWordObj.word || '').length} 个字母）！边读边拼出来～</p>
-                   <div class="tg-actions">
-                     <button type="button" id="btn-tg-en-say" class="tg-btn is-primary">🔊 听发音</button>
-                     <button type="button" class="tg-btn" data-tg-en-step="1">↺ 回第 1 步</button>
-                   </div>`
-            }
+            ${bodyHtml}
           </div>
         `;
       }

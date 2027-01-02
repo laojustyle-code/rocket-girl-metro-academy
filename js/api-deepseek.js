@@ -279,6 +279,11 @@ function buildScaffoldInstruction(stepNum = 1, quest = {}) {
     if (s === 2) return '【第2阶】绝不打出目标字！改用生活中常见的相似部件或笔顺口诀提醒怎么写。';
     return '【第3阶】绝不打出目标字！逐笔口头提示关键易错笔画，最后让孩子在本子上亲手写出来。';
   }
+  if (qType === 'spell_en' || (Array.isArray(quest.fillBlanks) && quest.fillBlanks.length > 0)) {
+    if (s === 1) return '【第1阶】只提示单词长度、读音节奏和生活线索，鼓励孩子先尝试写出开头字母。';
+    if (s === 2) return '【第2阶】可以给出首尾字母骨架和元音提示（用小写），引导孩子按自然拼读补出中间字母。';
+    return '【第3阶】复杂单词孩子实在卡住时，可以适度按音节分块引导（如 straw·ber·ry），鼓励他亲手拼写出来巩固记忆，语气温柔。';
+  }
   if (s === 1) {
     return '【第1阶】只圈出题干里最关键的条件，再问一个5秒就能答的小问题，绝不给算式或答案。';
   }

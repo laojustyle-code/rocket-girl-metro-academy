@@ -71,6 +71,7 @@ export class EnglishMiniEngine {
     this.spellFeedback = '';
     this.spellKeyHandler = null;
     this.spellAdvanceTimer = null;
+    this.kbdUpperCase = false; // 默认小写更贴合二年级日常英文阅读与拼写
 
     // speak_sentence_en state
     this.speakRecording = false;
@@ -719,19 +720,22 @@ export class EnglishMiniEngine {
       for (let i = 0; i < parts.length; i++) {
         sentHtml += wrapEnglishWordsHtml(parts[i]);
         if (i < blanks.length) {
-          const typed = String(this.fillValues[i] || '').toUpperCase();
+          const rawVal = String(this.fillValues[i] || '');
+          const typed = this.kbdUpperCase ? rawVal.toUpperCase() : rawVal.toLowerCase();
           const len = String(blanks[i].word || '').length;
           const display = typed || '_'.repeat(Math.max(3, Math.min(10, len)));
           sentHtml += `<button type="button" class="en-fill-slot ${fIdx === i ? 'is-focused' : ''} ${this.fillErr && typed.toLowerCase() !== String(blanks[i].word || '').toLowerCase() ? 'is-err' : ''}" data-ef-slot="${i}">${escapeHtml(display)}</button>`;
         }
       }
-      const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+      const rows = this.kbdUpperCase
+        ? ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']
+        : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
       const allFilled = blanks.every((_, i) => String(this.fillValues[i] || '').trim().length > 0);
       const hintLine =
         this.fillHintLevel >= 2
           ? `<div class="en-spell-syllable">Chunks: <strong>${escapeHtml(cur.syllables || target)}</strong> (${target.length} letters)</div>`
           : this.fillHintLevel === 1
-          ? `<div class="en-spell-syllable">Starts with: <strong>${target[0].toUpperCase()}</strong> (${target.length} letters)</div>`
+          ? `<div class="en-spell-syllable">Starts with: <strong>${target[0].toLowerCase()}</strong> (${target.length} letters)</div>`
           : '';
 
       this.stageEl.innerHTML = `
@@ -753,6 +757,7 @@ export class EnglishMiniEngine {
               .map(
                 (row, rIdx) => `
                 <div class="en-qwerty-row">
+                  ${rIdx === 2 ? `<button type="button" class="en-key-btn is-case ${this.kbdUpperCase ? 'active' : ''}" data-ef-key="CASE" title="切换大小写">${this.kbdUpperCase ? 'AB' : 'ab'}</button>` : ''}
                   ${Array.from(row)
                     .map((ch) => `<button type="button" class="en-key-btn" data-ef-key="${ch.toLowerCase()}">${ch}</button>`)
                     .join('')}
@@ -782,7 +787,7 @@ export class EnglishMiniEngine {
         );
         if (ok) {
           this.fillErr = false;
-          this.fillFeedback = `✓ Awesome! ${blanks.map((b) => b.word.toUpperCase()).join(' / ')}`;
+          this.fillFeedback = `✓ Awesome! ${blanks.map((b) => String(b.word || '').toLowerCase()).join(' / ')}`;
           playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
           this.render();
           this.scheduleAutoCheck(false);
@@ -800,6 +805,12 @@ export class EnglishMiniEngine {
 
       const handleFillKey = (key) => {
         if (this.solvedTriggered) return;
+        if (key === 'CASE') {
+          this.kbdUpperCase = !this.kbdUpperCase;
+          playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+          this.render();
+          return;
+        }
         const curVal = String(this.fillValues[fIdx] || '');
         if (key === 'DEL') {
           this.fillValues[fIdx] = curVal.slice(0, -1);
@@ -980,7 +991,9 @@ export class EnglishMiniEngine {
     if (!cur) return;
     const target = String(cur.word || '').toLowerCase().trim();
     const len = target.length;
-    const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+    const rows = this.kbdUpperCase
+      ? ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']
+      : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
     const dotsHtml = words
       .map((_, i) => {
         const cls = this.spellSolved[i] ? 'is-done' : i === this.spellIdx ? 'is-active' : '';
@@ -990,9 +1003,10 @@ export class EnglishMiniEngine {
 
     const boxesHtml = Array.from({ length: len })
       .map((_, i) => {
-        const ch = this.spellTyped[i] ? this.spellTyped[i].toUpperCase() : '';
+        const rawCh = this.spellTyped[i] || '';
+        const ch = rawCh ? (this.kbdUpperCase ? rawCh.toUpperCase() : rawCh.toLowerCase()) : '';
         const isCursor = i === this.spellTyped.length && !this.spellSolved[this.spellIdx];
-        const hintCh = this.spellHintLevel >= 1 && i === 0 && !ch ? target[0].toUpperCase() : '';
+        const hintCh = this.spellHintLevel >= 1 && i === 0 && !ch ? target[0].toLowerCase() : '';
         const errCls = this.spellError && !this.spellSolved[this.spellIdx] ? 'is-err' : '';
         return `<span class="en-spell-box ${ch ? 'is-filled' : ''} ${isCursor ? 'is-cursor' : ''} ${errCls} ${this.spellSolved[this.spellIdx] ? 'is-ok' : ''}">${ch || (hintCh ? `<em class="en-spell-ghost">${hintCh}</em>` : '')}</span>`;
       })
@@ -1019,7 +1033,7 @@ export class EnglishMiniEngine {
           this.spellHintLevel >= 2
             ? `<div class="en-spell-syllable">Chunks: <strong>${escapeHtml(cur.syllables || target)}</strong></div>`
             : this.spellHintLevel === 1
-            ? `<div class="en-spell-syllable">Starts with: <strong>${target[0].toUpperCase()}</strong> (${len} letters)</div>`
+            ? `<div class="en-spell-syllable">Starts with: <strong>${target[0].toLowerCase()}</strong> (${len} letters)</div>`
             : ''
         }
 
@@ -1032,6 +1046,7 @@ export class EnglishMiniEngine {
             .map(
               (row, rIdx) => `
               <div class="en-qwerty-row">
+                ${rIdx === 2 ? `<button type="button" class="en-key-btn is-case ${this.kbdUpperCase ? 'active' : ''}" data-spell-key="CASE" title="切换大小写">${this.kbdUpperCase ? 'AB' : 'ab'}</button>` : ''}
                 ${Array.from(row)
                   .map((ch) => `<button type="button" class="en-key-btn" data-spell-key="${ch.toLowerCase()}">${ch}</button>`)
                   .join('')}
@@ -1063,6 +1078,12 @@ export class EnglishMiniEngine {
 
     const handleSpellInput = (key) => {
       if (this.solvedTriggered || this.spellSolved[this.spellIdx]) return;
+      if (key === 'CASE') {
+        this.kbdUpperCase = !this.kbdUpperCase;
+        playSfx('sfx_snap.mp3', this.getSettings().sfxEnabled);
+        this.render();
+        return;
+      }
       if (key === 'DEL') {
         this.spellTyped = this.spellTyped.slice(0, -1);
         this.spellError = false;
@@ -1075,7 +1096,7 @@ export class EnglishMiniEngine {
         if (this.spellTyped.toLowerCase() === target) {
           this.spellSolved[this.spellIdx] = true;
           this.spellError = false;
-          this.spellFeedback = `✓ ${cur.word.toUpperCase()}!`;
+          this.spellFeedback = `✓ ${String(cur.word || '').toLowerCase()}!`;
           playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
           const allDone = this.spellSolved.every(Boolean);
           this.render();

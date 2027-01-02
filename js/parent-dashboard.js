@@ -10,7 +10,7 @@ import {
   computePresenceAndStudySummary,
   computeActivityReport
 } from './analytics-manager.js?v=v56';
-import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v56';
+import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v61';
 import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v56';
 import { getGemByStageId } from './episodes-story.js?v=v56';
 import { buildDungeonRooms } from './engine-dungeon-map.js?v=v56';
