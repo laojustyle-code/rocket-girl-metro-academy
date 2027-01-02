@@ -17097,6 +17097,11 @@ html.immersive-expand .fb-topbar {
   filter: blur(14px) brightness(0.38) saturate(1.1);
   transform: scale(1.07);
 }
+#ch-full-concert-video.is-annot-blur ~ .ts-poet-video-pill {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
 .ts-poet-video-pill.is-full {
   background: rgba(15, 23, 42, 0.76);
   backdrop-filter: blur(8px);
