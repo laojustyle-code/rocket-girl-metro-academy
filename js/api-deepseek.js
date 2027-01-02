@@ -1560,3 +1560,74 @@ export async function explainMathFullWithDad({ quest = {}, stage = null, standar
     source: 'local_fallback'
   };
 }
+
+/**
+ * 小鸟世界数学应用题：费曼语音说题 AI 点评（判断孩子是否讲出思考过程，授予小鸟 1.5x 暴击金焰）
+ */
+export async function evaluateMathVoiceExplain({ quest = {}, spokenText = '', settings = {} } = {}) {
+  const clean = String(spokenText || '').trim();
+  if (!clean) {
+    return {
+      ok: false,
+      boostGranted: false,
+      clarityStars: 1,
+      praise: '还没听到你的声音哦，按住话筒用一两句话告诉 Roxy 你是怎么算出来的吧！',
+      source: 'empty'
+    };
+  }
+
+  const sys =
+    '你是二年级数学超英搭档 Roxy。孩子刚刚做对了一道小学二年级应用题，并用语音口述了他的解题思路。' +
+    '请你严格只输出 JSON：{"boostGranted":true或false,"clarityStars":1到3的整数,"praise":"35-65字极度温暖活泼的口语点评，先具体表扬他说对的关键一步，再祝贺小鸟获得暴击金焰；如果他说得太敷衍/明显在乱说，boostGranted设为false并温柔引导他再说一句第一步怎么算"}。' +
+    '注意：二年级小朋友口语难免简单或有少量语音识别同音错字，只要大意能看出他的思考步骤，就果断给 boostGranted=true 和 2-3 星鼓励！';
+
+  const usr = [
+    `题目：${quest.title || ''} — ${quest.storyPrompt || ''}`,
+    `陷阱要点：${quest.trapExplain || ''}`,
+    `参考思路：${quest.hint || ''}（答案：${quest.answer ?? ''}）`,
+    `孩子语音口述原话：${clean.slice(0, 260)}`
+  ].join('\n');
+
+  const res = await callSharedDeepSeekChat(
+    [
+      { role: 'system', content: sys },
+      { role: 'user', content: usr }
+    ],
+    settings,
+    220
+  );
+
+  if (res.ok && res.text) {
+    const m = res.text.match(/\{[\s\S]*\}/);
+    if (m) {
+      try {
+        const parsed = JSON.parse(m[0]);
+        if (parsed && typeof parsed.praise === 'string' && parsed.praise.trim()) {
+          return {
+            ok: true,
+            boostGranted: Boolean(parsed.boostGranted),
+            clarityStars: Math.max(1, Math.min(3, parseInt(parsed.clarityStars, 10) || 2)),
+            praise: parsed.praise.trim().slice(0, 140),
+            source: res.source
+          };
+        }
+      } catch (_err) {}
+    }
+  }
+
+  // 本地离线/无密钥高精度降级评估：识别运算词、推理词或关键数字
+  const hasLogicWord = /(先|再|然后|因为|所以|一共|还剩|加上|减去|乘|除|加|减|自己|来回|双|间隔|段|层|余|进一|多|少|差|一半|对折|买|付|找回|元|角|颗|人|条|辆)/.test(clean);
+  const hasNum = /\d|[一二两三四五六七八九十百]/.test(clean);
+  const meaningfulLen = clean.replace(/[\s，。！？,.!?]/g, '').length;
+  const boostGranted = meaningfulLen >= 5 && (hasLogicWord || hasNum);
+
+  return {
+    ok: true,
+    boostGranted,
+    clarityStars: boostGranted ? (meaningfulLen >= 14 && hasLogicWord && hasNum ? 3 : 2) : 1,
+    praise: boostGranted
+      ? `太棒啦小侦探！你把“${clean.slice(0, 18)}${clean.length > 18 ? '…' : ''}”的思路讲得清清楚楚，简直像小老师！小鸟已附魔 🔥 1.5倍暴击金焰！`
+      : '你已经迈出第一步啦！试试再多说一句“我先算了什么、再算了什么”，就能点亮 🔥 暴击金焰哦！',
+    source: 'local_fallback'
+  };
+}

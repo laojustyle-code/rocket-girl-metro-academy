@@ -3,7 +3,7 @@
 // Safe localStorage Persistence (Zero hardcoded API keys)
 // ============================================================================
 
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v56';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v58';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'rg_metro_academy_settings_v1',

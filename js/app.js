@@ -38,7 +38,7 @@ import {
 } from './asset-manager.js?v=v56';
 import { LaserFxEngine } from './engine-fx-laser.js?v=v56';
 import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v56';
-import { fetchHeuristicHint } from './api-deepseek.js?v=v56';
+import { fetchHeuristicHint } from './api-deepseek.js?v=v58';
 import { DragTreeEngine } from './engine-drag-tree.js?v=v56';
 import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v56';
 import { HanziSealEngine } from './engine-hanzi.js?v=v56';
@@ -63,7 +63,7 @@ import {
 import { StudyTutorDrawer } from './engine-study-tutor.js?v=v56';
 import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
 import { DailyHomeworkModal } from './engine-daily-homework.js?v=v56';
-import { ParentDashboard } from './parent-dashboard.js?v=v56';
+import { ParentDashboard } from './parent-dashboard.js?v=v58';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -81,8 +81,9 @@ import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-
 import { getGemByStageId } from './episodes-story.js?v=v56';
 import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v56';
 import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v56';
-import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v56';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v58';
+import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v58';
+import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v58';
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
 import { StudentActivityTracker } from './activity-tracker.js?v=v56';
 import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';
@@ -276,6 +277,122 @@ class RocketGirlAcademyApp {
       onClaimGift: handleHolidayGiftClaim,
       onOpenEggyEncore: () => {
         this.eggyGuestModal?.open({ progress: this.progress });
+      },
+      onOpenPoemById: (poemId) => {
+        this.dailyPoemModal?.openForToday({ forceOpen: true, specificPoemId: poemId });
+      },
+      onPoetEncoreCleared: ({ poet }) => {
+        if (!poet?.id) return;
+        if (!this.progress.holidayGiftClaimed || typeof this.progress.holidayGiftClaimed !== 'object') {
+          this.progress.holidayGiftClaimed = {};
+        }
+        const key = `tangsong_poet_${poet.id}`;
+        if (!this.progress.holidayGiftClaimed[key]) {
+          this.progress.holidayGiftClaimed[key] = true;
+          this.progress.energy = (this.progress.energy || 0) + 30;
+          saveProgress(this.progress);
+          this.scheduleStudentProgressPush('tangsong_concert');
+          const energyEl = document.getElementById('hud-total-energy');
+          if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
+        }
+      },
+      onGoBirdRescue: () => {
+        this.birdRescue?.open();
+      },
+      onToast: (msg, dur) => this.showToast(msg, dur)
+    });
+
+    this.birdRescue = new BirdRescueEngine({
+      overlayEl: document.getElementById('bird-rescue-overlay'),
+      iseRecorder: this.iseRecorder,
+      getSettings: () => this.settings,
+      getProgress: () => this.progress,
+      onVoiceExplainLogged: (entry) => {
+        if (!entry) return;
+        recordTutorLog(this.analytics, {
+          questId: entry.questId || '',
+          stageTag: '小鸟世界',
+          questTitle: `${entry.questTitle || '应用题'} · 语音说题`,
+          personaId: 'bird_voice_explain',
+          personaName: 'Roxy 破案说题',
+          mood: 'happy',
+          userText: entry.spokenText || '',
+          reply: entry.praise || '',
+          isBug: false,
+          kind: 'bird_voice_explain'
+        });
+        saveAnalytics(this.analytics);
+        this.activityTracker?.logAction({
+          act: 'bird_voice_explain',
+          cat: 'study',
+          page: 'bird_rescue',
+          text: `小鸟世界语音说题（${entry.questTitle || ''}）`
+        });
+      },
+      onQuestMistake: ({ quest, wrongAnswer }) => {
+        if (!quest?.id) return;
+        recordQuestEvent(this.analytics, {
+          stage: { id: 'bird_rescue', shortTag: '🐦小鸟世界', title: '八大必考应用题30题（原卷版）' },
+          quest: { ...quest, _subject: 'math' },
+          outcome: 'wrong',
+          wrongDetail: wrongAnswer || '',
+          elapsedSec: 12
+        });
+        saveAnalytics(this.analytics);
+      },
+      onQuestSolved: ({ quest }) => {
+        if (!quest?.id) return;
+        recordQuestEvent(this.analytics, {
+          stage: { id: 'bird_rescue', shortTag: '🐦小鸟世界', title: '八大必考应用题30题（原卷版）' },
+          quest: { ...quest, _subject: 'math' },
+          outcome: 'solve',
+          elapsedSec: 20
+        });
+        saveAnalytics(this.analytics);
+        if (!this.progress.completedQuests || typeof this.progress.completedQuests !== 'object') {
+          this.progress.completedQuests = {};
+        }
+        if (!Array.isArray(this.progress.completedQuests.bird_rescue)) {
+          this.progress.completedQuests.bird_rescue = [];
+        }
+        if (!this.progress.completedQuests.bird_rescue.includes(quest.id)) {
+          this.progress.completedQuests.bird_rescue.push(quest.id);
+          this.progress.energy = (this.progress.energy || 0) + 20;
+          saveProgress(this.progress);
+          this.scheduleStudentProgressPush('bird_rescue');
+          const energyEl = document.getElementById('hud-total-energy');
+          if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
+          this.updateBirdRescuePortalBadge();
+        }
+      },
+      onIslandCleared: ({ island }) => {
+        if (!island?.id) return;
+        if (!this.progress.holidayGiftClaimed || typeof this.progress.holidayGiftClaimed !== 'object') {
+          this.progress.holidayGiftClaimed = {};
+        }
+        const key = `bird_${island.id}`;
+        if (!this.progress.holidayGiftClaimed[key]) {
+          this.progress.holidayGiftClaimed[key] = true;
+          this.progress.energy = (this.progress.energy || 0) + 60;
+          saveProgress(this.progress);
+          this.scheduleStudentProgressPush('bird_rescue');
+          const energyEl = document.getElementById('hud-total-energy');
+          if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
+        }
+      },
+      onOpenTangSongConcert: ({ unlockedIsland = null, fromBirdRescue = true } = {}) => {
+        const firstPoetId = Array.isArray(unlockedIsland?.concertRewardPoetIds)
+          ? unlockedIsland.concertRewardPoetIds[0] || ''
+          : '';
+        this.openConcertHall({
+          showId: 'tang_song',
+          holiday: this.activeHoliday,
+          initialPoetId: firstPoetId,
+          fromBirdRescue
+        });
+      },
+      onReplayTeaser: () => {
+        this.openBirdPortalTeaserModal({ manualReplay: true });
       },
       onToast: (msg, dur) => this.showToast(msg, dur)
     });
@@ -975,15 +1092,136 @@ class RocketGirlAcademyApp {
     await this.fetchSourceJson('zone7');
   }
 
-  openConcertHall({ showId = '', holiday = null } = {}) {
-    const resolvedShowId = showId === 'year_end' || showId === 'new_year' ? showId : getDefaultConcertShowId();
+  openConcertHall({ showId = '', holiday = null, initialPoetId = '', fromBirdRescue = false } = {}) {
+    const resolvedShowId =
+      showId === 'year_end' || showId === 'new_year' || showId === 'tang_song'
+        ? showId
+        : getDefaultConcertShowId();
+    const label =
+      resolvedShowId === 'tang_song'
+        ? '新春专场·唐宋好声音'
+        : resolvedShowId === 'new_year'
+        ? '新年交响场'
+        : '年终超英场';
     this.activityTracker?.logAction({
       act: 'concert_play',
       cat: 'fun',
       page: 'concert',
-      text: `打开音乐会剧场（${resolvedShowId === 'new_year' ? '新年交响场' : '年终超英场'}）`
+      text: `打开音乐会剧场（${label}）`
     });
-    this.concertHall?.open({ showId: resolvedShowId, holiday: holiday || this.activeHoliday });
+    this.concertHall?.open({
+      showId: resolvedShowId,
+      holiday: holiday || this.activeHoliday,
+      initialPoetId,
+      fromBirdRescue
+    });
+  }
+
+  updateBirdRescuePortalBadge() {
+    const txtEl = document.getElementById('bird-portal-progress-txt');
+    if (!txtEl) return;
+    const doneCnt = getBirdRescueSolvedSet(this.progress).size;
+    txtEl.textContent =
+      doneCnt >= 30
+        ? '🎉 30/30 全通！重玩弹射 & 听《唐宋好声音》'
+        : `先做数学 ${doneCnt}/30（每2题弹射）→ 听唐宋好声音`;
+  }
+
+  /**
+   * 播放「第三单元最后一题通关自动弹出」的跨界传送门引导短片，并一键直通小鸟世界！
+   */
+  openBirdPortalTeaserModal({ onLater = null, manualReplay = false } = {}) {
+    const overlay = document.getElementById('bird-portal-teaser-overlay');
+    if (!overlay) {
+      if (typeof onLater === 'function') onLater();
+      return;
+    }
+    stopVoice();
+    playSfx(ASSET_PATHS.sfx.alarm, this.settings.sfxEnabled);
+
+    if (!manualReplay) {
+      if (!this.progress.holidayGiftClaimed || typeof this.progress.holidayGiftClaimed !== 'object') {
+        this.progress.holidayGiftClaimed = {};
+      }
+      this.progress.holidayGiftClaimed.stage3_bird_teaser_seen = true;
+      saveProgress(this.progress);
+      this.scheduleStudentProgressPush('stage3');
+    }
+
+    overlay.innerHTML = `
+      <div class="bt-shell">
+        <div class="bt-header">
+          <span class="zone-pill gold">🚨 第三单元最后一题完成 · 异世界紧急传送门开启！</span>
+          <button type="button" id="btn-bt-close" class="tool-btn clear-btn" style="min-height:38px;">✕ 稍后再去</button>
+        </div>
+
+        <div class="bt-stage-box">
+          <video
+            id="bt-teaser-video"
+            class="bt-video"
+            src="assets/video/episodes/bird_portal_teaser.mp4?v=v57"
+            playsinline
+            autoplay
+            controls
+          ></video>
+          <div id="bt-fallback-banner" class="bt-fallback-banner hidden">
+            <div class="bt-fb-heroes">
+              <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
+              <span class="bt-fb-portal">🌀🐦</span>
+              <img src="assets/img/rg_idle.webp" alt="Roxy" />
+            </div>
+            <h3>异世界时空裂缝打开啦！小鸟世界请求 Super Haley & Roxy 立刻增援！</h3>
+            <p>先用怒鸟红爽射开路，遇上硬核机械堡垒就破案放出更多特种小鸟，做完还能直通《唐宋好声音》新春专场！</p>
+          </div>
+        </div>
+
+        <div class="bt-actions">
+          <button type="button" id="btn-bt-enter-bird" class="tool-btn primary-fire-btn bt-enter-btn">
+            🏝️ 立刻穿越传送门！进入《小鸟世界》拉弹弓！▶
+          </button>
+          <button type="button" id="btn-bt-later" class="tool-btn clear-btn" style="min-height:50px;">
+            💎 先完成第三单元收尾
+          </button>
+        </div>
+      </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    const cleanup = () => {
+      const v = document.getElementById('bt-teaser-video');
+      if (v) {
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch (_e) {}
+      }
+      overlay.classList.add('hidden');
+      overlay.innerHTML = '';
+    };
+
+    const vid = document.getElementById('bt-teaser-video');
+    if (vid) {
+      vid.addEventListener('error', () => {
+        vid.classList.add('hidden');
+        document.getElementById('bt-fallback-banner')?.classList.remove('hidden');
+      });
+      vid.play().catch(() => {});
+    }
+
+    document.getElementById('btn-bt-enter-bird')?.addEventListener('click', () => {
+      cleanup();
+      playSfx(ASSET_PATHS.sfx.ultimate, this.settings.sfxEnabled);
+      this.birdRescue?.open();
+    });
+
+    const handleLater = () => {
+      cleanup();
+      if (typeof onLater === 'function') onLater();
+    };
+    document.getElementById('btn-bt-later')?.addEventListener('click', handleLater);
+    document.getElementById('btn-bt-close')?.addEventListener('click', handleLater);
   }
 
   getActiveEggUnlockStatus() {
@@ -2226,6 +2464,10 @@ class RocketGirlAcademyApp {
       this.concertHall?.close();
     } catch (_e) {}
     try {
+      this.birdRescue?.close();
+    } catch (_e) {}
+    document.getElementById('bird-portal-teaser-overlay')?.classList.add('hidden');
+    try {
       this.replayGateModal?.close();
     } catch (_e) {}
     if (!hwOpen) {
@@ -2842,6 +3084,7 @@ class RocketGirlAcademyApp {
     this.updateDailyPoemBadge();
     this.updateHomeworkHudBadge();
     this.updateEggyBlindboxBadge();
+    this.updateBirdRescuePortalBadge();
 
     const grid = document.getElementById('zone-cards-grid');
     if (!grid) return;
@@ -4614,17 +4857,33 @@ class RocketGirlAcademyApp {
           if (justClearedNow && this.currentStage) {
             this.saveResumePoint({ stageId: this.currentStage.id, roomKey: '', questId: '', mode: this.stagePlayMode });
           }
-          this.activeDungeonRoom = null;
-          this.activeRoomWasCleared = false;
-          document.getElementById('combat-view')?.classList.add('hidden');
-          this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
-            newlyUnlockedGear: unlockedGear,
-            isUpgradeMode: this.stagePlayMode === 'upgrade',
-            upgradeMeta: this.currentUpgradeBank
-          });
-          if (!justClearedNow) {
-            this.showToast('✅ 本房间复刷练习完成！可选择其他迷宫房间或开启满装 Boss 决战！');
+
+          // 第三单元最后一题刚完成时，立刻弹出跨界短片动画引导进入《小鸟世界》！
+          const stageAllDoneNow =
+            this.currentStage?.id === 'stage3' &&
+            (this.fullStageQuestList || []).length > 0 &&
+            (this.fullStageQuestList || []).every((fq) => doneSet.has(fq.id));
+          const teaserAlreadySeen = Boolean(this.progress?.holidayGiftClaimed?.stage3_bird_teaser_seen);
+
+          const openDungeonNow = () => {
+            this.activeDungeonRoom = null;
+            this.activeRoomWasCleared = false;
+            document.getElementById('combat-view')?.classList.add('hidden');
+            this.dungeonMap.open(this.currentStage, this.fullStageQuestList, {
+              newlyUnlockedGear: unlockedGear,
+              isUpgradeMode: this.stagePlayMode === 'upgrade',
+              upgradeMeta: this.currentUpgradeBank
+            });
+            if (!justClearedNow) {
+              this.showToast('✅ 本房间复刷练习完成！可选择其他迷宫房间或开启满装 Boss 决战！');
+            }
+          };
+
+          if (stageAllDoneNow && !teaserAlreadySeen) {
+            this.openBirdPortalTeaserModal({ onLater: openDungeonNow });
+            return;
           }
+          openDungeonNow();
           return;
         }
       } else {
@@ -4636,6 +4895,12 @@ class RocketGirlAcademyApp {
           });
           const gears = computeEarnedGears(rooms, doneArr);
           hudPanel?.classList.remove('combat-ducked');
+          if (this.currentStage?.id === 'stage3' && !this.progress?.holidayGiftClaimed?.stage3_bird_teaser_seen) {
+            this.openBirdPortalTeaserModal({
+              onLater: () => this.launchFullGearBossBattle(gears)
+            });
+            return;
+          }
           await this.launchFullGearBossBattle(gears);
           return;
         }
@@ -5053,6 +5318,32 @@ class RocketGirlAcademyApp {
         return;
       }
       this.dailyPoemModal?.openLibrary();
+    });
+
+    document.getElementById('btn-bird-rescue-portal')?.addEventListener('click', () => {
+      const acc = evaluatePlayAccess(this.settings);
+      if (!acc.allowed) {
+        this.showStudentLockScreen(acc.expired, true, acc.frozen);
+        return;
+      }
+      playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
+      this.activityTracker?.logAction({
+        act: 'bird_rescue_open',
+        cat: 'study',
+        page: 'bird_rescue',
+        text: '进入小鸟世界跨界特殊救援地图'
+      });
+      this.birdRescue?.open();
+    });
+
+    document.getElementById('btn-tangsong-concert-map')?.addEventListener('click', () => {
+      const acc = evaluatePlayAccess(this.settings);
+      if (!acc.allowed) {
+        this.showStudentLockScreen(acc.expired, true, acc.frozen);
+        return;
+      }
+      playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
+      this.openConcertHall({ showId: 'tang_song', holiday: this.activeHoliday });
     });
 
     document.getElementById('btn-hero-base')?.addEventListener('click', () => {

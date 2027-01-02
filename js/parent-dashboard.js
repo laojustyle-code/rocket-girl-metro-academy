@@ -30,6 +30,302 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function getOptionLabelText(opt, idx) {
+  if (opt && typeof opt === 'object') {
+    const body = opt.label || opt.text || opt.cn || opt.en || opt.word || opt.value || opt.id || '';
+    return String(body).trim();
+  }
+  return String(opt ?? '').trim();
+}
+
+function getOptionIdKey(opt, idx) {
+  if (opt && typeof opt === 'object') {
+    if (opt.id !== undefined) return String(opt.id);
+    if (opt.value !== undefined) return String(opt.value);
+    if (opt.label !== undefined) return String(opt.label);
+  }
+  return String(idx);
+}
+
+/**
+ * 将孩子错答记录中的原始值（可能是选项 id/数字下标）翻译为家长一眼看懂的中文/原文描述
+ */
+function translateWrongAnswerText(rawAns, quest = {}) {
+  const s = String(rawAns ?? '').trim();
+  if (!s) return '（未填/空答）';
+  const opts = Array.isArray(quest?.options) ? quest.options : [];
+  if (opts.length > 0) {
+    for (let i = 0; i < opts.length; i++) {
+      const o = opts[i];
+      const letter = String.fromCharCode(65 + i);
+      const idKey = getOptionIdKey(o, i);
+      const label = getOptionLabelText(o, i);
+      if (s === idKey || s === String(i) || s.toUpperCase() === letter) {
+        return label && label !== s ? `${letter}. ${label}` : s;
+      }
+    }
+  }
+  return s;
+}
+
+/**
+ * 全题型原题全貌还原器：无论是数学计算/应用/表格/方向/小鸟30题、语文阅读/听写/古诗/写话，
+ * 还是英语阅读/听力/拼写/选择，全部完整呈现题干、算式、短文与全部选项（并标绿正解、标红孩子错选）！
+ */
+function buildFullQuestStemHtml(quest = {}, subject = 'math', rec = null, { compact = false } = {}) {
+  if (!quest || typeof quest !== 'object') return '';
+  const blocks = [];
+
+  // 1. 主干文字（按优先级去重收集）
+  const mainTexts = [];
+  const pushUnique = (val, prefix = '') => {
+    const t = String(val ?? '').trim();
+    if (!t) return;
+    if (mainTexts.some((x) => x.includes(t) || t.includes(x))) return;
+    mainTexts.push(prefix ? `${prefix}${t}` : t);
+  };
+
+  pushUnique(quest.storyPrompt);
+  pushUnique(quest.scenarioCn);
+  pushUnique(quest.promptCn);
+  pushUnique(quest.questionText);
+  pushUnique(quest.question);
+  pushUnique(quest.promptEn);
+  pushUnique(quest.displaySentence, '原句：');
+  if (!quest.displaySentence) pushUnique(quest.ttsText, '听力原句：');
+  if (!quest.displaySentence && !quest.ttsText) pushUnique(quest.iseText, '口语原句：');
+  pushUnique(quest.requirements, '要求：');
+
+  if (mainTexts.length > 0) {
+    blocks.push(
+      `<div class="pd-stem-main">${mainTexts.map((t) => `<p>${escapeHtml(t)}</p>`).join('')}</div>`
+    );
+  }
+
+  // 2. 数学算式 / 乘法口诀 / 古诗正文 / 句子
+  if (quest.expression) {
+    blocks.push(`<div class="pd-stem-expr">📐 算式：<strong>${escapeHtml(quest.expression)}</strong></div>`);
+  }
+  if (quest.chant) {
+    blocks.push(`<div class="pd-stem-expr">🎵 口诀：<strong>${escapeHtml(quest.chant)}</strong></div>`);
+  }
+  if (quest.sentence) {
+    blocks.push(`<div class="pd-stem-expr">📝 原句：${escapeHtml(quest.sentence)}</div>`);
+  }
+  if (Array.isArray(quest.lines) && quest.lines.length > 0) {
+    blocks.push(
+      `<div class="pd-stem-quote">${quest.lines.map((ln) => `<div>${escapeHtml(ln)}</div>`).join('')}</div>`
+    );
+  }
+
+  // 3. 汉字书写 / 听写词表 / 英语拼写词表
+  if (quest.char) {
+    blocks.push(
+      `<div class="pd-stem-expr">✍️ 书写汉字：<strong>${escapeHtml(quest.char)}</strong>${
+        quest.pinyin ? `（${escapeHtml(quest.pinyin)}）` : ''
+      }${quest.word ? ` · 组词：${escapeHtml(quest.word)}` : ''}</div>`
+    );
+  }
+  if (Array.isArray(quest.words) && quest.words.length > 0) {
+    const wordList = quest.words
+      .map((w) => (typeof w === 'string' ? w : `${w.word || ''}${w.cn || w.hint ? `(${w.cn || w.hint})` : ''}`))
+      .filter(Boolean);
+    if (wordList.length > 0) {
+      blocks.push(
+        `<div class="pd-stem-expr">📚 词语/拼写清单：${escapeHtml(wordList.join('、'))}</div>`
+      );
+    }
+  }
+
+  // 4. 填空项（fillBlanks）与小表格（tableRows）
+  if (Array.isArray(quest.fillBlanks) && quest.fillBlanks.length > 0) {
+    const blanksHtml = quest.fillBlanks
+      .map(
+        (b, i) =>
+          `<div class="pd-stem-blank-line">(${i + 1}) ${escapeHtml(b.prefix || b.prompt || '')} <span class="pd-blank-slot">____</span> ${escapeHtml(b.suffix || '')}</div>`
+      )
+      .join('');
+    blocks.push(`<div class="pd-stem-blanks">${blanksHtml}</div>`);
+  }
+  if (Array.isArray(quest.tableRows) && quest.tableRows.length > 0) {
+    const trs = quest.tableRows
+      .slice(0, 6)
+      .map((row) => {
+        if (Array.isArray(row)) {
+          return `<tr>${row.map((c) => `<td>${escapeHtml(typeof c === 'object' ? (c?.text ?? c?.label ?? '?') : c)}</td>`).join('')}</tr>`;
+        }
+        if (row && typeof row === 'object') {
+          return `<tr><td>${escapeHtml(row.item || row.name || row.label || '')}</td><td>${escapeHtml(row.price ?? row.a ?? '')}</td><td>${escapeHtml(row.pay ?? row.b ?? '')}</td><td>${escapeHtml(row.change ?? row.c ?? '?')}</td></tr>`;
+        }
+        return '';
+      })
+      .join('');
+    if (trs) blocks.push(`<table class="pd-mini-table"><tbody>${trs}</tbody></table>`);
+  }
+
+  // 5. 阅读短文（中/英）+ 多小题
+  const passageTxt = String(quest.passage || quest.passageEn || quest.article || '').trim();
+  if (passageTxt) {
+    if (compact || passageTxt.length > 150) {
+      blocks.push(
+        `<details class="pd-passage-box"><summary>📖 查看原阅读短文（共 ${passageTxt.length} 字）</summary><div class="pd-passage-body">${escapeHtml(passageTxt)}</div></details>`
+      );
+    } else {
+      blocks.push(`<div class="pd-passage-inline">📖 短文：${escapeHtml(passageTxt)}</div>`);
+    }
+  }
+  if (Array.isArray(quest.questions) && quest.questions.length > 0) {
+    const qsHtml = quest.questions
+      .slice(0, 6)
+      .map((sq, si) => {
+        const sqText = sq.q || sq.question || sq.prompt || sq.promptCn || sq.promptEn || '';
+        const sqOpts = Array.isArray(sq.options)
+          ? sq.options.map((o, oi) => `${String.fromCharCode(65 + oi)}. ${getOptionLabelText(o, oi)}`).join('  ')
+          : '';
+        return `<div class="pd-subq-item"><strong>(${si + 1})</strong> ${escapeHtml(sqText)}${
+          sqOpts ? `<div class="pd-subq-opts">${escapeHtml(sqOpts)}</div>` : ''
+        }</div>`;
+      })
+      .join('');
+    blocks.push(`<div class="pd-subq-list">${qsHtml}</div>`);
+  }
+
+  // 6. 选择题完整选项（自动标绿正确答案、标红孩子错选过的选项！）
+  if (Array.isArray(quest.options) && quest.options.length > 0) {
+    const wrongSet = new Set(
+      (rec && Array.isArray(rec.wrongHistory) ? rec.wrongHistory : []).map((h) => String(h.answer ?? '').trim())
+    );
+    const ansVal = quest.answer !== undefined ? String(quest.answer) : quest.answerIndex !== undefined ? String(quest.answerIndex) : '';
+    const optsHtml = quest.options
+      .map((opt, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const label = getOptionLabelText(opt, idx);
+        const idKey = getOptionIdKey(opt, idx);
+        const isCorrect = Boolean(
+          (opt && typeof opt === 'object' && opt.correct === true) ||
+          (ansVal !== '' && (ansVal === idKey || ansVal === String(idx) || ansVal === label))
+        );
+        const isPickedWrong =
+          !isCorrect &&
+          (wrongSet.has(idKey) || wrongSet.has(label) || wrongSet.has(String(idx)) || wrongSet.has(letter));
+        return `<span class="pd-opt-chip ${isCorrect ? 'is-right' : ''} ${isPickedWrong ? 'is-wrong' : ''}">
+          <strong>${letter}.</strong> ${escapeHtml(label)}${isCorrect ? ' ✅' : isPickedWrong ? ' ❌曾误选' : ''}
+        </span>`;
+      })
+      .join('');
+    blocks.push(`<div class="pd-opts-row">${optsHtml}</div>`);
+  }
+
+  // 7. 题目原附注 / 抓坑关键点
+  if (quest.note && !compact) {
+    blocks.push(`<div class="pd-stem-note">💡 题干提示：${escapeHtml(quest.note)}</div>`);
+  }
+  if (quest.trapWord) {
+    blocks.push(`<div class="pd-stem-note">🔍 本题必抓陷阱词：<strong>「${escapeHtml(quest.trapWord)}」</strong></div>`);
+  }
+
+  if (blocks.length === 0) {
+    const fallbackTitle = cleanQuestDisplayTitle(quest.title || quest.id || '', subject === 'en');
+    return `<div class="pd-stem-main"><p>${escapeHtml(fallbackTitle)}</p></div>`;
+  }
+  return blocks.join('');
+}
+
+/**
+ * 完整呈现「孩子是如何错的」（历次错答明细 + 行为时间线胶囊流 + 关联问导师/语音说题原话）
+ */
+function buildWrongDetailProcessHtml(rec, quest = {}, tutorLogs = []) {
+  const wrongHist = rec && Array.isArray(rec.wrongHistory) ? rec.wrongHistory : [];
+  const evs = rec && Array.isArray(rec.events) ? rec.events : [];
+  const relatedLogs = (Array.isArray(tutorLogs) ? tutorLogs : []).filter(
+    (l) => l && l.questId && quest.id && l.questId === quest.id && l.userText
+  );
+
+  const fmtTime = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  let wrongStepsHtml = '';
+  if (wrongHist.length > 0) {
+    wrongStepsHtml = `
+      <div class="pd-wrong-steps-list">
+        ${wrongHist
+          .map((h, idx) => {
+            const readable = translateWrongAnswerText(h.answer, quest);
+            const tStr = fmtTime(h.at);
+            return `<div class="pd-wrong-step-item">
+              <span class="pd-ws-idx">第 ${idx + 1} 次错答</span>
+              <strong class="pd-ws-val">${escapeHtml(readable)}</strong>
+              ${tStr ? `<small class="pd-ws-time">${escapeHtml(tStr)}</small>` : ''}
+            </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+  } else if (rec && rec.wrongCount > 0) {
+    wrongStepsHtml = `<div class="pd-wrong-step-item">共记录错答 <strong>${rec.wrongCount}</strong> 次（当时未上报具体输入值）</div>`;
+  } else {
+    wrongStepsHtml = `<div class="pd-wrong-empty">暂无错答记录</div>`;
+  }
+
+  const evLabel = {
+    enter: '进题',
+    first_input: '首思落笔',
+    wrong: '❌错答',
+    hint: '💡看提示',
+    reveal: '👀看答案',
+    tutor: '💬问导师',
+    tutor_full: '👨‍👦爸爸全讲',
+    tutor_early: '⚡15秒内点爸爸',
+    skip: '⏭切走',
+    solve: '✅过关'
+  };
+  const timelineChipsHtml =
+    evs.length > 0
+      ? `
+        <div class="pd-tl-flow">
+          <div class="pd-tl-flow-label">🕒 做题完整过程轨迹（共 ${evs.length} 步）：</div>
+          <div class="pd-tl-chips">
+            ${evs
+              .map((ev) => {
+                const isBad = ev.t === 'wrong' || ev.t === 'reveal' || ev.t === 'skip';
+                const isGood = ev.t === 'solve';
+                const valTxt = ev.v ? `：${translateWrongAnswerText(ev.v, quest)}` : '';
+                return `<span class="pd-tl-chip ${isBad ? 'is-bad' : isGood ? 'is-good' : ''}">
+                  <em>+${Number(ev.d || 0)}s</em> ${evLabel[ev.t] || escapeHtml(ev.t)}${escapeHtml(valTxt)}
+                </span>`;
+              })
+              .join('<span class="pd-tl-arrow">→</span>')}
+          </div>
+        </div>
+      `
+      : '';
+
+  const voiceOrTutorHtml =
+    relatedLogs.length > 0
+      ? `
+        <div class="pd-related-logs">
+          ${relatedLogs
+            .slice(0, 3)
+            .map((lg) => {
+              const isVoice = lg.kind === 'bird_voice_explain' || lg.personaId === 'bird_voice_explain';
+              return `<div class="pd-rel-log-item">
+                <span class="zone-pill ${isVoice ? 'gold' : ''}">${isVoice ? '🎙️ 孩子语音讲思路' : '💬 孩子向导师提问'}</span>
+                <p>“${escapeHtml(lg.userText)}”</p>
+                ${lg.reply ? `<small>🤖 回复：${escapeHtml(lg.reply)}</small>` : ''}
+              </div>`;
+            })
+            .join('')}
+        </div>
+      `
+      : '';
+
+  return `${wrongStepsHtml}${timelineChipsHtml}${voiceOrTutorHtml}`;
+}
+
 export class ParentDashboard {
   constructor({
     getSettings,
@@ -61,7 +357,8 @@ export class ParentDashboard {
     this.activeTab = 'launch';
     this.filterStage = 'all';
     this.filterSubject = 'all';
-    this.filterOnlyWrong = false;
+    this.filterOnlyWrong = true;
+    this.detailsViewMode = 'wrong_cards'; // 'wrong_cards' | 'table'
     this.filterKeyword = '';
     this.aiReportText = '';
     this.aiLoading = false;
@@ -1001,9 +1298,11 @@ export class ParentDashboard {
     await this.fetchAllSources();
     const cache = this.getSourceCache();
     const catalog = [];
+    const seenIds = new Set();
     for (const st of CURRICULUM_STAGES) {
       const list = buildStageQuestList(st, cache);
       list.forEach((q, idx) => {
+        if (q?.id) seenIds.add(q.id);
         catalog.push({
           stageId: st.id,
           stageTag: st.shortTag,
@@ -1015,6 +1314,53 @@ export class ParentDashboard {
         });
       });
     }
+
+    // 同步载入二周目升级题库，确保升级关错题在家长端也能显示完整原题！
+    for (const st of CURRICULUM_STAGES) {
+      try {
+        const upBank = await loadStageUpgradeBank(st.id);
+        const upQuests = Array.isArray(upBank?.quests) ? upBank.quests : [];
+        upQuests.forEach((q, idx) => {
+          if (!q?.id || seenIds.has(q.id)) return;
+          seenIds.add(q.id);
+          catalog.push({
+            stageId: st.id,
+            stageTag: `${st.shortTag}·升级`,
+            stageTitle: `${st.title}（高阶升级）`,
+            indexInStage: idx + 1,
+            subject: q._subject || q.subject || 'math',
+            quest: q,
+            stdAnswer: formatStandardAnswer(q)
+          });
+        });
+      } catch (_e) {}
+    }
+
+    // 同步载入《小鸟世界》30 道八大必考应用题原卷真题！
+    try {
+      const resp = await fetch('data/bird_rescue_math_30.json?v=v58');
+      if (resp.ok) {
+        const birdPack = await resp.json();
+        const birdQuests = Array.isArray(birdPack?.quests) ? birdPack.quests : [];
+        birdQuests.forEach((q, idx) => {
+          if (!q?.id || seenIds.has(q.id)) return;
+          seenIds.add(q.id);
+          catalog.push({
+            stageId: 'bird_rescue',
+            stageTag: '🐦小鸟世界',
+            stageTitle: '八大必考应用题30题（原卷版）',
+            indexInStage: idx + 1,
+            subject: 'math',
+            quest: q,
+            stdAnswer: {
+              shortAnswer: `${q.answer}${q.unit || ''}`,
+              explanation: `${q.trapExplain || ''} ${q.hint ? `思路：${q.hint}` : ''}`.trim()
+            }
+          });
+        });
+      }
+    } catch (_e) {}
+
     this.catalogCache = catalog;
     return catalog;
   }
@@ -1062,23 +1408,38 @@ export class ParentDashboard {
       })
       .join('');
 
+    const tutorLogsAll = Array.isArray(analytics.tutorLogs) ? analytics.tutorLogs : [];
     const weakHtml =
       report.weakQuests.length === 0
         ? '<div style="color:#b9f6ca;font-size:0.86rem;padding:8px 0;">目前还没有高频错题或超长耗时题，表现很棒！</div>'
         : report.weakQuests
             .map(
               (w) => `
-            <div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,46,85,0.12);border:1px solid rgba(255,46,85,0.34);font-size:0.82rem;">
-              <div>
-                <span class="zone-pill">${w.stageTag}·${SUBJECT_CN[w.subject] || ''}</span>
-                <strong style="margin-left:6px;color:#fff;">${escapeHtml(cleanQuestDisplayTitle(w.quest.title || w.quest.char || w.quest.id, w.subject === 'en'))}</strong>
-                <div style="color:#ffd180;margin-top:3px;">标准答案：${escapeHtml(w.stdAnswer.shortAnswer)}</div>
+            <article class="pd-weak-full-card">
+              <div class="pd-wf-head">
+                <div>
+                  <span class="zone-pill">${escapeHtml(w.stageTag)}·${SUBJECT_CN[w.subject] || ''}</span>
+                  <strong style="margin-left:6px;color:#fff;">${escapeHtml(cleanQuestDisplayTitle(w.quest.title || w.quest.char || w.quest.id, w.subject === 'en'))}</strong>
+                </div>
+                <div class="pd-wf-meta">
+                  <span style="color:#ff8a9d;font-weight:900;">错 ${w.rec.wrongCount} 次 · ${formatDuration(w.rec.totalTimeSec)}</span>
+                  ${w.rec.revealedAnswer ? '<span class="zone-pill gold">已看答案</span>' : w.rec.usedHint ? '<span class="zone-pill">已看提示</span>' : ''}
+                  <button type="button" class="pd-jump-wrong-btn" data-jump-wrong-id="${escapeHtml(w.quest.id)}">🔍 错题本精看 ▶</button>
+                </div>
               </div>
-              <div style="text-align:right;white-space:nowrap;color:#ff8a9d;font-weight:800;">
-                错 ${w.rec.wrongCount} 次 · ${formatDuration(w.rec.totalTimeSec)}
-                ${w.rec.revealedAnswer ? '<div style="color:#ffd54f;">已看答案</div>' : w.rec.usedHint ? '<div style="color:#80d8ff;">已看提示</div>' : ''}
+              <div class="pd-wf-stem">
+                <div class="pd-section-tag">📄 原题内容</div>
+                ${buildFullQuestStemHtml(w.quest, w.subject, w.rec, { compact: true })}
               </div>
-            </div>`
+              <div class="pd-wf-wrong">
+                <div class="pd-section-tag is-danger">❌ 孩子如何错的</div>
+                ${buildWrongDetailProcessHtml(w.rec, w.quest, tutorLogsAll)}
+              </div>
+              <div class="pd-wf-ans">
+                <span>✅ 标准答案：<strong>${escapeHtml(w.stdAnswer.shortAnswer)}</strong></span>
+                ${w.stdAnswer.explanation ? `<small>（${escapeHtml(w.stdAnswer.explanation)}）</small>` : ''}
+              </div>
+            </article>`
             )
             .join('');
 
@@ -1621,6 +1982,19 @@ export class ParentDashboard {
 
     document.getElementById('btn-parent-export-md')?.addEventListener('click', () => {
       this.exportMarkdownReport(report);
+    });
+
+    pane.querySelectorAll('[data-jump-wrong-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qid = btn.getAttribute('data-jump-wrong-id') || '';
+        const hit = this.catalogCache.find((x) => x.quest.id === qid);
+        this.filterOnlyWrong = true;
+        this.detailsViewMode = 'wrong_cards';
+        this.filterStage = 'all';
+        this.filterSubject = 'all';
+        this.filterKeyword = hit ? cleanQuestDisplayTitle(hit.quest.title || hit.quest.id, hit.subject === 'en').slice(0, 12) : '';
+        this.activateTab('details', { smooth: true });
+      });
     });
   }
 
@@ -2548,7 +2922,7 @@ export class ParentDashboard {
   }
 
   // --------------------------------------------------------------------------
-  // 标签页 2：📝 逐题做题记录与全站标准答案查阅
+  // 标签页 2：📝 错题深度回顾（原题全貌 + 如何错的）与全站逐题标准答案
   // --------------------------------------------------------------------------
   renderDetailsTab() {
     const pane = document.getElementById('parent-pane-details');
@@ -2557,8 +2931,14 @@ export class ParentDashboard {
     const analytics = this.getAnalytics();
     const progress = this.getProgress();
     const qRecords = analytics.quests || {};
+    const tutorLogs = Array.isArray(analytics.tutorLogs) ? analytics.tutorLogs : [];
     const completedSet = new Set();
     Object.values(progress.completedQuests || {}).forEach((arr) => (arr || []).forEach((id) => completedSet.add(id)));
+
+    const totalWrongQuestCount = this.catalogCache.filter((item) => {
+      const rec = qRecords[item.quest.id];
+      return Boolean(rec && (rec.wrongCount || 0) > 0);
+    }).length;
 
     const kw = this.filterKeyword.trim().toLowerCase();
     const filtered = this.catalogCache.filter((item) => {
@@ -2567,71 +2947,91 @@ export class ParentDashboard {
       const rec = qRecords[item.quest.id];
       if (this.filterOnlyWrong && (!rec || (rec.wrongCount || 0) === 0)) return false;
       if (kw) {
-        const hay = `${item.stageTitle} ${item.quest.title || ''} ${item.quest.char || ''} ${item.stdAnswer.shortAnswer}`.toLowerCase();
+        const hay = `${item.stageTitle} ${item.quest.title || ''} ${item.quest.storyPrompt || ''} ${item.quest.promptCn || ''} ${item.quest.expression || ''} ${item.quest.char || ''} ${item.stdAnswer.shortAnswer}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
     });
 
-    const rowsHtml = filtered
+    // 错题深度回顾模式下，按“错答次数多 + 最近出错”排序，最需要复习的排在最上面！
+    const sortedFiltered = this.filterOnlyWrong
+      ? [...filtered].sort((a, b) => {
+          const rA = qRecords[a.quest.id] || {};
+          const rB = qRecords[b.quest.id] || {};
+          const wcDiff = (rB.wrongCount || 0) - (rA.wrongCount || 0);
+          if (wcDiff !== 0) return wcDiff;
+          return String(rB.lastAttemptAt || '').localeCompare(String(rA.lastAttemptAt || ''));
+        })
+      : filtered;
+
+    const makeStatusBadge = (item, rec) => {
+      const solved = completedSet.has(item.quest.id) || Boolean(rec && rec.solved);
+      if (!solved) {
+        return rec && rec.attempts > 0
+          ? '<span class="zone-pill danger-pill">⏳ 挑战中未过</span>'
+          : '<span style="color:#78909c;">未开始</span>';
+      }
+      if (rec && rec.tutorAssisted && rec.independentStar) return '<span class="zone-pill gold">⭐ 复盘赢回金星</span>';
+      if (rec && rec.tutorAssisted && !rec.independentStar) return '<span class="zone-pill" style="border-color:#ffd54f;color:#ffe082;">🤝 爸爸助攻过关</span>';
+      if (rec && rec.firstTrySolved) return '<span class="zone-pill gold">⭐ 独立一次全对</span>';
+      return '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">✅ 已订正过关</span>';
+    };
+
+    const wrongCardsHtml = sortedFiltered
       .map((item) => {
         const rec = qRecords[item.quest.id];
-        const solved = completedSet.has(item.quest.id) || Boolean(rec && rec.solved);
-        const statusBadge = solved
-          ? rec && rec.tutorAssisted && rec.independentStar
-            ? '<span class="zone-pill gold">⭐ 复盘赢回金星</span>'
-            : rec && rec.tutorAssisted && !rec.independentStar
-            ? '<span class="zone-pill" style="border-color:#ffd54f;color:#ffe082;">🤝 爸爸助攻</span>'
-            : rec && rec.firstTrySolved
-            ? '<span class="zone-pill gold">⭐ 独立一次全对</span>'
-            : '<span class="zone-pill" style="border-color:#00e676;color:#b9f6ca;">⭐ 独立金星</span>'
-          : rec && rec.attempts > 0
-          ? '<span class="zone-pill danger-pill">⏳ 挑战中</span>'
-          : '<span style="color:#78909c;">未开始</span>';
+        const statusBadge = makeStatusBadge(item, rec);
+        const titleStr = cleanQuestDisplayTitle(item.quest.title || item.quest.char || item.quest.id, item.subject === 'en');
+        return `
+          <article class="pd-wrong-card ${rec && rec.wrongCount >= 3 ? 'is-severe' : ''}">
+            <header class="pd-wc-head">
+              <div class="pd-wc-title-row">
+                <span class="zone-pill">${escapeHtml(item.stageTag)}</span>
+                <span class="zone-pill">${SUBJECT_CN[item.subject] || '综合'} #${item.indexInStage}</span>
+                ${item.quest.challenge ? '<span class="challenge-pill">进阶</span>' : ''}
+                <h4>${escapeHtml(titleStr)}</h4>
+              </div>
+              <div class="pd-wc-stats">
+                ${statusBadge}
+                <span class="pd-wc-stat-pill danger">错 <strong>${rec ? rec.wrongCount : 0}</strong> 次 / 试 ${rec ? rec.attempts : 0} 次</span>
+                <span class="pd-wc-stat-pill">⏱️ 耗时 ${formatDuration(rec ? rec.totalTimeSec : 0)}${rec && rec.firstActionSec > 0 ? `（首思 ${rec.firstActionSec}s）` : ''}</span>
+              </div>
+            </header>
 
-        const wrongText =
-          rec && rec.wrongHistory && rec.wrongHistory.length > 0
-            ? rec.wrongHistory
-                .slice(-3)
-                .map((h) => escapeHtml(h.answer))
-                .join('；')
-            : '—';
+            <div class="pd-wc-body">
+              <section class="pd-wc-section pd-wc-stem">
+                <div class="pd-section-tag">📄 完整原题</div>
+                ${buildFullQuestStemHtml(item.quest, item.subject, rec, { compact: false })}
+              </section>
 
-        const evs = rec && Array.isArray(rec.events) ? rec.events : [];
-        const evLabel = {
-          enter: '进题',
-          first_input: '首思落笔',
-          wrong: '错答',
-          hint: '提示',
-          reveal: '讲解',
-          tutor: '问导师',
-          tutor_early: '15秒内点爸爸',
-          skip: '切走',
-          solve: '过关'
-        };
-        const timelineHtml = evs.length > 0
-          ? `<details class="pd-timeline-box">
-               <summary>🔍 行为时间线（${evs.length} 步）</summary>
-               <ol class="pd-timeline-list">
-                 ${evs
-                   .map(
-                     (ev) =>
-                       `<li><span class="pd-tl-time">+${Number(ev.d || 0)}s</span> <strong>${evLabel[ev.t] || escapeHtml(ev.t)}</strong>${
-                         ev.v ? `：${escapeHtml(ev.v)}` : ''
-                       }</li>`
-                   )
-                   .join('')}
-               </ol>
-             </details>`
-          : '';
+              <section class="pd-wc-section pd-wc-process">
+                <div class="pd-section-tag is-danger">❌ 孩子是如何错的（历次错答与思考过程）</div>
+                ${buildWrongDetailProcessHtml(rec, item.quest, tutorLogs)}
+              </section>
 
+              <section class="pd-wc-section pd-wc-answer">
+                <div class="pd-section-tag is-ok">✅ 标准答案与家长辅导要点</div>
+                <div class="pd-ans-main">${escapeHtml(item.stdAnswer.shortAnswer)}</div>
+                ${item.stdAnswer.explanation ? `<p class="pd-ans-exp">${escapeHtml(item.stdAnswer.explanation)}</p>` : ''}
+                ${!item.stdAnswer.explanation && item.quest.local_hint ? `<p class="pd-ans-exp">💡 讲解提示：${escapeHtml(item.quest.local_hint)}</p>` : ''}
+              </section>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    const rowsHtml = sortedFiltered
+      .map((item) => {
+        const rec = qRecords[item.quest.id];
+        const statusBadge = makeStatusBadge(item, rec);
         return `
           <tr>
-            <td style="white-space:nowrap;"><strong>${item.stageTag}</strong><br/><small style="color:#90caf9;">${SUBJECT_CN[item.subject]} #${item.indexInStage}</small></td>
-            <td>
+            <td style="white-space:nowrap;"><strong>${escapeHtml(item.stageTag)}</strong><br/><small style="color:#90caf9;">${SUBJECT_CN[item.subject]} #${item.indexInStage}</small></td>
+            <td style="min-width:260px;max-width:420px;">
               <strong style="color:#fff;">${escapeHtml(cleanQuestDisplayTitle(item.quest.title || item.quest.char || item.quest.id, item.subject === 'en'))}</strong>
               ${item.quest.challenge ? ' <span class="challenge-pill" style="font-size:0.65rem;padding:1px 6px;">进阶</span>' : ''}
-              <div style="color:#90caf9;font-size:0.75rem;margin-top:2px;">${escapeHtml(item.quest.storyPrompt || item.quest.promptCn || item.quest.promptEn || '')}</div>
+              <div style="margin-top:4px;">${buildFullQuestStemHtml(item.quest, item.subject, rec, { compact: true })}</div>
             </td>
             <td style="white-space:nowrap;">${statusBadge}</td>
             <td style="white-space:nowrap;">
@@ -2639,12 +3039,10 @@ export class ParentDashboard {
               <small style="color:#90caf9;">耗时 ${formatDuration(rec ? rec.totalTimeSec : 0)}</small>
               ${rec && rec.firstActionSec > 0 ? `<br/><small style="color:#80d8ff;">首思 ${rec.firstActionSec}秒</small>` : ''}
               ${rec && rec.tutorCount > 0 ? `<br/><small style="color:#ffd54f;">💬 问导师 ${rec.tutorCount} 次</small>` : ''}
-              ${rec && rec.skipCount > 0 ? `<br/><small style="color:#ffab91;">⏭ 跳过 ${rec.skipCount} 次</small>` : ''}
               ${rec && rec.revealedAnswer ? '<br/><small style="color:#ffd54f;">已看答案</small>' : rec && rec.usedHint ? '<br/><small style="color:#80d8ff;">已看提示</small>' : ''}
             </td>
-            <td style="color:#ffcdd2;min-width:215px;max-width:280px;">
-              <div>${wrongText}</div>
-              ${timelineHtml}
+            <td style="color:#ffcdd2;min-width:240px;max-width:340px;">
+              ${buildWrongDetailProcessHtml(rec, item.quest, tutorLogs)}
             </td>
             <td style="color:#b9f6ca;max-width:260px;">
               <strong>${escapeHtml(item.stdAnswer.shortAnswer)}</strong>
@@ -2655,13 +3053,32 @@ export class ParentDashboard {
       })
       .join('');
 
+    const isCardMode = this.detailsViewMode === 'wrong_cards';
+
     pane.innerHTML = `
+      <div class="pd-mode-switch-bar">
+        <div class="pd-mode-tabs">
+          <button type="button" id="btn-pd-mode-cards" class="pd-mode-tab ${isCardMode ? 'active' : ''}">
+            ❌ 错题全景复盘卡（原题+怎么错的 · 共 ${totalWrongQuestCount} 题）
+          </button>
+          <button type="button" id="btn-pd-mode-table" class="pd-mode-tab ${!isCardMode ? 'active' : ''}">
+            📋 全部题库明细表（${this.catalogCache.length} 题）
+          </button>
+        </div>
+        ${
+          sortedFiltered.length > 0
+            ? `<button type="button" id="btn-pd-copy-wrongs" class="tool-btn" style="min-height:36px;font-size:0.8rem;">📋 复制当前列表（含原题+错因+答案）</button>`
+            : ''
+        }
+      </div>
+
       <div class="parent-filter-row">
         <select id="flt-stage">
-          <option value="all">全部 7 个关卡</option>
+          <option value="all">全部关卡 + 小鸟世界</option>
           ${CURRICULUM_STAGES.map(
             (st) => `<option value="${st.id}" ${this.filterStage === st.id ? 'selected' : ''}>${st.shortTag} · ${st.title}</option>`
           ).join('')}
+          <option value="bird_rescue" ${this.filterStage === 'bird_rescue' ? 'selected' : ''}>🐦 小鸟世界 · 八大应用题30题</option>
         </select>
         <select id="flt-subj">
           <option value="all" ${this.filterSubject === 'all' ? 'selected' : ''}>全部三科</option>
@@ -2673,29 +3090,75 @@ export class ParentDashboard {
           <input type="checkbox" id="flt-wrong-only" ${this.filterOnlyWrong ? 'checked' : ''} style="width:18px;height:18px;"/>
           仅看有错题记录
         </label>
-        <input type="search" id="flt-keyword" value="${escapeHtml(this.filterKeyword)}" placeholder="搜索题名或答案关键词..." style="flex:1;min-width:160px;" />
-        <span style="font-size:0.8rem;color:#90caf9;">当前显示 <strong>${filtered.length}</strong> / ${this.catalogCache.length} 题</span>
+        <input type="search" id="flt-keyword" value="${escapeHtml(this.filterKeyword)}" placeholder="搜索原题文字、题名或答案..." style="flex:1;min-width:160px;" />
+        <span style="font-size:0.8rem;color:#90caf9;">当前显示 <strong>${sortedFiltered.length}</strong> / ${this.catalogCache.length} 题</span>
       </div>
 
-      <div class="pp-table-swipe-tip">👈 手机端可左右滑动表格，查看标准答案、错题记录与耗时</div>
-      <div class="parent-table-wrap">
-        <table class="parent-detail-table">
-          <thead>
-            <tr>
-              <th>关卡/科目</th>
-              <th>题目内容</th>
-              <th>状态</th>
-              <th>作答/耗时</th>
-              <th>近期错答记录</th>
-              <th>✅ 标准答案与解析</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml || '<tr><td colspan="6" style="text-align:center;padding:24px;color:#90caf9;">当前筛选条件下暂无题目。</td></tr>'}
-          </tbody>
-        </table>
-      </div>
+      ${
+        isCardMode
+          ? `
+            <div class="pd-wrong-cards-grid">
+              ${
+                wrongCardsHtml ||
+                `<div class="pd-empty-wrong-state">
+                  ${
+                    this.filterOnlyWrong && totalWrongQuestCount === 0
+                      ? '🌟 太棒啦！目前没有任何错题记录！点击上方「📋 全部题库明细表」可随时查阅全站所有原题与标准答案。'
+                      : '当前筛选条件下暂无匹配题目，可点清空搜索或切换关卡查看。'
+                  }
+                </div>`
+              }
+            </div>
+          `
+          : `
+            <div class="pp-table-swipe-tip">👈 手机端可左右滑动表格，查看完整原题、错因轨迹与标准答案</div>
+            <div class="parent-table-wrap">
+              <table class="parent-detail-table">
+                <thead>
+                  <tr>
+                    <th>关卡/科目</th>
+                    <th>📄 完整原题内容</th>
+                    <th>状态</th>
+                    <th>作答/耗时</th>
+                    <th>❌ 如何错的与过程轨迹</th>
+                    <th>✅ 标准答案与解析</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml || '<tr><td colspan="6" style="text-align:center;padding:24px;color:#90caf9;">当前筛选条件下暂无题目。</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          `
+      }
     `;
+
+    document.getElementById('btn-pd-mode-cards')?.addEventListener('click', () => {
+      this.detailsViewMode = 'wrong_cards';
+      this.filterOnlyWrong = true;
+      this.renderDetailsTab();
+    });
+    document.getElementById('btn-pd-mode-table')?.addEventListener('click', () => {
+      this.detailsViewMode = 'table';
+      this.filterOnlyWrong = false;
+      this.renderDetailsTab();
+    });
+    document.getElementById('btn-pd-copy-wrongs')?.addEventListener('click', async () => {
+      const lines = sortedFiltered.slice(0, 60).map((item, i) => {
+        const rec = qRecords[item.quest.id];
+        const stem = [item.quest.storyPrompt, item.quest.scenarioCn, item.quest.promptCn, item.quest.expression, item.quest.promptEn]
+          .filter(Boolean)
+          .join(' | ');
+        const wrongList = (rec?.wrongHistory || []).map((h, hi) => `第${hi + 1}次:${translateWrongAnswerText(h.answer, item.quest)}`).join('；') || '无';
+        return `${i + 1}. [${item.stageTag}·${SUBJECT_CN[item.subject]}] ${cleanQuestDisplayTitle(item.quest.title || item.quest.id, item.subject === 'en')}\n   原题：${stem || '见题名'}\n   如何错的：错${rec?.wrongCount || 0}次（${wrongList}）\n   标准答案：${item.stdAnswer.shortAnswer}${item.stdAnswer.explanation ? `（${item.stdAnswer.explanation}）` : ''}`;
+      });
+      try {
+        await navigator.clipboard.writeText(lines.join('\n\n'));
+        if (this.onToast) this.onToast(`✅ 已复制 ${lines.length} 道错题（含原题+错因+答案），可直接发微信或打印！`);
+      } catch (_e) {
+        if (this.onToast) this.onToast('⚠️ 浏览器限制剪贴板，请手动长按复制。');
+      }
+    });
 
     document.getElementById('flt-stage')?.addEventListener('change', (e) => {
       this.filterStage = e.target.value;

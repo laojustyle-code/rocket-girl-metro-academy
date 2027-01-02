@@ -22,7 +22,7 @@ import {
   toggleBugReportResolved,
   toggleEnWordMastered
 } from './analytics-manager.js?v=v56';
-import { ParentDashboard } from './parent-dashboard.js?v=v56';
+import { ParentDashboard } from './parent-dashboard.js?v=v58';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,
@@ -43,7 +43,7 @@ import {
   CONCERT_SHOWS,
   parseBilibiliInput,
   normalizeConcertConfig
-} from './concert-hall-data.js?v=v56';
+} from './concert-hall-data.js?v=v58';
 
 const SESSION_AUTH_KEY = 'rg_parent_unlocked_session_v1';
 

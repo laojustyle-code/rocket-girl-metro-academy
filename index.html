@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json?v=v56" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v56" />
-  <link rel="stylesheet" href="css/theme.css?v=v56" />
+  <link rel="stylesheet" href="css/theme.css?v=v58" />
   <link rel="stylesheet" href="css/tablet-11.css?v=v56" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
@@ -121,6 +121,9 @@
         <button id="btn-daily-poem-badge" class="hud-btn" type="button" title="百首诗画馆：看山水画背古诗 + 新唐诗四步速背工坊">
           🏮 诗画馆 0/100
         </button>
+        <button id="btn-tangsong-concert-map" class="hud-btn tangsong-nav-btn" type="button" title="新春专场 ·《唐宋好声音》：做完数学题来听歌认诗人背唐诗宋词">
+          🎤 唐宋好声音
+        </button>
         <button id="btn-writing-workshop" class="hud-btn writing-workshop-cta hidden" type="button" aria-hidden="true">
           ✍️ 写话工坊
         </button>
@@ -159,6 +162,20 @@
     <!-- 地图左下角独立悬浮：一键接着上次那道题继续 -->
     <button id="btn-map-quick-resume" class="map-quick-resume-fab hidden" type="button" title="跳过选关与迷宫，直接回到上次未完成的题目">
       ▶️ 接着上次那道题继续
+    </button>
+
+    <!-- 地图右下角独立特殊地图传送门：小鸟世界跨界特殊救援行动（先做数学每2题弹射 -> 做完听唐宋好声音） -->
+    <button id="btn-bird-rescue-portal" class="bird-portal-fab" type="button" title="进入全新特殊地图：Super Haley × Roxy 合力拉弹弓救援小鸟世界（30道数学抓坑题，做完听唐宋好声音）">
+      <div class="bp-fab-avatars">
+        <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
+        <img src="assets/img/rg_idle.webp" alt="Roxy" />
+      </div>
+      <div class="bp-fab-body">
+        <span class="bp-fab-pill">🏝️ 特殊地图 · 跨界救援</span>
+        <strong>🐦 小鸟世界弹弓大作战</strong>
+        <small id="bird-portal-progress-txt">先做数学 0/30（每2题弹射）→ 听唐宋好声音</small>
+      </div>
+      <span class="bp-fab-arrow">▶</span>
     </button>
 
     <!-- 地图右下角独立悬浮：超时空蛋仔盲盒入口（不挤压顶栏标题） -->
@@ -746,8 +763,14 @@
   <!-- 浮层 21：🎁 神秘彩蛋封印悬念提示（绝不剧透内容，展示解锁进度） -->
   <div id="mystery-egg-lock-overlay" class="modal-backdrop mystery-egg-backdrop hidden" role="dialog" aria-modal="true" aria-label="神秘超级彩蛋待解锁"></div>
 
+  <!-- 浮层 22：🏝️ 小鸟世界 · 大都会跨界特殊救援行动（30 题抓坑破案 + Haley×Roxy 弹弓物理战场） -->
+  <div id="bird-rescue-overlay" class="bird-rescue-overlay hidden" role="dialog" aria-modal="true" aria-label="小鸟世界大都会特殊救援行动"></div>
+
+  <!-- 浮层 23：🎬 第三单元最后一题通关自动弹出 · 小鸟世界跨界传送门引导短片 -->
+  <div id="bird-portal-teaser-overlay" class="bird-teaser-overlay hidden" role="dialog" aria-modal="true" aria-label="小鸟世界跨界引导短片"></div>
+
   <script src="js/sfx-engine.js?v=v56"></script>
   <script src="js/eggy-3d-engine.js?v=v56"></script>
-  <script type="module" src="js/app.js?v=v56"></script>
+  <script type="module" src="js/app.js?v=v58"></script>
 </body>
 </html>

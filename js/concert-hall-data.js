@@ -166,6 +166,27 @@ export const CONCERT_SHOWS = [
         tag: '宇宙星辰'
       }
     ]
+  },
+  {
+    id: 'tang_song',
+    shortLabel: '🎤 唐宋好声音',
+    name: '2027 新春专场 ·《唐宋好声音》诗词说唱演唱会',
+    subtitle: '做完数学题来听歌学唐诗宋词 · 9 组唐宋大咖依次登台讲人物、赏金句、踩鼓点背名篇！',
+    icon: '🎤',
+    accentGrad: 'linear-gradient(135deg, #9d174d 0%, #c2410c 52%, #1d4ed8 100%)',
+    isPoetryShow: true,
+    tracks: [
+      {
+        id: 'ts_default_full',
+        bvid: 'BV1gE1ZzLE8B',
+        page: 1,
+        startSec: 0,
+        title: '六神磊磊《唐宋好声音》完整高清版',
+        durationLabel: '11:42',
+        tip: '已预置官方原片！点右侧任意诗人自动跳转到他的专属高光片段！',
+        tag: '唐宋好声音'
+      }
+    ]
   }
 ];
 
@@ -229,7 +250,7 @@ export function getDefaultConcertShowId(now = new Date()) {
   try {
     const params = new URLSearchParams(window.location.search || '');
     const forced = (params.get('concert') || '').trim().toLowerCase();
-    if (forced === 'year_end' || forced === 'new_year') return forced;
+    if (forced === 'year_end' || forced === 'new_year' || forced === 'tang_song') return forced;
   } catch (_e) {
     // ignore
   }
@@ -240,6 +261,44 @@ export function getDefaultConcertShowId(now = new Date()) {
   return 'new_year';
 }
 
+const TANGSONG_MEDIA_PREF_KEY = 'rg_tangsong_media_pref_v1';
+
+export function loadTangSongMediaPref() {
+  try {
+    const raw = window.localStorage.getItem(TANGSONG_MEDIA_PREF_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object') return null;
+    const bvid = String(obj.bvid || '').trim();
+    if (!/^BV[0-9A-Za-z]{10}$/.test(bvid)) return null;
+    return {
+      bvid,
+      page: Math.max(1, parseInt(obj.page, 10) || 1),
+      title: String(obj.title || '《唐宋好声音》B站说唱演唱会').slice(0, 60)
+    };
+  } catch (_e) {
+    return null;
+  }
+}
+
+export function saveTangSongMediaPref(pref) {
+  try {
+    if (!pref || !pref.bvid) {
+      window.localStorage.removeItem(TANGSONG_MEDIA_PREF_KEY);
+      return null;
+    }
+    const clean = {
+      bvid: String(pref.bvid).trim(),
+      page: Math.max(1, parseInt(pref.page, 10) || 1),
+      title: String(pref.title || '《唐宋好声音》B站说唱演唱会').slice(0, 60)
+    };
+    window.localStorage.setItem(TANGSONG_MEDIA_PREF_KEY, JSON.stringify(clean));
+    return clean;
+  } catch (_e) {
+    return null;
+  }
+}
+
 export function normalizeConcertConfig(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const customTracks = [];
@@ -248,7 +307,7 @@ export function normalizeConcertConfig(raw) {
     if (!item || typeof item !== 'object') continue;
     const bvidMatch = String(item.bvid || '').trim().match(/^BV[0-9A-Za-z]{10}$/);
     if (!bvidMatch) continue;
-    const showId = item.showId === 'new_year' ? 'new_year' : 'year_end';
+    const showId = item.showId === 'new_year' ? 'new_year' : item.showId === 'tang_song' ? 'tang_song' : 'year_end';
     customTracks.push({
       id: String(item.id || `cu_${bvidMatch[0]}_${customTracks.length}`).slice(0, 48),
       showId,

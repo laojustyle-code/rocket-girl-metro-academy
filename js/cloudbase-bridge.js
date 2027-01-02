@@ -5,7 +5,7 @@
 
 import { mergeProgressSafe, normalizeParentPin, isParentSandboxMode } from './config.js?v=v56';
 import { mergeAnalyticsSafe } from './analytics-manager.js?v=v56';
-import { normalizeConcertConfig } from './concert-hall-data.js?v=v56';
+import { normalizeConcertConfig } from './concert-hall-data.js?v=v58';
 
 let cbAppInstance = null;
 let cbAuthReady = false;
