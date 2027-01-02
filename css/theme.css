@@ -17077,3 +17077,426 @@ html.immersive-expand .fb-topbar {
   color: #cbd5e1;
   font-size: 0.85rem;
 }
+
+/* ==================== 《唐宋好声音》v69 电影级互动导演注解版 ==================== */
+.ts-stage-frame.is-full-cinema {
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  max-height: 465px;
+  background: #02050d;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(253, 224, 71, 0.38);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+}
+#ch-full-concert-video {
+  transition: filter 0.65s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+#ch-full-concert-video.is-annot-blur {
+  filter: blur(14px) brightness(0.38) saturate(1.1);
+  transform: scale(1.07);
+}
+.ts-poet-video-pill.is-full {
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(8px);
+}
+.ts-poet-video-pill.is-annot-on {
+  border-color: rgba(253, 224, 71, 0.9);
+  color: #fef08a;
+}
+.ts-poet-video-pill.is-pure {
+  border-color: rgba(125, 211, 252, 0.75);
+  color: #bae6fd;
+}
+
+/* 右上角飞花诗签彩蛋气泡（零打断） */
+.ts-fly-note-slot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  max-width: min(360px, 52%);
+  pointer-events: none;
+}
+.ts-fly-note-card {
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: rgba(8, 15, 35, 0.76);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-left: 4px solid var(--fn-color, #fde047);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  animation: tsFlyNoteIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ts-fly-note-card.is-fadeout {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.ts-fly-note-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: #fde047;
+  font-weight: 900;
+}
+.ts-fly-note-top span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(253, 224, 71, 0.18);
+  color: #fef08a;
+}
+.ts-fly-note-line {
+  margin-top: 3px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #fffde7;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+}
+@keyframes tsFlyNoteIn {
+  from { opacity: 0; transform: translateX(18px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* 曲终柔焦切镜双栏注解舞台 */
+.ts-director-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 16px 12px;
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+  background: linear-gradient(140deg, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.88));
+}
+.ts-director-stage.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ts-ds-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ts-ds-badge {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(253, 224, 71, 0.75);
+  color: #fef08a;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+.ts-ds-phase-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.28);
+  border: 1px solid #7dd3fc;
+  color: #e0f2fe;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+.ts-ds-phase-pill.is-repeat {
+  background: rgba(16, 185, 129, 0.36);
+  border-color: #6ee7b7;
+  color: #d1fae5;
+}
+.ts-ds-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.82fr) minmax(0, 1.38fr);
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+}
+.ts-ds-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  justify-content: center;
+}
+.ts-ds-card-img {
+  width: 100%;
+  aspect-ratio: 640 / 420;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 2px solid rgba(253, 224, 71, 0.72);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.ts-ds-left-meta {
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.ts-ds-left-meta strong {
+  display: block;
+  color: #fef08a;
+  font-size: 0.86rem;
+}
+.ts-ds-left-meta small {
+  color: #cbd5e1;
+  font-size: 0.73rem;
+  line-height: 1.35;
+}
+.ts-ds-right {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 15px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.62);
+  border: 1.5px solid rgba(253, 224, 71, 0.42);
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.ts-ds-poem-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ts-ds-poem-head h3 {
+  margin: 0;
+  font-size: 1.32rem;
+  color: #fffde7;
+  font-family: "STKaiti", "KaiTi", serif;
+}
+.ts-ds-poem-head span {
+  font-size: 0.82rem;
+  color: #93c5fd;
+  font-weight: 800;
+}
+.ts-ds-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.52;
+  color: #f1f5f9;
+}
+.ts-ds-meta-tip {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(30, 58, 138, 0.45);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  color: #bae6fd;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.ts-ds-recite-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ts-ds-recite-line {
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid transparent;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 1.18rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.06em;
+  font-family: "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+  transition: all 0.25s ease;
+}
+.ts-ds-recite-line.is-read {
+  background: rgba(30, 64, 175, 0.58);
+  border-color: #fde047;
+  color: #fef08a;
+  transform: scale(1.02);
+}
+.ts-ds-recite-line.is-repeat {
+  background: rgba(6, 95, 70, 0.72);
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+  transform: scale(1.03);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.4);
+}
+.ts-ds-repeat-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.ts-ds-repeat-bar > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #34d399, #fde047);
+  transition: width 0.08s linear;
+}
+.ts-ds-cue-text {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #fde047;
+  text-align: center;
+}
+.ts-ds-cue-text.is-repeat {
+  color: #6ee7b7;
+}
+.ts-ds-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ts-ds-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ts-ds-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ts-ds-btn.is-primary {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  border-color: #7dd3fc;
+}
+.ts-ds-btn.is-gold {
+  background: linear-gradient(135deg, #ea580c, #eab308);
+  border-color: #fef08a;
+  color: #fffde7;
+}
+.ts-ds-btn.is-resume {
+  background: linear-gradient(135deg, #16a34a, #059669);
+  border-color: #bbf7d0;
+}
+
+/* 顶部模式切换双按钮组 */
+.ts-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+}
+.ts-mode-btn {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ts-mode-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fffde7;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.45);
+}
+.ts-mode-btn.is-pure.active {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+}
+
+/* 7 大回合 + 尾声交互时间轴卡片 */
+.ts-chapters-box {
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(125, 211, 252, 0.34);
+}
+.ts-chapters-head {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 8px;
+}
+.ts-chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.ts-chapter-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(30, 41, 59, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.ts-chapter-card.is-done {
+  border-color: rgba(74, 222, 128, 0.55);
+}
+.ts-chapter-jump {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.ts-chapter-jump strong {
+  display: block;
+  font-size: 0.78rem;
+  color: #fef08a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-chapter-jump small {
+  display: block;
+  font-size: 0.69rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-chapter-note-btn {
+  flex-shrink: 0;
+  border: 1px solid rgba(253, 224, 71, 0.65);
+  background: rgba(234, 88, 12, 0.35);
+  color: #fef08a;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ts-chapter-note-btn:hover {
+  background: rgba(234, 88, 12, 0.68);
+}
+
+@media (max-width: 860px) {
+  .ts-ds-grid {
+    grid-template-columns: 1fr;
+  }
+  .ts-ds-card-img {
+    max-height: 120px;
+  }
+}

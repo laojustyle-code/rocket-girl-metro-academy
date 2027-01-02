@@ -35,7 +35,7 @@ import {
   playVoice,
   stopVoice,
   playSfx
-} from './asset-manager.js?v=v59';
+} from './asset-manager.js?v=v69';
 import { LaserFxEngine } from './engine-fx-laser.js?v=v56';
 import { XunfeiIseRecorder } from './api-xunfei-ise.js?v=v56';
 import { fetchHeuristicHint } from './api-deepseek.js?v=v61';
@@ -81,7 +81,7 @@ import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-
 import { getGemByStageId } from './episodes-story.js?v=v56';
 import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v56';
 import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v67';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v69';
 import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v58';
 import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v68';
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';

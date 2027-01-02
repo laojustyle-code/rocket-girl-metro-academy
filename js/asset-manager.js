@@ -145,7 +145,7 @@ export function mountSmartImage(container, baseKey, altText = '', fitMode = 'con
   if (!container) return;
 
   const spec = resolveImageSpec(baseKey);
-  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?mv=m1`;
+  const srcPath = `${ASSET_PATHS.imgDir}${spec.file}?mv=m2`;
 
   // Fast path: if hero sprite is already mounted with the same file, only switch CSS pose classes cleanly
   const existingStage = container.querySelector('.smart-sprite-wrap');

@@ -41,7 +41,7 @@ function markFullConcertWatched() {
 
 async function loadTangSongPack() {
   if (TANGSONG_PACK_CACHE) return TANGSONG_PACK_CACHE;
-  const resp = await fetch('data/tangsong_concert_pack.json?v=v67');
+  const resp = await fetch('data/tangsong_concert_pack.json?v=v69');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   TANGSONG_PACK_CACHE = await resp.json();
   return TANGSONG_PACK_CACHE;
@@ -195,6 +195,23 @@ export class ConcertHallEngine {
     this.blindMaskMap = {}; // workKey -> boolean
     this.parentPreviewUnlocked = false;
     this.beatPlayer = new GuofengRapBeatPlayer();
+
+    // v69 电影级互动「导演注解版」状态
+    this.directorAnnotatedMode = true; // 默认开启：完整听完一段再柔焦切镜精讲领读
+    this.activeBreak = null;
+    this.breakPhase = 'idle'; // 'idle' | 'intro' | 'recite_intro' | 'recite_read' | 'recite_repeat' | 'done'
+    this.breakLineIdx = -1;
+    this.breakRepeatRemainSec = 0;
+    this.triggeredBreaks = new Set();
+    this.activeFlyNoteId = '';
+    this.annotVoiceAudio = null;
+    this.annotBgmAudio = null;
+    this.breakTimers = [];
+    this._breakFadeRaf = null;
+    this._breakProgressTimer = null;
+    this._breakRunToken = 0;
+    this._annotResumeTargetSec = null;
+    this.annotAutoplayBlocked = false;
   }
 
   getGiftKey() {
@@ -294,6 +311,7 @@ export class ConcertHallEngine {
   close() {
     this.isOpen = false;
     this.stopEffects();
+    this.stopDirectorAnnotation({ resetTriggered: true });
     this.beatPlayer.stop();
     try {
       stopVoice();
@@ -324,6 +342,7 @@ export class ConcertHallEngine {
 
   async switchShow(nextShowId) {
     if (!['year_end', 'new_year', 'tang_song'].includes(nextShowId)) return;
+    this.stopDirectorAnnotation({ resetTriggered: true });
     this.beatPlayer.stop();
     this.revokeLocalMedia();
     this.showId = nextShowId;
@@ -354,6 +373,7 @@ export class ConcertHallEngine {
   }
 
   selectFullConcert() {
+    this.stopDirectorAnnotation({ resetTriggered: false });
     this.tangSongMode = 'full';
     this.fullConcertFallbackBili = false;
     this.fullConcertStartSec = 0;
@@ -365,6 +385,7 @@ export class ConcertHallEngine {
   selectPoet(idx) {
     const poets = this.tangSongPack?.poets || [];
     if (!poets.length) return;
+    this.stopDirectorAnnotation({ resetTriggered: false });
     this.tangSongMode = 'poet';
     this.tangSongPreferFull = false;
     this.poetIdx = ((idx % poets.length) + poets.length) % poets.length;
@@ -607,7 +628,11 @@ export class ConcertHallEngine {
         stageScreenHtml = `
           <div class="ts-poet-video-wrap">
             <video id="ch-full-concert-video" class="ch-local-video" src="${escapeHtml(fullInfo.videoUrl)}" controls playsinline autoplay></video>
-            <span class="ts-poet-video-pill is-full">🎬 完整版全集 · ${escapeHtml(fullInfo.durationLabel || '11:42')}（建议从头看到尾！）</span>
+            <span id="ts-mode-status-pill" class="ts-poet-video-pill is-full ${this.directorAnnotatedMode ? 'is-annot-on' : 'is-pure'}">
+              ${this.directorAnnotatedMode ? '✨ 导演注解版 · 唱完一段自动柔焦精讲' : '🎵 纯享原片 · 11:42 一气呵成'}
+            </span>
+            <div id="ts-fly-note-slot" class="ts-fly-note-slot" aria-live="polite"></div>
+            <div id="ts-director-stage" class="ts-director-stage" aria-live="polite"></div>
           </div>
         `;
       } else {
@@ -866,18 +891,22 @@ export class ConcertHallEngine {
 
         <main class="ch-main-grid ts-main-grid">
           <section class="ch-screen-col ts-left-col">
-            <div class="ch-screen-frame ts-stage-frame">
+            <div class="ch-screen-frame ts-stage-frame ${isFullMode ? 'is-full-cinema' : ''}">
               ${stageScreenHtml}
             </div>
 
-            <!-- 一键绑定 B 站《唐宋好声音》链接 / 切换完整版与诗人专属微电影工具条 -->
+            <!-- 模式切换开关 / 一键绑定 B 站《唐宋好声音》链接工具条 -->
             <div class="ts-bili-bar">
               ${
                 isFullMode
                   ? `
-                    <button type="button" id="btn-ts-start-first-poet" class="ts-mini-btn primary">⏭ 看完啦！开始第 1 位【${escapeHtml(poets[0]?.name || '李清照')}】精讲 ▶</button>
+                    <div class="ts-mode-toggle" role="group" aria-label="播放模式切换">
+                      <button type="button" id="btn-ts-mode-annot" class="ts-mode-btn ${this.directorAnnotatedMode ? 'active' : ''}">✨ 导演注解版</button>
+                      <button type="button" id="btn-ts-mode-pure" class="ts-mode-btn is-pure ${!this.directorAnnotatedMode ? 'active' : ''}">🎵 纯享原片</button>
+                    </div>
+                    <button type="button" id="btn-ts-start-first-poet" class="ts-mini-btn primary">⏭ 去看单人诗人馆 ▶</button>
                     <button type="button" id="btn-ts-toggle-full-source" class="ts-mini-btn ${this.fullConcertFallbackBili ? 'gold' : ''}">
-                      ${this.fullConcertFallbackBili ? '🎬 切回内置高清完整版' : '📺 B站原片备用通道'}
+                      ${this.fullConcertFallbackBili ? '🎬 切回内置高清完整版' : '📺 B站备用'}
                     </button>
                   `
                   : `
@@ -921,12 +950,25 @@ export class ConcertHallEngine {
                     </div>
 
                     <div class="ts-chapters-box">
-                      <div class="ts-chapters-head">⏱️ 六大回合 + 尾声大合唱（点任意章节立刻跳转）</div>
+                      <div class="ts-chapters-head">🎬 7 大回合 + 尾声大合唱（点卡片听完整一段 · 点「✨ 听精讲」立刻柔焦领读）</div>
                       <div class="ts-chapters-grid">
                         ${(fullInfo.chapters || [])
-                          .map(
-                            (c) => `<button type="button" class="ts-chapter-chip" data-ts-seek-sec="${Number(c.sec || 0)}">${escapeHtml(c.label)}</button>`
-                          )
+                          .map((c) => {
+                            const doneBreak = c.breakId && this.triggeredBreaks.has(c.breakId);
+                            return `
+                              <div class="ts-chapter-card ${doneBreak ? 'is-done' : ''}">
+                                <button type="button" class="ts-chapter-jump" data-ts-seek-sec="${Number(c.sec || 0)}">
+                                  <strong>${escapeHtml(c.label)}</strong>
+                                  <small>${escapeHtml(c.sub || '')}</small>
+                                </button>
+                                ${
+                                  c.breakId
+                                    ? `<button type="button" class="ts-chapter-note-btn" data-ts-open-break="${escapeHtml(c.breakId)}">${doneBreak ? '🔁 再读' : '✨ 听精讲'}</button>`
+                                    : ''
+                                }
+                              </div>
+                            `;
+                          })
                           .join('')}
                       </div>
                     </div>
@@ -1003,41 +1045,129 @@ export class ConcertHallEngine {
     });
 
     document.getElementById('btn-ts-toggle-full-source')?.addEventListener('click', () => {
+      this.stopDirectorAnnotation({ resetTriggered: false });
       this.fullConcertFallbackBili = !this.fullConcertFallbackBili;
       this.render();
+    });
+
+    // 双模式一键切换（局部更新状态徽章，绝不打断正在播放的视频！）
+    const syncModeUi = () => {
+      const btnAnnot = document.getElementById('btn-ts-mode-annot');
+      const btnPure = document.getElementById('btn-ts-mode-pure');
+      const pill = document.getElementById('ts-mode-status-pill');
+      if (btnAnnot) btnAnnot.classList.toggle('active', this.directorAnnotatedMode);
+      if (btnPure) btnPure.classList.toggle('active', !this.directorAnnotatedMode);
+      if (pill) {
+        pill.className = `ts-poet-video-pill is-full ${this.directorAnnotatedMode ? 'is-annot-on' : 'is-pure'}`;
+        pill.textContent = this.directorAnnotatedMode
+          ? '✨ 导演注解版 · 唱完一段自动柔焦精讲'
+          : '🎵 纯享原片 · 11:42 一气呵成';
+      }
+      if (!this.directorAnnotatedMode) {
+        this.clearFlyNoteDom();
+        if (this.activeBreak) this.exitDirectorBreak({ resumeVideo: true });
+      }
+    };
+
+    document.getElementById('btn-ts-mode-annot')?.addEventListener('click', () => {
+      this.directorAnnotatedMode = true;
+      syncModeUi();
+      playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+      if (this.onToast) this.onToast('✨ 已开启导演注解版：唱歌飘飞花诗签，曲终自动柔焦精讲领读！', 2400);
+    });
+
+    document.getElementById('btn-ts-mode-pure')?.addEventListener('click', () => {
+      this.directorAnnotatedMode = false;
+      syncModeUi();
+      playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+      if (this.onToast) this.onToast('🎵 已切至纯享原片：11 分 42 秒一气呵成零打断！', 2200);
     });
 
     const fullVid = document.getElementById('ch-full-concert-video');
     fullVid?.addEventListener('error', () => {
       if (!this.fullConcertFallbackBili) {
+        this.stopDirectorAnnotation({ resetTriggered: false });
         this.fullConcertFallbackBili = true;
         if (this.onToast) this.onToast('📺 内置完整版加载受阻，已自动切换 B 站原片备用通道！', 2400);
         this.render();
       }
     });
+    fullVid?.addEventListener('timeupdate', () => {
+      if (!this.isOpen || this.tangSongMode !== 'full' || !this.directorAnnotatedMode) return;
+      if (this.activeBreak) return;
+      const curT = Number(fullVid.currentTime || 0);
+      this.syncFlyNoteByTime(curT);
+
+      const breaks = this.tangSongPack?.fullConcert?.directorBreaks || [];
+      for (const b of breaks) {
+        if (this.triggeredBreaks.has(b.id)) continue;
+        if (curT >= b.pauseSec - 0.18 && curT <= b.pauseSec + 1.8) {
+          this.enterDirectorBreak(b, { fromVideo: true });
+          break;
+        }
+      }
+    });
+    fullVid?.addEventListener('seeked', () => {
+      const curT = Number(fullVid.currentTime || 0);
+      const breaks = this.tangSongPack?.fullConcert?.directorBreaks || [];
+      breaks.forEach((b) => {
+        if (b.pauseSec > curT + 1.2) {
+          this.triggeredBreaks.delete(b.id);
+        }
+      });
+      if (this.directorAnnotatedMode && !this.activeBreak) {
+        this.syncFlyNoteByTime(curT);
+      }
+    });
     fullVid?.addEventListener('ended', () => {
+      this.clearFlyNoteDom();
       markFullConcertWatched();
       playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
       this.launchFireworkBurst(4);
-      if (this.onToast) this.onToast('🎉 太棒啦！《唐宋好声音》11 分 42 秒完整版全部看完啦！现在点第 1 位诗人开始精讲背古诗吧！', 3400);
+      if (this.onToast) this.onToast('🎉 太棒啦！《唐宋好声音》11 分 42 秒完整版全部看完啦！现在点下方任意诗人深入探索吧！', 3400);
       this.render();
     });
 
+    // 章节卡片主体：跳转到回合开头完整听歌
     this.overlayEl?.querySelectorAll('[data-ts-seek-sec]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const sec = Math.max(0, parseInt(btn.getAttribute('data-ts-seek-sec') || '0', 10) || 0);
+        const sec = Math.max(0, parseFloat(btn.getAttribute('data-ts-seek-sec') || '0') || 0);
+        const breaks = this.tangSongPack?.fullConcert?.directorBreaks || [];
+        breaks.forEach((b) => {
+          if (b.pauseSec > sec + 1.0) this.triggeredBreaks.delete(b.id);
+        });
+        if (this.activeBreak) this.stopDirectorAnnotation({ resetTriggered: false });
         const v = document.getElementById('ch-full-concert-video') || document.getElementById('ch-local-video');
         if (v) {
           try {
+            v.classList.remove('is-annot-blur');
+            v.volume = 1;
             v.currentTime = sec;
             v.play().catch(() => {});
           } catch (_e) {}
           playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
-          if (this.onToast) this.onToast(`⏭ 已跳转：${btn.textContent?.trim() || ''}`, 1600);
+          if (this.onToast) this.onToast(`⏭ 已跳转：${btn.querySelector('strong')?.textContent?.trim() || ''}`, 1600);
         } else {
           this.fullConcertStartSec = sec;
           this.render();
         }
+      });
+    });
+
+    // 章节卡片「✨ 听精讲」按钮：立刻在该回合原片画面上触发柔焦精讲与逐句领读
+    this.overlayEl?.querySelectorAll('[data-ts-open-break]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-ts-open-break');
+        const breaks = this.tangSongPack?.fullConcert?.directorBreaks || [];
+        const b = breaks.find((item) => item.id === bid);
+        if (!b) return;
+        if (!document.getElementById('ch-full-concert-video')) {
+          this.fullConcertFallbackBili = false;
+          this.render();
+          window.setTimeout(() => this.enterDirectorBreak(b, { fromVideo: false }), 120);
+          return;
+        }
+        this.enterDirectorBreak(b, { fromVideo: false });
       });
     });
 
@@ -1261,6 +1391,520 @@ export class ConcertHallEngine {
       this.render();
       this.launchFireworkBurst(3);
       if (this.onToast) this.onToast(`🎬 开始本机放映：${this.localMediaName}`, 2600);
+    });
+  }
+
+  // ==========================================================================
+  // v69 电影级互动「导演注解版」引擎（飞花诗签 + 柔焦切镜 + 伴奏不断气 + 逐句领读）
+  // ==========================================================================
+  clearFlyNoteDom() {
+    this.activeFlyNoteId = '';
+    const slot = document.getElementById('ts-fly-note-slot');
+    if (slot) slot.innerHTML = '';
+  }
+
+  syncFlyNoteByTime(curSec) {
+    const slot = document.getElementById('ts-fly-note-slot');
+    if (!slot) return;
+    const notes = this.tangSongPack?.fullConcert?.flyNotes || [];
+    const hit = notes.find((n) => curSec >= Number(n.startSec) && curSec <= Number(n.endSec)) || null;
+    const nextId = hit ? hit.id : '';
+    if (nextId === this.activeFlyNoteId) return;
+    this.activeFlyNoteId = nextId;
+    if (!hit) {
+      const oldCard = slot.querySelector('.ts-fly-note-card');
+      if (oldCard) {
+        oldCard.classList.add('is-fadeout');
+        window.setTimeout(() => {
+          if (!this.activeFlyNoteId && slot) slot.innerHTML = '';
+        }, 320);
+      } else {
+        slot.innerHTML = '';
+      }
+      return;
+    }
+    slot.innerHTML = `
+      <div class="ts-fly-note-card" style="--fn-color:${escapeHtml(hit.color || '#fde047')};">
+        <div class="ts-fly-note-top">
+          <span>✨ ${escapeHtml(hit.tag || '彩蛋出处')}</span>
+          <strong>${escapeHtml(hit.source || '')}</strong>
+        </div>
+        <div class="ts-fly-note-line">${escapeHtml(hit.line || '')}</div>
+      </div>
+    `;
+  }
+
+  clearBreakTimers() {
+    if (this._breakFadeRaf) {
+      window.cancelAnimationFrame(this._breakFadeRaf);
+      this._breakFadeRaf = null;
+    }
+    if (this._breakProgressTimer) {
+      window.clearInterval(this._breakProgressTimer);
+      this._breakProgressTimer = null;
+    }
+    for (const tid of this.breakTimers) window.clearTimeout(tid);
+    this.breakTimers = [];
+  }
+
+  scheduleBreakTimer(fn, ms) {
+    const tid = window.setTimeout(fn, ms);
+    this.breakTimers.push(tid);
+    return tid;
+  }
+
+  fadeMediaVolume(mediaEl, fromVol, toVol, durationMs, onDone) {
+    if (!mediaEl) {
+      if (onDone) onDone();
+      return;
+    }
+    const start = performance.now();
+    const clampedFrom = Math.max(0, Math.min(1, fromVol));
+    const clampedTo = Math.max(0, Math.min(1, toVol));
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / Math.max(60, durationMs));
+      const eased = 1 - Math.pow(1 - t, 2);
+      try {
+        mediaEl.volume = Math.max(0, Math.min(1, clampedFrom + (clampedTo - clampedFrom) * eased));
+      } catch (_e) {}
+      if (t < 1) {
+        this._breakFadeRaf = window.requestAnimationFrame(step);
+      } else {
+        this._breakFadeRaf = null;
+        if (onDone) onDone();
+      }
+    };
+    this._breakFadeRaf = window.requestAnimationFrame(step);
+  }
+
+  stopAnnotAudios() {
+    if (this.annotVoiceAudio) {
+      try {
+        this.annotVoiceAudio.onended = null;
+        this.annotVoiceAudio.onerror = null;
+        this.annotVoiceAudio.pause();
+        this.annotVoiceAudio.removeAttribute('src');
+      } catch (_e) {}
+      this.annotVoiceAudio = null;
+    }
+    if (this.annotBgmAudio) {
+      try {
+        this.annotBgmAudio.pause();
+        this.annotBgmAudio.removeAttribute('src');
+      } catch (_e) {}
+      this.annotBgmAudio = null;
+    }
+  }
+
+  stopDirectorAnnotation({ resetTriggered = false } = {}) {
+    this._breakRunToken += 1;
+    this.clearBreakTimers();
+    this.stopAnnotAudios();
+    this.clearFlyNoteDom();
+    this.activeBreak = null;
+    this.breakPhase = 'idle';
+    this.breakLineIdx = -1;
+    this.breakRepeatRemainSec = 0;
+    this._annotResumeTargetSec = null;
+    this.annotAutoplayBlocked = false;
+    if (resetTriggered) this.triggeredBreaks.clear();
+
+    const vid = document.getElementById('ch-full-concert-video');
+    if (vid) {
+      vid.classList.remove('is-annot-blur');
+      try {
+        vid.volume = 1;
+      } catch (_e) {}
+    }
+    const stage = document.getElementById('ts-director-stage');
+    if (stage) {
+      stage.classList.remove('is-open');
+      stage.innerHTML = '';
+    }
+  }
+
+  enterDirectorBreak(breakObj, { fromVideo = false } = {}) {
+    if (!breakObj) return;
+    const vid = document.getElementById('ch-full-concert-video');
+    const stage = document.getElementById('ts-director-stage');
+    if (!stage) return;
+
+    this._breakRunToken += 1;
+    const runToken = this._breakRunToken;
+    this.clearBreakTimers();
+    this.stopAnnotAudios();
+    this.clearFlyNoteDom();
+    this.beatPlayer.stop();
+
+    this.triggeredBreaks.add(breakObj.id);
+    this.activeBreak = breakObj;
+    this.breakPhase = 'intro';
+    this.breakLineIdx = -1;
+    this.annotAutoplayBlocked = false;
+    this._annotResumeTargetSec = Math.max(0, Number(breakObj.pauseSec || 0) + 0.25);
+
+    // 1. 画面柔焦虚化 + 主视频平滑淡出暂停（停在落拍远景帧）
+    if (vid) {
+      if (!fromVideo && Number.isFinite(breakObj.pauseSec)) {
+        try {
+          vid.currentTime = Math.max(0, Number(breakObj.pauseSec));
+        } catch (_e) {}
+      }
+      vid.classList.add('is-annot-blur');
+      const startVol = Number.isFinite(vid.volume) ? vid.volume : 1;
+      if (!vid.paused) {
+        this.fadeMediaVolume(vid, startVol, 0, 520, () => {
+          if (this._breakRunToken !== runToken) return;
+          try {
+            vid.pause();
+          } catch (_e) {}
+        });
+      }
+    }
+
+    // 2. 启动柔和铺底原曲伴奏循环（伴奏不断气）
+    if (breakObj.bgmUrl) {
+      const bgm = new Audio(breakObj.bgmUrl);
+      bgm.loop = true;
+      bgm.volume = 0;
+      this.annotBgmAudio = bgm;
+      bgm.play()
+        .then(() => {
+          if (this._breakRunToken !== runToken) return;
+          this.fadeMediaVolume(bgm, 0, 0.22, 600);
+        })
+        .catch(() => {});
+    }
+
+    // 3. 渐入双栏电影感注解舞台并开始序列播音
+    this.renderDirectorStageDom();
+    stage.classList.add('is-open');
+    this.runDirectorBreakSequence(runToken, { startAtRecite: false });
+  }
+
+  playAnnotVoice(url, runToken, { onEnded, fallbackMs = 3500 } = {}) {
+    if (this._breakRunToken !== runToken) return;
+    if (!url) {
+      this.scheduleBreakTimer(() => onEnded && onEnded(), fallbackMs);
+      return;
+    }
+    if (this.annotVoiceAudio) {
+      try {
+        this.annotVoiceAudio.onended = null;
+        this.annotVoiceAudio.onerror = null;
+        this.annotVoiceAudio.pause();
+      } catch (_e) {}
+    }
+    const audio = new Audio(url);
+    audio.volume = 1;
+    this.annotVoiceAudio = audio;
+    audio.onended = () => {
+      if (this._breakRunToken !== runToken) return;
+      onEnded && onEnded();
+    };
+    audio.onerror = () => {
+      if (this._breakRunToken !== runToken) return;
+      this.scheduleBreakTimer(() => onEnded && onEnded(), fallbackMs);
+    };
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch((err) => {
+        if (this._breakRunToken !== runToken) return;
+        if (err && err.name === 'NotAllowedError') {
+          this.annotAutoplayBlocked = true;
+          this.renderDirectorStageDom();
+        } else {
+          this.scheduleBreakTimer(() => onEnded && onEnded(), fallbackMs);
+        }
+      });
+    }
+  }
+
+  runDirectorBreakSequence(runToken, { startAtRecite = false } = {}) {
+    const b = this.activeBreak;
+    if (!b || this._breakRunToken !== runToken) return;
+    this.annotAutoplayBlocked = false;
+
+    const startReciteStep = () => {
+      if (this._breakRunToken !== runToken) return;
+      this.breakPhase = 'recite_intro';
+      this.breakLineIdx = -1;
+      this.renderDirectorStageDom();
+      this.playAnnotVoice(b.reciteIntroAudioUrl, runToken, {
+        fallbackMs: 3000,
+        onEnded: () => playLine(0)
+      });
+    };
+
+    const playLine = (idx) => {
+      if (this._breakRunToken !== runToken) return;
+      const lines = b.reciteLines || [];
+      if (idx >= lines.length) {
+        this.breakPhase = 'done';
+        this.breakLineIdx = -1;
+        this.renderDirectorStageDom();
+        this.scheduleBreakTimer(() => {
+          if (this._breakRunToken !== runToken) return;
+          this.exitDirectorBreak({ resumeVideo: true });
+        }, 1250);
+        return;
+      }
+      const line = lines[idx];
+      this.breakPhase = 'recite_read';
+      this.breakLineIdx = idx;
+      this.renderDirectorStageDom();
+      this.playAnnotVoice(line.audioUrl, runToken, {
+        fallbackMs: 2600,
+        onEnded: () => {
+          if (this._breakRunToken !== runToken) return;
+          this.breakPhase = 'recite_repeat';
+          this.breakLineIdx = idx;
+          const pauseMs = Math.max(1200, Math.round(Number(line.pauseSec || 1.75) * 1000));
+          this.breakRepeatRemainSec = (pauseMs / 1000).toFixed(1);
+          this.renderDirectorStageDom();
+          const barEl = document.getElementById('ts-ds-progress-fill');
+          const t0 = performance.now();
+          if (this._breakProgressTimer) window.clearInterval(this._breakProgressTimer);
+          this._breakProgressTimer = window.setInterval(() => {
+            if (this._breakRunToken !== runToken) {
+              window.clearInterval(this._breakProgressTimer);
+              this._breakProgressTimer = null;
+              return;
+            }
+            const pct = Math.min(100, ((performance.now() - t0) / pauseMs) * 100);
+            if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+            if (pct >= 100) {
+              window.clearInterval(this._breakProgressTimer);
+              this._breakProgressTimer = null;
+              playLine(idx + 1);
+            }
+          }, 55);
+        }
+      });
+    };
+
+    if (startAtRecite) {
+      startReciteStep();
+      return;
+    }
+
+    this.breakPhase = 'intro';
+    this.breakLineIdx = -1;
+    this.renderDirectorStageDom();
+    this.playAnnotVoice(b.introAudioUrl, runToken, {
+      fallbackMs: 8500,
+      onEnded: () => {
+        this.scheduleBreakTimer(() => startReciteStep(), 320);
+      }
+    });
+  }
+
+  renderDirectorStageDom() {
+    const stage = document.getElementById('ts-director-stage');
+    const b = this.activeBreak;
+    if (!stage || !b) return;
+
+    const isRecitePhase =
+      this.breakPhase === 'recite_intro' ||
+      this.breakPhase === 'recite_read' ||
+      this.breakPhase === 'recite_repeat' ||
+      this.breakPhase === 'done';
+
+    const phaseLabel = this.annotAutoplayBlocked
+      ? '🔊 请点下方按钮开启老师配音'
+      : this.breakPhase === 'intro'
+      ? '🎬 曲终精讲 · 听听刚唱了什么'
+      : this.breakPhase === 'recite_intro'
+      ? '✨ 领读准备 · 跟着节奏来'
+      : this.breakPhase === 'recite_read'
+      ? `🎧 老师慢速领读 · 第 ${this.breakLineIdx + 1} 句`
+      : this.breakPhase === 'recite_repeat'
+      ? `🎤 轮到你啦！大声跟读第 ${this.breakLineIdx + 1} 句`
+      : '🎉 太棒啦！准备进入下一回合';
+
+    const rightHtml = !isRecitePhase
+      ? `
+          <div class="ts-ds-poem-head">
+            <h3>${escapeHtml(b.introTitle || b.poemTitle)}</h3>
+            <span>${escapeHtml(b.poemAuthor || '')}</span>
+          </div>
+          <p class="ts-ds-summary">${escapeHtml(b.introSummary || '')}</p>
+          <div class="ts-ds-meta-tip">✨ ${escapeHtml(b.introSubtitle || '')}</div>
+          <div class="ts-ds-meta-tip">📖 即将领读：<strong>${escapeHtml(b.poemTitle)}</strong>（${escapeHtml(b.poemMeta || '')}）</div>
+        `
+      : `
+          <div class="ts-ds-poem-head">
+            <h3>${escapeHtml(b.poemTitle)}</h3>
+            <span>${escapeHtml(b.poemAuthor || '')}</span>
+          </div>
+          <div class="ts-ds-recite-list">
+            ${(b.reciteLines || [])
+              .map((ln, idx) => {
+                let cls = 'ts-ds-recite-line';
+                if (idx === this.breakLineIdx && this.breakPhase === 'recite_read') cls += ' is-read';
+                if (idx === this.breakLineIdx && this.breakPhase === 'recite_repeat') cls += ' is-repeat';
+                const prefix =
+                  idx === this.breakLineIdx && this.breakPhase === 'recite_repeat'
+                    ? '🎤 '
+                    : idx === this.breakLineIdx && this.breakPhase === 'recite_read'
+                    ? '★ '
+                    : '';
+                return `<div class="${cls}">${prefix}${escapeHtml(ln.display || '')}</div>`;
+              })
+              .join('')}
+          </div>
+          ${
+            this.breakPhase === 'recite_repeat'
+              ? `<div class="ts-ds-repeat-bar"><i id="ts-ds-progress-fill"></i></div>`
+              : ''
+          }
+          <div class="ts-ds-cue-text ${this.breakPhase === 'recite_repeat' ? 'is-repeat' : ''}">
+            ${
+              this.breakPhase === 'recite_repeat'
+                ? `轮到你啦！大声跟读第 ${this.breakLineIdx + 1} 句～`
+                : this.breakPhase === 'done'
+                ? '✨ 读得真棒！1 秒后丝滑续播下一回合！'
+                : this.breakPhase === 'recite_read'
+                ? `认真听老师慢读第 ${this.breakLineIdx + 1} 句…`
+                : escapeHtml(b.poemMeta || '准备好跟着老师慢读一遍哦！')
+            }
+          </div>
+        `;
+
+    stage.style.background = b.themeGrad || 'linear-gradient(140deg, rgba(15,23,42,0.78), rgba(15,23,42,0.9))';
+    stage.innerHTML = `
+      <div class="ts-ds-top">
+        <span class="ts-ds-badge">${escapeHtml(b.roundLabel || '导演注解')}</span>
+        <span class="ts-ds-phase-pill ${this.breakPhase === 'recite_repeat' ? 'is-repeat' : ''}">${phaseLabel}</span>
+      </div>
+      <div class="ts-ds-grid">
+        <div class="ts-ds-left">
+          <img class="ts-ds-card-img" src="${escapeHtml(b.cardImg || '')}" alt="${escapeHtml(b.roundLabel || '')}" />
+          <div class="ts-ds-left-meta">
+            <strong>${escapeHtml(b.poemTitle)} · ${escapeHtml(b.poemAuthor)}</strong>
+            <small>${escapeHtml(b.poemMeta || '')}</small>
+          </div>
+        </div>
+        <div class="ts-ds-right">${rightHtml}</div>
+      </div>
+      <div class="ts-ds-controls">
+        <div class="ts-ds-btn-group">
+          ${
+            this.annotAutoplayBlocked
+              ? `<button type="button" id="btn-ts-ds-play" class="ts-ds-btn is-gold">🔊 开启老师配音</button>`
+              : `<button type="button" id="btn-ts-ds-replay-intro" class="ts-ds-btn">🔊 重听精讲</button>`
+          }
+          <button type="button" id="btn-ts-ds-replay-recite" class="ts-ds-btn is-primary">🔁 再跟读一遍</button>
+          ${
+            b.poemId
+              ? `<button type="button" id="btn-ts-ds-open-poem" class="ts-ds-btn is-gold">🎙️ 诗画馆测评</button>`
+              : ''
+          }
+        </div>
+        <button type="button" id="btn-ts-ds-skip" class="ts-ds-btn is-resume">⏭ 跳过继续听下一回合 ▶</button>
+      </div>
+    `;
+
+    document.getElementById('btn-ts-ds-play')?.addEventListener('click', () => {
+      if (this.annotBgmAudio && this.annotBgmAudio.paused) {
+        this.annotBgmAudio.play().then(() => this.fadeMediaVolume(this.annotBgmAudio, 0, 0.22, 400)).catch(() => {});
+      }
+      this._breakRunToken += 1;
+      this.clearBreakTimers();
+      this.runDirectorBreakSequence(this._breakRunToken, { startAtRecite: isRecitePhase });
+    });
+    document.getElementById('btn-ts-ds-replay-intro')?.addEventListener('click', () => {
+      this._breakRunToken += 1;
+      this.clearBreakTimers();
+      this.runDirectorBreakSequence(this._breakRunToken, { startAtRecite: false });
+    });
+    document.getElementById('btn-ts-ds-replay-recite')?.addEventListener('click', () => {
+      this._breakRunToken += 1;
+      this.clearBreakTimers();
+      this.runDirectorBreakSequence(this._breakRunToken, { startAtRecite: true });
+    });
+    document.getElementById('btn-ts-ds-open-poem')?.addEventListener('click', () => {
+      if (b.poemId && typeof this.onOpenPoemById === 'function') {
+        this.stopDirectorAnnotation({ resetTriggered: false });
+        this.onOpenPoemById(b.poemId);
+      }
+    });
+    document.getElementById('btn-ts-ds-skip')?.addEventListener('click', () => {
+      this.exitDirectorBreak({ resumeVideo: true });
+    });
+  }
+
+  exitDirectorBreak({ resumeVideo = true } = {}) {
+    const targetSec = this._annotResumeTargetSec;
+    const vid = document.getElementById('ch-full-concert-video');
+    const stage = document.getElementById('ts-director-stage');
+    const bgm = this.annotBgmAudio;
+
+    this._breakRunToken += 1;
+    this.clearBreakTimers();
+    if (this.annotVoiceAudio) {
+      try {
+        this.annotVoiceAudio.onended = null;
+        this.annotVoiceAudio.pause();
+      } catch (_e) {}
+      this.annotVoiceAudio = null;
+    }
+
+    this.activeBreak = null;
+    this.breakPhase = 'idle';
+    this.breakLineIdx = -1;
+    this.annotAutoplayBlocked = false;
+
+    if (stage) {
+      stage.classList.remove('is-open');
+      window.setTimeout(() => {
+        if (!this.activeBreak && stage) stage.innerHTML = '';
+      }, 520);
+    }
+
+    if (bgm) {
+      this.fadeMediaVolume(bgm, Number.isFinite(bgm.volume) ? bgm.volume : 0.22, 0, 420, () => {
+        try {
+          bgm.pause();
+          bgm.removeAttribute('src');
+        } catch (_e) {}
+      });
+      this.annotBgmAudio = null;
+    }
+
+    if (vid) {
+      vid.classList.remove('is-annot-blur');
+      if (resumeVideo) {
+        if (Number.isFinite(targetSec) && vid.currentTime < targetSec - 0.1) {
+          try {
+            vid.currentTime = targetSec;
+          } catch (_e) {}
+        }
+        try {
+          vid.volume = 0;
+        } catch (_e) {}
+        vid.play()
+          .then(() => {
+            this.fadeMediaVolume(vid, 0, 1, 650);
+          })
+          .catch(() => {
+            try {
+              vid.volume = 1;
+            } catch (_e) {}
+          });
+      } else {
+        try {
+          vid.volume = 1;
+        } catch (_e) {}
+      }
+    }
+
+    // 同步刷新底部章节卡完成高亮（不重建 <video>）
+    this.overlayEl?.querySelectorAll('[data-ts-open-break]').forEach((btn) => {
+      const bid = btn.getAttribute('data-ts-open-break');
+      const done = bid && this.triggeredBreaks.has(bid);
+      btn.textContent = done ? '🔁 再读' : '✨ 听精讲';
+      btn.closest('.ts-chapter-card')?.classList.toggle('is-done', Boolean(done));
     });
   }
 
