@@ -1,0 +1,45 @@
+{
+  "poetId": "wang_wei",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+4%",
+  "theme": { "bgTop": [10, 42, 46], "bgBottom": [14, 24, 52] },
+  "portraitSec": 134.0,
+  "bgmClip": { "start": 118.0, "duration": 36.0 },
+  "introClip": { "start": 131.0, "duration": 6.4 },
+  "outroClip": { "start": 194.5, "duration": 4.6 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 134.0,
+      "badge": "《唐宋好声音》人物志 · 山水田园派",
+      "poetName": "王维 & 孟浩然",
+      "poetTitle": "诗中有画 · 月下孤舟与弯月琵琶",
+      "tags": [
+        "【全能】王维画画、弹琴、写诗样样顶级",
+        "【清幽】孟浩然立于孤舟唱《春晓》",
+        "【反差】王维返场也能唱“大漠孤烟直”"
+      ],
+      "rapQuote": "歌里唱：“春眠不觉晓……大漠孤烟直，长河落日圆！”",
+      "subtitle": "王维像会画画的森林音乐家，孟浩然把春天和小船唱进了歌声里！",
+      "narration": "欢迎山水田园组合：孟浩然和王维！孟浩然站在孤舟上轻轻唱春眠不觉晓，王维坐在弯月上怀抱琵琶。苏轼夸王维诗中有画、画中有诗，读他的诗就像走进一幅高清山水画！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 196.0,
+      "bgImage": "assets/img/poems/poem_12_tianmenshan.webp",
+      "badge": "旋律里的名篇 · 静与壮",
+      "poemTitle": "《鸟鸣涧》与《使至塞上》",
+      "poemMeta": "盛唐 · 王维（诗佛）  |  原唱对应：“人闲桂花落” / “大漠孤烟直”",
+      "lines": [
+        "人闲桂花落，夜静春山空。",
+        "大漠孤烟直，长河落日圆。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 安静时听得见桂花轻轻落下，辽阔时看得到大漠落日正圆！",
+      "subtitle": "一边安静到听见桂花飘落，一边辽阔到看见沙漠夕阳笔直画卷！",
+      "narration": "王维最厉害的是镜头感！安静的时候，连小小的桂花落下都听得见；等他返场唱起大漠孤烟直、长河落日圆，一股金黄辽阔的沙漠夕阳电影画面立刻铺满大银幕！",
+      "padSec": 0.35
+    }
+  ]
+}

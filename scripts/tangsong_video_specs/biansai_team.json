@@ -1,0 +1,45 @@
+{
+  "poetId": "biansai_team",
+  "voice": "zh-CN-YunjianNeural",
+  "rate": "+7%",
+  "theme": { "bgTop": [52, 24, 14], "bgBottom": [20, 26, 48] },
+  "portraitSec": 192.0,
+  "bgmClip": { "start": 180.0, "duration": 36.0 },
+  "introClip": { "start": 179.0, "duration": 6.6 },
+  "outroClip": { "start": 190.5, "duration": 4.8 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 192.0,
+      "badge": "《唐宋好声音》人物志 · 大唐边塞团",
+      "poetName": "王昌龄 & 岑参",
+      "poetTitle": "敲响战鼓 · 把大雪和边关唱成史诗",
+      "tags": [
+        "【鼓手】王昌龄敲战鼓唱“秦时明月汉时关”",
+        "【神奇】岑参把漫天大雪比作满树梨花",
+        "【热血】守护家国、大气磅礴的边塞雄风"
+      ],
+      "rapQuote": "歌里唱：“要说大气磅礴，还要看我边塞！”",
+      "subtitle": "王昌龄战鼓咚咚响，岑参把边塞大雪比成春风梨花开，大气又浪漫！",
+      "narration": "咚咚咚，战鼓擂起来！这就是大唐边塞鼓手团：王昌龄和岑参！他们常年站在辽阔的边关，一个敲响战鼓守护明月关山，一个把漫天大雪想象成一夜春风吹开的千树梨花！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 182.0,
+      "bgImage": "assets/img/poems/poem_05_jiangxue.webp",
+      "badge": "旋律里的名篇 · 最绝比喻",
+      "poemTitle": "《白雪歌送武判官归京》",
+      "poemMeta": "盛唐 · 岑参  |  原唱对应：“忽如一夜春风来，千树万树梨花开”",
+      "lines": [
+        "忽如一夜春风来，",
+        "千树万树梨花开。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 满树沉甸甸的雪花，好像春风一夜之间吹开了千万朵白梨花！",
+      "subtitle": "把寒冷的边塞大雪，写成春天开满树梢的雪白梨花，比喻太绝啦！",
+      "narration": "岑参这句忽如一夜春风来、千树万树梨花开，被称作最浪漫的咏雪名句！早晨推门一看满树大雪，居然像春天突然吹开了成千上万朵白梨花，读完心都暖了！",
+      "padSec": 0.35
+    }
+  ]
+}

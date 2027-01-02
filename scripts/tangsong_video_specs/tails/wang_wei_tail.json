@@ -1,0 +1,45 @@
+{
+  "tailId": "wang_wei_tail",
+  "poemId": "poem_11_chunxiao",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 124.0,
+      "bgImage": "assets/img/poems/poem_11_chunxiao.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《春晓》",
+      "poemMeta": "[唐] 孟浩然   |   原唱对应：“春眠不觉晓”",
+      "lines": [
+        "春眠不觉晓，",
+        "处处闻啼鸟。",
+        "夜来风雨声，",
+        "花落知多少。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 春天睡得香甜，醒来窗外全是小鸟清脆的歌声！",
+      "subtitle": "春天的早晨睡得可香啦，醒来听见鸟叫，才想起昨晚风雨吹落多少花！",
+      "narration": "歌里开头那句春眠不觉晓，就是孟浩然的经典《春晓》！春天的早晨睡得可香啦，一睁眼到处都是小鸟唧唧喳喳地唱，昨晚刮风下雨，不知道吹落了多少花瓣呢！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 134.0,
+      "bgImage": "assets/img/poems/poem_11_chunxiao.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《春晓》",
+      "poemMeta": "[唐] 孟浩然   |   提示：晓 (xiǎo) = 天亮 · 啼 (tí) = 叫",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！春晓，唐，孟浩然。",
+      "reciteLines": [
+        { "display": "春眠 / 不觉晓，", "speak": "春眠不觉晓，", "pauseSec": 1.65 },
+        { "display": "处处 / 闻啼鸟。", "speak": "处处闻啼鸟。", "pauseSec": 1.65 },
+        { "display": "夜来 / 风雨声，", "speak": "夜来风雨声，", "pauseSec": 1.65 },
+        { "display": "花落 / 知多少。", "speak": "花落知多少。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}

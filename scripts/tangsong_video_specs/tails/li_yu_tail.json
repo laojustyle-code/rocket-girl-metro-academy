@@ -1,0 +1,45 @@
+{
+  "tailId": "li_yu_tail",
+  "poemId": "xiangjianhuan_liyu",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 594.0,
+      "bgImage": "assets/img/poems/poem_10_jingyesi.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《相见欢》（上片）",
+      "poemMeta": "[南唐] 李煜   |   原唱对应：“寂寞梧桐深院，清秋锁了一千年”",
+      "lines": [
+        "无言独上西楼，",
+        "月如钩。",
+        "寂寞梧桐深院",
+        "锁清秋。"
+      ],
+      "highlightIndices": [1, 2],
+      "highlightNote": "★ 弯弯的月亮像银色小钩子，静静挂在种满梧桐树的小院上方！",
+      "subtitle": "安静地走上西楼抬头看，弯月亮像银色小钩子，梧桐小院里全是秋意！",
+      "narration": "歌里唱到的寂寞梧桐深院锁清秋，就是李煜这首特别短的小词《相见欢》！一个人安静走上西楼，看见天上弯弯的月亮像一把银色小钩子，院子里的梧桐树好像把整个清凉的秋天都锁在了里面！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 578.0,
+      "bgImage": "assets/img/poems/poem_10_jingyesi.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《相见欢》（上片）",
+      "poemMeta": "[南唐] 李煜   |   提示：钩 (gōu) · 锁 (suǒ)",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！相见欢，南唐，李煜。",
+      "reciteLines": [
+        { "display": "无言 / 独上 / 西楼，", "speak": "无言独上西楼，", "pauseSec": 1.65 },
+        { "display": "月 / 如钩。", "speak": "月如钩。", "pauseSec": 1.55 },
+        { "display": "寂寞梧桐 / 深院，", "speak": "寂寞梧桐深院，", "pauseSec": 1.75 },
+        { "display": "锁 / 清秋。", "speak": "锁清秋。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}

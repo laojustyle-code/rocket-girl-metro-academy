@@ -1,0 +1,45 @@
+{
+  "poetId": "su_shi_finale",
+  "voice": "zh-CN-YunjianNeural",
+  "rate": "+7%",
+  "theme": { "bgTop": [12, 34, 68], "bgBottom": [22, 16, 56] },
+  "portraitSec": 640.0,
+  "bgmClip": { "start": 620.0, "duration": 36.0 },
+  "introClip": { "start": 615.0, "duration": 6.8 },
+  "outroClip": { "start": 653.5, "duration": 5.2 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 640.0,
+      "badge": "《唐宋好声音》人物志 · 压轴大咖",
+      "poetName": "苏 轼",
+      "poetTitle": "号东坡居士 · 最乐观豁达的超级全才",
+      "tags": [
+        "【全才】诗词书画、做饭种田样样第一流",
+        "【乐观】去哪里都能笑喊“一蓑烟雨任平生”",
+        "【压轴】背起电吉他高唱“但愿人长久”"
+      ],
+      "rapQuote": "歌里唱：“唐也妙来宋也妙，天涯何处无芳草！”",
+      "subtitle": "不管遇到什么风雨，苏东坡都能笑着把日子过成最快乐的歌！",
+      "narration": "压轴大咖苏东坡来啦！他可是全中国最乐天派的超级全才：会写诗、会画画、会发明东坡肉，就算被淋了一身雨，也能笑着甩甩袖子去种田！遇到困难向他学习，准没错！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 622.0,
+      "bgImage": "assets/img/poems/poem_02_lushan.webp",
+      "badge": "旋律里的名篇 · 气魄与祝福",
+      "poemTitle": "《念奴娇》与《水调歌头》",
+      "poemMeta": "北宋 · 苏轼  |  原唱对应：“大江东去” / “但愿人长久”",
+      "lines": [
+        "大江东去，浪淘尽，千古风流人物。",
+        "但愿人长久，千里共婵娟。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 既有大江奔流的豪迈气概，也有隔着千里共赏明月的美好祝福！",
+      "subtitle": "一边唱着奔腾的长江英雄故事，一边把“但愿人长久”的祝福送给所有人！",
+      "narration": "歌里苏轼唱的大江东去，写尽了滚滚长江与千古英雄的豪迈！而他中秋夜抬头写的但愿人长久，千里共婵娟，直到今天都是全世界华人最暖心的团圆祝福！",
+      "padSec": 0.35
+    }
+  ]
+}

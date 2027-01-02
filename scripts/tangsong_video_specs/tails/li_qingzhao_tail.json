@@ -1,0 +1,45 @@
+{
+  "tailId": "li_qingzhao_tail",
+  "poemId": "xiari_jueju",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 352.0,
+      "bgImage": "assets/img/poems/poem_20_yongliu.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《夏日绝句》",
+      "poemMeta": "[宋] 李清照   |   原唱对应：“不肯过江东”",
+      "lines": [
+        "生当作人杰，",
+        "死亦为鬼雄。",
+        "至今思项羽，",
+        "不肯过江东。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 活着要做顶天立地的大英雄，绝不认输低头！",
+      "subtitle": "活着要做顶天立地的大英雄，像项羽一样有骨气、绝不轻言放弃！",
+      "narration": "歌里唱的不肯过江东，出自李清照这首超燃的《夏日绝句》！活着就要做顶天立地的大英雄，就算面对再大的困难，也像项羽一样有骨气、绝不认输！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 376.0,
+      "bgImage": "assets/img/poems/poem_20_yongliu.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《夏日绝句》",
+      "poemMeta": "[宋] 李清照   |   节奏提示：雄 (xióng) · 羽 (yǔ)",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！夏日绝句，宋，李清照。",
+      "reciteLines": [
+        { "display": "生当 / 作人杰，", "speak": "生当作人杰，", "pauseSec": 1.65 },
+        { "display": "死亦 / 为鬼雄。", "speak": "死亦为鬼雄。", "pauseSec": 1.65 },
+        { "display": "至今 / 思项羽，", "speak": "至今思项羽，", "pauseSec": 1.65 },
+        { "display": "不肯 / 过江东。", "speak": "不肯过江东。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}

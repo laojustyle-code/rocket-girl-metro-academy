@@ -1,0 +1,45 @@
+{
+  "poetId": "du_fu",
+  "voice": "zh-CN-YunjianNeural",
+  "rate": "+4%",
+  "theme": { "bgTop": [26, 20, 56], "bgBottom": [14, 24, 48] },
+  "portraitSec": 496.0,
+  "bgmClip": { "start": 490.0, "duration": 36.0 },
+  "introClip": { "start": 487.0, "duration": 6.8 },
+  "outroClip": { "start": 530.5, "duration": 5.0 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 496.0,
+      "badge": "《唐宋好声音》人物志 · 暖心诗圣",
+      "poetName": "杜 甫",
+      "poetTitle": "字子美 · 心里装着每一个人的大暖男",
+      "tags": [
+        "【真实】自嘲只是个善良的中年人",
+        "【暖心】自己淋着雨，还想帮别人撑伞",
+        "【名场面】万千灯海齐唱“安得广厦千万间”"
+      ],
+      "rapQuote": "歌里唱：“我是一只天地沙鸥，也是盏点亮的灯！”",
+      "subtitle": "被称为“诗圣”的杜甫，是最善良、最牵挂普通人冷暖的大诗人！",
+      "narration": "别叫他诗圣，杜甫自己说，他只是个牵挂大家的善良大叔！虽然自己的生活有时不容易，但他心里永远装着每一个需要帮助的人，就像歌里唱的：他是一盏点亮的温暖灯笼！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 514.0,
+      "bgImage": "assets/img/poems/poem_04_shansi.webp",
+      "badge": "旋律里的名篇 · 最深牵挂",
+      "poemTitle": "《春望》与《旅夜书怀》",
+      "poemMeta": "盛唐 · 杜甫  |  原唱对应：“烽火连三月” / “天地一沙鸥”",
+      "lines": [
+        "烽火连三月，家书抵万金。",
+        "飘飘何所似，天地一沙鸥。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 一封平安家信比黄金还珍贵，像大海上的小沙鸥一样坚韧！",
+      "subtitle": "思念家人的信比黄金还贵重，孤独的沙鸥也能成为照亮别人的灯！",
+      "narration": "战乱的日子里收不到消息，杜甫说家书抵万金，一封报平安的家信比一万两黄金还珍贵！他还把自己比作天地间独自飞翔的小沙鸥，却始终把温暖留给了世界！",
+      "padSec": 0.35
+    }
+  ]
+}

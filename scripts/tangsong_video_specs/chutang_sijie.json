@@ -1,0 +1,45 @@
+{
+  "poetId": "chutang_sijie",
+  "voice": "zh-CN-YunjianNeural",
+  "rate": "+8%",
+  "theme": { "bgTop": [58, 22, 10], "bgBottom": [28, 14, 42] },
+  "portraitSec": 46.0,
+  "bgmClip": { "start": 45.0, "duration": 36.0 },
+  "introClip": { "start": 44.0, "duration": 6.5 },
+  "outroClip": { "start": 67.5, "duration": 4.8 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 46.0,
+      "badge": "《唐宋好声音》人物志 · 初唐男团",
+      "poetName": "初唐四杰",
+      "poetTitle": "王勃 · 杨炯 · 卢照邻 · 骆宾王",
+      "tags": [
+        "【开山】点燃盛唐诗歌心火的少年天团",
+        "【团长】王勃写出“落霞与孤鹜齐飞”",
+        "【出圈】骆宾王 7 岁神曲《咏鹅》"
+      ],
+      "rapQuote": "歌里唱：“唐是一把火，这心火谁点燃？”",
+      "subtitle": "初唐四位朝气蓬勃的少年天才，用一首首金句点燃了整个大唐诗坛！",
+      "narration": "眼神给过来！这支超燃男子天团就是初唐四杰：王勃、杨炯、卢照邻、骆宾王！二十多岁的王勃写出千古名句，七岁的骆宾王更是随口就唱出了全中国最出圈的《咏鹅》！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 58.0,
+      "bgImage": "assets/img/poems/poem_01_guanquelou.webp",
+      "badge": "旋律里的名篇 · 少年豪情",
+      "poemTitle": "《滕王阁序》与《送杜少府》",
+      "poemMeta": "初唐 · 王勃（字子安）  |  原唱对应：“落霞孤鹜，秋水长天”",
+      "lines": [
+        "落霞与孤鹜齐飞，秋水共长天一色。",
+        "海内存知己，天涯若比邻。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 晚霞和秋水连成一片，真心好朋友就算很远也像在隔壁！",
+      "subtitle": "既有晚霞孤鹜的壮美画面，也有“海内存知己，天涯若比邻”的温暖！",
+      "narration": "团长王勃的落霞与孤鹜齐飞，秋水共长天一色，简直把晚霞和水天画活了！还有大合唱里的海内存知己，天涯若比邻：只要是真心朋友，住得再远也像邻居一样亲近！",
+      "padSec": 0.35
+    }
+  ]
+}

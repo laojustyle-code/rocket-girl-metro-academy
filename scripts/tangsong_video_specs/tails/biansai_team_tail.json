@@ -1,0 +1,45 @@
+{
+  "tailId": "biansai_team_tail",
+  "poemId": "poem_36_chusai",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 192.0,
+      "bgImage": "assets/img/poems/poem_01_guanquelou.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《出塞》",
+      "poemMeta": "[唐] 王昌龄   |   原唱对应：“秦时明月汉时关”",
+      "lines": [
+        "秦时明月汉时关，",
+        "万里长征人未还。",
+        "但使龙城飞将在，",
+        "不教胡马度阴山。"
+      ],
+      "highlightIndices": [0, 2],
+      "highlightNote": "★ 弯月照着古老边关，真盼望大英雄守护大家的平安！",
+      "subtitle": "古老的明月一直照着边关，大家都盼着勇敢的飞将军守护家园和平！",
+      "narration": "王昌龄敲响战鼓唱出的正是这首《出塞》！秦朝和汉朝就挂在天上的明月，一直照耀着古老的边关，大家多盼望有像飞将军一样的超级英雄守护家园的平安呀！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 182.0,
+      "bgImage": "assets/img/poems/poem_01_guanquelou.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《出塞》",
+      "poemMeta": "[唐] 王昌龄   |   提示：还 (huán) · 教 (jiào)",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！出塞，唐，王昌龄。",
+      "reciteLines": [
+        { "display": "秦时 / 明月 / 汉时关，", "speak": "秦时明月汉时关，", "pauseSec": 1.8 },
+        { "display": "万里 / 长征 / 人未还。", "speak": "万里长征人未还。", "pauseSec": 1.8 },
+        { "display": "但使 / 龙城 / 飞将在，", "speak": "但使龙城飞将在，", "pauseSec": 1.8 },
+        { "display": "不教 / 胡马 / 度阴山。", "speak": "不教胡马度阴山。", "pauseSec": 2.0 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "tailId": "du_fu_tail",
+  "poemId": "maowu_jinju",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 534.0,
+      "bgImage": "assets/img/poems/poem_21_jueju.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《茅屋为秋风所破歌》（金句）",
+      "poemMeta": "[唐] 杜甫   |   原唱对应：“安得广厦千万间”",
+      "lines": [
+        "安得广厦千万间，",
+        "大庇天下寒士俱欢颜！"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 自己家屋顶被吹破，还一心想给大家盖一千万间暖和大房子！",
+      "subtitle": "自己屋顶被秋风吹破，却祈祷能有一千万间大房子让大家都开开心心！",
+      "narration": "歌里最打动人心的就是这句！杜甫自己家的茅草屋顶被大风吹漏了，他却大声祈愿：要是能有一千万间宽敞的大房子，让天下所有挨冻的人都能住进去、开心笑起来，该多好呀！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 496.0,
+      "bgImage": "assets/img/poems/poem_21_jueju.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《茅屋为秋风所破歌》（金句）",
+      "poemMeta": "[唐] 杜甫   |   生字提示：厦 (shà) = 大房子 · 庇 (bì) = 保护",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.85,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读这句千古名言！唐，杜甫。",
+      "reciteLines": [
+        { "display": "安得 / 广厦 / 千万间，", "speak": "安得广厦千万间，", "pauseSec": 1.85 },
+        { "display": "大庇 / 天下寒士 / 俱欢颜！", "speak": "大庇天下寒士俱欢颜！", "pauseSec": 2.1 }
+      ]
+    }
+  ]
+}

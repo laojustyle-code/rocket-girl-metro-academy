@@ -1,0 +1,45 @@
+{
+  "tailId": "chutang_sijie_tail",
+  "poemId": "poem_13_yonge",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 70.0,
+      "bgImage": "assets/img/poems/poem_13_yonge.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《咏鹅》",
+      "poemMeta": "[唐] 骆宾王   |   原唱对应：“鹅、鹅、鹅，曲项向天歌”",
+      "lines": [
+        "鹅，鹅，鹅，",
+        "曲项向天歌。",
+        "白毛浮绿水，",
+        "红掌拨清波。"
+      ],
+      "highlightIndices": [2, 3],
+      "highlightNote": "★ 雪白羽毛、翠绿池水、红红脚掌，色彩像动画片一样鲜亮！",
+      "subtitle": "7岁小神童骆宾王看大鹅弯脖子唱歌，白毛绿水红脚掌，画面感满分！",
+      "narration": "再来看看骆宾王 7 岁写下的超级爆款《咏鹅》！大白鹅弯着脖子朝天唱歌，雪白的羽毛浮在绿水上，红红的小脚掌哗啦啦拨开清波，像不像一幅彩色动画片？",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 46.0,
+      "bgImage": "assets/img/poems/poem_13_yonge.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《咏鹅》",
+      "poemMeta": "[唐] 骆宾王   |   提示：曲 (qū) · 拨 (bō)",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！咏鹅，唐，骆宾王。",
+      "reciteLines": [
+        { "display": "鹅，/ 鹅，/ 鹅，", "speak": "鹅，鹅，鹅，", "pauseSec": 1.6 },
+        { "display": "曲项 / 向天歌。", "speak": "曲项向天歌。", "pauseSec": 1.65 },
+        { "display": "白毛 / 浮绿水，", "speak": "白毛浮绿水，", "pauseSec": 1.65 },
+        { "display": "红掌 / 拨清波。", "speak": "红掌拨清波。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}

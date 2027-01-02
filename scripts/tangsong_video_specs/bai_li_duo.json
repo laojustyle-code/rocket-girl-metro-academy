@@ -1,0 +1,45 @@
+{
+  "poetId": "bai_li_duo",
+  "voice": "zh-CN-YunjianNeural",
+  "rate": "+7%",
+  "theme": { "bgTop": [12, 46, 38], "bgBottom": [22, 18, 50] },
+  "portraitSec": 250.0,
+  "bgmClip": { "start": 252.0, "duration": 36.0 },
+  "introClip": { "start": 249.0, "duration": 6.4 },
+  "outroClip": { "start": 323.5, "duration": 4.8 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 268.0,
+      "badge": "《唐宋好声音》人物志 · 中晚唐实力派",
+      "poetName": "白居易 & 李商隐",
+      "poetTitle": "一个通俗调色盘 · 一个红烛印象派",
+      "tags": [
+        "【通俗】白居易写完诗常念给老婆婆听",
+        "【调色】“半江瑟瑟半江红，春水绿如蓝”",
+        "【深情】李商隐满台红烛写“巴山夜雨”"
+      ],
+      "rapQuote": "歌里唱：“写诗真不难，我有调色盘！”",
+      "subtitle": "白居易把诗写得像大白话一样好懂，李商隐用满台红烛唱出温柔思念！",
+      "narration": "欢迎实力派组合白居易和李商隐！白居易最爱把诗写得人人听懂，他说自己有调色盘，江水一半碧绿一半火红；晚唐的李商隐呢，在满台红烛光里轻声唱起巴山夜雨和西窗蜡烛，温柔极啦！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 326.0,
+      "bgImage": "assets/img/poems/poem_18_xiaochi.webp",
+      "badge": "旋律里的名篇 · 色彩与灯火",
+      "poemTitle": "《暮江吟》与《夜雨寄北》",
+      "poemMeta": "唐 · 白居易 & 李商隐  |  原唱对应：“半江瑟瑟半江红” / “西窗烛”",
+      "lines": [
+        "一道残阳铺水中，半江瑟瑟半江红。",
+        "何当共剪西窗烛，却话巴山夜雨时。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 夕阳把江水涂成绿和红，远方思念化作回家灯下的暖暖聊天！",
+      "subtitle": "夕阳江水自带高级调色盘，雨夜里最想念回家点亮蜡烛一起聊天！",
+      "narration": "白居易看夕阳照江面，写出一道残阳铺水中，半江瑟瑟半江红，色彩太绝了！李商隐在雨夜里盼着早点回家，和亲人剪着西窗的蜡烛聊起巴山夜雨，是不是特别温暖？",
+      "padSec": 0.35
+    }
+  ]
+}

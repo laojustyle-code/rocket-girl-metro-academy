@@ -1,0 +1,45 @@
+{
+  "tailId": "su_shi_finale_tail",
+  "poemId": "yinhushang_sushi",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 656.0,
+      "bgImage": "assets/img/poems/poem_22_chunjiang.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《饮湖上初晴后雨》",
+      "poemMeta": "[宋] 苏轼   |   原唱对应：“淡妆浓抹，江山如画”",
+      "lines": [
+        "水光潋滟晴方好，",
+        "山色空蒙雨亦奇。",
+        "欲把西湖比西子，",
+        "淡妆浓抹总相宜。"
+      ],
+      "highlightIndices": [2, 3],
+      "highlightNote": "★ 晴天的西湖闪闪发光，下雨天雾蒙蒙也超美，怎么看都像大美人！",
+      "subtitle": "晴天阳光波光闪闪，雨天烟雾蒙蒙，西湖不管怎样打扮都美极啦！",
+      "narration": "苏轼开口第一句唱的淡妆浓抹，就是这首超美的《饮湖上初晴后雨》！晴天时西湖水波闪闪发光，下雨时群山烟雾蒙蒙也特别神奇，不管哪一种样子都美得像大美人一样！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 640.0,
+      "bgImage": "assets/img/poems/poem_22_chunjiang.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《饮湖上初晴后雨》",
+      "poemMeta": "[宋] 苏轼   |   生字提示：潋滟 (liàn yàn) = 波光闪动 · 宜 (yí) = 合适",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.85,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！饮湖上初晴后雨，宋，苏轼。",
+      "reciteLines": [
+        { "display": "水光 / 潋滟 / 晴方好，", "speak": "水光潋滟晴方好，", "pauseSec": 1.85 },
+        { "display": "山色 / 空蒙 / 雨亦奇。", "speak": "山色空蒙雨亦奇。", "pauseSec": 1.85 },
+        { "display": "欲把 / 西湖 / 比西子，", "speak": "欲把西湖比西子，", "pauseSec": 1.85 },
+        { "display": "淡妆 / 浓抹 / 总相宜。", "speak": "淡妆浓抹总相宜。", "pauseSec": 2.0 }
+      ]
+    }
+  ]
+}

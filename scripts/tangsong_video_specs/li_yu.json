@@ -1,0 +1,45 @@
+{
+  "poetId": "li_yu",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+3%",
+  "theme": { "bgTop": [52, 12, 28], "bgBottom": [14, 18, 52] },
+  "portraitSec": 578.0,
+  "bgmClip": { "start": 568.0, "duration": 36.0 },
+  "introClip": { "start": 566.0, "duration": 6.6 },
+  "outroClip": { "start": 592.0, "duration": 4.8 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 578.0,
+      "badge": "《唐宋好声音》人物志 · 南唐词帝",
+      "poetName": "李 煜",
+      "poetTitle": "南唐后主 · 最会用小景物写大记忆的词人",
+      "tags": [
+        "【真挚】写起回忆和月亮直戳人心",
+        "【繁华】曾经见过“车如流水马如龙”",
+        "【比喻】把弯弯月亮比作银色的小钩子"
+      ],
+      "rapQuote": "歌里唱：“寂寞梧桐深院，清秋锁了一千年！”",
+      "subtitle": "李煜写词不用难懂典故，用月亮、春花、梧桐就能唱进每个人心里！",
+      "narration": "红蓝灯光亮起，李煜登场啦！他曾经拥有最热闹繁华的都城，写过车如流水马如龙；后来安静下来，把弯月亮、小庭院、梧桐树全都变成了最打动人心的千古好词！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 594.0,
+      "bgImage": "assets/img/poems/poem_25_zengwanglun.webp",
+      "badge": "旋律里的名篇 · 绝妙画面",
+      "poemTitle": "《望江南》与《虞美人》",
+      "poemMeta": "南唐 · 李煜  |  原唱对应：“车如流水马如龙” / “故国在月明中”",
+      "lines": [
+        "车如流水马如龙，花月正春风。",
+        "林花谢了春红，太匆匆。"
+      ],
+      "highlightIndices": [0, 1],
+      "highlightNote": "★ 热闹的街道像流水一样川流不息，春天花开又落格外珍贵！",
+      "subtitle": "热闹街道上车水马龙，像春风吹过鲜花一样，美好的时光要好好珍惜！",
+      "narration": "歌里唱的车如流水马如龙，就是李煜形容热闹大街上马车络绎不绝的样子！而林花谢了春红提醒着我们，春天和美好的日子过得很快，一定要好好珍惜每一天呀！",
+      "padSec": 0.35
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "poetId": "li_qingzhao",
+  "voice": "zh-CN-XiaoyiNeural",
+  "rate": "+4%",
+  "theme": { "bgTop": [52, 12, 48], "bgBottom": [24, 14, 58] },
+  "portraitSec": 352.0,
+  "bgmClip": { "start": 352.0, "duration": 36.0 },
+  "introClip": { "start": 350.0, "duration": 6.6 },
+  "outroClip": { "start": 394.0, "duration": 4.8 },
+  "slides": [
+    {
+      "kind": "profile",
+      "frameSec": 376.0,
+      "badge": "《唐宋好声音》人物志 · 千古第一才女",
+      "poetName": "李清照",
+      "poetTitle": "号易安居士 · 摇滚电吉他开场女王",
+      "tags": [
+        "【才女】文采冠绝天下的宋代词宗",
+        "【飒爽】敢爱敢恨、打直球的摇滚女侠",
+        "【名场面】巨型海棠花下喊“海棠依旧”"
+      ],
+      "rapQuote": "歌里唱：“咱能玩朦胧，也可以打直球！”",
+      "subtitle": "宋朝最飒的女词人：既能细腻写海棠花，又能拎着电吉他燃爆全场！",
+      "narration": "哇，第一个炸场开唱的就是李清照！她可不是只会在家安静绣花的才女，而是宋朝最飒的摇滚女侠，既能写出细腻的海棠花，又能豪迈地写下英雄金句！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "poem",
+      "frameSec": 376.0,
+      "bgImage": "assets/img/poems/poem_22_chunjiang.webp",
+      "badge": "旋律里的名篇 · 细腻与霸气",
+      "poemTitle": "《如梦令》与《声声慢》",
+      "poemMeta": "宋 · 李清照  |  原唱对应：“海棠依旧” / “绿肥红瘦”",
+      "lines": [
+        "试问卷帘人，却道海棠依旧。",
+        "知否，知否？应是绿肥红瘦。",
+        "生当作人杰，死亦为鬼雄。"
+      ],
+      "highlightIndices": [1, 2],
+      "highlightNote": "★ 观察花叶细腻到极致，说起英雄气概又霸气到燃炸！",
+      "subtitle": "既能细心看出海棠花“绿肥红瘦”，也能豪情喊出“生当作人杰”！",
+      "narration": "歌里全场一起喊的海棠依旧，出自她的《如梦令》：下完大雨后她细心地发现绿叶更胖了、红花变瘦了。转眼间，她又霸气喊出生当作人杰、死亦为鬼雄，帅翻全场！",
+      "padSec": 0.35
+    }
+  ]
+}

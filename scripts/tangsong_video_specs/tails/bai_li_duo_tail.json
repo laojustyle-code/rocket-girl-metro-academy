@@ -1,0 +1,45 @@
+{
+  "tailId": "bai_li_duo_tail",
+  "poemId": "poem_28_fudeguyuan",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 250.0,
+      "bgImage": "assets/img/poems/poem_19_cunju.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《赋得古原草送别》",
+      "poemMeta": "[唐] 白居易   |   原唱对应：“但野火烧不尽”",
+      "lines": [
+        "离离原上草，",
+        "一岁一枯荣。",
+        "野火烧不尽，",
+        "春风吹又生。"
+      ],
+      "highlightIndices": [2, 3],
+      "highlightNote": "★ 小草生命力超顽强，冬天枯黄了，春天一吹又绿油油长出来！",
+      "subtitle": "草原上的小草可顽强啦，就算被野火烧过，春风一吹又重新发芽长高！",
+      "narration": "歌里白居易唱的但野火烧不尽，正是这首超好背的《赋得古原草送别》！草原上的小草一年枯萎一次、茂盛一次，就算冬天被野火烧过，只要春风一吹，它又精神抖擞地长出来啦！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 268.0,
+      "bgImage": "assets/img/poems/poem_19_cunju.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《赋得古原草送别》",
+      "poemMeta": "[唐] 白居易   |   提示：岁 (suì) = 年 · 荣 (róng) = 茂盛",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！赋得古原草送别，唐，白居易。",
+      "reciteLines": [
+        { "display": "离离 / 原上 / 草，", "speak": "离离原上草，", "pauseSec": 1.65 },
+        { "display": "一岁 / 一枯 / 荣。", "speak": "一岁一枯荣。", "pauseSec": 1.65 },
+        { "display": "野火 / 烧不 / 尽，", "speak": "野火烧不尽，", "pauseSec": 1.65 },
+        { "display": "春风 / 吹又 / 生。", "speak": "春风吹又生。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}
