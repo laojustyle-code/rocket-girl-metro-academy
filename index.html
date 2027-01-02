@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json?v=v56" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v56" />
-  <link rel="stylesheet" href="css/theme.css?v=v61" />
+  <link rel="stylesheet" href="css/theme.css?v=v62" />
   <link rel="stylesheet" href="css/tablet-11.css?v=v56" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
@@ -37,9 +37,13 @@
   <section id="role-select-view" class="view-screen role-select-screen active">
     <div id="role-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="role-bg-vignette" aria-hidden="true"></div>
-    <button id="btn-whats-new-role" type="button" class="hud-btn whats-new-role-chip" title="观看大都会学院新变化与蛋仔彩蛋短片">🎬 新变化</button>
     <button id="btn-pwa-install-role" type="button" class="hud-btn pwa-install-role-chip" title="把 Super Haley 酷炫头像发送到平板桌面">📲 发送到桌面</button>
     <button id="btn-holiday-egg-role" type="button" class="hud-btn holiday-egg-chip hidden">🎄 圣诞彩蛋</button>
+    <button id="btn-bird-egg-role" type="button" class="bird-egg-role-fab" title="直接进入《愤怒小鸟 · 大都会跨界特殊救援》！">
+      <span>🐦</span>
+      <strong>愤怒小鸟彩蛋</strong>
+      <small>▶</small>
+    </button>
 
     <div class="role-select-shell">
       <header class="role-hero-header">
@@ -128,7 +132,6 @@
           ✍️ 写话工坊
         </button>
         <button id="btn-holiday-egg-map" class="hud-btn holiday-egg-chip hidden" type="button">🎄 圣诞彩蛋</button>
-        <button id="btn-whats-new-map" class="hud-btn whats-new-nav-btn" type="button" title="观看大都会学院新变化与蛋仔彩蛋短片">🎬 新变化</button>
         <button id="btn-map-intro-voice" class="hud-btn" type="button">
           🔊 市长播报
         </button>
@@ -159,10 +162,15 @@
       </div>
     </main>
 
-    <!-- 地图左下角独立悬浮：一键接着上次那道题继续 -->
-    <button id="btn-map-quick-resume" class="map-quick-resume-fab hidden" type="button" title="跳过选关与迷宫，直接回到上次未完成的题目">
-      ▶️ 接着上次那道题继续
-    </button>
+    <!-- 地图左下角独立悬浮：一键接着上次那道题继续 + 愤怒小鸟彩蛋（双按钮永远醒目可见） -->
+    <div class="map-bottom-left-dock">
+      <button id="btn-map-quick-resume" class="map-quick-resume-fab hidden" type="button" title="跳过选关与迷宫，直接回到上次未完成的题目">
+        ▶️ 接着上次那道题继续
+      </button>
+      <button id="btn-map-bird-egg" class="map-bird-egg-fab" type="button" title="直接进入《愤怒小鸟 · 大都会跨界特殊救援》！">
+        🐦 愤怒小鸟彩蛋 ▶
+      </button>
+    </div>
 
     <!-- 地图右下角独立特殊地图传送门：小鸟世界跨界特殊救援行动（先做数学每2题弹射 -> 做完听唐宋好声音） -->
     <button id="btn-bird-rescue-portal" class="bird-portal-fab" type="button" title="进入全新特殊地图：Super Haley × Roxy 合力拉弹弓救援小鸟世界（30道数学抓坑题，做完听唐宋好声音）">
@@ -771,6 +779,6 @@
 
   <script src="js/sfx-engine.js?v=v59"></script>
   <script src="js/eggy-3d-engine.js?v=v56"></script>
-  <script type="module" src="js/app.js?v=v61"></script>
+  <script type="module" src="js/app.js?v=v62"></script>
 </body>
 </html>

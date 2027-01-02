@@ -1,0 +1,46 @@
+{
+  "tailId": "li_bai_g2_jingtingshan",
+  "gradeLabel": "二年级领读尾章",
+  "poemId": "poem_46_jingtingshan",
+  "slides": [
+    {
+      "kind": "poem",
+      "frameSec": 436.5,
+      "bgImage": "assets/img/poems/poem_12_tianmenshan.webp",
+      "badge": "看画读懂诗 · 轻松背诵",
+      "poemTitle": "《独坐敬亭山》",
+      "poemMeta": "[唐] 李白   |   原唱对应：“相看两不厌”   |   厌 (yàn) = 看腻",
+      "lines": [
+        "众鸟高飞尽，",
+        "孤云独去闲。",
+        "相看两不厌，",
+        "只有敬亭山。"
+      ],
+      "highlightIndices": [2, 3],
+      "highlightNote": "★ 鸟儿飞光、白云飘走，只有敬亭山一直陪着李白，越看越喜欢！",
+      "subtitle": "小鸟飞光了，孤云也悠闲飘走了，只有敬亭山陪着李白怎么看都不腻！",
+      "narration": "歌里唱的相看两不厌，就是这首超好背的《独坐敬亭山》！小鸟都飞光啦，最后一朵白云也飘走了，只有敬亭山一直陪着李白，越看越喜欢！",
+      "padSec": 0.35
+    },
+    {
+      "kind": "recite",
+      "frameSec": 469.0,
+      "bgImage": "assets/img/poems/poem_12_tianmenshan.webp",
+      "badge": "跟读时刻 · 听一句，大声跟读一句！",
+      "poemTitle": "《独坐敬亭山》",
+      "poemMeta": "[唐] 李白   |   生字提示：厌 (yàn) = 厌倦、看腻",
+      "reciteVoice": "zh-CN-XiaoxiaoNeural",
+      "reciteRate": "-12%",
+      "introRate": "-4%",
+      "pauseSec": 1.65,
+      "introBanner": "听清节奏和读音，绿灯亮起时请大声跟读！",
+      "introText": "现在，跟着老师慢慢读一遍！独坐敬亭山，唐，李白。",
+      "reciteLines": [
+        { "display": "众鸟 / 高飞 / 尽，", "speak": "众鸟高飞尽，", "pauseSec": 1.65 },
+        { "display": "孤云 / 独去 / 闲。", "speak": "孤云独去闲。", "pauseSec": 1.65 },
+        { "display": "相看 / 两不 / 厌，", "speak": "相看两不厌，", "pauseSec": 1.65 },
+        { "display": "只有 / 敬亭 / 山。", "speak": "只有敬亭山。", "pauseSec": 1.85 }
+      ]
+    }
+  ]
+}

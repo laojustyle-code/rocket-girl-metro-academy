@@ -12217,11 +12217,18 @@ html.immersive-expand .fb-topbar {
   white-space: nowrap;
   flex-shrink: 0;
 }
-.map-quick-resume-fab {
+.map-bottom-left-dock {
   position: fixed;
   left: 18px;
   bottom: 18px;
-  z-index: 38;
+  z-index: 48;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.map-quick-resume-fab {
+  position: static;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -14171,12 +14178,46 @@ html.immersive-expand .fb-topbar {
   box-shadow: 0 0 14px rgba(234, 88, 12, 0.45);
 }
 
-/* 大都会主地图右下角独立特殊地图传送门（置于蛋仔盲盒上方，互不遮挡） */
+.map-bird-egg-fab,
+.bird-egg-role-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #fde047;
+  background: linear-gradient(135deg, #ea580c 0%, #dc2626 52%, #b45309 100%);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(220, 38, 38, 0.5), 0 0 0 3px rgba(253, 224, 71, 0.35);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  animation: birdPortalFloat 2.8s ease-in-out infinite;
+}
+.map-bird-egg-fab:hover,
+.bird-egg-role-fab:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 14px 32px rgba(220, 38, 38, 0.65), 0 0 0 4px rgba(253, 224, 71, 0.55);
+}
+.bird-egg-role-fab {
+  position: fixed;
+  left: 18px;
+  top: 16px;
+  z-index: 44;
+  padding: 9px 16px;
+  font-size: 0.9rem;
+}
+.bird-egg-role-fab small {
+  color: #fde047;
+  font-size: 0.85rem;
+}
+/* 保持大都会主地图右上角与右下角简洁清晰 */
 .bird-portal-fab {
-  position: absolute;
+  position: fixed;
   right: 18px;
-  bottom: 72px;
-  z-index: 46;
+  bottom: 74px;
+  z-index: 47;
   display: flex;
   align-items: center;
   gap: 10px;

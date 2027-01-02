@@ -5318,7 +5318,7 @@ class RocketGirlAcademyApp {
       this.dailyPoemModal?.openLibrary();
     });
 
-    document.getElementById('btn-bird-rescue-portal')?.addEventListener('click', () => {
+    const openBirdRescueDirect = () => {
       const acc = evaluatePlayAccess(this.settings);
       if (!acc.allowed) {
         this.showStudentLockScreen(acc.expired, true, acc.frozen);
@@ -5332,7 +5332,10 @@ class RocketGirlAcademyApp {
         text: '进入小鸟世界跨界特殊救援地图'
       });
       this.birdRescue?.open();
-    });
+    };
+    document.getElementById('btn-bird-rescue-portal')?.addEventListener('click', openBirdRescueDirect);
+    document.getElementById('btn-map-bird-egg')?.addEventListener('click', openBirdRescueDirect);
+    document.getElementById('btn-bird-egg-role')?.addEventListener('click', openBirdRescueDirect);
 
     document.getElementById('btn-tangsong-concert-map')?.addEventListener('click', () => {
       const acc = evaluatePlayAccess(this.settings);
