@@ -5323,11 +5323,13 @@ class RocketGirlAcademyApp {
     document.getElementById('btn-map-bird-egg')?.addEventListener('click', openBirdRescueDirect);
     document.getElementById('btn-bird-egg-role')?.addEventListener('click', openBirdRescueDirect);
 
-    document.getElementById('btn-tangsong-concert-map')?.addEventListener('click', () => {
+    const openTangSongConcertDirect = () => {
       document.getElementById('student-lock-overlay')?.classList.add('hidden');
       playSfx(ASSET_PATHS.sfx.snap, this.settings.sfxEnabled);
       this.openConcertHall({ showId: 'tang_song', holiday: this.activeHoliday });
-    });
+    };
+    document.getElementById('btn-tangsong-concert-map')?.addEventListener('click', openTangSongConcertDirect);
+    document.getElementById('btn-tangsong-egg-role')?.addEventListener('click', openTangSongConcertDirect);
 
     document.getElementById('btn-hero-base')?.addEventListener('click', () => {
       const acc = evaluatePlayAccess(this.settings);

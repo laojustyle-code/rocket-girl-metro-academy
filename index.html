@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json?v=v56" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v56" />
-  <link rel="stylesheet" href="css/theme.css?v=v64" />
+  <link rel="stylesheet" href="css/theme.css?v=v66" />
   <link rel="stylesheet" href="css/tablet-11.css?v=v56" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
@@ -37,13 +37,19 @@
   <section id="role-select-view" class="view-screen role-select-screen active">
     <div id="role-bg-layer" class="scene-bg-layer scene-bg-vivid"></div>
     <div class="role-bg-vignette" aria-hidden="true"></div>
-    <button id="btn-pwa-install-role" type="button" class="hud-btn pwa-install-role-chip" title="把 Super Haley 酷炫头像发送到平板桌面">📲 发送到桌面</button>
     <button id="btn-holiday-egg-role" type="button" class="hud-btn holiday-egg-chip hidden">🎄 圣诞彩蛋</button>
-    <button id="btn-bird-egg-role" type="button" class="bird-egg-role-fab" title="直接进入《愤怒小鸟 · 大都会跨界特殊救援》！">
-      <span>🐦</span>
-      <strong>愤怒小鸟彩蛋</strong>
-      <small>▶</small>
-    </button>
+    <div class="role-egg-dock">
+      <button id="btn-bird-egg-role" type="button" class="bird-egg-role-fab" title="直接进入《愤怒小鸟 · 大都会跨界特殊救援》！">
+        <span>🐦</span>
+        <strong>愤怒小鸟彩蛋</strong>
+        <small>▶</small>
+      </button>
+      <button id="btn-tangsong-egg-role" type="button" class="tangsong-egg-role-fab" title="直接进入《唐宋好声音》听歌认诗人、跟着领读背古诗！">
+        <span>🎤</span>
+        <strong>唐宋好声音彩蛋</strong>
+        <small>▶</small>
+      </button>
+    </div>
 
     <div class="role-select-shell">
       <header class="role-hero-header">
@@ -779,6 +785,6 @@
 
   <script src="js/sfx-engine.js?v=v59"></script>
   <script src="js/eggy-3d-engine.js?v=v56"></script>
-  <script type="module" src="js/app.js?v=v65"></script>
+  <script type="module" src="js/app.js?v=v66"></script>
 </body>
 </html>

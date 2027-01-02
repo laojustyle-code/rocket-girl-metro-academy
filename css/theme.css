@@ -14248,15 +14248,43 @@ html.immersive-expand .fb-topbar {
   transform: translateY(-2px) scale(1.03);
   box-shadow: 0 14px 32px rgba(220, 38, 38, 0.65), 0 0 0 4px rgba(253, 224, 71, 0.55);
 }
-.bird-egg-role-fab {
+.role-egg-dock {
   position: fixed;
   left: 18px;
   top: 16px;
   z-index: 60;
-  padding: 9px 16px;
-  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }
-.bird-egg-role-fab small {
+.bird-egg-role-fab,
+.tangsong-egg-role-fab {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 2.5px solid #fde047;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  animation: birdPortalFloat 2.8s ease-in-out infinite;
+}
+.tangsong-egg-role-fab {
+  background: linear-gradient(135deg, #be185d 0%, #7c3aed 55%, #4f46e5 100%);
+  box-shadow: 0 10px 26px rgba(124, 58, 237, 0.5), 0 0 0 3px rgba(253, 224, 71, 0.35);
+  animation-delay: 0.35s;
+}
+.tangsong-egg-role-fab:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 14px 32px rgba(190, 24, 93, 0.65), 0 0 0 4px rgba(253, 224, 71, 0.55);
+}
+.bird-egg-role-fab small,
+.tangsong-egg-role-fab small {
   color: #fde047;
   font-size: 0.85rem;
 }
