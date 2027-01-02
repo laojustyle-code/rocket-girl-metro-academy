@@ -232,7 +232,7 @@ def render_clip_segment(card_png: Path, tts_mp3: Path, bgm_wav: Path, bgm_offset
 
 def concat_with_xfade(seg_mp4s: list[Path], out_mp4: Path):
     # 使用简洁可靠的 concat demuxer + faststart（每段尾音已柔和淡出，切换流畅且零声画漂移）
-    lst = out_mp4.with_suffix(".txt")
+    lst = WORK_DIR / f"{out_mp4.stem}.concat.txt"
     lst.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_mp4s), encoding="utf-8")
     subprocess.check_call(
         [

@@ -2957,7 +2957,7 @@ class RocketGirlAcademyApp {
 
     mountSmartImage(document.getElementById('role-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
     mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.hero_haley_idle, 'Super Haley', 'contain');
-    mountSmartImage(document.getElementById('role-bird-art'), 'assets/img/bird_squad_cover.webp', '愤怒的小鸟期末特攻队', 'cover');
+    mountSmartImage(document.getElementById('role-bird-art'), 'bird_squad_cover', '愤怒的小鸟期末特攻队', 'cover');
     mountSmartImage(document.getElementById('role-parent-art'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
 
     const birdCtaEl = document.querySelector('#btn-enter-bird-world .bird-cta');

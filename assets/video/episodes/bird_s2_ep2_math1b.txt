@@ -1,6 +1,0 @@
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s00.mp4'
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s01.mp4'
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s02.mp4'
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s03.mp4'
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s04.mp4'
-file 'C:/Users/gaotj/Documents/rocket-girl-metro-academy/raw_assets/bird_s2_build_tmp/bird_s2_ep2_math1b/s05.mp4'
