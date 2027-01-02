@@ -52,26 +52,29 @@
         osc.connect(g).connect(ctx.destination);
         osc.start(now); osc.stop(now + 0.28);
       } else if (type === 'gacha') {
-        // 盲盒机咔嗒转盘 + 嘭变大
-        [320, 400, 480, 640].forEach(function (f, i) {
+        // 盲盒机柔和木质拨盘 + 软弹开启
+        [330, 392, 494, 587].forEach(function (f, i) {
           const osc = ctx.createOscillator();
+          const flt = ctx.createBiquadFilter();
           const g = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(f, now + i * 0.09);
-          g.gain.setValueAtTime(0.05, now + i * 0.09);
-          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.07);
-          osc.connect(g).connect(ctx.destination);
-          osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.08);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + i * 0.085);
+          flt.type = 'lowpass'; flt.frequency.value = 1400;
+          g.gain.setValueAtTime(0.001, now + i * 0.085);
+          g.gain.linearRampToValueAtTime(0.08, now + i * 0.085 + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.10);
+          osc.connect(flt).connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.085); osc.stop(now + i * 0.085 + 0.11);
         });
         const pop = ctx.createOscillator();
         const pg = ctx.createGain();
         pop.type = 'sine';
-        pop.frequency.setValueAtTime(180, now + 0.42);
-        pop.frequency.exponentialRampToValueAtTime(760, now + 0.56);
-        pg.gain.setValueAtTime(0.20, now + 0.42);
-        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+        pop.frequency.setValueAtTime(210, now + 0.38);
+        pop.frequency.exponentialRampToValueAtTime(620, now + 0.50);
+        pg.gain.setValueAtTime(0.14, now + 0.38);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
         pop.connect(pg).connect(ctx.destination);
-        pop.start(now + 0.42); pop.stop(now + 0.70);
+        pop.start(now + 0.38); pop.stop(now + 0.64);
       } else if (type === 'eggy') {
         // 奶萌升调提示音
         [587.3, 880].forEach(function (f, i) {
@@ -134,37 +137,38 @@
         [523.25, 659.25, 783.99].forEach(function (f, idx) {
           const osc = ctx.createOscillator();
           const g = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(f, now + idx * 0.06);
-          g.gain.setValueAtTime(0.001, now + idx * 0.06);
-          g.gain.linearRampToValueAtTime(0.11, now + idx * 0.06 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.065);
+          g.gain.setValueAtTime(0.001, now + idx * 0.065);
+          g.gain.linearRampToValueAtTime(0.11, now + idx * 0.065 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.30);
           osc.connect(g).connect(ctx.destination);
-          osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.26);
+          osc.start(now + idx * 0.065); osc.stop(now + idx * 0.065 + 0.32);
         });
       } else if (type === 'wrong') {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(145, now + 0.18);
-        const filt = ctx.createBiquadFilter();
-        filt.type = 'lowpass'; filt.frequency.value = 600;
-        g.gain.setValueAtTime(0.07, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.connect(filt).connect(g).connect(ctx.destination);
-        osc.start(now); osc.stop(now + 0.24);
+        // 柔和低音木鱼双音提醒（不刺耳）
+        [220, 165].forEach(function (f, idx) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.09);
+          g.gain.setValueAtTime(0.001, now + idx * 0.09);
+          g.gain.linearRampToValueAtTime(0.11, now + idx * 0.09 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.22);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + idx * 0.09); osc.stop(now + idx * 0.09 + 0.24);
+        });
       } else if (type === 'crown') {
         [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, idx) {
           const osc = ctx.createOscillator();
           const g = ctx.createGain();
-          osc.type = 'triangle';
+          osc.type = 'sine';
           osc.frequency.setValueAtTime(f, now + idx * 0.065);
           g.gain.setValueAtTime(0.001, now + idx * 0.065);
-          g.gain.linearRampToValueAtTime(0.11, now + idx * 0.065 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.36);
+          g.gain.linearRampToValueAtTime(0.10, now + idx * 0.065 + 0.016);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.42);
           osc.connect(g).connect(ctx.destination);
-          osc.start(now + idx * 0.065); osc.stop(now + idx * 0.065 + 0.38);
+          osc.start(now + idx * 0.065); osc.stop(now + idx * 0.065 + 0.44);
         });
       } else if (type === 'roll') {
         const osc = ctx.createOscillator();

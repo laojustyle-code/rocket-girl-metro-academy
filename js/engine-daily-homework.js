@@ -6,9 +6,9 @@
 // ============================================================================
 
 import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v56';
-import { playSfx, stopVoice } from './asset-manager.js?v=v56';
+import { playSfx, stopVoice } from './asset-manager.js?v=v59';
 import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v56';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v56';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v59';
 import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v56';
 
 function esc(str) {
@@ -97,6 +97,7 @@ export class DailyHomeworkModal {
     this.dictAutoOn = false;
     this.dictGroupDone = {}; // itemId -> Set of groupIdx
     this.dictPhotoUrl = '';
+    this.dictPhotoUrls = [];
     this.dictOcrText = '';
     this.dictOcrBusy = false;
     this.dictMatchResult = null;
@@ -113,6 +114,7 @@ export class DailyHomeworkModal {
     // 写话作业状态
     this.wrImgUrl = '';
     this.wrPhotoUrl = '';
+    this.wrPhotoUrls = [];
     this.wrText = '';
     this.wrBusy = false;
     this.wrReview = null;
@@ -177,6 +179,7 @@ export class DailyHomeworkModal {
     this.dictWordIdx = 0;
     this.dictAutoOn = false;
     this.dictPhotoUrl = '';
+    this.dictPhotoUrls = [];
     this.dictOcrText = '';
     this.dictOcrBusy = false;
     this.dictMatchResult = null;
@@ -375,12 +378,17 @@ export class DailyHomeworkModal {
         <div class="dh-photo-section">
           <div class="dh-photo-btns">
             <button type="button" id="btn-dh-dict-cam" class="tool-btn primary-fire-btn" ${this.dictOcrBusy ? 'disabled' : ''}>
-              ${this.dictOcrBusy ? '🔍 正在识别听写本…' : '📸 本组写完，拍本子批改'}
+              ${this.dictOcrBusy ? '🔍 正在识别听写本…' : this.dictPhotoUrls.length > 0 ? '📸 继续拍/加照片' : '📸 本组写完，拍本子批改'}
             </button>
             <label class="tool-btn ww-upload-lbl">
-              🖼️ 选照片
-              <input id="input-dh-dict-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+              🖼️ 相册多选
+              <input id="input-dh-dict-file" type="file" accept="image/*" multiple style="display:none;" />
             </label>
+            ${
+              this.dictPhotoUrls.length > 0
+                ? `<button type="button" id="btn-dh-dict-clear-photos" class="tool-btn clear-btn">🗑️ 清空</button>`
+                : ''
+            }
             ${
               (this.dictAttempts >= 2 || itemDone)
                 ? `<button type="button" id="btn-dh-dict-manual-ok" class="tool-btn" style="border-color:#00e676;color:#b9f6ca;">✅ ${itemDone ? '本项已完成' : '家人已核对过关'}</button>`
@@ -389,9 +397,24 @@ export class DailyHomeworkModal {
           </div>
 
           ${
-            this.dictPhotoUrl || this.dictOcrText || res
-              ? `<div class="dh-ocr-box">
-                  ${this.dictPhotoUrl ? `<img src="${this.dictPhotoUrl}" alt="听写本照片" class="ww-photo-thumb" style="width:96px;height:64px;" />` : ''}
+            this.dictPhotoUrls.length > 0 || this.dictOcrText || res
+              ? `<div class="dh-ocr-box" style="flex-direction:column;align-items:stretch;">
+                  ${
+                    this.dictPhotoUrls.length > 0
+                      ? `<div class="multi-photo-strip">
+                          ${this.dictPhotoUrls
+                            .map(
+                              (url, idx) => `
+                              <div class="multi-photo-thumb">
+                                <img src="${url}" alt="听写本第 ${idx + 1} 张" />
+                                <span class="multi-photo-idx">${idx + 1}</span>
+                                <button type="button" class="multi-photo-del" data-dh-dict-del="${idx}" title="移除这张">×</button>
+                              </div>`
+                            )
+                            .join('')}
+                        </div>`
+                      : ''
+                  }
                   <div style="flex:1;min-width:200px;">
                     <textarea id="dh-dict-ocr-ta" class="ww-textarea" rows="2" placeholder="识别出的词语可在此修正后重检…">${esc(this.dictOcrText)}</textarea>
                     <button type="button" id="btn-dh-dict-recheck" class="tool-btn" style="margin-top:6px;min-height:36px;">🔍 按文字重新核对</button>
@@ -428,6 +451,7 @@ export class DailyHomeworkModal {
         this.dictMatchResult = null;
         this.dictOcrText = '';
         this.dictPhotoUrl = '';
+        this.dictPhotoUrls = [];
         this.render();
       });
     });
@@ -492,32 +516,67 @@ export class DailyHomeworkModal {
       this.render();
     };
 
-    const handlePhoto = async (dataUrl) => {
-      this.dictPhotoUrl = dataUrl;
+    const handlePhotos = async (dataUrls) => {
+      const list = Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : [dataUrls].filter(Boolean);
+      if (list.length === 0) return;
+      this.dictPhotoUrls = [...this.dictPhotoUrls, ...list];
+      this.dictPhotoUrl = this.dictPhotoUrls[this.dictPhotoUrls.length - 1] || '';
       this.dictOcrBusy = true;
       this.render();
-      const res = await recognizePassageWithDeepSeek({ imageDataUrl: dataUrl, maxChars: 600, settings: this.getSettings() });
+      const texts = [];
+      for (let i = 0; i < list.length; i += 1) {
+        const res = await recognizePassageWithDeepSeek({ imageDataUrl: list[i], maxChars: 600, settings: this.getSettings() });
+        if (res && res.ok && res.text && res.text.trim()) texts.push(res.text.trim());
+      }
       this.dictOcrBusy = false;
-      this.dictOcrText = res && res.ok ? res.text : '';
-      if (this.dictOcrText) runCheck(this.dictOcrText);
-      else this.render();
+      if (texts.length > 0) {
+        const cur = (this.dictOcrText || '').trim();
+        this.dictOcrText = cur ? `${cur} ${texts.join(' ')}` : texts.join(' ');
+        runCheck(this.dictOcrText);
+      } else {
+        this.render();
+      }
     };
+
+    this.overlayEl.querySelector('#btn-dh-dict-clear-photos')?.addEventListener('click', () => {
+      this.dictPhotoUrls = [];
+      this.dictPhotoUrl = '';
+      this.dictOcrText = '';
+      this.dictMatchResult = null;
+      this.render();
+    });
+    this.overlayEl.querySelectorAll('[data-dh-dict-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-dh-dict-del'));
+        if (!Number.isNaN(di)) {
+          this.dictPhotoUrls.splice(di, 1);
+          this.dictPhotoUrl = this.dictPhotoUrls[this.dictPhotoUrls.length - 1] || '';
+          this.render();
+        }
+      });
+    });
 
     this.overlayEl.querySelector('#btn-dh-dict-cam')?.addEventListener('click', () => {
       openCameraCaptureModal({
         cropMode: 'landscape',
         title: '📸 拍下本组听写本',
-        guideText: '把写好的词语完整放进框内，光线明亮拍清楚！',
-        onCaptured: handlePhoto
+        guideText: '把写好的词语完整放进框内，写多页可连拍多张！',
+        allowMultiple: true,
+        onCapturedMany: handlePhotos
       });
     });
     this.overlayEl.querySelector('#input-dh-dict-file')?.addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      try {
-        const proc = await preprocessPhotoForOcr(f, { cropMode: 'landscape', maxWidth: 1024, enhance: true });
-        await handlePhoto(proc.dataUrl);
-      } catch (_err) {}
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length === 0) return;
+      const urls = [];
+      for (const f of files) {
+        try {
+          const proc = await preprocessPhotoForOcr(f, { cropMode: 'landscape', maxWidth: 1024, enhance: true });
+          urls.push(proc.dataUrl);
+        } catch (_err) {}
+      }
+      if (urls.length > 0) await handlePhotos(urls);
     });
     this.overlayEl.querySelector('#btn-dh-dict-recheck')?.addEventListener('click', () => {
       const ta = this.overlayEl.querySelector('#dh-dict-ocr-ta');
@@ -680,9 +739,26 @@ export class DailyHomeworkModal {
           <div class="cn-simple-prompt">${esc(item.promptCn || '在本子上认真写完作业后拍照上传交卷！')}</div>
           ${Array.isArray(item.wordBank) && item.wordBank.length > 0 ? `<div class="cn-word-chips-box"><span class="cn-word-box-lbl">尽量用上：</span><div class="cn-word-chips-row">${item.wordBank.map((w) => `<span class="cn-static-word">${esc(w)}</span>`).join('')}</div></div>` : ''}
           <div class="cn-oral-actions">
-            <button type="button" id="btn-dh-wr-cam" class="tool-btn primary-fire-btn" ${this.wrBusy ? 'disabled' : ''}>${this.wrBusy ? '🔍 识别批改中…' : '📸 写好啦，拍本子交卷'}</button>
-            <label class="tool-btn ww-upload-lbl">🖼️ 选照片<input id="input-dh-wr-file" type="file" accept="image/*" capture="environment" style="display:none;" /></label>
+            <button type="button" id="btn-dh-wr-cam" class="tool-btn primary-fire-btn" ${this.wrBusy ? 'disabled' : ''}>${this.wrBusy ? '🔍 识别批改中…' : this.wrPhotoUrls.length > 0 ? '📸 继续拍/加照片' : '📸 写好啦，拍本子交卷'}</button>
+            <label class="tool-btn ww-upload-lbl">🖼️ 相册多选<input id="input-dh-wr-file" type="file" accept="image/*" multiple style="display:none;" /></label>
+            ${this.wrPhotoUrls.length > 0 ? `<button type="button" id="btn-dh-wr-clear-photos" class="tool-btn clear-btn">🗑️ 清空</button>` : ''}
           </div>
+          ${
+            this.wrPhotoUrls.length > 0
+              ? `<div class="multi-photo-strip" style="margin:4px 0 6px;">
+                  ${this.wrPhotoUrls
+                    .map(
+                      (url, idx) => `
+                      <div class="multi-photo-thumb">
+                        <img src="${url}" alt="写话作业第 ${idx + 1} 张" />
+                        <span class="multi-photo-idx">${idx + 1}</span>
+                        <button type="button" class="multi-photo-del" data-dh-wr-del="${idx}" title="移除这张">×</button>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
           <textarea id="dh-wr-ta" class="ww-textarea" rows="4" placeholder="拍完照文字会出现在这里，检查错字后交卷批改…">${esc(this.wrText)}</textarea>
           <div class="cn-oral-actions">
             <button type="button" id="btn-dh-wr-submit" class="tool-btn primary-fire-btn" ${this.wrBusy ? 'disabled' : ''}>⚡ 请老师批改</button>
@@ -738,31 +814,63 @@ export class DailyHomeworkModal {
       }
     };
 
-    const handlePhoto = async (dataUrl) => {
-      this.wrPhotoUrl = dataUrl;
+    const handlePhotos = async (dataUrls) => {
+      const list = Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : [dataUrls].filter(Boolean);
+      if (list.length === 0) return;
+      this.wrPhotoUrls = [...this.wrPhotoUrls, ...list];
+      this.wrPhotoUrl = this.wrPhotoUrls[this.wrPhotoUrls.length - 1] || '';
       this.wrBusy = true;
       this.render();
-      const ocr = await recognizePassageWithDeepSeek({ imageDataUrl: dataUrl, maxChars: 600, settings: this.getSettings() });
+      const texts = [];
+      for (let i = 0; i < list.length; i += 1) {
+        const ocr = await recognizePassageWithDeepSeek({ imageDataUrl: list[i], maxChars: 600, settings: this.getSettings() });
+        if (ocr && ocr.ok && ocr.text && ocr.text.trim()) texts.push(ocr.text.trim());
+      }
       this.wrBusy = false;
-      if (ocr && ocr.ok && ocr.text) this.wrText = ocr.text;
+      if (texts.length > 0) {
+        const cur = (this.wrText || '').trim();
+        this.wrText = cur ? `${cur}\n${texts.join('\n')}` : texts.join('\n');
+      }
       this.render();
     };
+
+    this.overlayEl.querySelector('#btn-dh-wr-clear-photos')?.addEventListener('click', () => {
+      this.wrPhotoUrls = [];
+      this.wrPhotoUrl = '';
+      this.render();
+    });
+    this.overlayEl.querySelectorAll('[data-dh-wr-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-dh-wr-del'));
+        if (!Number.isNaN(di)) {
+          this.wrPhotoUrls.splice(di, 1);
+          this.wrPhotoUrl = this.wrPhotoUrls[this.wrPhotoUrls.length - 1] || '';
+          this.render();
+        }
+      });
+    });
 
     this.overlayEl.querySelector('#btn-dh-wr-cam')?.addEventListener('click', () => {
       openCameraCaptureModal({
         cropMode: 'landscape',
         title: '📸 拍下今日写话作业',
-        guideText: '把本子平整放进框内拍清楚！',
-        onCaptured: handlePhoto
+        guideText: '把本子平整放进框内拍清楚，写多页可连拍多张！',
+        allowMultiple: true,
+        onCapturedMany: handlePhotos
       });
     });
     this.overlayEl.querySelector('#input-dh-wr-file')?.addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      try {
-        const proc = await preprocessPhotoForOcr(f, { cropMode: 'landscape', maxWidth: 1024, enhance: true });
-        await handlePhoto(proc.dataUrl);
-      } catch (_err) {}
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length === 0) return;
+      const urls = [];
+      for (const f of files) {
+        try {
+          const proc = await preprocessPhotoForOcr(f, { cropMode: 'landscape', maxWidth: 1024, enhance: true });
+          urls.push(proc.dataUrl);
+        } catch (_err) {}
+      }
+      if (urls.length > 0) await handlePhotos(urls);
     });
     this.overlayEl.querySelector('#btn-dh-wr-submit')?.addEventListener('click', runReview);
     this.overlayEl.querySelector('#btn-dh-wr-ok')?.addEventListener('click', () => {

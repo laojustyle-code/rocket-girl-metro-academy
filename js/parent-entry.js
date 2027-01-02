@@ -22,7 +22,7 @@ import {
   toggleBugReportResolved,
   toggleEnWordMastered
 } from './analytics-manager.js?v=v56';
-import { ParentDashboard } from './parent-dashboard.js?v=v58';
+import { ParentDashboard } from './parent-dashboard.js?v=v59';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,

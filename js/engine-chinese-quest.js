@@ -8,7 +8,7 @@
 // - order_cards / splice_sentence / choice_card : 句式、排序与基础辨析
 // ============================================================================
 
-import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v56';
+import { playVoice, stopVoice, playSfx, cleanQuestDisplayTitle } from './asset-manager.js?v=v59';
 import {
   recognizePassageWithDeepSeek,
   reviewWritingWithAI,
@@ -18,7 +18,7 @@ import {
 import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v56';
 import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v56';
 import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v56';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v56';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v59';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -98,6 +98,7 @@ export class ChineseQuestEngine {
 
     // 看拼音写词语（3–4 词一次拍）状态
     this.dictPhotoUrl = '';
+    this.dictPhotoUrls = [];
     this.dictText = '';
     this.dictBusy = false;
     this.dictStatus = '';
@@ -126,6 +127,7 @@ export class ChineseQuestEngine {
 
     // 压轴看图写话状态
     this.pwPhotoUrl = '';
+    this.pwPhotoUrls = [];
     this.pwText = '';
     this.pwOcrBusy = false;
     this.pwOcrStatus = '';
@@ -220,6 +222,7 @@ export class ChineseQuestEngine {
     this.storyAttempts = 0;
 
     this.dictPhotoUrl = '';
+    this.dictPhotoUrls = [];
     this.dictText = '';
     this.dictBusy = false;
     this.dictStatus = '';
@@ -247,6 +250,7 @@ export class ChineseQuestEngine {
     this.readFeedback = '';
 
     this.pwPhotoUrl = '';
+    this.pwPhotoUrls = [];
     this.pwText = '';
     this.pwOcrBusy = false;
     this.pwOcrStatus = '';
@@ -931,18 +935,34 @@ export class ChineseQuestEngine {
       <div class="quest-card-panel cn-dict-action-bar">
         <div class="cn-dict-btns">
           <button type="button" id="btn-dict-cam" class="tool-btn primary-fire-btn cn-big-action" ${this.dictBusy ? 'disabled' : ''}>
-            ${this.dictBusy ? '🔍 正在看你写的字…' : '📸 写好啦，拍本子交卷'}
+            ${this.dictBusy ? '🔍 正在看你写的字…' : this.dictPhotoUrls.length > 0 ? '📸 继续拍/加照片' : '📸 写好啦，拍本子交卷'}
           </button>
           <label class="tool-btn ww-upload-lbl" style="min-height:48px;">
-            🖼️ 选照片
-            <input id="input-dict-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+            🖼️ 相册多选
+            <input id="input-dict-file" type="file" accept="image/*" multiple style="display:none;" />
           </label>
+          ${
+            this.dictPhotoUrls.length > 0
+              ? `<button type="button" id="btn-dict-clear-photos" class="tool-btn clear-btn" style="min-height:48px;">🗑️ 清空</button>`
+              : ''
+          }
         </div>
 
         <div class="cn-dict-check-row">
           ${
-            this.dictPhotoUrl
-              ? `<img src="${this.dictPhotoUrl}" alt="听写本照片" class="ww-photo-thumb" style="width:110px;height:68px;" />`
+            this.dictPhotoUrls.length > 0
+              ? `<div class="multi-photo-strip" style="max-width:300px;">
+                  ${this.dictPhotoUrls
+                    .map(
+                      (url, idx) => `
+                      <div class="multi-photo-thumb">
+                        <img src="${url}" alt="听写本第 ${idx + 1} 张" />
+                        <span class="multi-photo-idx">${idx + 1}</span>
+                        <button type="button" class="multi-photo-del" data-dict-del-photo="${idx}" title="移除这张">×</button>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
               : ''
           }
           <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
@@ -980,53 +1000,89 @@ export class ChineseQuestEngine {
       }
     };
 
-    const handleDictPhoto = async (dataUrl) => {
-      this.dictPhotoUrl = dataUrl;
+    const handleDictPhotos = async (dataUrls) => {
+      const list = Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : [dataUrls].filter(Boolean);
+      if (list.length === 0) return;
+      this.dictPhotoUrls = [...this.dictPhotoUrls, ...list];
+      this.dictPhotoUrl = this.dictPhotoUrls[this.dictPhotoUrls.length - 1] || '';
       this.dictBusy = true;
-      this.dictStatus = '老师正在仔细看你写的词语…';
-      this.render();
-      const res = await recognizePassageWithDeepSeek({
-        imageDataUrl: dataUrl,
-        maxChars: 120,
-        settings: this.getSettings()
-      });
+      const texts = [];
+      let lastMsg = '';
+      for (let i = 0; i < list.length; i += 1) {
+        this.dictStatus = `老师正在仔细看第 ${i + 1} / ${list.length} 张照片的词语…`;
+        this.render();
+        const res = await recognizePassageWithDeepSeek({
+          imageDataUrl: list[i],
+          maxChars: 120,
+          settings: this.getSettings()
+        });
+        if (res.ok && res.text && res.text.trim()) texts.push(res.text.trim());
+        if (res.message) lastMsg = res.message;
+      }
       this.dictBusy = false;
-      if (res.ok && res.text) {
-        this.dictText = res.text;
-        const { allHit, missing } = this.evaluateDictationWords(res.text);
+      if (texts.length > 0) {
+        const cur = (this.dictText || '').trim();
+        this.dictText = cur ? `${cur} ${texts.join(' ')}` : texts.join(' ');
+        const { allHit, missing } = this.evaluateDictationWords(this.dictText);
         if (allHit) {
-          this.dictStatus = '太棒啦！整页词语全都写对啦！';
+          this.dictStatus = `太棒啦！${this.dictPhotoUrls.length} 张照片合并后全部词语都写对啦！`;
           playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
           this.render();
           this.scheduleAutoCheck(false);
         } else {
-          this.dictStatus = `看清了大部分字！还有 ${missing.length} 个词请核对修改或重写后再拍！`;
+          this.dictStatus = `已合并识别 ${texts.length}/${list.length} 张照片！还有 ${missing.length} 个词可补拍或核对修改！`;
           playSfx('sfx_bounce.mp3', this.getSettings().sfxEnabled);
           this.render();
           if (this.onWrongAttempt) this.onWrongAttempt(`待核对词语：${missing.join('、')}`);
         }
       } else {
-        this.dictStatus = res.message || '照片有点模糊，可以重拍一张，或在下面核对输入！';
+        this.dictStatus = lastMsg || '照片有点模糊，可以补拍或重拍，或在下面核对输入！';
         this.render();
       }
     };
+
+    document.getElementById('btn-dict-clear-photos')?.addEventListener('click', () => {
+      this.dictPhotoUrls = [];
+      this.dictPhotoUrl = '';
+      this.dictText = '';
+      this.dictStatus = '已清空照片，请重新拍照或从相册多选！';
+      this.render();
+    });
+    document.querySelectorAll('[data-dict-del-photo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-dict-del-photo'));
+        if (!Number.isNaN(di)) {
+          this.dictPhotoUrls.splice(di, 1);
+          this.dictPhotoUrl = this.dictPhotoUrls[this.dictPhotoUrls.length - 1] || '';
+          this.render();
+        }
+      });
+    });
 
     document.getElementById('btn-dict-cam')?.addEventListener('click', () => {
       openCameraCaptureModal({
         cropMode: 'wide',
         title: `📸 拍下这 ${words.length} 个词语`,
-        guideText: '把写好的整行词语对准红框，光线亮一点拍清楚！',
-        onCaptured: handleDictPhoto
+        guideText: '把写好的词语对准红框，如果分了两页可连拍多张哦！',
+        allowMultiple: true,
+        onCapturedMany: handleDictPhotos
       });
     });
 
     document.getElementById('input-dict-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try {
-        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
-        await handleDictPhoto(processed.dataUrl);
-      } catch (_err) {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length === 0) return;
+      const urls = [];
+      for (const file of files) {
+        try {
+          const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
+          urls.push(processed.dataUrl);
+        } catch (_err) {}
+      }
+      if (urls.length > 0) {
+        await handleDictPhotos(urls);
+      } else {
         this.dictStatus = '照片没读出来，请重新拍一张试试！';
         this.render();
       }
@@ -1670,22 +1726,42 @@ export class ChineseQuestEngine {
 
           <div class="cn-oral-actions">
             <button type="button" id="btn-pw-cam" class="tool-btn primary-fire-btn cn-big-action" ${this.pwOcrBusy ? 'disabled' : ''}>
-              ${this.pwOcrBusy ? '🔍 正在看你写的句子…' : '📸 写好啦，拍本子交卷'}
+              ${this.pwOcrBusy ? '🔍 正在看你写的句子…' : this.pwPhotoUrls.length > 0 ? '📸 继续拍/加照片' : '📸 写好啦，拍本子交卷'}
             </button>
             <label class="tool-btn ww-upload-lbl" style="min-height:40px;">
-              🖼️ 选照片
-              <input id="input-pw-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+              🖼️ 相册多选
+              <input id="input-pw-file" type="file" accept="image/*" multiple style="display:none;" />
             </label>
+            ${
+              this.pwPhotoUrls.length > 0
+                ? `<button type="button" id="btn-pw-clear-photos" class="tool-btn clear-btn" style="min-height:40px;">🗑️ 清空</button>`
+                : ''
+            }
           </div>
 
           <div class="cn-transcript-card">
             <div class="cn-transcript-head">
-              <span>${this.pwPhotoUrl ? '✅ 已拍好！请核对有没有认偏的字：' : '✏️ 写字本拍完，文字会自动出现在这里：'}</span>
+              <span>${this.pwPhotoUrls.length > 0 ? `✅ 已上传 ${this.pwPhotoUrls.length} 张！请核对有没有认偏的字：` : '✏️ 写字本拍完，文字会自动出现在这里（支持多张）：'}</span>
               ${this.pwOcrStatus ? `<span class="cn-live-tip">${escapeHtml(this.pwOcrStatus)}</span>` : ''}
             </div>
+            ${
+              this.pwPhotoUrls.length > 0
+                ? `<div class="multi-photo-strip" style="margin-bottom:6px;">
+                    ${this.pwPhotoUrls
+                      .map(
+                        (url, idx) => `
+                        <div class="multi-photo-thumb">
+                          <img src="${url}" alt="写话本第 ${idx + 1} 张" />
+                          <span class="multi-photo-idx">${idx + 1}</span>
+                          <button type="button" class="multi-photo-del" data-pw-del-photo="${idx}" title="移除这张">×</button>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
             <div style="display:flex;gap:10px;align-items:flex-start;">
-              ${this.pwPhotoUrl ? `<img src="${this.pwPhotoUrl}" alt="写话本照片" class="ww-photo-thumb" style="width:92px;height:62px;flex-shrink:0;" />` : ''}
-              <textarea id="pw-textarea" class="ww-textarea cn-oral-ta" rows="2" placeholder="先用铅笔在写字本上写好拍照片，改错别字后再交卷批改…">${escapeHtml(this.pwText)}</textarea>
+              <textarea id="pw-textarea" class="ww-textarea cn-oral-ta" rows="2" placeholder="先用铅笔在写字本上写好拍照片（可连拍多页），改错别字后再交卷批改…">${escapeHtml(this.pwText)}</textarea>
             </div>
             <div class="cn-oral-submit-row">
               <button type="button" id="btn-pw-review" class="tool-btn primary-fire-btn" ${this.pwReviewBusy ? 'disabled' : ''}>
@@ -1719,41 +1795,79 @@ export class ChineseQuestEngine {
       this.pwText = ta.value;
     });
 
-    const handlePwPhoto = async (dataUrl) => {
-      this.pwPhotoUrl = dataUrl;
+    const handlePwPhotos = async (dataUrls) => {
+      const list = Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : [dataUrls].filter(Boolean);
+      if (list.length === 0) return;
+      this.pwPhotoUrls = [...this.pwPhotoUrls, ...list];
+      this.pwPhotoUrl = this.pwPhotoUrls[this.pwPhotoUrls.length - 1] || '';
       this.pwOcrBusy = true;
-      this.pwOcrStatus = '正在看你的字…';
-      this.render();
-      const res = await recognizePassageWithDeepSeek({
-        imageDataUrl: dataUrl,
-        maxChars: 600,
-        settings: this.getSettings()
-      });
+      const texts = [];
+      let lastMsg = '';
+      for (let i = 0; i < list.length; i += 1) {
+        this.pwOcrStatus = `正在识别第 ${i + 1} / ${list.length} 张…`;
+        this.render();
+        const res = await recognizePassageWithDeepSeek({
+          imageDataUrl: list[i],
+          maxChars: 600,
+          settings: this.getSettings()
+        });
+        if (res.ok && res.text && res.text.trim()) texts.push(res.text.trim());
+        if (res.message) lastMsg = res.message;
+      }
       this.pwOcrBusy = false;
-      this.pwOcrStatus = res.ok ? '核对一下文字就可以交卷啦' : (res.message || '');
-      if (res.ok && res.text) {
-        this.pwText = res.text;
+      if (texts.length > 0) {
+        const cur = (this.pwText || '').trim();
+        this.pwText = cur ? `${cur}\n${texts.join('\n')}` : texts.join('\n');
+        this.pwOcrStatus = `已合并 ${texts.length}/${list.length} 张文字，核对后即可交卷`;
         playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      } else {
+        this.pwOcrStatus = lastMsg || '暂未认出文字，可补拍清晰照片';
       }
       this.render();
     };
+
+    document.getElementById('btn-pw-clear-photos')?.addEventListener('click', () => {
+      this.pwPhotoUrls = [];
+      this.pwPhotoUrl = '';
+      this.pwText = '';
+      this.pwOcrStatus = '已清空照片，请重新拍照或从相册多选！';
+      this.render();
+    });
+    document.querySelectorAll('[data-pw-del-photo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-pw-del-photo'));
+        if (!Number.isNaN(di)) {
+          this.pwPhotoUrls.splice(di, 1);
+          this.pwPhotoUrl = this.pwPhotoUrls[this.pwPhotoUrls.length - 1] || '';
+          this.render();
+        }
+      });
+    });
 
     document.getElementById('btn-pw-cam')?.addEventListener('click', () => {
       openCameraCaptureModal({
         cropMode: 'wide',
         title: `📸 拍下《${q.title}》写话本`,
-        guideText: '把整段写话放进红框里，光线亮一点拍清楚！',
-        onCaptured: handlePwPhoto
+        guideText: '把写话放进红框里，写多页可以连续拍多张哦！',
+        allowMultiple: true,
+        onCapturedMany: handlePwPhotos
       });
     });
 
     document.getElementById('input-pw-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try {
-        const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
-        await handlePwPhoto(processed.dataUrl);
-      } catch (_err) {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length === 0) return;
+      const urls = [];
+      for (const file of files) {
+        try {
+          const processed = await preprocessPhotoForOcr(file, { cropMode: 'wide', maxWidth: 1200, enhance: true });
+          urls.push(processed.dataUrl);
+        } catch (_err) {}
+      }
+      if (urls.length > 0) {
+        await handlePwPhotos(urls);
+      } else {
         this.pwOcrStatus = '照片没读出来，请再拍一张试试！';
         this.render();
       }

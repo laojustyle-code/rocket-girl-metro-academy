@@ -15,9 +15,9 @@ import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v
 import { getGemByStageId } from './episodes-story.js?v=v56';
 import { buildDungeonRooms } from './engine-dungeon-map.js?v=v56';
 import { loadStageUpgradeBank } from './engine-upgrade-mode.js?v=v56';
-import { cleanQuestDisplayTitle } from './asset-manager.js?v=v56';
-import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v56';
-import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v56';
+import { cleanQuestDisplayTitle } from './asset-manager.js?v=v59';
+import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v59';
+import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v59';
 import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v56';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };

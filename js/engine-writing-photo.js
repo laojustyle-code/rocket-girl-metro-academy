@@ -9,7 +9,7 @@
 //      对齐 1–7 关（每关 1 写句子 + 1 小作文），支持筛选、拍照整段 OCR、文本核对、AI 四维批改与范文解锁
 // ============================================================================
 
-import { playSfx } from './asset-manager.js?v=v56';
+import { playSfx } from './asset-manager.js?v=v59';
 import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v56';
 import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v56';
 import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v56';
@@ -135,17 +135,22 @@ export async function preprocessPhotoForOcr(source, { cropMode = 'wide', maxWidt
 }
 
 /**
- * 通用纸本带框拍照弹窗（实时后置相机 + 系统相机/相册文件兜底）
- * - 拍照后仅回调内存中的 JPEG DataURL，立刻关闭摄像头释放硬件资源
+ * 通用纸本带框拍照弹窗（实时后置相机 + 系统相机 + 相册多选）
+ * - allowMultiple=true 时支持连续拍多张或相册一次多选，预览队列可逐张删除，点「完成上传」统一回调
+ * - 拍照后仅回调内存中的 JPEG DataURL（数组），立刻关闭摄像头释放硬件资源
  */
 export function openCameraCaptureModal({
   cropMode = 'wide',
   title = '📸 对准写字本拍照',
   guideText = '请把写好的文字对准红框中间，光线充足、拿稳平板拍清楚哦！',
-  onCaptured
+  allowMultiple = false,
+  maxPhotos = 9,
+  onCaptured,
+  onCapturedMany
 } = {}) {
   document.getElementById('paper-camera-modal')?.remove();
 
+  const capturedList = [];
   const overlay = document.createElement('div');
   overlay.id = 'paper-camera-modal';
   overlay.className = 'paper-cam-modal';
@@ -160,23 +165,52 @@ export function openCameraCaptureModal({
 
       <div class="paper-cam-stage">
         <video id="pcam-video" class="paper-cam-video" autoplay playsinline muted></video>
+        <div id="pcam-flash" class="paper-cam-flash hidden" aria-hidden="true"></div>
         <div class="paper-cam-guide ${cropMode === 'square' ? 'is-square' : 'is-wide'}">
           <span>${cropMode === 'square' ? '把 1 个汉字对准红框内' : '把整段句子对准红框内'}</span>
         </div>
         <div id="pcam-fallback-msg" class="paper-cam-fallback hidden">
           <div style="font-size:2.2rem;">📷</div>
-          <p>当前环境暂未打开实时相机预览<br/>请点下方按钮用<strong>系统相机拍照</strong>或选择已拍好的本子照片！</p>
+          <p>当前环境暂未打开实时相机预览<br/>请点下方按钮用<strong>系统相机拍照</strong>或<strong>从相册一次多选</strong>已拍好的照片！</p>
         </div>
       </div>
 
-      <p class="paper-cam-tip">${guideText}</p>
+      ${
+        allowMultiple
+          ? `<div id="pcam-queue-wrap" class="paper-cam-queue hidden">
+              <div class="paper-cam-queue-head">
+                <span id="pcam-queue-count">已添加 0 / ${maxPhotos} 张（可继续连拍或点 × 删除）</span>
+                <button id="btn-pcam-clear-queue" type="button" class="paper-cam-mini-clear">清空</button>
+              </div>
+              <div id="pcam-queue-strip" class="paper-cam-queue-strip"></div>
+            </div>`
+          : ''
+      }
+
+      <p id="pcam-tip" class="paper-cam-tip">${guideText}${allowMultiple ? `（支持连拍或相册多选，最多 ${maxPhotos} 张）` : ''}</p>
 
       <div class="paper-cam-actions">
-        <button id="btn-pcam-shutter" type="button" class="tool-btn primary-fire-btn" style="flex:1.2;min-height:50px;">📸 咔嚓拍照识别</button>
-        <label class="tool-btn paper-cam-upload-lbl" style="flex:1;min-height:50px;">
-          🖼️ 系统相机 / 选照片
-          <input id="input-pcam-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+        <button id="btn-pcam-shutter" type="button" class="tool-btn primary-fire-btn" style="flex:1.15;min-height:48px;">
+          ${allowMultiple ? '📸 拍一张加入' : '📸 咔嚓拍照识别'}
+        </button>
+        <label class="tool-btn paper-cam-upload-lbl" style="flex:1;min-height:48px;">
+          📷 系统相机
+          <input id="input-pcam-cam-file" type="file" accept="image/*" capture="environment" style="display:none;" />
         </label>
+        ${
+          allowMultiple
+            ? `<label class="tool-btn paper-cam-upload-lbl" style="flex:1;min-height:48px;">
+                🖼️ 相册多选
+                <input id="input-pcam-file" type="file" accept="image/*" multiple style="display:none;" />
+              </label>
+              <button id="btn-pcam-done" type="button" class="tool-btn paper-cam-done-btn" style="flex:1.15;min-height:48px;" disabled>
+                ✅ 完成上传 (0)
+              </button>`
+            : `<label class="tool-btn paper-cam-upload-lbl" style="flex:1;min-height:48px;">
+                🖼️ 相册选图
+                <input id="input-pcam-file" type="file" accept="image/*" style="display:none;" />
+              </label>`
+        }
       </div>
     </div>
   `;
@@ -184,8 +218,14 @@ export function openCameraCaptureModal({
 
   let stream = null;
   const videoEl = overlay.querySelector('#pcam-video');
+  const flashEl = overlay.querySelector('#pcam-flash');
   const fallbackEl = overlay.querySelector('#pcam-fallback-msg');
   const shutterBtn = overlay.querySelector('#btn-pcam-shutter');
+  const doneBtn = overlay.querySelector('#btn-pcam-done');
+  const tipEl = overlay.querySelector('#pcam-tip');
+  const queueWrap = overlay.querySelector('#pcam-queue-wrap');
+  const queueCount = overlay.querySelector('#pcam-queue-count');
+  const queueStrip = overlay.querySelector('#pcam-queue-strip');
 
   const cleanup = () => {
     if (stream) {
@@ -200,10 +240,85 @@ export function openCameraCaptureModal({
   };
   overlay._forceStopCamera = cleanup;
 
+  const emitResults = (list) => {
+    if (!Array.isArray(list) || list.length === 0) return;
+    cleanup();
+    if (typeof onCapturedMany === 'function') {
+      onCapturedMany(list);
+    } else if (typeof onCaptured === 'function') {
+      onCaptured(list[0], list);
+    }
+  };
+
+  const renderQueue = () => {
+    if (!allowMultiple || !queueWrap || !queueStrip || !queueCount || !doneBtn) return;
+    const n = capturedList.length;
+    queueWrap.classList.toggle('hidden', n === 0);
+    queueCount.textContent = `已添加 ${n} / ${maxPhotos} 张（可继续连拍/选图，点 × 删除）`;
+    doneBtn.disabled = n === 0;
+    doneBtn.textContent = n > 0 ? `✅ 完成上传 (${n} 张)` : '✅ 完成上传 (0)';
+    queueStrip.innerHTML = capturedList
+      .map(
+        (url, idx) => `
+        <div class="paper-cam-thumb-item">
+          <img src="${url}" alt="第 ${idx + 1} 张照片" />
+          <span class="paper-cam-thumb-idx">${idx + 1}</span>
+          <button type="button" class="paper-cam-thumb-del" data-pcam-del="${idx}" title="删除这张">×</button>
+        </div>`
+      )
+      .join('');
+    queueStrip.querySelectorAll('[data-pcam-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-pcam-del'));
+        if (!Number.isNaN(di)) {
+          capturedList.splice(di, 1);
+          renderQueue();
+          if (tipEl) {
+            tipEl.textContent =
+              capturedList.length > 0
+                ? `已保留 ${capturedList.length} 张照片，可继续添加或点「完成上传」！`
+                : `${guideText}（支持连拍或相册多选，最多 ${maxPhotos} 张）`;
+          }
+        }
+      });
+    });
+  };
+
+  const addProcessedUrl = (dataUrl) => {
+    if (!allowMultiple) {
+      emitResults([dataUrl]);
+      return true;
+    }
+    if (capturedList.length >= maxPhotos) {
+      if (tipEl) tipEl.textContent = `一次最多添加 ${maxPhotos} 张哦，请先点「完成上传」或删除几张！`;
+      return false;
+    }
+    capturedList.push(dataUrl);
+    renderQueue();
+    if (tipEl) {
+      tipEl.textContent = `✅ 已添加第 ${capturedList.length} 张！可继续拍下一页，或点「完成上传 (${capturedList.length} 张)」开始识别。`;
+    }
+    return true;
+  };
+
+  const flashShutter = () => {
+    if (!flashEl) return;
+    flashEl.classList.remove('hidden');
+    window.setTimeout(() => flashEl.classList.add('hidden'), 140);
+  };
+
   overlay.querySelector('#btn-pcam-close')?.addEventListener('click', cleanup);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) cleanup();
   });
+
+  overlay.querySelector('#btn-pcam-clear-queue')?.addEventListener('click', () => {
+    capturedList.length = 0;
+    renderQueue();
+    if (tipEl) tipEl.textContent = `${guideText}（支持连拍或相册多选，最多 ${maxPhotos} 张）`;
+  });
+
+  doneBtn?.addEventListener('click', () => emitResults(capturedList.slice()));
 
   if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
     navigator.mediaDevices
@@ -234,37 +349,57 @@ export function openCameraCaptureModal({
 
   shutterBtn?.addEventListener('click', async () => {
     if (!videoEl || !videoEl.videoWidth) return;
+    if (allowMultiple && capturedList.length >= maxPhotos) {
+      if (tipEl) tipEl.textContent = `一次最多添加 ${maxPhotos} 张哦，请先点「完成上传」！`;
+      return;
+    }
     shutterBtn.disabled = true;
     shutterBtn.textContent = '✨ 正在处理清晰度...';
     try {
+      flashShutter();
       const processed = await preprocessPhotoForOcr(videoEl, {
         cropMode,
         maxWidth: cropMode === 'square' ? 768 : 1200,
         enhance: true
       });
-      cleanup();
-      if (typeof onCaptured === 'function') onCaptured(processed.dataUrl);
+      addProcessedUrl(processed.dataUrl);
     } catch (_err) {
-      shutterBtn.disabled = false;
-      shutterBtn.textContent = '📸 咔嚓拍照识别';
+      if (tipEl) tipEl.textContent = '⚠️ 拍照处理失败，请拿稳平板再试一次！';
+    } finally {
+      if (document.body.contains(overlay)) {
+        shutterBtn.disabled = false;
+        shutterBtn.textContent = allowMultiple ? '📸 拍一张加入' : '📸 咔嚓拍照识别';
+      }
     }
   });
 
-  overlay.querySelector('#input-pcam-file')?.addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    try {
-      const processed = await preprocessPhotoForOcr(file, {
-        cropMode,
-        maxWidth: cropMode === 'square' ? 768 : 1200,
-        enhance: true
-      });
-      cleanup();
-      if (typeof onCaptured === 'function') onCaptured(processed.dataUrl);
-    } catch (_err) {
-      // 忽略异常照片
+  const handleFileInputChange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    if (tipEl) tipEl.textContent = `✨ 正在处理 ${files.length} 张照片清晰度...`;
+    let added = 0;
+    for (const file of files) {
+      if (allowMultiple && capturedList.length >= maxPhotos) break;
+      try {
+        const processed = await preprocessPhotoForOcr(file, {
+          cropMode,
+          maxWidth: cropMode === 'square' ? 768 : 1200,
+          enhance: true
+        });
+        if (addProcessedUrl(processed.dataUrl)) added += 1;
+        if (!allowMultiple) break;
+      } catch (_err) {
+        // 忽略异常照片，继续处理其余照片
+      }
     }
-  });
+    if (allowMultiple && added === 0 && tipEl) {
+      tipEl.textContent = '⚠️ 没读出可用照片，请换清晰图片重试！';
+    }
+  };
+
+  overlay.querySelector('#input-pcam-file')?.addEventListener('change', handleFileInputChange);
+  overlay.querySelector('#input-pcam-cam-file')?.addEventListener('change', handleFileInputChange);
 }
 
 /**
@@ -317,6 +452,7 @@ export class WritingWorkshopModal {
     this.activeQuest = null;
     this.pickedWords = [];
     this.previewPhotoUrl = '';
+    this.previewPhotoUrls = [];
     this.ocrStatus = '';
     this.ocrBusy = false;
     this.studentText = '';
@@ -355,6 +491,7 @@ export class WritingWorkshopModal {
 
   close() {
     this.previewPhotoUrl = '';
+    this.previewPhotoUrls = [];
     this.overlayEl?.classList.add('hidden');
   }
 
@@ -362,6 +499,7 @@ export class WritingWorkshopModal {
     this.activeQuest = q;
     this.pickedWords = [];
     this.previewPhotoUrl = '';
+    this.previewPhotoUrls = [];
     this.ocrStatus = '';
     this.ocrBusy = false;
     this.studentText = '';
@@ -542,25 +680,39 @@ export class WritingWorkshopModal {
             </div>
 
             <div class="ww-step-card">
-              <div class="ww-step-title">第 2 步 · 📸 拍下写好的照片</div>
+              <div class="ww-step-title">第 2 步 · 📸 拍下写好的照片（支持多张）</div>
               <div class="ww-cam-btn-row">
                 <button id="btn-ww-open-cam" type="button" class="tool-btn primary-fire-btn" ${this.ocrBusy ? 'disabled' : ''}>
-                  ${this.ocrBusy ? '🔍 正在识别整段手写...' : '📸 对准本子拍照片'}
+                  ${this.ocrBusy ? '🔍 正在识别手写...' : this.previewPhotoUrls.length > 0 ? '📸 继续拍/加照片' : '📸 对准本子拍照片'}
                 </button>
                 <label class="tool-btn ww-upload-lbl">
-                  🖼️ 从相机 / 相册选图
-                  <input id="input-ww-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+                  🖼️ 相册多选
+                  <input id="input-ww-file" type="file" accept="image/*" multiple style="display:none;" />
                 </label>
+                ${
+                  this.previewPhotoUrls.length > 0
+                    ? `<button id="btn-ww-clear-photos" type="button" class="tool-btn clear-btn" style="min-height:42px;">🗑️ 清空重拍</button>`
+                    : ''
+                }
               </div>
               ${
-                this.previewPhotoUrl
-                  ? `<div class="ww-photo-preview-row">
-                      <img src="${this.previewPhotoUrl}" alt="本次拍摄的临时预览" class="ww-photo-thumb" />
-                      <div class="ww-photo-meta">
-                        <span class="ww-ocr-msg">${this.ocrStatus || '照片已准备好'}</span>
+                this.previewPhotoUrls.length > 0
+                  ? `<div class="ww-photo-multi-wrap">
+                      <div class="multi-photo-strip">
+                        ${this.previewPhotoUrls
+                          .map(
+                            (url, idx) => `
+                            <div class="multi-photo-thumb">
+                              <img src="${url}" alt="第 ${idx + 1} 张照片" />
+                              <span class="multi-photo-idx">${idx + 1}</span>
+                              <button type="button" class="multi-photo-del" data-ww-del-photo="${idx}" title="移除这张">×</button>
+                            </div>`
+                          )
+                          .join('')}
                       </div>
+                      <div class="ww-ocr-msg">${this.ocrStatus || `已上传 ${this.previewPhotoUrls.length} 张照片`}</div>
                     </div>`
-                  : `<div class="ww-ocr-msg">${this.ocrStatus || '💡 拍的时候拿稳平板、光线明亮，让写字本铺满红框更容易一次认准！'}</div>`
+                  : `<div class="ww-ocr-msg">${this.ocrStatus || '💡 如果写了两页，可以连续拍多张或从相册一次多选，会自动合并识别！'}</div>`
               }
             </div>
 
@@ -592,6 +744,7 @@ export class WritingWorkshopModal {
     this.overlayEl.querySelector('#btn-ww-back-list')?.addEventListener('click', () => {
       this.activeQuest = null;
       this.previewPhotoUrl = '';
+      this.previewPhotoUrls = [];
       this.render();
     });
 
@@ -617,46 +770,85 @@ export class WritingWorkshopModal {
       this.studentText = ta.value;
     });
 
-    const handlePhotoCaptured = async (dataUrl) => {
-      this.previewPhotoUrl = dataUrl;
+    const handlePhotosCaptured = async (dataUrls) => {
+      const list = Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : [dataUrls].filter(Boolean);
+      if (list.length === 0) return;
+      this.previewPhotoUrls = [...this.previewPhotoUrls, ...list];
+      this.previewPhotoUrl = this.previewPhotoUrls[this.previewPhotoUrls.length - 1] || '';
       this.ocrBusy = true;
-      this.ocrStatus = '🔍 正在看你写的字…';
-      this.render();
-
-      const res = await recognizePassageWithDeepSeek({
-        imageDataUrl: dataUrl,
-        settings: this.getSettings()
-      });
+      const mergedTexts = [];
+      let lastMsg = '';
+      for (let i = 0; i < list.length; i += 1) {
+        this.ocrStatus = `🔍 正在识别第 ${i + 1} / ${list.length} 张照片的手写字…`;
+        this.render();
+        const res = await recognizePassageWithDeepSeek({
+          imageDataUrl: list[i],
+          settings: this.getSettings()
+        });
+        if (res.ok && res.text && res.text.trim()) mergedTexts.push(res.text.trim());
+        if (res.message) lastMsg = res.message;
+      }
       this.ocrBusy = false;
-      this.ocrStatus = res.message || '';
-      if (res.ok && res.text) {
-        this.studentText = res.text;
+      if (mergedTexts.length > 0) {
+        const cur = (this.studentText || '').trim();
+        this.studentText = cur ? `${cur}\n${mergedTexts.join('\n')}` : mergedTexts.join('\n');
+        this.ocrStatus = `✅ 已识别并合并 ${mergedTexts.length} / ${list.length} 张照片文字（共 ${this.previewPhotoUrls.length} 张）！核对错字后即可交卷。`;
         playSfx('sfx_ding.mp3', this.getSettings().sfxEnabled);
+      } else {
+        this.ocrStatus = lastMsg || '暂未识别出清晰文字，可补拍清晰照片或直接核对输入！';
       }
       this.render();
     };
+
+    this.overlayEl.querySelector('#btn-ww-clear-photos')?.addEventListener('click', () => {
+      this.previewPhotoUrls = [];
+      this.previewPhotoUrl = '';
+      this.ocrStatus = '已清空照片，请重新拍照或从相册多选！';
+      this.render();
+    });
+    this.overlayEl.querySelectorAll('[data-ww-del-photo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const di = Number(btn.getAttribute('data-ww-del-photo'));
+        if (!Number.isNaN(di)) {
+          this.previewPhotoUrls.splice(di, 1);
+          this.previewPhotoUrl = this.previewPhotoUrls[this.previewPhotoUrls.length - 1] || '';
+          this.ocrStatus = this.previewPhotoUrls.length > 0 ? `当前保留 ${this.previewPhotoUrls.length} 张照片。` : '';
+          this.render();
+        }
+      });
+    });
 
     this.overlayEl.querySelector('#btn-ww-open-cam')?.addEventListener('click', () => {
       openCameraCaptureModal({
         cropMode: 'wide',
         title: `📸 拍摄《${q.title}》纸本写话`,
-        guideText: '把你在本子上写好的所有句子放进红框中，光线明亮拍清楚，拍完自动识别！',
-        onCaptured: handlePhotoCaptured
+        guideText: '把你在本子上写好的句子放进红框中，光线明亮拍清楚，写多页可连拍多张！',
+        allowMultiple: true,
+        onCapturedMany: handlePhotosCaptured
       });
     });
 
     this.overlayEl.querySelector('#input-ww-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try {
-        const processed = await preprocessPhotoForOcr(file, {
-          cropMode: 'wide',
-          maxWidth: 1200,
-          enhance: true
-        });
-        await handlePhotoCaptured(processed.dataUrl);
-      } catch (_err) {
-        this.onToast?.('⚠️ 照片读取失败，请换一张清晰照片重试。');
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length === 0) return;
+      const urls = [];
+      for (const file of files) {
+        try {
+          const processed = await preprocessPhotoForOcr(file, {
+            cropMode: 'wide',
+            maxWidth: 1200,
+            enhance: true
+          });
+          urls.push(processed.dataUrl);
+        } catch (_err) {
+          // 跳过读取失败的图片
+        }
+      }
+      if (urls.length > 0) {
+        await handlePhotosCaptured(urls);
+      } else {
+        this.onToast?.('⚠️ 照片读取失败，请换清晰照片重试。');
       }
     });
 

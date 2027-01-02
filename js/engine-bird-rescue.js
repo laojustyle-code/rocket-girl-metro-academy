@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { ASSET_PATHS } from './config.js?v=v56';
-import { playSfx, stopVoice, isLikelyPalmTouch } from './asset-manager.js?v=v56';
+import { playSfx, stopVoice, isLikelyPalmTouch } from './asset-manager.js?v=v59';
 import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v56';
 import { evaluateMathVoiceExplain } from './api-deepseek.js?v=v58';
 
@@ -86,18 +86,23 @@ class BirdSfxSynth {
     }
   }
 
-  tone(freqStart, freqEnd, dur = 0.16, type = 'sine', gainVal = 0.16) {
+  tone(freqStart, freqEnd, dur = 0.16, type = 'sine', gainVal = 0.16, cutoffHz = 2200) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
+    const flt = ctx.createBiquadFilter();
     const g = ctx.createGain();
-    osc.type = type;
+    osc.type = type === 'square' || type === 'sawtooth' ? 'triangle' : type;
     osc.frequency.setValueAtTime(freqStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
-    g.gain.setValueAtTime(gainVal, now);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(cutoffHz, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainVal, now + Math.min(0.012, dur * 0.18));
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g);
+    osc.connect(flt);
+    flt.connect(g);
     g.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + dur + 0.02);
@@ -110,7 +115,7 @@ class BirdSfxSynth {
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.45);
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -118,7 +123,8 @@ class BirdSfxSynth {
     flt.type = 'lowpass';
     flt.frequency.value = lowpassHz;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(gainVal, ctx.currentTime);
+    g.gain.setValueAtTime(0.001, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(gainVal, ctx.currentTime + 0.008);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     src.connect(flt);
     flt.connect(g);
@@ -126,50 +132,58 @@ class BirdSfxSynth {
     src.start();
   }
 
-  playStretch() { this.tone(170, 240, 0.07, 'triangle', 0.07); }
+  playStretch() {
+    this.tone(145, 198, 0.08, 'sine', 0.06, 600);
+    this.noiseBurst(0.05, 0.04, 700);
+  }
   playLaunch(birdType) {
-    this.tone(240, 620, 0.14, 'triangle', 0.18);
-    if (birdType === 'yellow') setTimeout(() => this.tone(720, 1280, 0.16, 'sawtooth', 0.12), 50);
-    else if (birdType === 'blue') setTimeout(() => this.tone(880, 1320, 0.12, 'sine', 0.14), 45);
-    else if (birdType === 'black') setTimeout(() => this.tone(260, 140, 0.18, 'square', 0.13), 45);
-    else setTimeout(() => this.tone(540, 880, 0.15, 'sine', 0.15), 40);
+    // 弹弓木弹与破空风声（更像真实弹射而不是电子激光）
+    this.tone(180, 390, 0.14, 'triangle', 0.13, 950);
+    this.noiseBurst(0.18, 0.16, 1300);
+    if (birdType === 'yellow') setTimeout(() => this.noiseBurst(0.16, 0.18, 2200), 45);
+    else if (birdType === 'blue') setTimeout(() => this.tone(660, 990, 0.11, 'sine', 0.10, 1800), 45);
+    else if (birdType === 'black') setTimeout(() => this.tone(175, 82, 0.18, 'sine', 0.15, 480), 45);
+    else setTimeout(() => this.tone(420, 620, 0.12, 'sine', 0.10, 1400), 40);
   }
   playSkill(birdType) {
     if (birdType === 'black' || birdType === 'poet_eagle') {
-      this.noiseBurst(0.42, 0.34, 650);
-      this.tone(160, 42, 0.36, 'sawtooth', 0.25);
+      this.noiseBurst(0.42, 0.30, 520);
+      this.tone(125, 36, 0.38, 'sine', 0.24, 380);
     } else if (birdType === 'yellow') {
-      this.tone(620, 1800, 0.22, 'sawtooth', 0.16);
+      this.noiseBurst(0.22, 0.24, 2400);
+      this.tone(320, 960, 0.18, 'triangle', 0.12, 1600);
     } else if (birdType === 'blue') {
-      this.tone(780, 1200, 0.08, 'sine', 0.14);
-      setTimeout(() => this.tone(920, 1480, 0.09, 'sine', 0.14), 65);
-      setTimeout(() => this.tone(1080, 1680, 0.1, 'sine', 0.14), 130);
+      this.tone(659, 880, 0.09, 'sine', 0.10, 1800);
+      setTimeout(() => this.tone(784, 1046, 0.10, 'sine', 0.10, 2000), 65);
+      setTimeout(() => this.tone(988, 1318, 0.12, 'sine', 0.10, 2200), 130);
     } else if (birdType === 'white') {
-      this.tone(440, 960, 0.18, 'triangle', 0.16);
-      this.noiseBurst(0.24, 0.2, 800);
+      this.tone(360, 680, 0.18, 'sine', 0.12, 1200);
+      this.noiseBurst(0.24, 0.16, 720);
     } else {
-      this.tone(420, 860, 0.18, 'square', 0.15);
+      this.tone(340, 580, 0.16, 'sine', 0.11, 1200);
+      this.noiseBurst(0.14, 0.14, 1000);
     }
   }
   playHit(mat = 'wood') {
     if (mat === 'ice') {
-      this.tone(1400, 2200, 0.08, 'sine', 0.12);
-      this.noiseBurst(0.11, 0.12, 3200);
+      this.tone(1480, 1120, 0.09, 'sine', 0.08, 3200);
+      this.noiseBurst(0.13, 0.12, 3400);
     } else if (mat === 'stone') {
-      this.tone(140, 65, 0.14, 'triangle', 0.2);
-      this.noiseBurst(0.15, 0.18, 520);
+      this.tone(125, 58, 0.16, 'sine', 0.20, 420);
+      this.noiseBurst(0.18, 0.18, 480);
     } else {
-      this.tone(260, 120, 0.1, 'square', 0.13);
-      this.noiseBurst(0.12, 0.14, 1200);
+      this.tone(215, 96, 0.11, 'sine', 0.14, 720);
+      this.noiseBurst(0.11, 0.14, 1050);
     }
   }
   playBotDefeat() {
-    this.tone(520, 180, 0.16, 'sawtooth', 0.16);
-    setTimeout(() => this.tone(680, 980, 0.14, 'triangle', 0.16), 90);
+    this.tone(360, 150, 0.14, 'triangle', 0.12, 850);
+    this.noiseBurst(0.14, 0.12, 950);
+    setTimeout(() => this.tone(523.25, 783.99, 0.16, 'sine', 0.11, 1800), 90);
   }
   playVictory() {
-    [523, 659, 784, 1046].forEach((f, idx) => {
-      setTimeout(() => this.tone(f, f * 1.04, 0.22, 'triangle', 0.17), idx * 110);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => this.tone(f, f, 0.34, 'sine', 0.12, 2200), idx * 95);
     });
   }
 }

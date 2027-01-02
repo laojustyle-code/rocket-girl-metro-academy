@@ -324,7 +324,7 @@ export function playSfx(filename, enabled = true) {
 
   if (filename && !window.__CANVAS_PREVIEW__ && !missingAudioCache.has(filename)) {
     try {
-      const sfx = new Audio(`${ASSET_PATHS.sfxDir}${filename}`);
+      const sfx = new Audio(`${ASSET_PATHS.sfxDir}${filename}?v=v59`);
       sfx.onerror = () => {
         missingAudioCache.add(filename);
         synthSfx(filename);
@@ -344,6 +344,32 @@ export function playSfx(filename, enabled = true) {
   synthSfx(filename);
 }
 
+function synthMarimbaTone(ctx, freq, startTime, dur = 0.28, amp = 0.14) {
+  const osc = ctx.createOscillator();
+  const overtone = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, startTime);
+  overtone.type = 'triangle';
+  overtone.frequency.setValueAtTime(freq * 2.0, startTime);
+  const ovGain = ctx.createGain();
+  ovGain.gain.setValueAtTime(0.18, startTime);
+  ovGain.gain.exponentialRampToValueAtTime(0.001, startTime + dur * 0.45);
+  filt.type = 'lowpass';
+  filt.frequency.setValueAtTime(Math.min(3400, freq * 4), startTime);
+  gain.gain.setValueAtTime(0.001, startTime);
+  gain.gain.linearRampToValueAtTime(amp, startTime + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+  osc.connect(filt);
+  overtone.connect(ovGain).connect(filt);
+  filt.connect(gain).connect(ctx.destination);
+  osc.start(startTime);
+  overtone.start(startTime);
+  osc.stop(startTime + dur + 0.02);
+  overtone.stop(startTime + dur + 0.02);
+}
+
 function synthSfx(filename) {
   const ctx = getAudioCtx();
   if (!ctx) return;
@@ -351,52 +377,43 @@ function synthSfx(filename) {
 
   if (filename === 'sfx_laser.mp3') {
     const osc = ctx.createOscillator();
+    const filt = ctx.createBiquadFilter();
     const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(160, now + 0.26);
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
-    osc.connect(gain).connect(ctx.destination);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(98, now + 0.28);
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(1400, now);
+    filt.frequency.exponentialRampToValueAtTime(280, now + 0.28);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+    osc.connect(filt).connect(gain).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.28);
+    osc.stop(now + 0.32);
   } else if (filename === 'sfx_ding.mp3') {
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
-      gain.gain.setValueAtTime(0.15, now + idx * 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + idx * 0.06);
-      osc.stop(now + idx * 0.06 + 0.26);
+      synthMarimbaTone(ctx, freq, now + idx * 0.065, 0.38, 0.12);
     });
-  } else if (filename === 'sfx_bounce.mp3' || filename === 'sfx_alarm.mp3') {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.linearRampToValueAtTime(140, now + 0.22);
-    gain.gain.setValueAtTime(0.13, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.25);
+  } else if (filename === 'sfx_bounce.mp3') {
+    synthMarimbaTone(ctx, 220.0, now, 0.18, 0.14);
+    synthMarimbaTone(ctx, 164.81, now + 0.09, 0.24, 0.12);
+  } else if (filename === 'sfx_alarm.mp3') {
+    [293.66, 440.0].forEach((f) => synthMarimbaTone(ctx, f, now, 0.32, 0.09));
+    [369.99, 440.0, 587.33].forEach((f) => synthMarimbaTone(ctx, f, now + 0.24, 0.48, 0.09));
+  } else if (filename === 'sfx_shield.mp3') {
+    [392.0, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
+      synthMarimbaTone(ctx, f, now + i * 0.045, 0.42, 0.09);
+    });
+  } else if (filename === 'sfx_ultimate.mp3') {
+    [261.63, 329.63, 392.0, 523.25].forEach((f) => synthMarimbaTone(ctx, f, now, 0.72, 0.09));
+    [783.99, 1046.5, 1318.5].forEach((f, i) => synthMarimbaTone(ctx, f, now + 0.08 + i * 0.07, 0.55, 0.08));
   } else if (filename === 'sfx_rain.mp3') {
-    [740, 880, 660, 980, 790, 920].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.11);
-      gain.gain.setValueAtTime(0.09, now + i * 0.11);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.09);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + i * 0.11);
-      osc.stop(now + i * 0.11 + 0.1);
+    [680, 820, 740, 920, 790].forEach((freq, i) => {
+      synthMarimbaTone(ctx, freq, now + i * 0.12, 0.22, 0.06);
     });
   } else if (filename === 'sfx_wind.mp3') {
-    const bufferSize = ctx.sampleRate * 0.7;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.7);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -405,23 +422,14 @@ function synthSfx(filename) {
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
     const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(480, now);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, now);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.setValueAtTime(0.11, now);
     noise.connect(filter).connect(gain).connect(ctx.destination);
     noise.start(now);
   } else {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(980, now + 0.08);
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.1);
+    synthMarimbaTone(ctx, 660, now, 0.11, 0.11);
   }
 }
 
