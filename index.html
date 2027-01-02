@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json?v=v56" />
   <title>火箭女孩：大都会学院 — 全屏互动动画舞台</title>
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=v56" />
-  <link rel="stylesheet" href="css/theme.css?v=v67" />
+  <link rel="stylesheet" href="css/theme.css?v=v68" />
   <link rel="stylesheet" href="css/tablet-11.css?v=v56" />
   <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 </head>
@@ -39,11 +39,6 @@
     <div class="role-bg-vignette" aria-hidden="true"></div>
     <button id="btn-holiday-egg-role" type="button" class="hud-btn holiday-egg-chip hidden">🎄 圣诞彩蛋</button>
     <div class="role-egg-dock">
-      <button id="btn-bird-egg-role" type="button" class="bird-egg-role-fab" title="直接进入《愤怒小鸟 · 大都会跨界特殊救援》！">
-        <span>🐦</span>
-        <strong>愤怒小鸟彩蛋</strong>
-        <small>▶</small>
-      </button>
       <button id="btn-tangsong-egg-role" type="button" class="tangsong-egg-role-fab" title="直接进入《唐宋好声音》听歌认诗人、跟着领读背古诗！">
         <span>🎤</span>
         <strong>唐宋好声音彩蛋</strong>
@@ -51,21 +46,31 @@
       </button>
     </div>
 
-    <div class="role-select-shell">
+    <div class="role-select-shell role-select-shell-wide">
       <header class="role-hero-header">
-        <span class="zone-pill gold">💎 Super Haley × Rocket Girl</span>
-        <h1>火箭女孩：大都会宝石保卫战</h1>
-        <p>看英文短片 · 走迷宫攒神装 · 合体打败大反派</p>
+        <span class="zone-pill gold">💎 Super Haley × Rocket Girl × Angry Birds</span>
+        <h1>大都会双宇宙学习学院</h1>
+        <p>平行双入口自由选择 · 统一同步至家长端全过程档案</p>
       </header>
 
-      <div class="role-cards-grid">
+      <div class="role-cards-grid is-triple">
         <button id="btn-enter-student" type="button" class="role-card role-card-student">
           <div class="role-card-art" id="role-student-art"></div>
           <div class="role-card-body">
-            <span class="zone-pill gold">免密码 · 英雄出击</span>
-            <h2>🦸‍♂️ 我是 Super Haley（学生端）</h2>
-            <p>7 位反派 7 颗宝石无顺序自由探险 · 走迷宫攒神装 · 与 Roxy、光之巨人并肩手操打 Boss！</p>
+            <span class="zone-pill gold">免密码 · 主线探险</span>
+            <h2>🦸‍♂️ 火箭女孩 · 大都会学院</h2>
+            <p>7 位反派 7 颗宝石自由探险 · 走迷宫攒神装 · 听英文短片打 Boss！</p>
             <span class="role-cta-pill student-cta">立刻出发救 Roxy ▶</span>
+          </div>
+        </button>
+
+        <button id="btn-enter-bird-world" type="button" class="role-card role-card-bird">
+          <div class="role-card-art role-bird-art" id="role-bird-art"></div>
+          <div class="role-card-body">
+            <span class="zone-pill bird-pill">🔥 平行主线 · 含蛋仔彩蛋</span>
+            <h2>🐦 愤怒的小鸟 · 期末特攻队</h2>
+            <p>数学卷一 + 语文 A/B 卷 6 关盲交考场 · 6 支纯英文短片 · 集中订正后畅玩 TNT + 蛋仔 3 分钟！</p>
+            <span class="role-cta-pill bird-cta">进入小鸟特攻队 ▶</span>
           </div>
         </button>
 
@@ -74,7 +79,7 @@
           <div class="role-card-body">
             <span class="zone-pill">🔐 需输入家长端密码</span>
             <h2>🛡️ 家长端</h2>
-            <p>验收作业一键允许发射、指定今日唯一关卡、查看学情耗时分析与 177 基础题 + 105 升级题 + 14 篇写话。</p>
+            <p>放行关卡、查看全部错题与期末考卷全过程档案（含手写算式与写字多图检阅）。</p>
             <span class="role-cta-pill parent-cta">输入密码进入家长端 🔐</span>
           </div>
         </button>
@@ -785,6 +790,6 @@
 
   <script src="js/sfx-engine.js?v=v59"></script>
   <script src="js/eggy-3d-engine.js?v=v56"></script>
-  <script type="module" src="js/app.js?v=v67"></script>
+  <script type="module" src="js/app.js?v=v68"></script>
 </body>
 </html>

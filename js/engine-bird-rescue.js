@@ -11,6 +11,102 @@ import { ASSET_PATHS } from './config.js?v=v56';
 import { playSfx, stopVoice, isLikelyPalmTouch } from './asset-manager.js?v=v59';
 import { syncAllFullscreenButtons } from './fullscreen-helper.js?v=v56';
 import { evaluateMathVoiceExplain } from './api-deepseek.js?v=v58';
+import { getUnlockedEggySkins } from './eggy-guest-stage.js?v=v56';
+import {
+  BirdExamController,
+  loadBirdExamSeason2Pack,
+  loadExamProgressMap
+} from './engine-bird-exam.js?v=v68';
+
+const EGGY_SKIN_HEX = {
+  yellow: '#facc15',
+  blue: '#38bdf8',
+  pink: '#f472b6',
+  green: '#4ade80',
+  black: '#334155',
+  red: '#ef4444'
+};
+
+/**
+ * 卡关 4 次瞄准引导纯函数反解器：
+ * 根据弹弓坐标、目标坐标、小鸟重力与弹射系数及是否存在前方防弹钢墙，搜索必中黄金拉点与预测轨迹。
+ */
+export function solveOptimalAimGuide({
+  slingX = 225,
+  slingY = 368,
+  groundY = 486,
+  targetX = 820,
+  targetY = 430,
+  gravity = 0.42,
+  powerScale = 0.235,
+  hasSteelWall = false,
+  birdType = 'red'
+} = {}) {
+  const maxPull = 114;
+  let best = null;
+  for (let angDeg = 18; angDeg <= 68; angDeg += 2.5) {
+    const rad = (angDeg * Math.PI) / 180;
+    for (let pull = 58; pull <= maxPull; pull += 4) {
+      const dragX = slingX - Math.cos(rad) * pull;
+      const dragY = Math.min(groundY - 30, slingY + Math.sin(rad) * pull);
+      const vx0 = (slingX - dragX) * powerScale;
+      const vy0 = (slingY - dragY) * powerScale;
+      let minDist = Infinity;
+      let hitWall = false;
+      const pts = [];
+      let skillPt = null;
+      for (let t = 2; t <= 92; t += 2) {
+        const px = dragX + vx0 * t;
+        const py = dragY + vy0 * t + 0.5 * gravity * t * t;
+        if (py > groundY) break;
+        if (hasSteelWall && px >= 655 && px <= 705 && py >= groundY - 224) {
+          hitWall = true;
+          break;
+        }
+        if (t % 4 === 0 && pts.length < 24) pts.push({ x: px, y: py });
+        const d =
+          birdType === 'white' && Math.abs(px - targetX) < 38 && py < targetY - 50 && py > 80
+            ? Math.abs(px - targetX) * 0.45 + Math.abs(py - (groundY - 265)) * 0.35
+            : Math.hypot(px - targetX, py - targetY);
+        if (d < minDist) {
+          minDist = d;
+          if (!skillPt && t >= 12) {
+            skillPt = { x: birdType === 'white' ? targetX : (dragX + px) / 2, y: birdType === 'white' ? Math.max(115, py) : Math.max(95, (dragY + py) / 2) };
+          }
+        }
+      }
+      if (hitWall) continue;
+      // 对白公主优选高抛弧线，对飞镖黄优选平直高速弧线
+      const stylePenalty = birdType === 'yellow' ? Math.abs(angDeg - 26) * 0.35 : birdType === 'white' ? Math.abs(angDeg - 54) * 0.35 : 0;
+      const score = minDist + stylePenalty;
+      if (!best || score < best.score) {
+        best = {
+          score,
+          minDist,
+          dragX: Math.round(dragX),
+          dragY: Math.round(dragY),
+          angDeg: Math.round(angDeg),
+          pullPct: Math.round((pull / 118) * 100),
+          pts,
+          skillPt:
+            birdType === 'white'
+              ? { x: targetX, y: Math.max(120, groundY - 265) }
+              : skillPt || { x: Math.round((slingX + targetX) * 0.55), y: Math.max(120, slingY - 120) }
+        };
+      }
+    }
+  }
+  return best || {
+    score: 999,
+    minDist: 999,
+    dragX: slingX - 82,
+    dragY: slingY + 56,
+    angDeg: 34,
+    pullPct: 84,
+    pts: [],
+    skillPt: { x: 540, y: 240 }
+  };
+}
 
 let BIRD_PACK_CACHE = null;
 const BIRD_JOURNAL_STORAGE_KEY = 'rg_bird_voice_journal_v1';
@@ -426,6 +522,8 @@ export class BirdRescueEngine {
     onQuestMistake,
     onIslandCleared,
     onVoiceExplainLogged,
+    onExamArchiveUpdate,
+    onOpenEggyEncore,
     onOpenTangSongConcert,
     onReplayTeaser,
     onToast
@@ -438,13 +536,27 @@ export class BirdRescueEngine {
     this.onQuestMistake = onQuestMistake || null;
     this.onIslandCleared = onIslandCleared || null;
     this.onVoiceExplainLogged = onVoiceExplainLogged || null;
+    this.onExamArchiveUpdate = onExamArchiveUpdate || null;
+    this.onOpenEggyEncore = onOpenEggyEncore || null;
     this.onOpenTangSongConcert = onOpenTangSongConcert || null;
     this.onReplayTeaser = onReplayTeaser || null;
     this.onToast = onToast || null;
 
     this.pack = null;
+    this.examPack = null;
+    this.season = 's2'; // 's2' = 期末特攻队 6 关 | 's1' = 八大应用题 30 题 5 岛
+    this.examCtrl = null;
+    this.activeExamObj = null;
+    this.rewardWaveIdx = 0;
+    this.rewardTotalWaves = 3;
+    this.rewardTimerSec = 180;
+    this.rewardTimerId = null;
+    this.rewardBonusRate = 1;
+    this.waveFailCountMap = {}; // waveKey -> 连败次数（>= 4 自动触发瞄准引导！）
+    this.aimGuideActive = false;
+    this.cachedAimGuide = null;
     this.isOpen = false;
-    this.view = 'map'; // 'map' | 'quiz' | 'slingshot' | 'journal'
+    this.view = 'map'; // 'map' | 'quiz' | 'slingshot' | 'journal' | 'exam'
     this.journalReturnView = 'map';
     this.currentIslandId = 'island_1';
     this.currentWaveIdx = 0; // 0, 1, 2 (每波 2 题 -> 弹射 1 次)
@@ -528,24 +640,92 @@ export class BirdRescueEngine {
     return im;
   }
 
-  async open({ islandId = '' } = {}) {
+  getWaveKey() {
+    if (this.slingshotMode === 'exam_reward') {
+      return `exam_${this.activeExamObj?.id || 'r'}_w${this.rewardWaveIdx}`;
+    }
+    return `${this.currentIslandId}_w${this.currentWaveIdx}_${this.slingshotMode}`;
+  }
+
+  injectEggyBirdMeta() {
+    if (!this.pack || !this.pack.birds) return;
+    const skins = getUnlockedEggySkins(this.getProgress());
+    const activeSkin = skins.includes('yellow') ? 'yellow' : skins[0] || 'yellow';
+    this.pack.birds.eggy_roll = {
+      id: 'eggy_roll',
+      name: '滚蛋蛋仔',
+      enName: 'Eggy Roll',
+      color: EGGY_SKIN_HEX[activeSkin] || '#facc15',
+      belly: '#fef9c3',
+      eggySkin: activeSkin,
+      weightLabel: '🥚 蛋仔彩蛋 · 弹跳冲锋',
+      powerScale: 0.246,
+      gravity: 0.39,
+      mass: 1.55,
+      skillTitle: '滚蛋连跳护盾球',
+      skillTip: '蛋仔派对客串彩蛋！点屏变身金色霓虹球高速前滚+高弹性连跳 3 次撞飞全场！',
+      radius: 24
+    };
+  }
+
+  clearRewardTimer() {
+    if (this.rewardTimerId) {
+      clearInterval(this.rewardTimerId);
+      this.rewardTimerId = null;
+    }
+  }
+
+  startRewardCountdown(sec = 180) {
+    this.clearRewardTimer();
+    this.rewardTimerSec = Math.max(30, Math.floor(sec));
+    this.rewardTimerId = setInterval(() => {
+      if (!this.isOpen || this.view !== 'slingshot' || this.slingshotMode !== 'exam_reward') {
+        this.clearRewardTimer();
+        return;
+      }
+      this.rewardTimerSec = Math.max(0, this.rewardTimerSec - 1);
+      const pill = document.getElementById('br-reward-timer');
+      if (pill) {
+        const m = String(Math.floor(this.rewardTimerSec / 60)).padStart(2, '0');
+        const s = String(this.rewardTimerSec % 60).padStart(2, '0');
+        pill.textContent = `⏱️ 畅玩倒计时 ${m}:${s}`;
+        pill.classList.toggle('is-urgent', this.rewardTimerSec <= 25);
+      }
+      if (this.rewardTimerSec === 0) {
+        this.clearRewardTimer();
+        if (!this.waveFinished) {
+          this.onToast?.('⏰ 3 分钟畅玩时间到啦！好棒的表现，下次继续闯关！', 3000);
+          this.finishSlingshotWave(true, { timeUp: true });
+        }
+      }
+    }, 1000);
+  }
+
+  async open({ islandId = '', season = '' } = {}) {
     if (!this.overlayEl) return;
     try {
       this.pack = await loadBirdRescuePack();
+      this.examPack = await loadBirdExamSeason2Pack().catch(() => ({ exams: [] }));
+      this.injectEggyBirdMeta();
     } catch (_err) {
       if (this.onToast) this.onToast('小鸟世界题库加载失败，请刷新重试', 2600);
       return;
     }
 
+    if (season === 's1' || season === 's2') this.season = season;
     this.preloadSprite('assets/img/hero_haley_idle.webp');
     this.preloadSprite('assets/img/rg_idle.webp');
+    this.preloadSprite('assets/img/mayor_call.webp');
     (this.pack.islands || []).forEach((isl) => this.preloadSprite(isl.bossAsset));
 
     this.isOpen = true;
     this.stopSlingshotLoop();
+    this.clearRewardTimer();
+    this.examCtrl?.destroy?.();
     this.view = 'map';
     if (islandId && this.pack.islands.some((i) => i.id === islandId)) {
       this.currentIslandId = islandId;
+      this.season = 's1';
     }
     this.overlayEl.classList.remove('hidden');
     this.render();
@@ -555,6 +735,8 @@ export class BirdRescueEngine {
   close() {
     this.isOpen = false;
     this.clearTrapCooldown();
+    this.clearRewardTimer();
+    this.examCtrl?.destroy?.();
     this.stopVoiceExplainRecording();
     this.stopSlingshotLoop();
     if (this.overlayEl) {
@@ -735,6 +917,37 @@ export class BirdRescueEngine {
     else if (this.view === 'quiz') this.renderQuizView();
     else if (this.view === 'slingshot') this.renderSlingshotView();
     else if (this.view === 'journal') this.renderJournalView();
+    else if (this.view === 'exam') this.examCtrl?.render();
+  }
+
+  openSeason2Exam(examObj, { skipVideo = false } = {}) {
+    if (!examObj) return;
+    this.stopSlingshotLoop();
+    this.clearRewardTimer();
+    this.activeExamObj = examObj;
+    this.view = 'exam';
+    if (!this.examCtrl) {
+      this.examCtrl = new BirdExamController({
+        overlayEl: this.overlayEl,
+        iseRecorder: this.iseRecorder,
+        getSettings: this.getSettings,
+        onArchiveUpdate: (payload) => this.onExamArchiveUpdate?.(payload),
+        onExamRewardReady: ({ exam, rate }) => {
+          this.activeExamObj = exam;
+          this.rewardWaveIdx = 0;
+          this.rewardTotalWaves = 3;
+          this.rewardBonusRate = rate || 1;
+          this.startRewardCountdown((exam.rewardMin || 3) * 60);
+          this.launchSlingshotBattle('exam_reward');
+        },
+        onExitToMap: () => {
+          this.view = 'map';
+          this.render();
+        },
+        onToast: this.onToast
+      });
+    }
+    this.examCtrl.startExam(examObj, { skipVideo });
   }
 
   // ==========================================================================
@@ -744,6 +957,139 @@ export class BirdRescueEngine {
     const totals = this.getTotalStats();
     const feathers = getPoetEagleFeatherCount(this.getProgress());
     const canEnjoyConcertNow = totals.done >= 2;
+    const isS2 = this.season === 's2' && Array.isArray(this.examPack?.exams) && this.examPack.exams.length > 0;
+    const examProgMap = loadExamProgressMap();
+
+    const seasonTabsHtml = `
+      <div class="br-season-tabs">
+        <button type="button" class="br-season-tab ${isS2 ? 'active' : ''}" data-br-season="s2">🏆 第 2 赛季 · 期末考场 6 关（新）</button>
+        <button type="button" class="br-season-tab ${!isS2 ? 'active' : ''}" data-br-season="s1">🏝️ 第 1 赛季 · 抓坑应用题 5 岛 (${totals.done}/${totals.total})</button>
+      </div>
+    `;
+
+    if (isS2) {
+      const cardsHtml = (this.examPack.exams || [])
+        .map((ex) => {
+          const st = examProgMap[ex.id];
+          const cleared = Boolean(st?.cleared);
+          const qCnt = (ex.questions || []).length;
+          const deepCnt = (ex.questions || []).filter((q) => q.mode === 'deep4').length;
+          const isCn = ex.subject === 'cn';
+          return `
+            <article class="be-mission-card ${isCn ? 'is-cn' : 'is-math'} ${cleared ? 'is-cleared' : ''}">
+              <div class="be-mc-top">
+                <span class="be-mc-badge">${esc(ex.badge)}</span>
+                <span class="be-mc-state">${cleared ? `🏆 已通关 · 首对 ${st.firstPerfect}/${st.total}` : `${isCn ? '📖 语文' : '📐 数学'} · ${qCnt} 题 (${deepCnt} 深度)`}</span>
+              </div>
+              <h3>${esc(ex.title)}</h3>
+              <p>${esc(ex.subtitle)}</p>
+              <div class="be-mc-meta">
+                <span>🎬 Pure English Briefing (${esc(ex.videoDurationHint || '45s')})</span>
+                <span>🎁 通关奖励 ${ex.rewardMin || 3} 分钟畅玩局${(ex.rewardBirds || []).includes('eggy_roll') ? ' + 🥚蛋仔' : ''}</span>
+              </div>
+              <div class="be-mc-btns">
+                <button type="button" class="br-btn primary" data-be-open-exam="${esc(ex.id)}" data-be-skip="0">
+                  🎬 ${cleared ? '重看短片再战' : '播放动画进考场 ▶'}
+                </button>
+                <button type="button" class="br-btn" data-be-open-exam="${esc(ex.id)}" data-be-skip="1">
+                  📝 直接做题
+                </button>
+                ${
+                  cleared
+                    ? `<button type="button" class="br-btn eagle-btn" data-be-play-reward="${esc(ex.id)}">🧨 再玩 3 分钟</button>`
+                    : ''
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      this.overlayEl.innerHTML = `
+        <div class="br-shell br-map-shell">
+          <header class="br-topbar">
+            <div class="br-brand">
+              <div class="br-brand-heroes">
+                <img src="assets/img/hero_haley_idle.webp" alt="Super Haley" />
+                <img src="assets/img/rg_idle.webp" alt="Roxy" />
+              </div>
+              <div>
+                <h2>🐦 愤怒的小鸟 · 期末特攻队（全科考场 + 蛋仔彩蛋）</h2>
+                <small>盲交不判错 → 交卷集中批改订正 → 爸爸看手写照片不泄答案 → 畅玩 3 分钟 TNT + 蛋仔轰炸局！</small>
+              </div>
+            </div>
+            <div class="br-top-actions">
+              <button type="button" id="btn-br-eggy-encore" class="br-btn eagle-btn">🥚 3D 蛋仔庆功</button>
+              <button type="button" id="btn-br-open-journal" class="br-btn">📓 说题本 (${loadBirdVoiceJournal().length})</button>
+              <button type="button" id="btn-br-open-concert" class="br-btn concert-cta is-lit">🎤 唐宋好声音</button>
+              <button type="button" id="btn-br-close" class="br-btn close-btn">✕ 返回首页</button>
+            </div>
+          </header>
+
+          <div class="br-s2-stage">
+            ${seasonTabsHtml}
+            <div class="be-missions-grid">${cardsHtml}</div>
+            <div class="br-squad-bar">
+              <span class="br-squad-label">🐦 特攻全明星：</span>
+              ${Object.values(this.pack.birds || {})
+                .map(
+                  (b) => `
+                    <span class="br-bird-chip" title="${esc(b.skillTip)}">
+                      <i class="br-bird-dot" style="background:${b.color};"></i>
+                      <strong>${esc(b.name)}</strong>
+                      <small>${esc(b.skillTitle)}</small>
+                    </span>
+                  `
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      this.overlayEl.querySelectorAll('[data-br-season]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.season = btn.getAttribute('data-br-season') || 's2';
+          this.render();
+        });
+      });
+      this.overlayEl.querySelectorAll('[data-be-open-exam]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const eid = btn.getAttribute('data-be-open-exam');
+          const skip = btn.getAttribute('data-be-skip') === '1';
+          const ex = (this.examPack?.exams || []).find((x) => x.id === eid);
+          if (ex) this.openSeason2Exam(ex, { skipVideo: skip });
+        });
+      });
+      this.overlayEl.querySelectorAll('[data-be-play-reward]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const eid = btn.getAttribute('data-be-play-reward');
+          const ex = (this.examPack?.exams || []).find((x) => x.id === eid);
+          if (!ex) return;
+          this.activeExamObj = ex;
+          this.rewardWaveIdx = 0;
+          this.rewardTotalWaves = 3;
+          this.rewardBonusRate = 1;
+          this.startRewardCountdown((ex.rewardMin || 3) * 60);
+          this.launchSlingshotBattle('exam_reward');
+        });
+      });
+      document.getElementById('btn-br-eggy-encore')?.addEventListener('click', () => {
+        this.onOpenEggyEncore?.();
+      });
+      document.getElementById('btn-br-open-journal')?.addEventListener('click', () => {
+        this.journalReturnView = 'map';
+        this.view = 'journal';
+        this.render();
+      });
+      document.getElementById('btn-br-open-concert')?.addEventListener('click', () => {
+        this.close();
+        this.onOpenTangSongConcert?.({ fromBirdRescue: true, mathSolvedCount: totals.done });
+      });
+      document.getElementById('btn-br-close')?.addEventListener('click', () => this.close());
+      return;
+    }
+
     const islandsHtml = (this.pack.islands || [])
       .map((isl) => {
         const st = this.getIslandStats(isl.id);
@@ -828,8 +1174,8 @@ export class BirdRescueEngine {
 
           <!-- 左上角任务简报条 -->
           <div class="br-brief-card">
-            <span class="br-brief-tag">🚨 特殊救援简报</span>
-            <p>先用 <strong>🔴 怒鸟红</strong> 爽射开路！遇到红鸟撞不穿的<strong>硬木墙 / 冰塔阵 / 巨石堡 / 铁盾死角</strong>时，破案 <strong>2 道数学题</strong> 炸开机械鸟笼，放出更多特种小鸟把反派轰上天！</p>
+            ${seasonTabsHtml}
+            <p style="margin-top:8px;">先用 <strong>🔴 怒鸟红</strong> 爽射开路！遇到红鸟撞不穿的<strong>硬木墙 / 冰塔阵 / 巨石堡 / 铁盾死角</strong>时，破案 <strong>2 道数学题</strong> 炸开机械鸟笼，放出更多特种小鸟把反派轰上天！</p>
           </div>
 
           <!-- 5 座可点击岛屿地标 -->
@@ -855,6 +1201,13 @@ export class BirdRescueEngine {
         </main>
       </div>
     `;
+
+    this.overlayEl.querySelectorAll('[data-br-season]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.season = btn.getAttribute('data-br-season') || 's1';
+        this.render();
+      });
+    });
 
     this.overlayEl.querySelectorAll('[data-br-island]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1825,6 +2178,10 @@ export class BirdRescueEngine {
 
     const neededBird = this.getWaveNeededBirdType();
     const challenge = this.getObstacleChallengeMeta(neededBird);
+    const waveKey = this.getWaveKey();
+    const failsHere = Number(this.waveFailCountMap[waveKey] || 0);
+    this.aimGuideActive = failsHere >= 4;
+    this.cachedAimGuide = null;
 
     if (mode === 'intro_red') {
       this.birdQueue = ['red', 'red'];
@@ -1832,30 +2189,46 @@ export class BirdRescueEngine {
     } else if (mode === 'blocked_trial') {
       this.birdQueue = ['red'];
       this.heroBubbleText = `${challenge.title} 先试试怒鸟红能不能打穿——打不动就做题放新小鸟！`;
+    } else if (mode === 'exam_reward') {
+      const baseBirds = Array.isArray(this.activeExamObj?.rewardBirds) && this.activeExamObj.rewardBirds.length
+        ? [...this.activeExamObj.rewardBirds]
+        : ['yellow', 'eggy_roll', 'blue', 'black'];
+      // 首次全对率 ≥ 75% 额外赠送蛋仔或炸弹黑狂轰彩蛋！
+      if (this.rewardBonusRate >= 0.75 && !baseBirds.includes('eggy_roll')) baseBirds.push('eggy_roll');
+      this.birdQueue = baseBirds.map((bt) => ({ type: bt, fireBoost: this.rewardBonusRate >= 0.85 }));
+      this.heroBubbleText = this.aimGuideActive
+        ? '🎯 瞄准小助手已上线！顺着闪烁小手把弹弓拉进金圈，松手必中！'
+        : `🎉 畅玩第 ${this.rewardWaveIdx + 1}/${this.rewardTotalWaves} 波！砸中红色 🧨 TNT 炸药箱引发连环大爆炸！`;
     } else {
       const b1 = this.waveQuests[0]?.birdType || 'red';
       const b2 = this.waveQuests[1]?.birdType || neededBird;
       const boost0 = Boolean(this.waveFireBoostSlots[0]);
       const boost1 = Boolean(this.waveFireBoostSlots[1]);
-      // 确保克制特种鸟排在最前面出战，并保留每只鸟是否获得语音说题 🔥1.5× 暴击金焰！
       const pair =
         b1 === neededBird
           ? [{ type: b1, fireBoost: boost0 }, { type: b2, fireBoost: boost1 }]
           : [{ type: b2, fireBoost: boost1 }, { type: b1, fireBoost: boost0 }];
       this.birdQueue = [...pair, { type: 'red', fireBoost: boost0 && boost1 }];
       const hasAnyBoost = boost0 || boost1;
-      this.heroBubbleText = hasAnyBoost
+      this.heroBubbleText = this.aimGuideActive
+        ? '🎯 连卡 4 次啦！跟着黄金小手拉到圆圈位置，这一发稳中！'
+        : hasAnyBoost
         ? `🔥 讲题暴击金焰已附魔！【${this.pack.birds[neededBird]?.name || '特种鸟'}】威力 ×1.5 破笼出击！`
         : `🔓 鸟笼炸开啦！【${this.pack.birds[neededBird]?.name || '特种鸟'}】破笼出击，一雪前耻！`;
     }
 
     this.buildWaveFortress();
-    if (mode === 'full_rescue') {
+    if (mode === 'full_rescue' || mode === 'exam_reward') {
       this.sfx.playVictory();
       this.spawnParticles(520, 118, '#fde047', 26, 'spark');
-      this.spawnFloatText(520, 130, `🔓 牢笼炸裂！${this.pack.birds[neededBird]?.name || '特种鸟'}出战！`, '#fde047');
+      if (mode === 'full_rescue') {
+        this.spawnFloatText(520, 130, `🔓 牢笼炸裂！${this.pack.birds[neededBird]?.name || '特种鸟'}出战！`, '#fde047');
+      } else {
+        this.spawnFloatText(520, 128, `🧨 第 ${this.rewardWaveIdx + 1} 波 · TNT 狂欢轰炸！`, '#fde047');
+      }
     }
     this.loadNextBirdIntoSling();
+    if (this.aimGuideActive) this.refreshAimGuide();
     this.render();
   }
 
@@ -1874,7 +2247,8 @@ export class BirdRescueEngine {
         hard_wood: 155,
         stone: 112,
         hard_stone: 260,
-        steel_wall: 99999
+        steel_wall: 99999,
+        tnt: 18
       };
       return {
         x, y, w, h,
@@ -1899,6 +2273,63 @@ export class BirdRescueEngine {
       alive: true,
       blinkT: Math.random() * 6
     });
+
+    // 第 2 赛季畅玩奖励局：3 座含 🧨 TNT 连锁炸药箱的爽感大堡垒！
+    if (this.slingshotMode === 'exam_reward') {
+      const rw = this.rewardWaveIdx % 3;
+      if (rw === 0) {
+        this.blocks.push(
+          mkBlock(660, gY - 108, 24, 108, 'wood'),
+          mkBlock(768, gY - 108, 24, 108, 'wood'),
+          mkBlock(652, gY - 130, 148, 22, 'wood'),
+          mkBlock(704, gY - 46, 46, 46, 'tnt'),
+          mkBlock(860, gY - 118, 24, 118, 'ice'),
+          mkBlock(968, gY - 118, 24, 118, 'ice'),
+          mkBlock(852, gY - 140, 148, 22, 'ice'),
+          mkBlock(904, gY - 46, 46, 46, 'tnt')
+        );
+        this.enemies.push(
+          mkEnemy(727, gY - 156, 24, false),
+          mkEnemy(927, gY - 166, 26, false),
+          mkEnemy(826, gY - 24, 24, false)
+        );
+      } else if (rw === 1) {
+        this.blocks.push(
+          mkBlock(640, gY - 135, 26, 135, 'ice'),
+          mkBlock(745, gY - 135, 26, 135, 'ice'),
+          mkBlock(632, gY - 158, 146, 23, 'wood'),
+          mkBlock(682, gY - 46, 46, 46, 'tnt'),
+          mkBlock(835, gY - 98, 26, 98, 'wood'),
+          mkBlock(950, gY - 98, 26, 98, 'wood'),
+          mkBlock(827, gY - 122, 156, 24, 'stone'),
+          mkBlock(882, gY - 46, 46, 46, 'tnt'),
+          mkBlock(882, gY - 168, 46, 46, 'tnt')
+        );
+        this.enemies.push(
+          mkEnemy(705, gY - 184, 25, false),
+          mkEnemy(906, gY - 24, 24, false),
+          mkEnemy(1018, gY - 24, 28, true)
+        );
+      } else {
+        this.blocks.push(
+          mkBlock(648, gY - 110, 26, 110, 'wood'),
+          mkBlock(748, gY - 110, 26, 110, 'wood'),
+          mkBlock(640, gY - 132, 142, 22, 'wood'),
+          mkBlock(688, gY - 46, 46, 46, 'tnt'),
+          mkBlock(812, gY - 46, 46, 46, 'tnt'),
+          mkBlock(878, gY - 152, 28, 152, 'stone'),
+          mkBlock(998, gY - 152, 28, 152, 'stone'),
+          mkBlock(870, gY - 176, 164, 24, 'stone'),
+          mkBlock(930, gY - 46, 46, 46, 'tnt')
+        );
+        this.enemies.push(
+          mkEnemy(710, gY - 156, 25, false),
+          mkEnemy(952, gY - 204, 32, true),
+          mkEnemy(1056, gY - 24, 24, false)
+        );
+      }
+      return;
+    }
 
     // 序章免费体验：简单木箱前哨，怒鸟红一炮爽碎！
     if (this.slingshotMode === 'intro_red') {
@@ -2031,24 +2462,31 @@ export class BirdRescueEngine {
     const challenge = this.getObstacleChallengeMeta(neededBird);
     const isTrial = this.slingshotMode === 'blocked_trial';
     const isIntro = this.slingshotMode === 'intro_red';
+    const isReward = this.slingshotMode === 'exam_reward';
+    const mm = String(Math.floor(this.rewardTimerSec / 60)).padStart(2, '0');
+    const ss = String(this.rewardTimerSec % 60).padStart(2, '0');
 
     this.overlayEl.innerHTML = `
       <div class="br-shell br-sling-shell">
         <header class="br-topbar compact">
           <div class="br-brand">
-            <button type="button" id="btn-br-sling-map" class="br-btn back-btn">⬅ 岛屿地图</button>
+            <button type="button" id="btn-br-sling-map" class="br-btn back-btn">⬅ 关卡大厅</button>
             <div>
               <h2>${
-                isIntro
+                isReward
+                  ? `🎉 畅玩奖励局 · 第 ${this.rewardWaveIdx + 1}/${this.rewardTotalWaves} 波（${esc(this.activeExamObj?.title || '')}）`
+                  : isIntro
                   ? '🚀 序章试射 · 怒鸟红初试身手！'
                   : isTrial
                   ? `⚠️ ${esc(isl.name)} 第 ${this.currentWaveIdx + 1}/3 波 · ${esc(challenge.shortTag)}`
                   : `🎯 ${esc(isl.name)} 第 ${this.currentWaveIdx + 1}/3 波 · 特种小鸟满编反杀！`
               }</h2>
-              <small>Super Haley × Roxy 联手发射 · 当前小鸟：<strong id="br-cur-bird-name">${esc(curBirdMeta.name)}</strong>（${esc(curBirdMeta.skillTip)}）</small>
+              <small>Super Haley × Roxy 联手发射 · 当前角色：<strong id="br-cur-bird-name">${esc(curBirdMeta.name)}</strong>（${esc(curBirdMeta.skillTip)}）</small>
             </div>
           </div>
           <div class="br-top-actions">
+            ${isReward ? `<span id="br-reward-timer" class="br-reward-timer-pill ${this.rewardTimerSec <= 25 ? 'is-urgent' : ''}">⏱️ 畅玩倒计时 ${mm}:${ss}</span>` : ''}
+            <button type="button" id="btn-br-toggle-guide" class="br-btn ${this.aimGuideActive ? 'is-lit' : ''}">🎯 瞄准引导 ${this.aimGuideActive ? '开' : '关'}</button>
             ${
               isTrial
                 ? `<button type="button" id="btn-br-unlock-bird-top" class="br-btn eagle-btn">🔓 做 2 题放【${esc(neededMeta.name)}】出笼！</button>`
@@ -2096,9 +2534,19 @@ export class BirdRescueEngine {
 
   bindSlingshotEvents() {
     document.getElementById('btn-br-sling-map')?.addEventListener('click', () => {
+      this.clearRewardTimer();
       this.stopSlingshotLoop();
       this.view = 'map';
       this.render();
+    });
+    document.getElementById('btn-br-toggle-guide')?.addEventListener('click', () => {
+      this.aimGuideActive = !this.aimGuideActive;
+      if (this.aimGuideActive) this.refreshAimGuide();
+      const b = document.getElementById('btn-br-toggle-guide');
+      if (b) {
+        b.textContent = `🎯 瞄准引导 ${this.aimGuideActive ? '开' : '关'}`;
+        b.classList.toggle('is-lit', this.aimGuideActive);
+      }
     });
     document.getElementById('btn-br-close')?.addEventListener('click', () => this.close());
     document.getElementById('btn-br-retry-wave')?.addEventListener('click', () => {
@@ -2318,6 +2766,20 @@ export class BirdRescueEngine {
       b.squashY = 0.62;
       this.spawnFloatText(b.x, b.y - 30, '🥚 轰炸蛋投下！火箭升空！', '#fff59d');
       this.spawnParticles(b.x, b.y + 12, '#e2e8f0', 14, 'smoke');
+    } else if (b.type === 'eggy_roll') {
+      // 🥚 蛋仔派对彩蛋绝招：化身金色霓虹护盾球高速前滚 + 高弹性连跳 3 次撞飞全场！
+      b.eggyShield = true;
+      b.eggyBouncesLeft = 3;
+      b.vx = Math.max(15.5, b.vx * 1.48);
+      b.vy = -5.8;
+      b.mass = 2.4;
+      b.squashX = 1.25;
+      b.squashY = 0.8;
+      this.hitStopFrames = 2;
+      this.shockwaves.push({ x: b.x, y: b.y, r: 10, maxR: 112, alpha: 0.95, color: '#facc15' });
+      this.spawnParticles(b.x, b.y, '#f472b6', 14, 'spark');
+      this.spawnParticles(b.x, b.y, '#38bdf8', 14, 'spark');
+      this.spawnFloatText(b.x, b.y - 34, '🥚 蛋仔滚蛋护盾冲锋！！', '#fde047');
     } else if (b.type === 'poet_eagle') {
       this.slowMoFrames = 20;
       this.hitStopFrames = 4;
@@ -2377,8 +2839,17 @@ export class BirdRescueEngine {
         blk.angVel += (pushX >= 0 ? 1 : -1) * 0.085 * factor;
         if (blk.hp <= 0) {
           blk.alive = false;
-          this.waveScore += 120;
+          this.waveScore += blk.material === 'tnt' ? 300 : 120;
           this.spawnDebris(bx, by, blk.material === 'hard_stone' ? 'stone' : blk.material === 'hard_wood' ? 'wood' : blk.material, 14);
+          if (blk.material === 'tnt' && !blk._tntChainDone) {
+            blk._tntChainDone = true;
+            setTimeout(() => {
+              if (!this.isOpen || this.view !== 'slingshot') return;
+              this.sfx.playSkill('black');
+              this.spawnFloatText(bx, by - 26, '🧨 BOOM!! 连环炸药引爆！', '#fde047');
+              this.explodeAt(bx, by, 175, 175, '#f97316', true);
+            }, 95);
+          }
         }
       }
     }
@@ -2602,8 +3073,18 @@ export class BirdRescueEngine {
           p.squashX = 1.32;
           p.squashY = 0.72;
         }
-        p.vy *= -0.38;
-        p.vx *= 0.70;
+        if (isMain && p.eggyShield && p.eggyBouncesLeft > 0) {
+          p.eggyBouncesLeft -= 1;
+          p.vy = -10.8;
+          p.vx = Math.max(11.5, p.vx * 0.96);
+          this.shakeTimer = Math.max(this.shakeTimer, 7);
+          this.sfx.playHit('wood');
+          this.shockwaves.push({ x: p.x, y: this.groundY - 6, r: 6, maxR: 62, alpha: 0.9, color: '#facc15' });
+          this.spawnParticles(p.x, this.groundY - 6, '#f472b6', 8, 'spark');
+        } else {
+          p.vy *= -0.38;
+          p.vx *= 0.70;
+        }
         if (isMain && p.type === 'black' && !p.skillUsed && p.fuseTimer === 0) {
           p.fuseTimer = 24; // 约 0.4 秒通红震颤后爆炸
         }
@@ -2690,9 +3171,17 @@ export class BirdRescueEngine {
 
           if (blk.hp <= 0) {
             blk.alive = false;
-            this.waveScore += 100;
+            this.waveScore += blk.material === 'tnt' ? 300 : 100;
             this.spawnDebris(blk.x + blk.w / 2, blk.y + blk.h / 2, blk.material === 'hard_stone' ? 'stone' : blk.material === 'hard_wood' ? 'wood' : blk.material, 13);
-            const keep = isMain && p.boostMode && (blk.material === 'wood' || blk.material === 'hard_wood') ? 0.94 : Math.min(0.9, 0.72 + mass * 0.08);
+            if (blk.material === 'tnt' && !blk._tntChainDone) {
+              blk._tntChainDone = true;
+              const tcx = blk.x + blk.w / 2;
+              const tcy = blk.y + blk.h / 2;
+              this.sfx.playSkill('black');
+              this.spawnFloatText(tcx, tcy - 28, '🧨 TNT 连环大爆炸！！', '#fde047');
+              this.explodeAt(tcx, tcy, 175, 175, '#f97316', true);
+            }
+            const keep = isMain && (p.boostMode || p.eggyShield) && (blk.material === 'wood' || blk.material === 'hard_wood' || blk.material === 'tnt') ? 0.94 : Math.min(0.9, 0.72 + mass * 0.08);
             p.vx *= keep;
             p.vy *= keep;
           } else {
@@ -2892,6 +3381,7 @@ export class BirdRescueEngine {
         if (this.settleFrames > 35) {
           if (this.birdQueue.length > 0) {
             this.loadNextBirdIntoSling();
+            if (this.aimGuideActive) this.refreshAimGuide();
             const lbl = document.getElementById('br-cur-bird-name');
             if (lbl && this.activeBird) lbl.textContent = this.activeBird.meta.name;
             this.heroBubbleText = `还有 ${this.birdQueue.length + 1} 只小鸟！拉弹弓继续轰翻反派！`;
@@ -2903,11 +3393,42 @@ export class BirdRescueEngine {
     }
   }
 
-  finishSlingshotWave(won) {
+  refreshAimGuide() {
+    if (!this.activeBird) {
+      this.cachedAimGuide = null;
+      return;
+    }
+    const tntTarget = this.blocks.find((b) => b.alive && b.material === 'tnt');
+    const enTarget = this.enemies.find((e) => e.alive);
+    const tx = tntTarget ? tntTarget.x + tntTarget.w / 2 : enTarget ? enTarget.x : 820;
+    const ty = tntTarget ? tntTarget.y + tntTarget.h / 2 : enTarget ? enTarget.y : this.groundY - 40;
+    const hasSteelWall = this.blocks.some((b) => b.alive && b.material === 'steel_wall');
+    this.cachedAimGuide = solveOptimalAimGuide({
+      slingX: this.slingX,
+      slingY: this.slingY,
+      groundY: this.groundY,
+      targetX: tx,
+      targetY: ty,
+      gravity: this.activeBird.gravity || 0.42,
+      powerScale: this.activeBird.powerScale || 0.235,
+      hasSteelWall,
+      birdType: this.activeBird.type
+    });
+  }
+
+  finishSlingshotWave(won, { timeUp = false } = {}) {
     this.waveFinished = true;
     this.waveWon = won;
     document.getElementById('btn-br-skill-trigger')?.classList.add('hidden');
     if (won) this.sfx.playVictory();
+
+    const waveKey = this.getWaveKey();
+    if (won) {
+      this.waveFailCountMap[waveKey] = 0;
+    } else if (this.slingshotMode !== 'blocked_trial') {
+      this.waveFailCountMap[waveKey] = Number(this.waveFailCountMap[waveKey] || 0) + 1;
+    }
+    const failCountNow = Number(this.waveFailCountMap[waveKey] || 0);
 
     const isl = this.getIslandById(this.currentIslandId);
     const isFinalWaveOfIsland = this.currentWaveIdx >= 2;
@@ -2916,6 +3437,58 @@ export class BirdRescueEngine {
     const challenge = this.getObstacleChallengeMeta(neededBird);
     const card = document.getElementById('br-wave-result-card');
     if (!card) return;
+
+    if (this.slingshotMode === 'exam_reward') {
+      const moreWaves = !timeUp && this.rewardWaveIdx + 1 < this.rewardTotalWaves && this.rewardTimerSec > 5;
+      if (won && moreWaves) {
+        card.innerHTML = `
+          <div class="br-res-badge">🧨 畅玩第 ${this.rewardWaveIdx + 1}/${this.rewardTotalWaves} 波大获全胜！</div>
+          <h3>得分 ${this.waveScore}！趁倒计时还在，快冲下一座 TNT 堡垒！</h3>
+          <div class="br-res-actions">
+            <button type="button" id="btn-br-next-reward-wave" class="br-btn primary">🚀 冲进第 ${this.rewardWaveIdx + 2} 波 ▶</button>
+            <button type="button" id="btn-br-open-eggy-win" class="br-btn eagle-btn">🥚 召唤 3D 蛋仔庆功</button>
+          </div>
+        `;
+      } else if (won) {
+        this.clearRewardTimer();
+        card.innerHTML = `
+          <div class="br-res-badge">${timeUp ? '⏰ 畅玩时间圆满结束！' : '🏆 3 波堡垒全部炸平！'}</div>
+          <h3>太爽啦！得分 ${this.waveScore} · 蛋仔都来为你鼓掌啦！</h3>
+          <p>考卷订正清零 + 畅玩大胜利！快召唤 3D 蛋仔跳个庆功舞吧！</p>
+          <div class="br-res-actions">
+            <button type="button" id="btn-br-open-eggy-win" class="br-btn eagle-btn">🥚 召唤 3D 蛋仔来庆功！</button>
+            <button type="button" id="btn-br-next-island" class="br-btn primary">🗺️ 回关卡大厅挑战下一卷</button>
+          </div>
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="br-res-badge warn">${failCountNow >= 4 ? '🎯 已解锁【角度+力度】瞄准小助手！' : `😆 还差一点点！（已试 ${failCountNow}/4 次）`}</div>
+          <h3>${failCountNow >= 4 ? '重射时画布会出现闪烁小手和金圈，顺着它拉松手必中！' : '瞄准红色 TNT 炸药箱一举轰平！'}</h3>
+          <div class="br-res-actions">
+            <button type="button" id="btn-br-replay-shot" class="br-btn primary">${failCountNow >= 4 ? '🎯 带着瞄准引导再射一次！' : '🔄 再试一轮！'}</button>
+            <button type="button" id="btn-br-next-island" class="br-btn">🗺️ 返回关卡大厅</button>
+          </div>
+        `;
+      }
+      card.classList.remove('hidden');
+      document.getElementById('btn-br-next-reward-wave')?.addEventListener('click', () => {
+        this.rewardWaveIdx += 1;
+        this.launchSlingshotBattle('exam_reward');
+      });
+      document.getElementById('btn-br-open-eggy-win')?.addEventListener('click', () => {
+        this.onOpenEggyEncore?.();
+      });
+      document.getElementById('btn-br-replay-shot')?.addEventListener('click', () => {
+        this.launchSlingshotBattle('exam_reward');
+      });
+      document.getElementById('btn-br-next-island')?.addEventListener('click', () => {
+        this.clearRewardTimer();
+        this.stopSlingshotLoop();
+        this.view = 'map';
+        this.render();
+      });
+      return;
+    }
 
     if (this.slingshotMode === 'intro_red') {
       this.introCleared = true;
@@ -2965,11 +3538,11 @@ export class BirdRescueEngine {
       `;
     } else {
       card.innerHTML = `
-        <div class="br-res-badge warn">😆 还有机械小兵躲在角落里！</div>
-        <h3>别急！Super Haley & Roxy 再拉一次弹弓就搞定！</h3>
+        <div class="br-res-badge warn">${failCountNow >= 4 ? '🎯 瞄准小助手已上线！' : `😆 还有机械小兵躲在角落里！（已卡 ${failCountNow}/4 次）`}</div>
+        <h3>${failCountNow >= 4 ? '下次重射会出现引导小手 + 金色目标圈 + 黄金弹道，照着拉稳稳通关！' : '别急！Super Haley & Roxy 再拉一次弹弓就搞定！'}</h3>
         <p>记得小鸟飞到半空时点击屏幕发动绝招，威力超级大哦！</p>
         <div class="br-res-actions">
-          <button type="button" id="btn-br-replay-shot" class="br-btn primary">🔄 免费再射一轮轰平它！</button>
+          <button type="button" id="btn-br-replay-shot" class="br-btn primary">${failCountNow >= 4 ? '🎯 开启角度力度引导再射！' : '🔄 免费再射一轮轰平它！'}</button>
           <button type="button" id="btn-br-skip-next" class="br-btn">${isFinalWaveOfIsland ? '🗺️ 返回岛屿地图' : '⚔️ 侦察下一层堡垒'}</button>
         </div>
       `;
@@ -3193,6 +3766,75 @@ export class BirdRescueEngine {
       ctx.fillText(`拉力 ${Math.round(pullRatio * 100)}% · ${this.activeBird.meta.name}`, this.slingX, this.slingY - 53);
     }
 
+    // 🎯 卡关 4 次动态「角度 + 力度」引导手势与黄金预测弹道！
+    if (this.aimGuideActive && this.activeBird && this.activeBird.state === 'ready') {
+      if (!this.cachedAimGuide) this.refreshAimGuide();
+      const gd = this.cachedAimGuide;
+      if (gd) {
+        const hitTarget = Math.hypot(this.dragX - gd.dragX, this.dragY - gd.dragY) <= 18;
+        ctx.save();
+        // 黄金预测抛物线
+        gd.pts.forEach((pt, idx) => {
+          ctx.fillStyle = hitTarget ? 'rgba(74, 222, 128, 0.92)' : `rgba(253, 224, 71, ${Math.max(0.22, 0.85 - idx * 0.028)})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, Math.max(3, 5.8 - idx * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+        });
+        // 特种鸟空中最佳点屏放招位置
+        if (gd.skillPt && this.activeBird.type !== 'red') {
+          const spPulse = 14 + Math.sin(this.sceneFrame * 0.18) * 5;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(gd.skillPt.x, gd.skillPt.y, spPulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.roundRect(gd.skillPt.x - 62, gd.skillPt.y - 44, 124, 24, 10);
+          ctx.fill();
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚡ 飞到这里点屏!', gd.skillPt.x, gd.skillPt.y - 28);
+        }
+        // 目标拉弓圆圈
+        const ringR = 20 + Math.sin(this.sceneFrame * 0.2) * 4;
+        ctx.strokeStyle = hitTarget ? '#4ade80' : '#fde047';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(gd.dragX, gd.dragY, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // 循环从弹弓滑向目标拉点的引导小手
+        if (!hitTarget) {
+          const p = (this.sceneFrame % 72) / 72;
+          const ease = 1 - Math.pow(1 - p, 2);
+          const hx = this.slingX + (gd.dragX - this.slingX) * ease;
+          const hy = this.slingY + (gd.dragY - this.slingY) * ease;
+          ctx.font = '26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('👆', hx + 6, hy + 20);
+        }
+        // 角度与力度提示牌
+        ctx.fillStyle = hitTarget ? 'rgba(22, 163, 74, 0.92)' : 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(gd.dragX - 96, gd.dragY + 28, 192, 28, 12);
+        ctx.fill();
+        ctx.fillStyle = hitTarget ? '#fef08a' : '#fff';
+        ctx.font = 'bold 12.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          hitTarget ? '✅ 角度力度完美！松手！' : `🎯 拉到这里 (${gd.angDeg}° · ${gd.pullPct}%)`,
+          gd.dragX,
+          gd.dragY + 46
+        );
+        ctx.restore();
+      }
+    }
+
     // 待发备用小鸟队列（在地上活蹦乱跳加油）
     this.birdQueue.forEach((rawItem, idx) => {
       const bType = typeof rawItem === 'string' ? rawItem : rawItem.type;
@@ -3305,6 +3947,9 @@ export class BirdRescueEngine {
       if (blk.material === 'steel_wall') {
         ctx.fillStyle = '#1e293b';
         ctx.strokeStyle = '#94a3b8';
+      } else if (blk.material === 'tnt') {
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#fde047';
       } else if (blk.material === 'ice') {
         ctx.fillStyle = 'rgba(125, 211, 252, 0.84)';
         ctx.strokeStyle = '#e0f2fe';
@@ -3331,6 +3976,15 @@ export class BirdRescueEngine {
         for (let ry = -blk.h / 2 + 18; ry < blk.h / 2 - 12; ry += 34) {
           ctx.fillRect(-blk.w / 2 + 4, ry, blk.w - 8, 8);
         }
+      }
+      // 🧨 红色 TNT 炸药箱标志
+      if (blk.material === 'tnt') {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-blk.w / 2 + 2, -10, blk.w - 4, 20);
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '900 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TNT', 0, 5);
       }
       // 冰块高光斜纹
       if (blk.material === 'ice') {
@@ -3513,6 +4167,56 @@ export class BirdRescueEngine {
       ctx.lineTo(-r * 1.4, r * 1.25);
       ctx.closePath();
       ctx.fill();
+    }
+
+    // 🥚 滚蛋蛋仔专属 3D 圆滚滚造型（呆毛、大亮眼、粉腮红、金色护盾球！）
+    if (type === 'eggy_roll') {
+      if (stateObj.eggyShield) {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.96)';
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = meta.color || '#facc15';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, r * 0.92, r * 1.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 翘呆毛
+      ctx.strokeStyle = meta.color || '#facc15';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.quadraticCurveTo(9, -r - 12, 2, -r - 16);
+      ctx.stroke();
+      // 萌亮大眼 + 粉腮红 + 开心笑嘴
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(-6, -2, 4.8, 0, Math.PI * 2);
+      ctx.arc(8, -2, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-4.6, -3.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(9.4, -3.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(-11, 5, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(13, 5, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(1, 5, 4.5, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+      ctx.restore();
+      return;
     }
 
     // 造型轮廓

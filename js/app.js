@@ -59,11 +59,11 @@ import {
   recordHomeworkWrongWords,
   formatStandardAnswer,
   getTodayKey
-} from './analytics-manager.js?v=v56';
-import { StudyTutorDrawer } from './engine-study-tutor.js?v=v61';
+} from './analytics-manager.js?v=v68';
+import { StudyTutorDrawer } from './engine-study-tutor.js?v=v68';
 import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
 import { DailyHomeworkModal } from './engine-daily-homework.js?v=v60';
-import { ParentDashboard } from './parent-dashboard.js?v=v64';
+import { ParentDashboard } from './parent-dashboard.js?v=v68';
 import {
   syncStudentProgressToCloudBase,
   syncParentControlToCloudBase,
@@ -83,7 +83,7 @@ import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './
 import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
 import { ConcertHallEngine } from './engine-concert-hall.js?v=v67';
 import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v58';
-import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v67';
+import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v68';
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
 import { StudentActivityTracker } from './activity-tracker.js?v=v56';
 import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';
@@ -380,6 +380,52 @@ class RocketGirlAcademyApp {
           const energyEl = document.getElementById('hud-total-energy');
           if (energyEl) energyEl.textContent = String(this.progress.energy || 0);
         }
+      },
+      onExamArchiveUpdate: ({ exam, quest, archive, isInitialSubmit, isCorrect, wrongDetail, dadTip, revision } = {}) => {
+        if (!quest?.id) return;
+        if (!this.analytics.quests || typeof this.analytics.quests !== 'object') {
+          this.analytics.quests = {};
+        }
+        if (isInitialSubmit) {
+          recordQuestEvent(this.analytics, {
+            stage: { id: exam?.id || 'bird_exam_s2', shortTag: exam?.badge || '期末特攻', title: exam?.title || '期末考场' },
+            quest: { ...quest, _subject: quest.subject || exam?.subject || 'math' },
+            outcome: isCorrect ? 'solve' : 'wrong',
+            wrongDetail: wrongDetail || '',
+            elapsedSec: Math.max(1, Number(archive?.elapsedSec || 1))
+          });
+        }
+        const rec = this.analytics.quests[quest.id] || {
+          questId: quest.id,
+          attempts: 0,
+          wrongCount: 0,
+          solved: false,
+          wrongHistory: [],
+          events: []
+        };
+        if (archive) {
+          rec.examArchive = archive;
+        }
+        if (rec.examArchive) {
+          rec.examArchive.updatedAt = new Date().toISOString();
+          if (dadTip) {
+            if (!Array.isArray(rec.examArchive.dadTips)) rec.examArchive.dadTips = [];
+            rec.examArchive.dadTips.push(dadTip);
+            rec.tutorAssisted = true;
+            rec.tutorCount = Number(rec.tutorCount || 0) + 1;
+          }
+          if (revision) {
+            if (!Array.isArray(rec.examArchive.revisions)) rec.examArchive.revisions = [];
+            rec.examArchive.revisions.push(revision);
+            if (revision.ok) rec.solved = true;
+          }
+        }
+        this.analytics.quests[quest.id] = rec;
+        saveAnalytics(this.analytics);
+        this.scheduleStudentProgressPush('bird_exam_s2');
+      },
+      onOpenEggyEncore: () => {
+        this.eggyGuestModal?.open({ progress: this.progress });
       },
       onOpenTangSongConcert: ({ unlockedIsland = null, fromBirdRescue = true } = {}) => {
         const firstPoetId = Array.isArray(unlockedIsland?.concertRewardPoetIds)
@@ -2911,7 +2957,14 @@ class RocketGirlAcademyApp {
 
     mountSmartImage(document.getElementById('role-bg-layer'), ASSET_PATHS.images.map_metro_city, '大都会3D地图', 'cover');
     mountSmartImage(document.getElementById('role-student-art'), ASSET_PATHS.images.hero_haley_idle, 'Super Haley', 'contain');
+    mountSmartImage(document.getElementById('role-bird-art'), 'assets/img/bird_squad_cover.webp', '愤怒的小鸟期末特攻队', 'cover');
     mountSmartImage(document.getElementById('role-parent-art'), ASSET_PATHS.images.mayor_call, MAYOR_NAME, 'cover');
+
+    const birdCtaEl = document.querySelector('#btn-enter-bird-world .bird-cta');
+    if (birdCtaEl) {
+      const done30 = getBirdRescueSolvedSet(this.progress).size;
+      birdCtaEl.textContent = done30 > 0 ? `进入特攻队（S1 已破 ${done30}/30 · S2 新卷 6 关）▶` : '进入小鸟特攻队（6 大期末新关）▶';
+    }
 
     const ctaEl = document.querySelector('#btn-enter-student .student-cta');
     if (ctaEl) {
@@ -5322,6 +5375,10 @@ class RocketGirlAcademyApp {
     document.getElementById('btn-bird-rescue-portal')?.addEventListener('click', openBirdRescueDirect);
     document.getElementById('btn-map-bird-egg')?.addEventListener('click', openBirdRescueDirect);
     document.getElementById('btn-bird-egg-role')?.addEventListener('click', openBirdRescueDirect);
+    document.getElementById('btn-enter-bird-world')?.addEventListener('click', () => {
+      tryAutoEnterFullscreen();
+      openBirdRescueDirect();
+    });
 
     const openTangSongConcertDirect = () => {
       document.getElementById('student-lock-overlay')?.classList.add('hidden');

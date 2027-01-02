@@ -60,6 +60,19 @@ function isSecretWordQuest(quest = {}) {
   return zhTokens.length > 0 || enTokens.length > 0;
 }
 
+function shouldBlockKeyboardInput(quest = {}, guidedTrack = '') {
+  if (!quest || typeof quest !== 'object') return false;
+  if (quest.noKeyboardInput === true) return true;
+  if (guidedTrack === 'cn_write') return true;
+  if (isSecretWordQuest(quest)) return true;
+  const t = String(quest.type || '').toLowerCase();
+  if (/^(cn_write|cn_dictation|cn_handwrite|cn_writing|dictation|photo_sheet)$/.test(t)) return true;
+  if (quest.subject === 'cn' && /(看拼音|写词|听写|默写|同音字|看图写话|组词)/.test(String(quest.title || quest.category || ''))) {
+    return true;
+  }
+  return false;
+}
+
 function isThoughtfulSpecificQuestion(text = '', quickIntent = '') {
   if (quickIntent) return false;
   const s = String(text || '').trim();
@@ -1612,6 +1625,7 @@ export class StudyTutorDrawer {
     if (this.casualChatMode) {
       this.drawerEl.classList.remove('is-pick-bar', 'is-compact');
       this.drawerEl.classList.add('is-casual-chat');
+      const blockKbCasual = shouldBlockKeyboardInput(this.currentQuest, this.guidedTrack);
       this.drawerEl.innerHTML = `
         <header class="st-header is-casual-head">
           <div class="st-head-left">
@@ -1636,12 +1650,20 @@ export class StudyTutorDrawer {
               ? '🎙️ 爸爸正在认真听你说…（后台悄悄识别中，屏幕不显示文字）'
               : this.casualChatReply
               ? esc(this.casualChatReply)
+              : blockKbCasual
+              ? '🔒 语文写字题已关闭打字输入框，防止拼音输入法露字，请用上面语音告诉爸爸～'
               : '也可以打字悄悄发给爸爸：'
           }</div>
-          <div class="st-input-row">
-            <input id="st-casual-input" type="text" maxlength="400" placeholder="打字也可以，发送后直接保密寄给真爸爸…" ${this.casualChatBusy ? 'disabled' : ''} />
-            <button type="button" id="btn-casual-send" class="st-send-btn" ${this.casualChatBusy ? 'disabled' : ''}>悄悄寄出</button>
-          </div>
+          ${
+            blockKbCasual
+              ? ''
+              : `
+                <div class="st-input-row">
+                  <input id="st-casual-input" type="text" maxlength="400" placeholder="打字也可以，发送后直接保密寄给真爸爸…" ${this.casualChatBusy ? 'disabled' : ''} />
+                  <button type="button" id="btn-casual-send" class="st-send-btn" ${this.casualChatBusy ? 'disabled' : ''}>悄悄寄出</button>
+                </div>
+              `
+          }
           <div class="st-casual-foot">
             <button type="button" id="btn-casual-back-2" class="tg-btn">← 回到题目辅导</button>
             <button type="button" id="btn-casual-done" class="tg-btn is-primary">🚀 继续做题</button>
@@ -1757,6 +1779,7 @@ export class StudyTutorDrawer {
       : p.roleTitle;
 
     const isSecret = isSecretWordQuest(this.currentQuest);
+    const blockKb = shouldBlockKeyboardInput(this.currentQuest, this.guidedTrack);
 
     const quickRowHtml = quiet
       ? `<button type="button" id="btn-tutor-casual-chat" class="st-quick-chip is-casual-chip">💬 跟爸爸说闲话</button>
@@ -1797,14 +1820,27 @@ export class StudyTutorDrawer {
       </div>
 
       <footer class="st-composer">
-        <div id="st-voice-status" class="st-voice-status ${this.isRecording ? '' : 'hidden'}">${isSecret ? '🎙️ 正在听你提问…（已隐去字形）' : '🎙️ 正在听你说，再点一下发送…'}</div>
-        <div class="st-input-row">
-          <button type="button" id="btn-tutor-voice" class="st-voice-btn ${this.isRecording ? 'is-recording' : ''}" title="开口问" ${this.isBusy ? 'disabled' : ''}>
-            ${this.isRecording ? '⏹' : '🎙️'}
-          </button>
-          <input id="tutor-text-input" type="text" maxlength="200" placeholder="${isSecret ? '开口问怎么写（不显示字形）…' : '点麦克风或打字问我…'}" ${this.isBusy ? 'disabled' : ''} />
-          <button type="button" id="btn-tutor-send" class="st-send-btn" ${this.isBusy ? 'disabled' : ''}>发送</button>
-        </div>
+        <div id="st-voice-status" class="st-voice-status ${this.isRecording ? '' : 'hidden'}">${blockKb || isSecret ? '🎙️ 正在听你提问…（已隐藏汉字字形）' : '🎙️ 正在听你说，再点一下发送…'}</div>
+        ${
+          blockKb
+            ? `
+              <div class="st-voice-only-bar">
+                <button type="button" id="btn-tutor-voice" class="st-voice-only-btn ${this.isRecording ? 'is-recording' : ''}" ${this.isBusy ? 'disabled' : ''}>
+                  ${this.isRecording ? '⏹ 说完点我发送给爸爸' : '🎙️ 按住或点击开口问爸爸（语文写字防输入法泄字）'}
+                </button>
+                <div class="st-voice-only-hint">🔒 已关闭文字键盘，避免拼音输入法弹出不会写的字哦</div>
+              </div>
+            `
+            : `
+              <div class="st-input-row">
+                <button type="button" id="btn-tutor-voice" class="st-voice-btn ${this.isRecording ? 'is-recording' : ''}" title="开口问" ${this.isBusy ? 'disabled' : ''}>
+                  ${this.isRecording ? '⏹' : '🎙️'}
+                </button>
+                <input id="tutor-text-input" type="text" maxlength="200" placeholder="点麦克风或打字问我…" ${this.isBusy ? 'disabled' : ''} />
+                <button type="button" id="btn-tutor-send" class="st-send-btn" ${this.isBusy ? 'disabled' : ''}>发送</button>
+              </div>
+            `
+        }
       </footer>
     `;
 

@@ -21,8 +21,8 @@ import {
   mergeAnalyticsSafe,
   toggleBugReportResolved,
   toggleEnWordMastered
-} from './analytics-manager.js?v=v56';
-import { ParentDashboard } from './parent-dashboard.js?v=v64';
+} from './analytics-manager.js?v=v68';
+import { ParentDashboard } from './parent-dashboard.js?v=v68';
 import {
   syncParentControlToCloudBase,
   syncStudentProgressToCloudBase,

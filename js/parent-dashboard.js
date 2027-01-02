@@ -9,7 +9,7 @@ import {
   computeLearningReport,
   computePresenceAndStudySummary,
   computeActivityReport
-} from './analytics-manager.js?v=v56';
+} from './analytics-manager.js?v=v68';
 import { generateDeepSeekLearningAnalysis, recognizePassageWithDeepSeek, generateDictationHintsBatch } from './api-deepseek.js?v=v61';
 import { CURRICULUM_STAGES, buildStageQuestList } from './curriculum-stages.js?v=v56';
 import { getGemByStageId } from './episodes-story.js?v=v56';
@@ -18,7 +18,7 @@ import { loadStageUpgradeBank } from './engine-upgrade-mode.js?v=v56';
 import { cleanQuestDisplayTitle } from './asset-manager.js?v=v59';
 import { parseWordListFromOcrText } from './engine-daily-homework.js?v=v60';
 import { preprocessPhotoForOcr } from './engine-writing-photo.js?v=v60';
-import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles } from './cloudbase-bridge.js?v=v56';
+import { uploadHomeworkMediaToCloudBase, deleteHomeworkMediaFiles, resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v56';
 
 const SUBJECT_CN = { math: '数学', cn: '语文', en: '英语' };
 
@@ -3069,14 +3069,101 @@ export class ParentDashboard {
       .join('');
 
     const isCardMode = this.detailsViewMode === 'wrong_cards';
+    const isExamArchiveMode = this.detailsViewMode === 'exam_archives';
+
+    const examEntries = Object.entries(qRecords)
+      .filter(([, r]) => r && r.examArchive && typeof r.examArchive === 'object')
+      .map(([qid, r]) => ({ qid, rec: r, ex: r.examArchive }))
+      .sort((a, b) => String(b.ex.updatedAt || b.ex.submittedAt || '').localeCompare(String(a.ex.updatedAt || a.ex.submittedAt || '')));
+
+    const quadLabel = (q) => {
+      if (q === 'both_ok') return '<span class="zone-pill gold">🏆 初作全对</span>';
+      if (q === 'ans_ok_kw_bad') return '<span class="zone-pill" style="border-color:#fbbf24;color:#fde047;">🖍️ 答对字错</span>';
+      if (q === 'ans_bad_kw_ok') return '<span class="zone-pill" style="border-color:#38bdf8;color:#bae6fd;">🧮 字对答错</span>';
+      return '<span class="zone-pill danger-pill">⚠️ 双错需订正</span>';
+    };
+
+    const examCardsHtml = examEntries.length
+      ? examEntries
+          .map(({ qid, ex }, ei) => {
+            const ansTxt = Object.entries(ex.initialAnswers || {})
+              .map(([k, v]) => `${k}=${v}`)
+              .join('，');
+            const photos = Array.isArray(ex.photoMediaItems) ? ex.photoMediaItems : [];
+            const dadTips = Array.isArray(ex.dadTips) ? ex.dadTips : [];
+            const revs = Array.isArray(ex.revisions) ? ex.revisions : [];
+            return `
+              <article class="pd-wrong-card pd-exam-arc-card">
+                <header class="pd-wc-head">
+                  <div class="pd-wc-title-row">
+                    <span class="zone-pill">${escapeHtml(ex.examTitle || ex.examId)}</span>
+                    <span class="zone-pill">${SUBJECT_CN[ex.subject] || '综合'}</span>
+                    <h4>${escapeHtml(ex.questTitle || qid)}</h4>
+                  </div>
+                  <div class="pd-wc-stats">
+                    ${quadLabel(ex.quadrant)}
+                    <span class="pd-wc-stat-pill">⏱️ ${formatDuration(ex.elapsedSec || 0)}</span>
+                    <span class="pd-wc-stat-pill">📅 ${escapeHtml(String(ex.submittedAt || '').slice(5, 16).replace('T', ' '))}</span>
+                  </div>
+                </header>
+                <div class="pd-wc-body">
+                  <section class="pd-wc-section pd-wc-stem">
+                    <div class="pd-section-tag">📄 原题与配图</div>
+                    <p style="margin:0;white-space:pre-line;font-size:0.86rem;line-height:1.5;">${escapeHtml(ex.storyPrompt || '')}</p>
+                    ${ex.image ? `<img src="${escapeHtml(ex.image)}" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:6px;background:#fff;padding:4px;" />` : ''}
+                  </section>
+                  <section class="pd-wc-section pd-wc-process">
+                    <div class="pd-section-tag is-danger">🔍 初作过程（不管对错完整留档）</div>
+                    <div style="font-size:0.82rem;line-height:1.55;">
+                      <div><strong>划重点：</strong>${ex.mode === 'deep4' ? `${ex.initialKeywordOk ? '✅ 抓准' : '❌ 偏差'}「${escapeHtml(ex.initialTrapPicked || '未划')}」` : '（基础直填题免划）'}</div>
+                      ${ex.spokenText ? `<div><strong>🎙️ 口述思路：</strong>“${escapeHtml(ex.spokenText)}”</div>` : ''}
+                      <div><strong>初填答案：</strong>${ex.initialAnswerOk ? '✅' : '❌'} ${escapeHtml(ansTxt || '（纸写拍照提交）')}</div>
+                      ${
+                        photos.length
+                          ? `<div class="pd-arc-photos" data-pd-arc-idx="${ei}">
+                              <strong style="display:block;margin-top:6px;">📷 手写照片（${photos.length} 张，点击放大）：</strong>
+                              <div class="pd-arc-photo-grid" id="pd-arc-pg-${ei}">
+                                ${photos.map((_, pi) => `<span class="pd-arc-ph-loading" data-pd-ph-slot="${ei}_${pi}">⏳ 加载照片 ${pi + 1}...</span>`).join('')}
+                              </div>
+                            </div>`
+                          : ''
+                      }
+                    </div>
+                  </section>
+                  <section class="pd-wc-section pd-wc-answer">
+                    <div class="pd-section-tag is-ok">👨‍👦 爸爸提示与订正轨迹</div>
+                    ${
+                      dadTips.length
+                        ? dadTips
+                            .map((t, ti) => `<div class="pd-rel-log-item"><strong>提示 ${ti + 1}：</strong><p>${escapeHtml(t.text || '')}</p>${t.ocrSnippet ? `<small>照片识别：${escapeHtml(t.ocrSnippet)}</small>` : ''}</div>`)
+                            .join('')
+                        : '<div style="font-size:0.8rem;color:#94a3b8;">未求助爸爸头像</div>'
+                    }
+                    ${
+                      revs.length
+                        ? `<div style="margin-top:6px;font-size:0.8rem;">${revs
+                            .map((rv, ri) => `<div>${rv.ok ? '✅' : '🔁'} 订正${ri + 1}：${escapeHtml(rv.note || '')}${rv.usedDadTip ? '（听提示后）' : ''}</div>`)
+                            .join('')}</div>`
+                        : ''
+                    }
+                  </section>
+                </div>
+              </article>
+            `;
+          })
+          .join('')
+      : '<div class="pd-empty-wrong-state">还没有第 2 赛季期末考卷作答记录哦！孩子交卷后，所有题目的初作关键字、口述思路、多张手写算式照片、爸爸提示和历次订正轨迹都会自动归档到这里！</div>';
 
     pane.innerHTML = `
       <div class="pd-mode-switch-bar">
         <div class="pd-mode-tabs">
+          <button type="button" id="btn-pd-mode-exam" class="pd-mode-tab ${isExamArchiveMode ? 'active' : ''}">
+            📝 期末考卷全过程档案（含手写多图 · ${examEntries.length} 题）
+          </button>
           <button type="button" id="btn-pd-mode-cards" class="pd-mode-tab ${isCardMode ? 'active' : ''}">
             ❌ 错题全景复盘卡（原题+怎么错的 · 共 ${totalWrongQuestCount} 题）
           </button>
-          <button type="button" id="btn-pd-mode-table" class="pd-mode-tab ${!isCardMode ? 'active' : ''}">
+          <button type="button" id="btn-pd-mode-table" class="pd-mode-tab ${!isCardMode && !isExamArchiveMode ? 'active' : ''}">
             📋 全部题库明细表（${this.catalogCache.length} 题）
           </button>
         </div>
@@ -3087,6 +3174,10 @@ export class ParentDashboard {
         }
       </div>
 
+      ${
+        isExamArchiveMode
+          ? `<div class="pd-wrong-cards-grid">${examCardsHtml}</div>`
+          : `
       <div class="parent-filter-row">
         <select id="flt-stage">
           <option value="all">全部关卡 + 小鸟世界</option>
@@ -3146,7 +3237,44 @@ export class ParentDashboard {
             </div>
           `
       }
+      `
+      }
     `;
+
+    document.getElementById('btn-pd-mode-exam')?.addEventListener('click', () => {
+      this.detailsViewMode = 'exam_archives';
+      this.renderDetailsTab();
+    });
+    if (isExamArchiveMode && examEntries.length > 0) {
+      // 异步跨端加载多张手写照片并支持点击灯箱放大
+      examEntries.forEach(({ ex }, ei) => {
+        (ex.photoMediaItems || []).forEach(async (item, pi) => {
+          const slot = pane.querySelector(`[data-pd-ph-slot="${ei}_${pi}"]`);
+          if (!slot) return;
+          try {
+            const url = await resolveHomeworkMediaUrl(item, this.getSettings());
+            if (!url) {
+              slot.textContent = '（照片暂未同步）';
+              return;
+            }
+            const img = document.createElement('img');
+            img.src = url;
+            img.className = 'pd-arc-ph-thumb';
+            img.alt = `手写照片 ${pi + 1}`;
+            img.addEventListener('click', () => {
+              const lb = document.createElement('div');
+              lb.className = 'pd-photo-lightbox';
+              lb.innerHTML = `<img src="${url}" alt="放大查看" /><span>点击任意位置关闭</span>`;
+              lb.addEventListener('click', () => lb.remove());
+              document.body.appendChild(lb);
+            });
+            slot.replaceWith(img);
+          } catch (_e) {
+            slot.textContent = '（加载失败）';
+          }
+        });
+      });
+    }
 
     document.getElementById('btn-pd-mode-cards')?.addEventListener('click', () => {
       this.detailsViewMode = 'wrong_cards';

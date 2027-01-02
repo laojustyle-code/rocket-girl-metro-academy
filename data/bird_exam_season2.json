@@ -1,0 +1,739 @@
+{
+  "version": "v68",
+  "title": "愤怒的小鸟 · 期末特攻队（第 2 赛季 · 考场模拟版）",
+  "subtitle": "数学期末卷一 + 语文 A/B 卷拆成 6 大实战关 · 盲交不判错 · 交卷集中批改订正 · 解锁 3 分钟愤怒的小鸟 + 蛋仔畅玩局！",
+  "exams": [
+    {
+      "id": "exam_math1_p1",
+      "order": 1,
+      "subject": "math",
+      "title": "数学卷一 · 上半场",
+      "subtitle": "几何 · 直尺 · 巧算 · 框架搭积木 · 用水统计图",
+      "badge": "MATH 1A",
+      "timeBudgetMin": 12,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep1_math1a.mp4",
+      "videoTitle": "Mission Briefing: Red & Chuck Geometry Run",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["red", "yellow", "yellow", "red"],
+      "fortressTheme": {
+        "skyGrad": ["#38bdf8", "#7dd3fc", "#fef3c7"],
+        "groundColor": "#43a047",
+        "minionKind": "crow_bot",
+        "bossAsset": "assets/img/villain_weatherman.webp",
+        "bossName": "暴风乌鸦队长"
+      },
+      "questions": [
+        {
+          "id": "m1_01",
+          "paperNo": "1",
+          "subject": "math",
+          "mode": "quick",
+          "title": "数一数长方形",
+          "storyPrompt": "看下面的 5 个图形，其中长方形一共有（ ）个？（提示：先仔细看每个角是不是直角，斜着放的长方形也算哦！）",
+          "image": "assets/img/exams/m1_t01_rects.png",
+          "fields": [{ "key": "ans", "label": "长方形个数", "answer": "2", "unit": "个" }],
+          "explanation": "第 1 个（横放）和第 5 个（斜放）是长方形，共 2 个；第 2 个是平行四边形，第 3 个是正方形，第 4 个是三角形。",
+          "dadHint": "挨个看每个图形的四个角：是不是都是直角？四条边有没有对边相等、长短不一样？注意斜着放的那个也是长方形哦！"
+        },
+        {
+          "id": "m1_02",
+          "paperNo": "2",
+          "subject": "math",
+          "mode": "quick",
+          "title": "直尺测铅笔长度",
+          "storyPrompt": "看下面直尺量铅笔的图，这支铅笔的长度是多少厘米？",
+          "image": "assets/img/exams/m1_t02_ruler.png",
+          "fields": [{ "key": "ans", "label": "铅笔长度", "answer": "5", "accept": ["5", "5cm", "5厘米"], "unit": "厘米" }],
+          "explanation": "铅笔尾端在 1cm5mm（1.5cm）处，笔尖在 6cm5mm（6.5cm）处，6.5 − 1.5 = 5 厘米！",
+          "dadHint": "先看看铅笔尾巴有没有对齐 0 刻度！如果没有对齐 0，就用【笔尖刻度 − 笔尾刻度】算中间隔了几大格（1 大格是 1 厘米）。"
+        },
+        {
+          "id": "m1_04",
+          "paperNo": "4",
+          "subject": "math",
+          "mode": "quick",
+          "title": "算式推理最大填几",
+          "storyPrompt": "如果 ■ × 7 ＜ 9 ÷ 9，那么 ■ 最大能填几？（填自然数）",
+          "fields": [{ "key": "ans", "label": "■ 最大是", "answer": "0" }],
+          "explanation": "先算右边 9 ÷ 9 = 1，所以 ■ × 7 ＜ 1，只有 0 × 7 = 0 ＜ 1，因此 ■ 最大只能填 0！",
+          "dadHint": "先把不等号右边的 9 ÷ 9 算出来是多少，再想想几乘 7 会比这个数还小。"
+        },
+        {
+          "id": "m1_05",
+          "paperNo": "5",
+          "subject": "math",
+          "mode": "quick",
+          "title": "凑整巧算大通关（3 组）",
+          "storyPrompt": "用凑整巧算填一填括号里的数（每组两空结果相等）：",
+          "fields": [
+            { "key": "a1", "label": "33 + 38 = ( ) + 40", "answer": "31" },
+            { "key": "a2", "label": "33 + 38 结果", "answer": "71" },
+            { "key": "b1", "label": "83 − 38 = ( ) − 40", "answer": "85" },
+            { "key": "b2", "label": "83 − 38 结果", "answer": "45" },
+            { "key": "c1", "label": "68 − 51 = 67 − ( )", "answer": "50" },
+            { "key": "c2", "label": "68 − 51 结果", "answer": "17" }
+          ],
+          "explanation": "加法一个加数多加 2、另一个减 2（33−2=31，得 71）；减法被减数和减数同时加 2（83+2=85，得 45）或同时减 1（51−1=50，得 17）。",
+          "dadHint": "记住凑整口诀：加法里“一个加几，另一个就要减几”，和不变；减法里“被减数和减数同时加几或同时减几”，差不变！"
+        },
+        {
+          "id": "m1_06",
+          "paperNo": "6",
+          "subject": "math",
+          "mode": "quick",
+          "title": "括号里最大能填几（4 小题）",
+          "storyPrompt": "想清楚不等号方向，括号里最大能填几？",
+          "fields": [
+            { "key": "q1", "label": "27 + ( ) ＜ 61", "answer": "33" },
+            { "key": "q2", "label": "4 × 6 ＞ 55 − ( )", "answer": "55" },
+            { "key": "q3", "label": "( ) × 6 ＜ 33", "answer": "5" },
+            { "key": "q4", "label": "( ) ÷ 2 ＜ 5", "answer": "8" }
+          ],
+          "explanation": "(1) 61−27=34，小 1 得 33；(2) 左边 24，55−55=0＜24，最大可填 55；(3) 5×6=30＜33；(4) 8÷2=4＜5（10÷2=5 不满足小于）。",
+          "dadHint": "先算能算的那一边，再看是“严格小于/大于”：如果是“等于”的那个数不能填，要比它小 1 或检查能被整除的最大数。"
+        },
+        {
+          "id": "m1_14a",
+          "paperNo": "14上",
+          "subject": "math",
+          "mode": "quick",
+          "title": "闪电口算热身（前 10 题）",
+          "storyPrompt": "细心算好下面 10 道口算题（注意第 8 题有余数，分成商和余数两空填）：",
+          "fields": [
+            { "key": "k1", "label": "7 × 4 =", "answer": "28" },
+            { "key": "k2", "label": "54 + 37 =", "answer": "91" },
+            { "key": "k3", "label": "36 ÷ 4 =", "answer": "9" },
+            { "key": "k4", "label": "45 + 54 =", "answer": "99" },
+            { "key": "k5", "label": "30 ÷ 6 =", "answer": "5" },
+            { "key": "k6", "label": "63 − 30 =", "answer": "33" },
+            { "key": "k7", "label": "50 ÷ 10 =", "answer": "5" },
+            { "key": "k8q", "label": "49 ÷ 6 商 =", "answer": "8" },
+            { "key": "k8r", "label": "49 ÷ 6 余 =", "answer": "1" },
+            { "key": "k9", "label": "4 × 4 =", "answer": "16" },
+            { "key": "k10", "label": "24 ÷ 3 =", "answer": "8" }
+          ],
+          "explanation": "答案依次：28、91、9、99、5、33、5、8……1、16、8。",
+          "dadHint": "口算要看清运算符号是乘、除、加还是减！带余数除法记得检查“余数一定要比除数小”。"
+        },
+        {
+          "id": "m1_07",
+          "paperNo": "7",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "搭独立长方体/正方体框架",
+          "storyPrompt": "用 30 根小棒和 22 个小球搭独立的长方体或正方体框架，最多可以搭（ ）个；如果要再搭一个长方体或者正方体框架，还需要（ ）根小棒和（ ）个小球。",
+          "trapWord": "独立的长方体或正方体框架",
+          "fields": [
+            { "key": "cnt", "label": "最多可以搭", "answer": "2", "unit": "个" },
+            { "key": "needStick", "label": "还需小棒", "answer": "6", "unit": "根" },
+            { "key": "needBall", "label": "还需小球", "answer": "2", "unit": "个" }
+          ],
+          "explanation": "1 个独立长方体/正方体框架要 12 根小棒、8 个小球。搭 2 个用 24 根棒（剩 6 根）和 16 个球（剩 6 个球），再搭 1 个还差 12−6=6 根小棒、8−6=2 个小球！",
+          "dadHint": "先回忆一个长方体或正方体框架有几条棱（需要几根小棒）、几个顶点（需要几个小球）？分别算算小棒和小球各自能搭几个、还剩几个！"
+        },
+        {
+          "id": "m1_10",
+          "paperNo": "10",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "37 根小棒搭独立正方形",
+          "storyPrompt": "用 37 根小棒搭独立的正方形（□ □ □ ……），最多可以搭（ ）个，再添（ ）根就又可以搭一个了。",
+          "trapWord": "独立的正方形",
+          "fields": [
+            { "key": "cnt", "label": "最多搭", "answer": "9", "unit": "个" },
+            { "key": "add", "label": "再添", "answer": "3", "unit": "根" }
+          ],
+          "explanation": "1 个独立正方形需要 4 根小棒：37 ÷ 4 = 9（个）……1（根），剩 1 根，再添 4 − 1 = 3 根就又够搭 1 个！",
+          "dadHint": "先想一个独立的正方形需要几根小棒，再用 37 去除它求商和余数；看看剩下的小棒还差几根凑满一个正方形。"
+        },
+        {
+          "id": "m1_12",
+          "paperNo": "12",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "小明家 2018 年用水统计图",
+          "storyPrompt": "观察小明家 2018 年用水情况统计图，回答：（1）小明家 2018 年一共用水（ ）吨，其中第（ ）季度和第（ ）季度的用水量一样多。（2）小明家 2018 年平均每月用水（ ）吨。",
+          "image": "assets/img/exams/m1_t12_water_chart.png",
+          "trapWord": "平均每月用水",
+          "fields": [
+            { "key": "total", "label": "全年一共用水", "answer": "60", "unit": "吨" },
+            { "key": "sameA", "label": "一样多的季度(一)", "answer": "1", "accept": ["1", "一", "第一"] },
+            { "key": "sameB", "label": "一样多的季度(二)", "answer": "4", "accept": ["4", "四", "第四"] },
+            { "key": "avgM", "label": "平均每月用水", "answer": "5", "unit": "吨" }
+          ],
+          "explanation": "四个季度分别是 12、15、21、12 吨，全年 12+15+21+12=60 吨；第一和第四季度一样多；一年有 12 个月（不是 4 个！），所以平均每月 60÷12=5 吨！",
+          "dadHint": "先把四个季度的柱子高度一个个读出来相加；第二问特别瞪大眼睛看：问的是“平均每【月】”，一年有几个月可不是 4 个季度哦！"
+        },
+        {
+          "id": "m1_13",
+          "paperNo": "13",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "小强两天写毛笔字",
+          "storyPrompt": "小强昨天写了 37 个毛笔字，今天比昨天少写了 9 个，小强这两天一共写了多少个毛笔字？",
+          "trapWord": "这两天一共",
+          "fields": [{ "key": "ans", "label": "两天一共写了", "answer": "65", "unit": "个" }],
+          "explanation": "先算今天写了 37 − 9 = 28（个），别直接停在 28！最后要把昨天 37 + 今天 28 = 65（个）合起来。",
+          "dadHint": "分成两步想：第一步先算出“今天”写了多少个；第二步再把“昨天”和“今天”的加在一起。"
+        },
+        {
+          "id": "m1_15",
+          "paperNo": "15",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "文字题：几个几相减",
+          "storyPrompt": "文字题：6 个 7 减去 4 个 7，差是多少？",
+          "trapWord": "6 个 7 减去 4 个 7",
+          "fields": [{ "key": "ans", "label": "差是", "answer": "14" }],
+          "explanation": "6 个 7 减去 4 个 7 等于 2 个 7，即 6×7 − 4×7 = 42 − 28 = 14（巧算：2×7=14）。",
+          "dadHint": "“6 个 7”是 6 乘 7，“4 个 7”是 4 乘 7；也可以想 6 份 7 拿走 4 份 7，还剩几份 7？"
+        }
+      ]
+    },
+    {
+      "id": "exam_math1_p2",
+      "order": 2,
+      "subject": "math",
+      "title": "数学卷一 · 下半场",
+      "subtitle": "铅笔捆 · 余数 · 线段图 · 折返 · 水果统计压轴",
+      "badge": "MATH 1B",
+      "timeBudgetMin": 14,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep2_math1b.mp4",
+      "videoTitle": "Mission Briefing: Blues & Bomb Smash",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["blue", "black", "yellow", "blue"],
+      "fortressTheme": {
+        "skyGrad": ["#1e3a8a", "#3b82f6", "#a5f3fc"],
+        "groundColor": "#0288d1",
+        "minionKind": "ice_bot",
+        "bossAsset": "assets/img/villain_fog.webp",
+        "bossName": "冰霜机甲长"
+      },
+      "questions": [
+        {
+          "id": "m1_03",
+          "paperNo": "3",
+          "subject": "math",
+          "mode": "quick",
+          "title": "数一数一共有几支铅笔",
+          "storyPrompt": "看图数一数，一共有几支铅笔？（提示：每捆有 10 支哦！）",
+          "image": "assets/img/exams/m1_t03_pencils.png",
+          "fields": [{ "key": "ans", "label": "共有铅笔", "answer": "34", "unit": "支" }],
+          "explanation": "有 3 捆（每捆 10 支）和单支 4 支，3×10 + 4 = 34（支）。",
+          "dadHint": "数清前面绑成整捆的有几捆、旁边零散的有几支，把整十数和个位数合起来。"
+        },
+        {
+          "id": "m1_08",
+          "paperNo": "8",
+          "subject": "math",
+          "mode": "quick",
+          "title": "36 根小棒搭正方体",
+          "storyPrompt": "用 36 根同样长短的小棒，可以搭（ ）个独立的正方体。",
+          "fields": [{ "key": "ans", "label": "可以搭", "answer": "3", "unit": "个" }],
+          "explanation": "一个正方体有 12 条相等的棱，需要 12 根小棒，36 ÷ 12 = 3（个）。",
+          "dadHint": "先数一数一个正方体一共有几条棱（需要几根小棒），再看 36 里面有几个这样的数。"
+        },
+        {
+          "id": "m1_09",
+          "paperNo": "9",
+          "subject": "math",
+          "mode": "quick",
+          "title": "乘加算式改写除法算式",
+          "storyPrompt": "把 3 × 7 + 5 = 26 改写成带余数的除法算式（提示：除数一定要比余数大哦！）：",
+          "fields": [
+            { "key": "dividend", "label": "被除数", "answer": "26" },
+            { "key": "divisor", "label": "除数", "answer": "7" },
+            { "key": "quotient", "label": "商", "answer": "3" },
+            { "key": "rem", "label": "余数", "answer": "5" }
+          ],
+          "explanation": "因为余数 5 必须小于除数，所以 7 是除数、3 是商，写成 26 ÷ 7 = 3……5。",
+          "dadHint": "回忆关系式“被除数 ÷ 除数 = 商 …… 余数”，最重要的规则是【除数必须大于余数】！看看 3 和 7 谁比 5 大？"
+        },
+        {
+          "id": "m1_11",
+          "paperNo": "11",
+          "subject": "math",
+          "mode": "quick",
+          "title": "搭正方体还缺什么？",
+          "storyPrompt": "看下图，用小棒与小球搭一个完整的正方体，还缺（ ）个小球和（ ）根小棒。",
+          "image": "assets/img/exams/m1_t11_cube.png",
+          "fields": [
+            { "key": "ball", "label": "还缺小球", "answer": "1", "unit": "个" },
+            { "key": "stick", "label": "还缺小棒", "answer": "5", "unit": "根" }
+          ],
+          "explanation": "完整正方体要 8 个球、12 根棒。图里已有 7 个球（缺 1 个）和 7 根棒（底面 4 + 竖直 3，缺 5 根）。",
+          "dadHint": "完整正方体共有 8 个小球和 12 根小棒。仔细数图上已经插好了几个球、几根棒，再用总数减掉已有的！"
+        },
+        {
+          "id": "m1_14b",
+          "paperNo": "14下",
+          "subject": "math",
+          "mode": "quick",
+          "title": "闪电口算热身（后 10 题）",
+          "storyPrompt": "细心算完后 10 道口算题：",
+          "fields": [
+            { "key": "k11", "label": "8 × 8 =", "answer": "64" },
+            { "key": "k12", "label": "74 − 42 =", "answer": "32" },
+            { "key": "k13", "label": "42 + 8 =", "answer": "50" },
+            { "key": "k14", "label": "10 × 8 =", "answer": "80" },
+            { "key": "k15", "label": "3 × 9 =", "answer": "27" },
+            { "key": "k16", "label": "2 × 8 =", "answer": "16" },
+            { "key": "k17", "label": "56 − 17 =", "answer": "39" },
+            { "key": "k18", "label": "0 × 6 =", "answer": "0" },
+            { "key": "k19", "label": "48 − 36 =", "answer": "12" },
+            { "key": "k20", "label": "10 ÷ 5 =", "answer": "2" }
+          ],
+          "explanation": "答案依次：64、32、50、80、27、16、39、0、12、2。",
+          "dadHint": "特别小心 0 乘任何数都得 0，减法退位别忘了十位少 1！"
+        },
+        {
+          "id": "m1_17",
+          "paperNo": "17",
+          "subject": "math",
+          "mode": "quick",
+          "title": "看图小棒搭三角形",
+          "storyPrompt": "数清下面的小棒总根数，每 3 根搭一个△，把乘加算式和除法算式填完整：",
+          "image": "assets/img/exams/m1_t17_sticks.png",
+          "fields": [
+            { "key": "g", "label": "能搭几个△", "answer": "4", "unit": "个" },
+            { "key": "r", "label": "还剩几根", "answer": "2", "unit": "根" },
+            { "key": "tot", "label": "小棒总数", "answer": "14", "unit": "根" }
+          ],
+          "explanation": "一共 14 根小棒，3×4+2=14，14÷3=4（个）……2（根）。",
+          "dadHint": "可以 3 根 3 根圈一圈，看看一共圈出几个三角形，最后外面还多出来几根！"
+        },
+        {
+          "id": "m1_22",
+          "paperNo": "22",
+          "subject": "math",
+          "mode": "quick",
+          "title": "小巧平均分糖果",
+          "storyPrompt": "小巧将 45 颗糖果平均分给 9 个小朋友，每个小朋友分到几颗？",
+          "fields": [{ "key": "ans", "label": "每人分到", "answer": "5", "unit": "颗" }],
+          "explanation": "45 ÷ 9 = 5（颗）。",
+          "dadHint": "把总数平均分成几份，用除法计算，想想 9 的乘法口诀“几九四十五”？"
+        },
+        {
+          "id": "m1_16",
+          "paperNo": "16",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "文字题：商和余数都是 8",
+          "storyPrompt": "文字题：一个数除以 9，商和余数都是 8，这个数是几？",
+          "trapWord": "商和余数都是 8",
+          "fields": [{ "key": "ans", "label": "这个数是", "answer": "80" }],
+          "explanation": "被除数 = 除数 × 商 + 余数 = 9 × 8 + 8 = 72 + 8 = 80。",
+          "dadHint": "记住带余数除法倒推公式：被除数 = 除数 × 商 + 余数。把题目里告诉你的三个数分别代入算一算。"
+        },
+        {
+          "id": "m1_18",
+          "paperNo": "18",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "看线段图算男女生一共几人",
+          "storyPrompt": "看下面的线段图：男生有 8 人，女生人数是男生的 2 倍，男生和女生一共有多少人？",
+          "image": "assets/img/exams/m1_t18_segment.png",
+          "trapWord": "女生人数是男生的 2 倍",
+          "fields": [{ "key": "ans", "label": "一共有", "answer": "24", "unit": "人" }],
+          "explanation": "女生人数 8×2=16 人，一共 8+16=24 人（或看成 3 份：8×3=24 人）。",
+          "dadHint": "看大括号问的是“一共有？人”，所以不能只算女生人数哦！女生有 2 份、男生有 1 份，加起来是几份？"
+        },
+        {
+          "id": "m1_19",
+          "paperNo": "19",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "80 厘米彩带剪段求余",
+          "storyPrompt": "一条彩带长 80 厘米，每 9 厘米剪一段，可以剪几段？还剩几厘米？",
+          "trapWord": "可以剪几段？还剩几厘米",
+          "fields": [
+            { "key": "seg", "label": "可以剪", "answer": "8", "unit": "段" },
+            { "key": "rem", "label": "还剩", "answer": "8", "unit": "厘米" }
+          ],
+          "explanation": "80 ÷ 9 = 8（段）……8（厘米）。余数 8 小于除数 9！",
+          "dadHint": "用除法算 80 ÷ 9，背 9 的乘法口诀，看看最大能商几又不超过 80，再算剩下几厘米。"
+        },
+        {
+          "id": "m1_20",
+          "paperNo": "20",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "陈老师分糖两步算",
+          "storyPrompt": "陈老师买来 50 粒糖，分给小胖 20 粒，剩下的分给小丁丁、小巧和小亚，他们平均每人分到多少粒糖？",
+          "trapWord": "小丁丁、小巧和小亚",
+          "fields": [{ "key": "ans", "label": "平均每人分到", "answer": "10", "unit": "粒" }],
+          "explanation": "先算剩下 50 − 20 = 30（粒）；小丁丁、小巧、小亚一共是 3 个人，30 ÷ 3 = 10（粒）。",
+          "dadHint": "分两步：先算分给小胖后还剩多少粒？再数清楚“剩下的”分给了几个小朋友？"
+        },
+        {
+          "id": "m1_21",
+          "paperNo": "21",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "小亚搭星星缺 2 根",
+          "storyPrompt": "数学兴趣课上，小朋友在玩小棒游戏。每 5 根小棒搭一颗星，小亚想搭 9 颗星，但是她缺了 2 根小棒，小亚一共有几根小棒？",
+          "trapWord": "缺了 2 根小棒",
+          "fields": [{ "key": "ans", "label": "小亚一共有", "answer": "43", "unit": "根" }],
+          "explanation": "搭 9 颗星原本需要 5 × 9 = 45（根），“缺了 2 根”说明实际少了 2 根，45 − 2 = 43（根）。",
+          "dadHint": "先算完整搭 9 颗星“需要”多少根小棒？题目说她“缺了 2 根”，那她手里比需要的要多还是少？"
+        },
+        {
+          "id": "m1_23",
+          "paperNo": "23",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "丽丽忘带钱折返买书",
+          "storyPrompt": "丽丽家离书店有 50 米。一次丽丽到书店去买书，走了 20 米，发现自己忘记带钱，于是又回家拿钱，再到书店买书。她这次从家到书店一共走了多少米？",
+          "trapWord": "走了 20 米，发现自己忘记带钱，于是又回家拿钱",
+          "fields": [{ "key": "ans", "label": "一共走了", "answer": "90", "unit": "米" }],
+          "explanation": "折返多走了一个来回：20 米出去 + 20 米回家 + 50 米到书店 = 90 米！",
+          "dadHint": "画一条路线图数数她走了几段：先走出 20 米，又退回家走了多少米？最后从家走到书店又走了多少米？"
+        },
+        {
+          "id": "m1_24",
+          "paperNo": "24",
+          "subject": "math",
+          "mode": "deep4",
+          "title": "二（3）班水果统计压轴题",
+          "storyPrompt": "老师统计了二（3）班小朋友最喜欢的水果（见下图）。（1）喜欢葡萄的人数是喜欢芒果的 2 倍，葡萄有（ ）人。（2）喜欢最多和最少的水果相差（ ）人。（3）小丁丁统计那天病假，二（3）班一共有（ ）人。",
+          "image": "assets/img/exams/m1_t24_fruit_chart.png",
+          "trapWord": "小丁丁统计那天病假",
+          "fields": [
+            { "key": "grape", "label": "喜欢葡萄", "answer": "14", "unit": "人" },
+            { "key": "diff", "label": "最多与最少相差", "answer": "10", "unit": "人" },
+            { "key": "total", "label": "全班一共", "answer": "44", "unit": "人" }
+          ],
+          "explanation": "葡萄=7×2=14 人；最多葡萄 14 − 最少橙子 4 = 10 人；到校 6+7+14+4+12=43 人，别忘了加上病假的小丁丁 1 人，全班 43+1=44 人！",
+          "dadHint": "先用芒果人数×2算出葡萄人数；再比一比 5 种水果哪个最大哪个最小相减；最后一问超级大坑：统计表里算出来的总数，包含病假没来的小丁丁吗？"
+        }
+      ]
+    },
+    {
+      "id": "exam_cn_a_p1",
+      "order": 3,
+      "subject": "cn",
+      "noKeyboardInput": true,
+      "title": "语文 A 卷 · 上半场",
+      "subtitle": "看拼音写词 · 同音字 · 选词 · 量词 · 扩句 · 默诗",
+      "badge": "CN-A 1",
+      "timeBudgetMin": 12,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep3_cna1.mp4",
+      "videoTitle": "Mission Briefing: Matilda Word Quest",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["white", "red", "yellow", "white"],
+      "fortressTheme": {
+        "skyGrad": ["#312e81", "#6d28d9", "#f59e0b"],
+        "groundColor": "#5d4037",
+        "minionKind": "crow_bot",
+        "bossAsset": "assets/img/villain_thunderhawk.webp",
+        "bossName": "雷霆机械鸦"
+      },
+      "questions": [
+        {
+          "id": "cna_01",
+          "paperNo": "一1",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "看拼音，写词语（纸写拍照）",
+          "storyPrompt": "请在田字格纸上工整写出下面 5 个词语（严禁用打字输入法哦！），写完拍照提交：\n① jǐng yán（　　）　② dàng zuò（　　）　③ qíng lǎng（　　）　④ lín jū（　　）　⑤ cǎi yòng（　　）",
+          "refAnswer": "井沿、当作、晴朗、邻居、采用",
+          "secretWords": ["井沿", "当作", "晴朗", "邻居", "采用"],
+          "explanation": "注意易错字：“沿”右上不是“几”；“朗”右边是“月”；“邻”左边是“令”；“采”下面是“木”。",
+          "dadHint": "先大声读拼音想出课文里的词语！如果不记得哪个字怎么写，点语音问爸爸偏旁部首和结构，千万别看输入法哦！"
+        },
+        {
+          "id": "cna_02",
+          "paperNo": "一2",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "写同音字（纸写拍照）",
+          "storyPrompt": "请在纸上按拼音写出对应的同音字，写完拍照提交：\n① zhī：树（　）、（　）道\n② shí：（　）物、认（　）\n③ zuò：（　）业、（　）工",
+          "refAnswer": "枝、知；食、识；作、做",
+          "secretWords": ["枝", "知", "食", "识", "作", "做"],
+          "explanation": "树枝用木字旁“枝”，知道用“知”；食物用“食”，认识用言字旁“识”；作业用“作”，做工用单人旁“做”。",
+          "dadHint": "先想想这两个词分别跟什么有关？跟树木有关的用什么旁？跟说话认字有关的用什么旁？"
+        },
+        {
+          "id": "cna_03",
+          "paperNo": "一3",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "word_pick",
+          "title": "选词填空（点词卡不泄字）",
+          "storyPrompt": "点选最恰当的词语填入两句话的括号里（先自己读一遍句意再选）：",
+          "pickBank": ["温和", "温暖"],
+          "fields": [
+            { "key": "s1", "label": "（1）看到老师（ ）的目光，我心里轻松下来。", "answer": "温和" },
+            { "key": "s2", "label": "（2）（ ）的阳光照着大地，鲜花都开放了。", "answer": "温暖" }
+          ],
+          "explanation": "“温和”常形容脾气、目光、态度；“温暖”常形容阳光、气候、怀抱。",
+          "dadHint": "一个说的是老师看人的态度柔不柔和，一个说的是太阳照在身上暖不暖和。"
+        },
+        {
+          "id": "cna_04",
+          "paperNo": "一4",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "填恰当的量词（纸写拍照）",
+          "storyPrompt": "请在纸上填出恰当的量词，写完拍照提交：\n一（　）石崖　一（　）缝　一（　）杨树\n一（　）龙船　一（　）花炮　一（　）纸条",
+          "refAnswer": "堵、道、棵、条、串、张",
+          "secretWords": ["堵", "道", "棵", "条", "串", "张"],
+          "explanation": "课文搭配：一堵石崖、一道缝、一棵杨树、一条龙船、一串花炮、一张纸条。",
+          "dadHint": "闭眼想想这些东西的形状：石崖像不像一堵墙？一条缝、一串放个不停的花炮怎么说？"
+        },
+        {
+          "id": "cna_05",
+          "paperNo": "一5",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "按要求把句子写具体（纸写拍照）",
+          "storyPrompt": "照例子加上修饰词，把句子写生动具体（写在纸上拍照提交）：\n例：天空中飘着气球。→ 蓝蓝的天空中飘着五颜六色的气球。\n（1）雾把大海藏了起来。\n（2）雪孩子变成了一朵白云。",
+          "refAnswer": "（1）调皮的雾把宽阔的大海藏了起来。（2）可爱的雪孩子变成了一朵美丽的白云。（言之有理即可）",
+          "explanation": "在名词前面加上形容颜色、形状、样子或心情的词语，句子立刻变生动！",
+          "dadHint": "给“雾”“大海”“雪孩子”“白云”各想一个好听的形容词，比如什么样的雾？什么样的白云？"
+        },
+        {
+          "id": "cna_06",
+          "paperNo": "一6",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "根据课文默写古诗（纸写拍照）",
+          "storyPrompt": "请在纸上默写三句名诗，写完拍照提交：\n（1）（　　　　），万径人踪灭。\n（2）不敢高声语，（　　　　）。\n（3）天苍苍，野茫茫，（　　　　）。",
+          "refAnswer": "千山鸟飞绝；恐惊天上人；风吹草低见牛羊",
+          "secretWords": ["千山鸟飞绝", "恐惊天上人", "风吹草低见牛羊"],
+          "explanation": "注意易错字：“绝”是绞丝旁；“恐”下是心字底；“见”在此读 xiàn（显现），不要写成“现”。",
+          "dadHint": "先小声背出这三首诗《江雪》《夜宿山寺》《敕勒歌》，想好字形再动笔，记得“风吹草低见牛羊”的见字哦！"
+        }
+      ]
+    },
+    {
+      "id": "exam_cn_a_p2",
+      "order": 4,
+      "subject": "cn",
+      "noKeyboardInput": true,
+      "title": "语文 A 卷 · 下半场",
+      "subtitle": "葫芦与乌鸦双阅读划原句 · 节约用水看图写话",
+      "badge": "CN-A 2",
+      "timeBudgetMin": 14,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep4_cna2.mp4",
+      "videoTitle": "Mission Briefing: Eggy Roll Debut!",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["yellow", "eggy_roll", "red", "white"],
+      "fortressTheme": {
+        "skyGrad": ["#0284c7", "#38bdf8", "#fef08a"],
+        "groundColor": "#2e7d32",
+        "minionKind": "gear_bot",
+        "bossAsset": "assets/img/villain_bonnie.webp",
+        "bossName": "发条怪盗博士"
+      },
+      "questions": [
+        {
+          "id": "cna_07",
+          "paperNo": "二一",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "deep4",
+          "title": "阅读（一）《我要的是葫芦》节选",
+          "storyPrompt": "从前，有个人种了一棵葫芦。细长的葫芦藤上长满了绿叶，开出了几朵雪白的小花。花谢以后，藤上挂了几个小葫芦。多么可爱的小葫芦啊！那个人每天都要去看几次。\n\n请在上面短文中划出描写葫芦藤样子和开出雪白小花的原句，说一说葫芦生长的先后顺序，再在纸上完成 3 道小题并拍照提交：\n1、（ ）的葫芦藤　（ ）的小花　（ ）的小葫芦\n2、“____”写出了葫芦花的颜色，“____”写出了小葫芦的数量，“____”写出了小葫芦的样子。\n3、给生长顺序排序：结果　发芽　生根　开花　（长叶在中间）",
+          "trapWord": "细长的葫芦藤上长满了绿叶，开出了几朵雪白的小花",
+          "refAnswer": "1、细长 / 雪白 / 可爱；2、雪白 / 几个 / 可爱；3、生根 → 发芽 → 长叶 → 开花 → 结果",
+          "explanation": "答案全都藏在原文里！仔细按植物生长顺序排：先生根，再发芽，接着长叶、开花，最后结果。",
+          "dadHint": "所有形容词直接去短文第一、二、三句话里找！植物生长顺序可以先想一颗种子埋进土里最先长出什么？"
+        },
+        {
+          "id": "cna_08",
+          "paperNo": "二二",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "deep4",
+          "title": "阅读（二）《乌鸦选美》",
+          "storyPrompt": "森林里每年都要进行选美大赛，凤凰总是得票最多，当选为冠军，而乌鸦的票总是少得可怜。乌鸦很不服气，便起早贪黑地到处说凤凰的坏话，对森林中的百鸟都说了个遍。一年以后，又举行选美大赛，乌鸦满以为形势会有利于自己，谁知得票结果一出来，凤凰的得票更多了，而乌鸦呢？只有一票——不用说，这一票是她自己投的。乌鸦真是想不明白。凡是背后乱说别人坏话的人，最终不会损害别人，而会损害自己。\n\n请在短文中划出这个故事告诉我们的道理句，说说乌鸦为什么只得到一票，再在纸上完成 3 道小题并拍照提交：\n1、写出反义词：少—（　）　坏—（　）\n2、一年以后，凤凰得票（　），而乌鸦只得了（　）。\n3、用自己的话写出这个故事告诉我们什么道理？",
+          "trapWord": "凡是背后乱说别人坏话的人，最终不会损害别人，而会损害自己",
+          "refAnswer": "1、多、好；2、更多了、一票；3、凡是背后乱说别人坏话的人，最终不会损害别人，只会损害自己。",
+          "explanation": "学会抓短文的“中心句”！最后一段一句话直接点明了故事告诉我们的道理。",
+          "dadHint": "通常寓言故事的道理就藏在最后一段！去读读最后一句写了什么，用自己的话说出来。"
+        },
+        {
+          "id": "cna_09",
+          "paperNo": "三",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "看图写话：节约用水",
+          "storyPrompt": "仔细观察两幅图（右上方写着“节约用水”），看看图上的小朋友在做什么？她的做法正确吗？先开口说一说，再在田字格/作文本上写一段通顺的话拍照提交！（注意开头空两格、正确用标点。）",
+          "image": "assets/img/exams/cn_a_writing_water.png",
+          "refAnswer": "要点：① 看到水龙头哗哗流水/跑着回来；② 发现没关紧就主动走过去关紧水龙头；③ 墙上贴着“节约用水”标志，称赞她是节约用水的好孩子！",
+          "explanation": "好写话四要素：时间地点（洗手间/水池边）+ 发现什么（水龙头没关）+ 怎么做的（连忙跑过去拧紧）+ 心里想法/夸奖（人人要节约用水）。",
+          "dadHint": "先按左边图→右边图的顺序讲故事：她一开始看见什么？接着走过去做了什么动作？你觉得她做得对不对？"
+        }
+      ]
+    },
+    {
+      "id": "exam_cn_b_p1",
+      "order": 5,
+      "subject": "cn",
+      "noKeyboardInput": true,
+      "title": "语文 B 卷 · 上半场",
+      "subtitle": "多音字 · 形近字组词 · 写词 · 句型转换 · 名言填空",
+      "badge": "CN-B 1",
+      "timeBudgetMin": 12,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep5_cnb1.mp4",
+      "videoTitle": "Mission Briefing: TNT Chain Blast!",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["blue", "black", "red", "yellow"],
+      "fortressTheme": {
+        "skyGrad": ["#7c2d12", "#ea580c", "#fde047"],
+        "groundColor": "#4e342e",
+        "minionKind": "cube_bot",
+        "bossAsset": "assets/img/villain_drodd.webp",
+        "bossName": "魔方指挥官"
+      },
+      "questions": [
+        {
+          "id": "cnb_01",
+          "paperNo": "一1",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "word_pick",
+          "title": "多音字选正确读音",
+          "storyPrompt": "仔细分辨多音字在不同词语里的读音，点选正确答案：",
+          "fields": [
+            { "key": "p1", "label": "教（　）室", "answer": "jiào", "choices": ["jiāo", "jiào"] },
+            { "key": "p2", "label": "教（　）我们读课文", "answer": "jiāo", "choices": ["jiāo", "jiào"] },
+            { "key": "p3", "label": "重（　）点内容", "answer": "zhòng", "choices": ["chóng", "zhòng"] },
+            { "key": "p4", "label": "重（　）新读一遍", "answer": "chóng", "choices": ["chóng", "zhòng"] },
+            { "key": "p5", "label": "还没（　）有", "answer": "méi", "choices": ["méi", "mò"] },
+            { "key": "p6", "label": "没（　）过小腿", "answer": "mò", "choices": ["méi", "mò"] }
+          ],
+          "explanation": "教室读 jiào、教书读 jiāo；重点读 zhòng、重新读 chóng；没有读 méi、淹没/没过读 mò。",
+          "dadHint": "根据意思记读音：“再一次”读 chóng，“重要”读 zhòng；“水盖过去”读 mò。"
+        },
+        {
+          "id": "cnb_02",
+          "paperNo": "一2",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "比一比，再组词（纸写拍照）",
+          "storyPrompt": "请在纸上看清每对形近字的偏旁，分别组一个词，写完拍照提交：\n该（　　）　库（　　）　低（　　）　观（　　）\n孩（　　）　裤（　　）　纸（　　）　现（　　）",
+          "refAnswer": "应该/孩子；仓库/裤子；低头/白纸；观看/现在（合理即可）",
+          "secretWords": ["应该", "孩子", "仓库", "裤子", "低头", "白纸", "观看", "现在"],
+          "explanation": "言字旁“该”（应该）、子字旁“孩”（孩子）；广字头“库”（仓库）、衣字旁“裤”（裤子）；单人旁“低”、绞丝旁“纸”。",
+          "dadHint": "看偏旁猜意思：衣字旁跟衣服有关，王字旁跟玉石宝贝有关，见字旁跟眼睛看有关！"
+        },
+        {
+          "id": "cnb_03",
+          "paperNo": "一3",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "按要求写词语（纸写拍照）",
+          "storyPrompt": "请在纸上按格式各写 2 个词语，写完拍照提交：\n（1）天苍苍（ABB 式）：________、________\n（2）无边无际（ABAC 式）：________、________\n（3）含有动物名称的四字词语：________、________",
+          "refAnswer": "（1）野茫茫、绿油油、金灿灿；（2）自言自语、自由自在、无法无天；（3）狐假虎威、守株待兔、画蛇添足",
+          "explanation": "注意 ABB 后两个字必须相同；ABAC 第一、三字相同；成语里要真的藏着动物名字哦！",
+          "dadHint": "想想课文里的好词：《狐假虎威》《坐井观天》和《敕勒歌》里藏了好多现成的例子！"
+        },
+        {
+          "id": "cnb_04",
+          "paperNo": "一4",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "句子乐园（纸写拍照）",
+          "storyPrompt": "按要求在纸上改写或仿写 3 个句子，写完拍照提交：\n（1）小白兔被雪孩子救了出来。（改为“把”字句）\n（2）无论是天空，还是天空中的太阳，都不见了。（用“无论……还是……都……”仿写）\n（3）有几个虫子怕什么！（换种说法，意思不变）",
+          "refAnswer": "（1）雪孩子把小白兔救了出来。（2）无论是白天，还是黑夜，地球都在转动。（3）有几个虫子不用怕。",
+          "explanation": "被字句变把字句：交换“小白兔”和“雪孩子”位置；反问句改陈述句：去掉“什么”、感叹号变句号，意思不变！",
+          "dadHint": "第 1 题找谁救了谁，把主动做事的放在“把”字前面；第 3 题把语气变成平静地告诉别人。"
+        },
+        {
+          "id": "cnb_05",
+          "paperNo": "一5",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "word_pick",
+          "title": "名言诗句选序号填空",
+          "storyPrompt": "① 有志者事竟成　　② 天苍苍，野茫茫，风吹草低见牛羊\n请点选最合适的序号 ① 或 ②：",
+          "fields": [
+            { "key": "q1", "label": "（1）大禹下定决心治好洪水，多次路过家门而不入，最后终于成功，这真是（ ）。", "answer": "①", "choices": ["①", "②"] },
+            { "key": "q2", "label": "（2）来到美丽的大草原，我不禁想起了（ ）这句诗。", "answer": "②", "choices": ["①", "②"] }
+          ],
+          "explanation": "第（1）句赞美有志向坚持到底终会成功→①；第（2）句描写大草原风光→②。",
+          "dadHint": "读读每句话在讲“坚持成功”还是在讲“草原景色”？"
+        }
+      ]
+    },
+    {
+      "id": "exam_cn_b_p2",
+      "order": 6,
+      "subject": "cn",
+      "noKeyboardInput": true,
+      "title": "语文 B 卷 · 下半场",
+      "subtitle": "坐井观天 & 草莓双阅读划原句 · 小朋友植树写话",
+      "badge": "CN-B 2",
+      "timeBudgetMin": 14,
+      "rewardMin": 3,
+      "videoUrl": "assets/video/episodes/bird_s2_ep6_cnb2.mp4",
+      "videoTitle": "Mission Briefing: All-Star Eggy Finale!",
+      "videoDurationHint": "45s",
+      "rewardBirds": ["eggy_roll", "black", "white", "blue"],
+      "fortressTheme": {
+        "skyGrad": ["#065f46", "#10b981", "#fef08a"],
+        "groundColor": "#2e7d32",
+        "minionKind": "crow_bot",
+        "bossAsset": "assets/img/villain_drodd.webp",
+        "bossName": "魔方终极王"
+      },
+      "questions": [
+        {
+          "id": "cnb_06",
+          "paperNo": "二一",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "deep4",
+          "title": "阅读（一）《坐井观天》节选",
+          "storyPrompt": "青蛙说：“朋友，别说大话了！天不过井口那么大，还用飞那么远吗？”小鸟说：“你弄错了。天无边无际，大得很哪！”青蛙笑了，说：“朋友，我天天坐在井里，一抬头就能看见天。我不会弄错的。”小鸟也笑了，说：“朋友，你是弄错了。不信，你跳出井来看一看吧。”\n\n请在短文中划出小鸟说天到底有多大的原句，口述青蛙和小鸟谁弄错了及原因，再在纸上完成 3 道小题并拍照提交：\n1、选文写了青蛙和小鸟的（ ）次对话。\n2、青蛙认为天不过（ ），是因为（ ）；小鸟认为天（ ），是因为（ ）。\n3、青蛙和小鸟谁弄错了？为什么？",
+          "trapWord": "天无边无际，大得很哪",
+          "refAnswer": "1、2 次；2、井口那么大 / 坐在井里看天；无边无际 / 飞在井外看天；3、青蛙弄错了，因为它在井里视线被挡住，天其实无边无际。",
+          "explanation": "一问一答算一次对话：青蛙说+小鸟答共 2 次！看问题不能目光短浅。",
+          "dadHint": "一问一答算 1 次对话哦！数数他俩各自说了几句话？再想想为什么青蛙看见的天特别小？"
+        },
+        {
+          "id": "cnb_07",
+          "paperNo": "二二",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "deep4",
+          "title": "阅读（二）《草莓》",
+          "storyPrompt": "草莓是开春以后发芽的。阳春三月，草莓开出一朵朵白色的花，又娇嫩又新鲜，每朵花都有五个花瓣。乳白色的花，鹅黄色的花蕊，在翠绿叶子的衬托下，显得分外秀丽。一朵，两朵，三朵……越开越多，数也数不清。四月初，一个个小小的草莓长出来了。草莓身上有许多疙瘩，头是尖尖的，身子是椭圆形的。草莓渐渐地长大了，开始变红了。草莓的味道又酸又甜，非常好吃。\n\n请在短文中划出能看出草莓开的花非常多的原句，口述第 3 自然段写了草莓什么特点，再在纸上完成 4 道小题并拍照提交：\n1、草莓（ ）发芽，（ ）月开花，（ ）月草莓就长出来了。\n2、文中第（ ）自然段是写草莓形状的，最后一段写草莓的（ ）。\n3、草莓花的特点是：（ ）\n4、从哪句话能看出草莓开的花非常多？",
+          "trapWord": "一朵，两朵，三朵……越开越多，数也数不清",
+          "refAnswer": "1、开春以后、三、四；2、三、味道；3、娇嫩、新鲜（五个花瓣、乳白花鹅黄蕊）；4、一朵，两朵，三朵……越开越多，数也数不清。",
+          "explanation": "按时间线（开春→三月→四月）和“数也数不清”就能快速定位原句！",
+          "dadHint": "找时间词语：开春、阳春三月、四月初；再找哪个自然段写了草莓“头尖尖、身子椭圆形”！"
+        },
+        {
+          "id": "cnb_08",
+          "paperNo": "三",
+          "subject": "cn",
+          "noKeyboardInput": true,
+          "mode": "photo_sheet",
+          "title": "看图写话：小朋友齐心植树",
+          "storyPrompt": "观察下面这幅图，看看图上有几个人？小动物们在干什么？小朋友们分工合作在做什么？先开口讲一遍，再写在纸上拍照提交！（开头空两格，用上“有的……有的……还有的……”加分哦！）",
+          "image": "assets/img/exams/cn_b_writing_trees.png",
+          "refAnswer": "要点：① 春天晴朗、远山小鸟小鸭小兔热闹可爱；② 3 位小朋友分工植树：有的扶树苗、有的铲土培土、有的提水桶准备浇水；③ 保护环境开心笑！",
+          "explanation": "用好“有的……有的……还有的……”把 3 位小朋友的动作写清楚，画面就活起来啦！",
+          "dadHint": "从环境到人物：先说说春天天气和周围的小鸟、小鸭、小兔，再按从左到右说 3 位小朋友各自拿着什么工具在做什么！"
+        }
+      ]
+    }
+  ]
+}

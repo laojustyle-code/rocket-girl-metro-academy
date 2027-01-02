@@ -996,7 +996,30 @@ export function mergeAnalyticsSafe(localAna = {}, remoteAna = {}) {
       lastAttemptAt: maxIsoStr(rA.lastAttemptAt, rB.lastAttemptAt),
       solvedAt: maxIsoStr(rA.solvedAt, rB.solvedAt),
       wrongHistory,
-      events
+      events,
+      examArchive: (() => {
+        const exA = rA.examArchive && typeof rA.examArchive === 'object' ? rA.examArchive : null;
+        const exB = rB.examArchive && typeof rB.examArchive === 'object' ? rB.examArchive : null;
+        if (!exA) return exB || undefined;
+        if (!exB) return exA;
+        const newerEx = String(exB.updatedAt || '') >= String(exA.updatedAt || '') ? exB : exA;
+        const olderEx = newerEx === exB ? exA : exB;
+        const mergeListByTs = (l1, l2, keyFn) => {
+          const m = new Map();
+          for (const it of [...(Array.isArray(l1) ? l1 : []), ...(Array.isArray(l2) ? l2 : [])]) {
+            if (!it || typeof it !== 'object') continue;
+            m.set(keyFn(it), it);
+          }
+          return [...m.values()];
+        };
+        return {
+          ...olderEx,
+          ...newerEx,
+          photoMediaItems: mergeListByTs(exA.photoMediaItems, exB.photoMediaItems, (x) => x.id || x.mediaId || JSON.stringify(x)).slice(0, 12),
+          dadTips: mergeListByTs(exA.dadTips, exB.dadTips, (x) => x.ts || x.text || ''),
+          revisions: mergeListByTs(exA.revisions, exB.revisions, (x) => `${x.ts || ''}|${x.note || ''}`)
+        };
+      })()
     };
   }
 
