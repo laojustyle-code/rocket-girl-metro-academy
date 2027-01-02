@@ -8,7 +8,7 @@
 import { getLocalDateKey, evaluateHomeworkGate } from './config.js?v=v56';
 import { playSfx, stopVoice } from './asset-manager.js?v=v59';
 import { recognizePassageWithDeepSeek, reviewWritingWithAI } from './api-deepseek.js?v=v56';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v59';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v60';
 import { resolveHomeworkMediaUrl } from './cloudbase-bridge.js?v=v56';
 
 function esc(str) {

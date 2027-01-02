@@ -18,7 +18,7 @@ import {
 import { renderStoryIllustrationSvg, bindStoryArtZoom } from './story-illustrations.js?v=v56';
 import { renderWritingIllustrationSvg } from './writing-illustrations.js?v=v56';
 import { renderIntelAndScaffoldHtml, bindScaffoldToggle } from './engine-upgrade-mode.js?v=v56';
-import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v59';
+import { openCameraCaptureModal, preprocessPhotoForOcr, renderWritingReviewCardHtml } from './engine-writing-photo.js?v=v60';
 
 function escapeHtml(str) {
   return String(str ?? '')

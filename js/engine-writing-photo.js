@@ -37,10 +37,156 @@ function loadImageElementFromBlobOrUrl(src) {
 }
 
 /**
- * 居中裁剪并做轻度纸面对比度增强（方便 DeepSeek OCR 更稳识别铅笔手写字）
- * - cropMode: 'square' (单字田字格 1:1) | 'wide' (写话/句子横幅 16:10)
+ * 分通道局部光照白平衡 + 自动去绿/红/蓝田字格滤镜 + 铅笔笔迹柔和加深
+ * - 完全在浏览器本地 <canvas> 内运行，零额外 API 调用与费用
+ * - 遇到大面积彩色画作/蜡笔（色偏像素占比 > 42%）自动保护退回普通阴影均衡，避免误洗
  */
-export async function preprocessPhotoForOcr(source, { cropMode = 'wide', maxWidth = 1200, enhance = true } = {}) {
+function enhancePaperImageData(d, w, h, { removeGrid = true } = {}) {
+  // 1. 分通道局部纸底白度估算（16×32 网格，格内步长抽样 85% 分位，避开笔画与阴影干扰）
+  const gh = Math.max(8, Math.min(18, Math.round(h / 24)));
+  const gw = Math.max(8, Math.min(32, Math.round(w / 24)));
+  const bgR = new Float32Array(gw * gh);
+  const bgG = new Float32Array(gw * gh);
+  const bgB = new Float32Array(gw * gh);
+
+  for (let gy = 0; gy < gh; gy++) {
+    const r0 = Math.floor((gy * h) / gh);
+    const r1 = Math.max(r0 + 1, Math.floor(((gy + 1) * h) / gh));
+    const stepY = Math.max(1, Math.floor((r1 - r0) / 10));
+    for (let gx = 0; gx < gw; gx++) {
+      const c0 = Math.floor((gx * w) / gw);
+      const c1 = Math.max(c0 + 1, Math.floor(((gx + 1) * w) / gw));
+      const stepX = Math.max(1, Math.floor((c1 - c0) / 10));
+      const rs = [];
+      const gs = [];
+      const bs = [];
+      for (let y = r0; y < r1; y += stepY) {
+        const rowOff = y * w;
+        for (let x = c0; x < c1; x += stepX) {
+          const i = (rowOff + x) * 4;
+          rs.push(d[i]);
+          gs.push(d[i + 1]);
+          bs.push(d[i + 2]);
+        }
+      }
+      rs.sort((a, b) => a - b);
+      gs.sort((a, b) => a - b);
+      bs.sort((a, b) => a - b);
+      const qIdx = Math.min(rs.length - 1, Math.floor(rs.length * 0.85));
+      const gi = gy * gw + gx;
+      bgR[gi] = Math.max(60, rs[qIdx] || 220);
+      bgG[gi] = Math.max(60, gs[qIdx] || 220);
+      bgB[gi] = Math.max(60, bs[qIdx] || 220);
+    }
+  }
+
+  // 双线性采样局部背景参考色（按原图坐标平滑插值，无网格接缝）
+  const sampleBg = (x, y, arr) => {
+    const fx = ((x + 0.5) / w) * gw - 0.5;
+    const fy = ((y + 0.5) / h) * gh - 0.5;
+    const x0 = Math.max(0, Math.min(gw - 1, Math.floor(fx)));
+    const y0 = Math.max(0, Math.min(gh - 1, Math.floor(fy)));
+    const x1 = Math.min(gw - 1, x0 + 1);
+    const y1 = Math.min(gh - 1, y0 + 1);
+    const tx = Math.max(0, Math.min(1, fx - x0));
+    const ty = Math.max(0, Math.min(1, fy - y0));
+    const v00 = arr[y0 * gw + x0];
+    const v10 = arr[y0 * gw + x1];
+    const v01 = arr[y1 * gw + x0];
+    const v11 = arr[y1 * gw + x1];
+    return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+  };
+
+  // 2. 抽样检测本页的主彩格色（绿/红/蓝）
+  let gridMode = 'none';
+  if (removeGrid) {
+    let gCnt = 0;
+    let rCnt = 0;
+    let bCnt = 0;
+    let total = 0;
+    const syStep = Math.max(2, Math.floor(h / 120));
+    const sxStep = Math.max(2, Math.floor(w / 120));
+    for (let y = 0; y < h; y += syStep) {
+      const rowOff = y * w;
+      for (let x = 0; x < w; x += sxStep) {
+        const i = (rowOff + x) * 4;
+        const rn = Math.min(255, (d[i] / sampleBg(x, y, bgR)) * 250);
+        const gn = Math.min(255, (d[i + 1] / sampleBg(x, y, bgG)) * 250);
+        const bn = Math.min(255, (d[i + 2] / sampleBg(x, y, bgB)) * 250);
+        total += 1;
+        if (gn - Math.max(rn, bn) >= 14 && gn < 246) gCnt += 1;
+        if (rn - Math.max(gn, bn) >= 16 && rn < 246) rCnt += 1;
+        if (bn - Math.max(rn, gn) >= 16 && bn < 246) bCnt += 1;
+      }
+    }
+    const gRatio = total ? gCnt / total : 0;
+    const rRatio = total ? rCnt / total : 0;
+    const bRatio = total ? bCnt / total : 0;
+    const candidates = [
+      { mode: 'green', ratio: gRatio },
+      { mode: 'red', ratio: rRatio },
+      { mode: 'blue', ratio: bRatio }
+    ]
+      .filter((c) => c.ratio >= 0.004 && c.ratio <= 0.42)
+      .sort((a, b) => b.ratio - a.ratio);
+    if (candidates.length > 0) gridMode = candidates[0].mode;
+  }
+
+  // 3. 逐像素执行白平衡归一化 + 彩格软滤除（暗部笔迹交叉点严格保留！）+ 铅笔加深
+  const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const i = (rowOff + x) * 4;
+      const rn = Math.min(255, (d[i] / sampleBg(x, y, bgR)) * 250);
+      const gn = Math.min(255, (d[i + 1] / sampleBg(x, y, bgG)) * 250);
+      const bn = Math.min(255, (d[i + 2] / sampleBg(x, y, bgB)) * 250);
+
+      let base;
+      if (gridMode === 'green') {
+        const gAdv = gn - Math.max(rn, bn);
+        base = 0.08 * rn + 0.84 * gn + 0.08 * bn;
+        const lift = clamp01((gAdv - 9) / 28) * clamp01((gn - 108) / 36);
+        base = base + (255 - base) * lift * 0.98;
+      } else if (gridMode === 'red') {
+        const rAdv = rn - Math.max(gn, bn);
+        base = 0.84 * rn + 0.08 * gn + 0.08 * bn;
+        const lift = clamp01((rAdv - 10) / 28) * clamp01((rn - 108) / 36);
+        base = base + (255 - base) * lift * 0.98;
+      } else if (gridMode === 'blue') {
+        const bAdv = bn - Math.max(rn, gn);
+        base = 0.08 * rn + 0.08 * gn + 0.84 * bn;
+        const lift = clamp01((bAdv - 10) / 28) * clamp01((bn - 108) / 36);
+        base = base + (255 - base) * lift * 0.98;
+      } else {
+        base = 0.299 * rn + 0.587 * gn + 0.114 * bn;
+      }
+
+      // 柔和压白与浅铅笔字加深（不暴力二值化，保留笔画边缘层次）
+      let v;
+      if (base >= 224) {
+        v = 255;
+      } else {
+        const norm = clamp01((base - 45) / (224 - 45));
+        v = Math.round(Math.pow(norm, 1.38) * 255);
+      }
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+    }
+  }
+  return gridMode;
+}
+
+/**
+ * 居中裁剪并做智能纸面去格与光照均衡（方便 DeepSeek/任何视觉 OCR 更稳识别铅笔手写字）
+ * - cropMode: 'square' (单字田字格 1:1) | 'wide' (写话/句子横幅 16:10)
+ * - removeGrid: 默认 true，自动检测并去除绿/红/蓝田字格及手影阴影
+ */
+export async function preprocessPhotoForOcr(
+  source,
+  { cropMode = 'wide', maxWidth = 1280, enhance = true, removeGrid = true } = {}
+) {
   let imgEl = null;
   let revokeUrl = null;
   try {
@@ -103,28 +249,20 @@ export async function preprocessPhotoForOcr(source, { cropMode = 'wide', maxWidt
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.drawImage(imgEl, sx, sy, cw, ch, 0, 0, targetW, targetH);
 
-    // 轻度灰度对比度拉伸：突出铅笔笔迹、压亮偏灰纸底
+    // 智能去彩格（绿/红/蓝田字格）+ 分通道局部阴影均衡 + 浅铅笔字柔和加深
+    let gridRemoved = 'none';
     if (enhance) {
       try {
         const imgData = ctx.getImageData(0, 0, targetW, targetH);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          let v = (lum - 135) * 1.48 + 148;
-          if (v > 230) v = 255;
-          if (v < 0) v = 0;
-          d[i] = v;
-          d[i + 1] = v;
-          d[i + 2] = v;
-        }
+        gridRemoved = enhancePaperImageData(imgData.data, targetW, targetH, { removeGrid });
         ctx.putImageData(imgData, 0, 0);
       } catch (_e) {
         // 忽略受限像素操作异常
       }
     }
 
-    const dataUrl = cvs.toDataURL('image/jpeg', cropMode === 'square' ? 0.88 : 0.82);
-    return { dataUrl, width: targetW, height: targetH };
+    const dataUrl = cvs.toDataURL('image/jpeg', cropMode === 'square' ? 0.9 : 0.84);
+    return { dataUrl, width: targetW, height: targetH, gridRemoved };
   } finally {
     if (revokeUrl) {
       try {
@@ -187,7 +325,13 @@ export function openCameraCaptureModal({
           : ''
       }
 
-      <p id="pcam-tip" class="paper-cam-tip">${guideText}${allowMultiple ? `（支持连拍或相册多选，最多 ${maxPhotos} 张）` : ''}</p>
+      <div class="paper-cam-tip-row">
+        <p id="pcam-tip" class="paper-cam-tip">${guideText}${allowMultiple ? `（支持连拍或相册多选，最多 ${maxPhotos} 张）` : ''}</p>
+        <label class="paper-cam-grid-toggle" title="在本地自动去除绿色/红色/蓝色田字格线并拉平手影阴影，让铅笔字更清晰">
+          <input id="chk-pcam-degrid" type="checkbox" checked />
+          <span>✨ 自动去彩格 &amp; 阴影</span>
+        </label>
+      </div>
 
       <div class="paper-cam-actions">
         <button id="btn-pcam-shutter" type="button" class="tool-btn primary-fire-btn" style="flex:1.15;min-height:48px;">
@@ -223,6 +367,7 @@ export function openCameraCaptureModal({
   const shutterBtn = overlay.querySelector('#btn-pcam-shutter');
   const doneBtn = overlay.querySelector('#btn-pcam-done');
   const tipEl = overlay.querySelector('#pcam-tip');
+  const degridChk = overlay.querySelector('#chk-pcam-degrid');
   const queueWrap = overlay.querySelector('#pcam-queue-wrap');
   const queueCount = overlay.querySelector('#pcam-queue-count');
   const queueStrip = overlay.querySelector('#pcam-queue-strip');
@@ -359,10 +504,17 @@ export function openCameraCaptureModal({
       flashShutter();
       const processed = await preprocessPhotoForOcr(videoEl, {
         cropMode,
-        maxWidth: cropMode === 'square' ? 768 : 1200,
-        enhance: true
+        maxWidth: cropMode === 'square' ? 768 : 1280,
+        enhance: true,
+        removeGrid: degridChk ? degridChk.checked : true
       });
       addProcessedUrl(processed.dataUrl);
+      if (processed.gridRemoved && processed.gridRemoved !== 'none' && tipEl) {
+        const cname = processed.gridRemoved === 'green' ? '绿色' : processed.gridRemoved === 'red' ? '红色' : '蓝色';
+        tipEl.textContent = allowMultiple
+          ? `✨ 已自动去除${cname}格线并拉平阴影（第 ${capturedList.length} 张）！可继续拍下一页，或点「完成上传」。`
+          : `✨ 已自动去除${cname}格线并拉平阴影！`;
+      }
     } catch (_err) {
       if (tipEl) tipEl.textContent = '⚠️ 拍照处理失败，请拿稳平板再试一次！';
     } finally {
@@ -384,8 +536,9 @@ export function openCameraCaptureModal({
       try {
         const processed = await preprocessPhotoForOcr(file, {
           cropMode,
-          maxWidth: cropMode === 'square' ? 768 : 1200,
-          enhance: true
+          maxWidth: cropMode === 'square' ? 768 : 1280,
+          enhance: true,
+          removeGrid: degridChk ? degridChk.checked : true
         });
         if (addProcessedUrl(processed.dataUrl)) added += 1;
         if (!allowMultiple) break;

@@ -8,7 +8,7 @@
 import { playSfx, isLikelyPalmTouch } from './asset-manager.js?v=v59';
 import { recognizeHandwritingWithDeepSeek } from './api-deepseek.js?v=v56';
 import { hasCloudOcrProxy } from './cloudbase-bridge.js?v=v56';
-import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v59';
+import { openCameraCaptureModal, preprocessPhotoForOcr } from './engine-writing-photo.js?v=v60';
 
 export class HanziSealEngine {
   constructor({ stageEl, fx, getSettings, onAutoComplete, onWrongStroke }) {

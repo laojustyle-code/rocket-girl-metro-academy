@@ -42,7 +42,7 @@ import { fetchHeuristicHint } from './api-deepseek.js?v=v58';
 import { DragTreeEngine } from './engine-drag-tree.js?v=v56';
 import { MathPadEngine, getMathQuestBatchLimit } from './engine-math-pad.js?v=v56';
 import { HanziSealEngine } from './engine-hanzi.js?v=v56';
-import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v59';
+import { ChineseQuestEngine } from './engine-chinese-quest.js?v=v60';
 import { EnglishMiniEngine } from './engine-english-mini.js?v=v56';
 import {
   loadAnalytics,
@@ -62,7 +62,7 @@ import {
 } from './analytics-manager.js?v=v56';
 import { StudyTutorDrawer } from './engine-study-tutor.js?v=v56';
 import { DailyPoemModal } from './engine-daily-poem.js?v=v56';
-import { DailyHomeworkModal } from './engine-daily-homework.js?v=v59';
+import { DailyHomeworkModal } from './engine-daily-homework.js?v=v60';
 import { ParentDashboard } from './parent-dashboard.js?v=v58';
 import {
   syncStudentProgressToCloudBase,
@@ -87,7 +87,7 @@ import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.j
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
 import { StudentActivityTracker } from './activity-tracker.js?v=v56';
 import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';
-import { WritingWorkshopModal } from './engine-writing-photo.js?v=v59';
+import { WritingWorkshopModal } from './engine-writing-photo.js?v=v60';
 import {
   EggyGuestModal,
   getUnlockedEggySkins,

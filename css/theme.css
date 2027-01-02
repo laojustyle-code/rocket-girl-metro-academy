@@ -6821,6 +6821,33 @@ html.immersive-expand .cinema-topbar {
   color: #e0f2fe;
   text-align: center;
 }
+.paper-cam-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.paper-cam-grid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(110, 231, 183, 0.55);
+  color: #a7f3d0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+}
+.paper-cam-grid-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
 .paper-cam-privacy {
   margin: 0;
   font-size: 0.76rem;
