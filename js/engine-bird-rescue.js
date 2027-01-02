@@ -66,6 +66,234 @@ export function getPoetEagleFeatherCount(progress = {}) {
   return earned;
 }
 
+// ============================================================================
+// 题干原文荧光笔划重点纯函数判定器（v67：彻底替代 3 选 1 按钮防盲点）
+// ============================================================================
+export function isCoreHighlightChar(ch) {
+  return !/[\s，。、；：？！“”‘’（）()·《》,.?!]/.test(String(ch || ''));
+}
+
+export function computeTrapSpans(storyPrompt, trapWord) {
+  const rawPrompt = String(storyPrompt || '');
+  const chars = Array.from(rawPrompt);
+  const totalCoreCount = chars.reduce((acc, ch) => acc + (isCoreHighlightChar(ch) ? 1 : 0), 0);
+  const parts = String(trapWord || '')
+    .split('……')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const spans = [];
+  let searchFrom = 0;
+  for (const part of parts) {
+    let utf16Start = rawPrompt.indexOf(part, searchFrom);
+    if (utf16Start < 0) utf16Start = rawPrompt.indexOf(part);
+    if (utf16Start < 0) continue;
+    const start = Array.from(rawPrompt.slice(0, utf16Start)).length;
+    const partLen = Array.from(part).length;
+    const end = start + partLen - 1;
+    let coreLen = 0;
+    for (let i = start; i <= end && i < chars.length; i++) {
+      if (isCoreHighlightChar(chars[i])) coreLen += 1;
+    }
+    spans.push({ text: part, start, end, coreLen });
+    searchFrom = utf16Start + part.length;
+  }
+
+  let primarySpan = spans[0] || { text: '', start: 0, end: -1, coreLen: 0 };
+  for (const sp of spans) {
+    if (sp.coreLen > primarySpan.coreLen) primarySpan = sp;
+  }
+
+  const countCoreInRange = (s, e) => {
+    let cnt = 0;
+    for (let i = Math.max(0, s); i <= Math.min(chars.length - 1, e); i++) {
+      if (isCoreHighlightChar(chars[i])) cnt += 1;
+    }
+    return cnt;
+  };
+
+  // 计算连续划错 ≥ 3 次时的「Roxy 放大镜缩小范围」区间
+  const isClauseStop = (ch) => /[，。；：？！]/.test(ch);
+  let scopeStart = primarySpan.start;
+  let scopeEnd = primarySpan.end;
+  if (primarySpan.end >= primarySpan.start) {
+    while (scopeStart > 0 && !isClauseStop(chars[scopeStart - 1])) scopeStart -= 1;
+    while (scopeEnd < chars.length - 1 && !isClauseStop(chars[scopeEnd + 1])) scopeEnd += 1;
+
+    const maxScopeCore = Math.max(primarySpan.coreLen + 6, Math.floor(totalCoreCount * 0.65));
+    if (countCoreInRange(scopeStart, scopeEnd) < primarySpan.coreLen + 6) {
+      let candStart = scopeStart;
+      if (candStart > 0) {
+        let p = candStart - 1;
+        while (p > 0 && isClauseStop(chars[p])) p -= 1;
+        while (p > 0 && !isClauseStop(chars[p - 1])) p -= 1;
+        candStart = p;
+      }
+      let candEnd = scopeEnd;
+      if (candEnd < chars.length - 1) {
+        let n = candEnd + 1;
+        while (n < chars.length - 1 && isClauseStop(chars[n])) n += 1;
+        while (n < chars.length - 1 && !isClauseStop(chars[n + 1])) n += 1;
+        candEnd = n;
+      }
+      const tryLeft = candStart < scopeStart && countCoreInRange(candStart, scopeEnd) <= maxScopeCore;
+      const tryRight = candEnd > scopeEnd && countCoreInRange(scopeStart, candEnd) <= maxScopeCore;
+      if (tryLeft && (!tryRight || countCoreInRange(candStart, scopeEnd) <= countCoreInRange(scopeStart, candEnd))) {
+        scopeStart = candStart;
+      } else if (tryRight) {
+        scopeEnd = candEnd;
+      }
+    }
+    // 跳过最首尾无意义的标点/空格
+    while (scopeStart < scopeEnd && !isCoreHighlightChar(chars[scopeStart])) scopeStart += 1;
+    while (scopeEnd > scopeStart && !isCoreHighlightChar(chars[scopeEnd])) scopeEnd -= 1;
+  }
+
+  return {
+    chars,
+    totalCoreCount,
+    spans,
+    primarySpan,
+    clueScope: { start: scopeStart, end: scopeEnd }
+  };
+}
+
+export function buildTrapCategoryClue(quest = {}) {
+  const hay = `${quest.category || ''} ${quest.title || ''} ${quest.trapWord || ''}`;
+  if (/单位|只转双|厘米换米/.test(hay)) {
+    return '💡 Roxy 线索：擦亮眼睛看看题目的【单位】有没有偷偷变身哦！';
+  }
+  if (/人数|老师|朋友|免票/.test(hay)) {
+    return '💡 Roxy 线索：仔细数一数一共有【几个人】参加，别漏掉自己或悄悄免票的人哦！';
+  }
+  if (/干扰项|多余/.test(hay)) {
+    return '💡 Roxy 线索：先看最后问什么，找出题干里故意混进来捣乱的【多余条件】哦！';
+  }
+  if (/重叠|下滑|折返|买七赠一|差|不变/.test(hay)) {
+    return '💡 Roxy 线索：找找题目里藏着的【特殊规则或隐藏变化】（比如重叠、下滑、促销、差几本）！';
+  }
+  return '💡 Roxy 线索：先读最后一句话看清楚问什么，再回头找那个决定用加法、乘法还是除法的关键条件！';
+}
+
+export function evaluateTrapHighlight(quest, startIdx, endIdx) {
+  const { chars, totalCoreCount, spans, primarySpan } = computeTrapSpans(quest?.storyPrompt, quest?.trapWord);
+  if (!chars.length || primarySpan.coreLen <= 0) {
+    return { status: 'wrong', pickedText: '', message: '题目数据暂时异常，请刷新重试。' };
+  }
+  const s = Math.max(0, Math.min(startIdx, endIdx));
+  const e = Math.min(chars.length - 1, Math.max(startIdx, endIdx));
+  const pickedText = chars.slice(s, e + 1).join('').trim();
+
+  const countCore = (a, b) => {
+    let cnt = 0;
+    for (let i = Math.max(0, a); i <= Math.min(chars.length - 1, b); i++) {
+      if (isCoreHighlightChar(chars[i])) cnt += 1;
+    }
+    return cnt;
+  };
+  const overlapCoreBetween = (a1, b1, a2, b2) => {
+    const lo = Math.max(a1, a2);
+    const hi = Math.min(b1, b2);
+    if (lo > hi) return 0;
+    return countCore(lo, hi);
+  };
+
+  const pickedCoreCount = countCore(s, e);
+  if (pickedCoreCount === 0) {
+    return {
+      status: 'empty',
+      pickedText,
+      message: '请划出题干里的文字，不要只点到标点或空格哦！'
+    };
+  }
+
+  // 防整句全划作弊（too_long）
+  let maxAllowedCore = Math.max(
+    primarySpan.coreLen + 5,
+    Math.min(Math.floor(totalCoreCount * 0.55), Math.max(primarySpan.coreLen + 8, Math.ceil(primarySpan.coreLen * 1.9)))
+  );
+  const firstSpan = spans[0];
+  const lastSpan = spans[spans.length - 1];
+  const wrapsAllSpans =
+    spans.length > 1 && s >= firstSpan.start - 2 && e <= lastSpan.end + 2;
+  if (wrapsAllSpans) {
+    const spanBridgeCore = countCore(firstSpan.start, lastSpan.end);
+    maxAllowedCore = Math.max(maxAllowedCore, spanBridgeCore + 4);
+  }
+
+  if (pickedCoreCount > maxAllowedCore) {
+    return {
+      status: 'too_long',
+      pickedText,
+      message: '🖍️ 你把大半句话都划上啦！只划出最关键、最容易算错的那几个字哦，点「🧹 重划」收窄一点吧！'
+    };
+  }
+
+  const overlapCore = overlapCoreBetween(s, e, primarySpan.start, primarySpan.end);
+  const recall = overlapCore / primarySpan.coreLen;
+  const precision = overlapCore / pickedCoreCount;
+
+  // 专项教学校验 1：漏掉主角自己（如“方方和他的 3 个好朋友”）
+  if (/(和他的|和她的)/.test(primarySpan.text) && overlapCore >= 2 && s > primarySpan.start + 1) {
+    return {
+      status: 'almost',
+      pickedText,
+      message: '👀 很接近啦！你划出了好朋友，再往前看两个字——还有谁也在一起呢？把 TA 一起划进来！'
+    };
+  }
+
+  // 专项教学校验 2：多段题只划到短辅段（如 br_24 只划 “5 根”）
+  if (spans.length > 1 && overlapCore === 0) {
+    const hitSecondary = spans.some(
+      (sp) => sp !== primarySpan && overlapCoreBetween(s, e, sp.start, sp.end) >= Math.min(2, sp.coreLen)
+    );
+    if (hitSecondary) {
+      return {
+        status: 'almost',
+        pickedText,
+        message: '👀 找到一个线索啦！再往后读读，它们合在一起时哪里会变短或变化？把后面那个关键条件也划出来！'
+      };
+    }
+  }
+
+  // 精准过关判定（match）
+  const isShortUnitTrap =
+    primarySpan.coreLen <= 4 && /多少/.test(primarySpan.text) && /(双|米)$/.test(primarySpan.text);
+  if (isShortUnitTrap && s <= primarySpan.end && e >= primarySpan.end && pickedCoreCount <= 10) {
+    return { status: 'match', pickedText };
+  }
+  if (primarySpan.coreLen <= 4 && overlapCore >= 2 && precision >= 0.35 && pickedCoreCount <= 10) {
+    return { status: 'match', pickedText };
+  }
+  const coversAllMulti =
+    spans.length > 1 &&
+    overlapCoreBetween(s, e, firstSpan.start, firstSpan.end) >= firstSpan.coreLen &&
+    recall >= 0.6;
+  if (
+    coversAllMulti ||
+    (primarySpan.coreLen >= 5 &&
+      ((recall >= 0.5 && precision >= 0.35) || (overlapCore >= 5 && recall >= 0.45 && precision >= 0.35)))
+  ) {
+    return { status: 'match', pickedText };
+  }
+
+  // 近中鼓励（almost）
+  if (overlapCore >= 2 && recall >= 0.25) {
+    return {
+      status: 'almost',
+      pickedText,
+      message: '👀 已经摸到陷阱边啦！再把前后相关的几个字一起划完整试试！'
+    };
+  }
+
+  // 划错（wrong）
+  return {
+    status: 'wrong',
+    pickedText,
+    message: `🤔 你划的「${pickedText}」只是普通信息哦！再把题目慢声读一遍，哪几个字不看清最容易算错？`
+  };
+}
+
 // 轻量 Web Audio 拟真弹弓与爆破音效（无外链依赖）
 class BirdSfxSynth {
   constructor(isEnabledFn) {
@@ -226,7 +454,14 @@ export class BirdRescueEngine {
 
     // 抓坑破案 & 语音说题状态
     this.trapSolved = false;
-    this.trapWrongIdx = -1;
+    this.trapWrongCount = 0;
+    this.hlStart = -1;
+    this.hlEnd = -1;
+    this.hlTapAnchor = -1;
+    this.hlWrongRange = null;
+    this.hlFeedback = null;
+    this.trapCooldownSec = 0;
+    this.trapCooldownTimer = null;
     this.answerInput = '';
     this.answerWrongCount = 0;
     this.showHintBox = false;
@@ -319,12 +554,39 @@ export class BirdRescueEngine {
 
   close() {
     this.isOpen = false;
+    this.clearTrapCooldown();
     this.stopVoiceExplainRecording();
     this.stopSlingshotLoop();
     if (this.overlayEl) {
       this.overlayEl.classList.add('hidden');
       this.overlayEl.innerHTML = '';
     }
+  }
+
+  clearTrapCooldown() {
+    if (this.trapCooldownTimer) {
+      clearInterval(this.trapCooldownTimer);
+      this.trapCooldownTimer = null;
+    }
+    this.trapCooldownSec = 0;
+  }
+
+  startTrapCooldown(seconds = 2) {
+    this.clearTrapCooldown();
+    this.trapCooldownSec = Math.max(1, Math.floor(seconds));
+    this.trapCooldownTimer = setInterval(() => {
+      this.trapCooldownSec -= 1;
+      if (this.trapCooldownSec <= 0) {
+        this.clearTrapCooldown();
+        if (this.isOpen && this.view === 'quiz') this.syncHighlightDom(this.waveQuests[this.currentQuestIdxInWave]);
+        return;
+      }
+      const btn = document.getElementById('btn-br-hl-confirm');
+      if (btn && this.isOpen && this.view === 'quiz') {
+        btn.disabled = true;
+        btn.textContent = `⏳ 先重读一遍题干 (${this.trapCooldownSec}s)`;
+      }
+    }, 1000);
   }
 
   stopVoiceExplainRecording() {
@@ -448,9 +710,15 @@ export class BirdRescueEngine {
   }
 
   resetQuizQuestionState() {
+    this.clearTrapCooldown();
     this.stopVoiceExplainRecording();
     this.trapSolved = false;
-    this.trapWrongIdx = -1;
+    this.trapWrongCount = 0;
+    this.hlStart = -1;
+    this.hlEnd = -1;
+    this.hlTapAnchor = -1;
+    this.hlWrongRange = null;
+    this.hlFeedback = null;
     this.answerInput = '';
     this.answerWrongCount = 0;
     this.showHintBox = false;
@@ -629,26 +897,53 @@ export class BirdRescueEngine {
     const waveNum = this.currentWaveIdx + 1;
     const qGlobalOrder = (isl.order - 1) * 6 + this.currentWaveIdx * 2 + this.currentQuestIdxInWave + 1;
 
-    // 如果已抓出陷阱词，把题干里的陷阱词金红高亮
-    let promptHtml = esc(q.storyPrompt);
-    if (this.trapSolved && q.trapWord) {
-      const parts = q.trapWord.split('……');
-      for (const part of parts) {
-        if (!part) continue;
-        const safeP = esc(part);
-        promptHtml = promptHtml.replace(safeP, `<mark class="br-trap-mark">🔍 ${safeP}</mark>`);
+    // 题干原文荧光笔划重点 HTML（解出前渲染无缝字符 span 防止切缝泄题；解出后显示绿金高亮 mark）
+    const spanInfo = computeTrapSpans(q.storyPrompt, q.trapWord);
+    const hasHlRange = this.hlStart >= 0 && this.hlEnd >= 0;
+    const hlLo = hasHlRange ? Math.min(this.hlStart, this.hlEnd) : -1;
+    const hlHi = hasHlRange ? Math.max(this.hlStart, this.hlEnd) : -1;
+    const showClueScope = !this.trapSolved && this.trapWrongCount >= 3 && spanInfo.clueScope.end >= spanInfo.clueScope.start;
+    let promptHtml = '';
+    if (this.trapSolved) {
+      let solvedHtml = esc(q.storyPrompt);
+      if (q.trapWord) {
+        const parts = q.trapWord.split('……');
+        for (const part of parts) {
+          if (!part) continue;
+          const safeP = esc(part);
+          solvedHtml = solvedHtml.replace(safeP, `<mark class="br-trap-mark">🔍 ${safeP}</mark>`);
+        }
       }
+      promptHtml = solvedHtml;
+    } else {
+      promptHtml = spanInfo.chars
+        .map((ch, i) => {
+          const cls = ['br-hl-ch'];
+          if (showClueScope && i >= spanInfo.clueScope.start && i <= spanInfo.clueScope.end) cls.push('is-clue-scope');
+          if (hasHlRange && i >= hlLo && i <= hlHi) {
+            cls.push('is-hl');
+            if (i === hlLo) cls.push('is-hl-start');
+            if (i === hlHi) cls.push('is-hl-end');
+          }
+          if (this.hlTapAnchor === i) cls.push('is-hl-anchor');
+          if (this.hlWrongRange && i >= this.hlWrongRange.start && i <= this.hlWrongRange.end) cls.push('is-hl-wrong');
+          return `<span class="${cls.join(' ')}" data-ch-idx="${i}">${esc(ch)}</span>`;
+        })
+        .join('');
     }
 
-    const trapButtonsHtml = (q.trapOptions || [])
-      .map((opt, idx) => {
-        const isCorrectOpt = opt === q.trapWord;
-        let cls = 'br-trap-opt';
-        if (this.trapSolved && isCorrectOpt) cls += ' is-right';
-        else if (this.trapWrongIdx === idx) cls += ' is-wrong';
-        return `<button type="button" class="${cls}" data-trap-idx="${idx}" ${this.trapSolved ? 'disabled' : ''}>${esc(opt)}</button>`;
-      })
-      .join('');
+    const previewText = hasHlRange
+      ? `🖍️ 已划重点：<strong>「${esc(spanInfo.chars.slice(hlLo, hlHi + 1).join('').trim())}」</strong>`
+      : this.hlTapAnchor >= 0
+      ? `🖍️ 已点起点「<strong>${esc(spanInfo.chars[this.hlTapAnchor] || '')}</strong>」，向右拖动或再点一下结尾字！`
+      : '🖍️ 用手指/手写笔在上面题干里直接划出最容易算错的几个字！';
+    const confirmDisabled = !hasHlRange || this.trapCooldownSec > 0;
+    const confirmLabel =
+      this.trapCooldownSec > 0 ? `⏳ 先重读一遍题干 (${this.trapCooldownSec}s)` : '🔍 确认抓坑！';
+    const perfectBadgeHtml =
+      this.trapSolved && this.trapWrongCount === 0
+        ? '<span class="br-perfect-trap-badge">🎯 一次火眼金睛！</span>'
+        : '';
 
     // 右侧装弹槽（2 题装 2 只鸟，语音讲清思路还会额外附魔 🔥 1.5× 暴击金焰！）
     const ammoSlotsHtml = this.waveQuests
@@ -701,22 +996,35 @@ export class BirdRescueEngine {
               <span class="br-wave-pill">本波进度：第 ${this.currentQuestIdxInWave + 1} / ${this.waveQuests.length} 题（答完第 2 题立刻弹射！）</span>
             </div>
 
-            <div class="br-story-box">
-              <h3>${esc(q.title)}</h3>
-              <p class="br-story-text">${promptHtml}</p>
-            </div>
-
-            <!-- STEP 1：抓坑破案 -->
-            <div class="br-step-card ${this.trapSolved ? 'is-done' : 'is-current'}">
+            <!-- STEP 1：亲手荧光笔划重点案卷卡（彻底取代 3 选 1 按钮） -->
+            <div class="br-step-card br-highlight-card ${this.trapSolved ? 'is-done' : 'is-current'}">
               <div class="br-step-head">
                 <span class="br-step-num">第 1 步</span>
-                <strong>🔍 先抓坑！点出机械反派在题里埋的“关键陷阱词”：</strong>
+                ${
+                  this.trapSolved
+                    ? `<strong>✅ 抓坑破案成功！</strong>${perfectBadgeHtml}`
+                    : `<strong>🖍️ 亲手划重点！用手指或手写笔直接在题干上划出“关键陷阱”：</strong><span class="br-hl-gesture-pill">👆 按住横划 / 点头尾两字</span>`
+                }
               </div>
-              <div class="br-trap-row">${trapButtonsHtml}</div>
+              <h3 class="br-story-title">${esc(q.title)}</h3>
+              <p id="br-story-interactive" class="br-story-text ${this.trapSolved ? 'is-solved' : 'is-interactive'}">${promptHtml}</p>
               ${
                 this.trapSolved
                   ? `<div class="br-trap-explain">✅ <strong>抓坑破案成功！</strong>${esc(q.trapExplain)}</div>`
-                  : `<div class="br-trap-tip">仔细读题干，找出最容易让人算错的关键词语！</div>`
+                  : `
+                    <div class="br-hl-action-bar">
+                      <div id="br-hl-preview" class="br-hl-preview">${previewText}</div>
+                      <div class="br-hl-btns">
+                        <button type="button" id="btn-br-hl-clear" class="br-hl-clear-btn" ${hasHlRange || this.hlTapAnchor >= 0 ? '' : 'disabled'}>🧹 重划</button>
+                        <button type="button" id="btn-br-hl-confirm" class="br-hl-confirm-btn" ${confirmDisabled ? 'disabled' : ''}>${confirmLabel}</button>
+                      </div>
+                    </div>
+                    ${
+                      this.hlFeedback
+                        ? `<div class="br-hl-feedback is-${esc(this.hlFeedback.kind)}">${esc(this.hlFeedback.text)}</div>`
+                        : ''
+                    }
+                  `
               }
             </div>
 
@@ -765,8 +1073,10 @@ export class BirdRescueEngine {
                       ? `🔥 太厉害啦小老师！${esc(birdMeta.name)} 已附魔 1.5 倍暴击金焰，快去轰平机械堡垒！`
                       : `🎉 答对装弹啦！花 5 秒对着话筒讲讲你怎么想的，就能给 ${esc(birdMeta.name)} 附魔 🔥 1.5 倍暴击金焰！`
                     : this.trapSolved
-                    ? `🔥 陷阱抓出来啦！你可以一边对着下面话筒说说怎么算，一边填答案！`
-                    : `👀 先把题里的“坑”揪出来！抓坑成功小鸟威力翻倍哦！`
+                    ? (this.trapWrongCount === 0
+                      ? `🎯 一次火眼金睛！太准啦！现在一边对着话筒讲思路，一边填答案装弹！`
+                      : `🔥 陷阱抓出来啦！你可以一边对着下面话筒说说怎么算，一边填答案！`)
+                    : `🖍️ 拿起荧光笔！先在左边题目原文里亲手把“最容易算错的坑”划出来吧！`
                 }
               </div>
             </div>
@@ -856,11 +1166,13 @@ export class BirdRescueEngine {
 
   bindQuizEvents(q) {
     document.getElementById('btn-br-back-map')?.addEventListener('click', () => {
+      this.clearTrapCooldown();
       this.stopVoiceExplainRecording();
       this.view = 'map';
       this.render();
     });
     document.getElementById('btn-br-quiz-journal')?.addEventListener('click', () => {
+      this.clearTrapCooldown();
       this.stopVoiceExplainRecording();
       this.journalReturnView = 'quiz';
       this.view = 'journal';
@@ -892,27 +1204,151 @@ export class BirdRescueEngine {
       this.proceedAfterQuizSolved(q);
     });
 
-    // 抓坑按钮
-    this.overlayEl.querySelectorAll('[data-trap-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (this.trapSolved) return;
-        const idx = parseInt(btn.getAttribute('data-trap-idx') || '0', 10);
-        const picked = (q.trapOptions || [])[idx];
-        if (picked === q.trapWord) {
-          this.trapSolved = true;
-          this.trapWrongIdx = -1;
-          playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
-          this.render();
-        } else {
-          this.trapWrongIdx = idx;
-          playSfx(ASSET_PATHS.sfx.bounce, this.getSettings?.().sfxEnabled !== false);
-          if (typeof this.onQuestMistake === 'function') {
-            this.onQuestMistake({ quest: q, wrongAnswer: `抓坑误选「${picked}」` });
-          }
-          if (this.onToast) this.onToast('再仔细读读题干，哪几个字最容易挖坑呀？', 1800);
-          this.render();
+    // 题干原文荧光笔划重点：支持拖动横划 + 点头尾两字双模式（拖拽期间不重建 DOM）
+    const storyEl = document.getElementById('br-story-interactive');
+    if (storyEl && !this.trapSolved) {
+      let isDraggingHl = false;
+      let dragStartIdx = -1;
+      let dragMoved = false;
+
+      storyEl.addEventListener('pointerdown', (e) => {
+        if (this.trapSolved || isLikelyPalmTouch(e)) return;
+        if (this.trapCooldownSec > 0) {
+          if (this.onToast) this.onToast('先认真读一遍题干再划哦～', 1400);
+          return;
+        }
+        const idx = this.findCharIdxAtPoint(storyEl, e.clientX, e.clientY);
+        if (idx < 0) return;
+        e.preventDefault();
+        isDraggingHl = true;
+        dragStartIdx = idx;
+        dragMoved = false;
+        this.hlWrongRange = null;
+        this.hlFeedback = null;
+        const fbEl = this.overlayEl.querySelector('.br-hl-feedback');
+        if (fbEl) fbEl.remove();
+        try {
+          storyEl.setPointerCapture(e.pointerId);
+        } catch (_err) {}
+        if (this.hlTapAnchor < 0) {
+          this.hlStart = idx;
+          this.hlEnd = idx;
+          this.syncHighlightDom(q);
         }
       });
+
+      storyEl.addEventListener('pointermove', (e) => {
+        if (!isDraggingHl || isLikelyPalmTouch(e)) return;
+        const idx = this.findCharIdxAtPoint(storyEl, e.clientX, e.clientY);
+        if (idx < 0) return;
+        if (idx !== dragStartIdx) {
+          dragMoved = true;
+          this.hlTapAnchor = -1;
+          this.hlStart = Math.min(dragStartIdx, idx);
+          this.hlEnd = Math.max(dragStartIdx, idx);
+          this.syncHighlightDom(q);
+        }
+      });
+
+      const endHlPointer = (e) => {
+        if (!isDraggingHl) return;
+        isDraggingHl = false;
+        try {
+          storyEl.releasePointerCapture(e.pointerId);
+        } catch (_err) {}
+        if (dragMoved) {
+          playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+          this.syncHighlightDom(q);
+        } else {
+          // 原地轻点：第 1 次记锚点，第 2 次选中起点~终点（再点同字则选中单字）
+          if (this.hlTapAnchor < 0) {
+            this.hlTapAnchor = dragStartIdx;
+            this.hlStart = -1;
+            this.hlEnd = -1;
+          } else {
+            this.hlStart = Math.min(this.hlTapAnchor, dragStartIdx);
+            this.hlEnd = Math.max(this.hlTapAnchor, dragStartIdx);
+            this.hlTapAnchor = -1;
+            playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+          }
+          this.syncHighlightDom(q);
+        }
+      };
+
+      storyEl.addEventListener('pointerup', endHlPointer);
+      storyEl.addEventListener('pointercancel', endHlPointer);
+    }
+
+    document.getElementById('btn-br-hl-clear')?.addEventListener('click', () => {
+      if (this.trapSolved) return;
+      this.hlStart = -1;
+      this.hlEnd = -1;
+      this.hlTapAnchor = -1;
+      this.hlWrongRange = null;
+      this.syncHighlightDom(q);
+    });
+
+    document.getElementById('btn-br-hl-confirm')?.addEventListener('click', () => {
+      if (this.trapSolved || this.trapCooldownSec > 0) return;
+      if (this.hlStart < 0 || this.hlEnd < 0) return;
+      const res = evaluateTrapHighlight(q, this.hlStart, this.hlEnd);
+      if (res.status === 'empty') {
+        this.hlStart = -1;
+        this.hlEnd = -1;
+        this.hlFeedback = { kind: 'almost', text: res.message };
+        playSfx(ASSET_PATHS.sfx.bounce, this.getSettings?.().sfxEnabled !== false);
+        this.render();
+        return;
+      }
+      if (res.status === 'match') {
+        this.trapSolved = true;
+        this.clearTrapCooldown();
+        this.hlStart = -1;
+        this.hlEnd = -1;
+        this.hlTapAnchor = -1;
+        this.hlWrongRange = null;
+        this.hlFeedback = null;
+        playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
+        this.render();
+        return;
+      }
+      if (res.status === 'too_long') {
+        this.hlStart = -1;
+        this.hlEnd = -1;
+        this.hlTapAnchor = -1;
+        this.hlWrongRange = null;
+        this.hlFeedback = { kind: 'too_long', text: res.message };
+        playSfx(ASSET_PATHS.sfx.bounce, this.getSettings?.().sfxEnabled !== false);
+        this.startTrapCooldown(1);
+        this.render();
+        return;
+      }
+      if (res.status === 'almost') {
+        this.hlFeedback = { kind: 'almost', text: res.message };
+        playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+        this.render();
+        return;
+      }
+      // wrong：计数 + 标红波浪线 + 2 秒冷静期 + 阶梯线索 + 记入错题分析
+      this.trapWrongCount += 1;
+      this.hlWrongRange = { start: Math.min(this.hlStart, this.hlEnd), end: Math.max(this.hlStart, this.hlEnd) };
+      this.hlStart = -1;
+      this.hlEnd = -1;
+      this.hlTapAnchor = -1;
+      let msg = res.message;
+      if (this.trapWrongCount === 2) {
+        msg = `${res.message} ${buildTrapCategoryClue(q)}`;
+      } else if (this.trapWrongCount >= 3) {
+        msg = `${res.message} ${buildTrapCategoryClue(q)} 🔎 Roxy 已用虚线帮你缩小到关键范围啦，快在虚线里划出陷阱！`;
+      }
+      this.hlFeedback = { kind: 'wrong', text: msg };
+      this.startTrapCooldown(2);
+      playSfx(ASSET_PATHS.sfx.bounce, this.getSettings?.().sfxEnabled !== false);
+      if (typeof this.onQuestMistake === 'function') {
+        this.onQuestMistake({ quest: q, wrongAnswer: `抓坑误划「${res.pickedText}」` });
+      }
+      if (this.onToast) this.onToast('先慢下来读一遍题干，再划出最关键的条件哦！', 1800);
+      this.render();
     });
 
     // 数字键盘
@@ -940,6 +1376,85 @@ export class BirdRescueEngine {
 
     if (this.scratchOpen) {
       this.initQuizScratchpad();
+    }
+  }
+
+  findCharIdxAtPoint(storyEl, clientX, clientY) {
+    const direct = document.elementFromPoint(clientX, clientY)?.closest?.('.br-hl-ch');
+    if (direct && storyEl.contains(direct)) {
+      const n = parseInt(direct.getAttribute('data-ch-idx') || '-1', 10);
+      if (n >= 0) return n;
+    }
+    const spans = storyEl.querySelectorAll('.br-hl-ch');
+    let bestSameRowIdx = -1;
+    let bestSameRowDist = Infinity;
+    let bestAnyIdx = -1;
+    let bestAnyDist = Infinity;
+    for (let i = 0; i < spans.length; i++) {
+      const r = spans[i].getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      const cx = (r.left + r.right) / 2;
+      const cy = (r.top + r.bottom) / 2;
+      const dx = Math.abs(clientX - cx);
+      const dy = Math.abs(clientY - cy);
+      if (clientY >= r.top - 10 && clientY <= r.bottom + 10) {
+        if (dx < bestSameRowDist) {
+          bestSameRowDist = dx;
+          bestSameRowIdx = parseInt(spans[i].getAttribute('data-ch-idx') || '-1', 10);
+        }
+      }
+      const dist = Math.hypot(dx, dy);
+      if (dist < bestAnyDist) {
+        bestAnyDist = dist;
+        bestAnyIdx = parseInt(spans[i].getAttribute('data-ch-idx') || '-1', 10);
+      }
+    }
+    if (bestSameRowIdx >= 0) return bestSameRowIdx;
+    return bestAnyDist <= 36 ? bestAnyIdx : -1;
+  }
+
+  syncHighlightDom(q) {
+    const storyEl = document.getElementById('br-story-interactive');
+    if (!storyEl || !q) return;
+    const chars = Array.from(String(q.storyPrompt || ''));
+    const hasHlRange = this.hlStart >= 0 && this.hlEnd >= 0;
+    const lo = hasHlRange ? Math.min(this.hlStart, this.hlEnd) : -1;
+    const hi = hasHlRange ? Math.max(this.hlStart, this.hlEnd) : -1;
+
+    storyEl.querySelectorAll('.br-hl-ch').forEach((el) => {
+      const i = parseInt(el.getAttribute('data-ch-idx') || '-1', 10);
+      const inHl = hasHlRange && i >= lo && i <= hi;
+      el.classList.toggle('is-hl', inHl);
+      el.classList.toggle('is-hl-start', inHl && i === lo);
+      el.classList.toggle('is-hl-end', inHl && i === hi);
+      el.classList.toggle('is-hl-anchor', this.hlTapAnchor === i);
+      el.classList.toggle(
+        'is-hl-wrong',
+        Boolean(this.hlWrongRange && i >= this.hlWrongRange.start && i <= this.hlWrongRange.end)
+      );
+    });
+
+    const previewEl = document.getElementById('br-hl-preview');
+    if (previewEl) {
+      if (hasHlRange) {
+        previewEl.innerHTML = `🖍️ 已划重点：<strong>「${esc(chars.slice(lo, hi + 1).join('').trim())}」</strong>`;
+      } else if (this.hlTapAnchor >= 0) {
+        previewEl.innerHTML = `🖍️ 已点起点「<strong>${esc(chars[this.hlTapAnchor] || '')}</strong>」，向右拖动或再点一下结尾字！`;
+      } else {
+        previewEl.textContent = '🖍️ 用手指/手写笔在上面题干里直接划出最容易算错的几个字！';
+      }
+    }
+    const clearBtn = document.getElementById('btn-br-hl-clear');
+    if (clearBtn) clearBtn.disabled = !(hasHlRange || this.hlTapAnchor >= 0);
+    const confirmBtn = document.getElementById('btn-br-hl-confirm');
+    if (confirmBtn) {
+      if (this.trapCooldownSec > 0) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = `⏳ 先重读一遍题干 (${this.trapCooldownSec}s)`;
+      } else {
+        confirmBtn.disabled = !hasHlRange;
+        confirmBtn.textContent = '🔍 确认抓坑！';
+      }
     }
   }
 

@@ -81,9 +81,9 @@ import { DungeonMapView, buildDungeonRooms, computeEarnedGears } from './engine-
 import { getGemByStageId } from './episodes-story.js?v=v56';
 import { loadStageUpgradeBank, buildReplayGateQuests, ReplayGateModal } from './engine-upgrade-mode.js?v=v56';
 import { getActiveHoliday, HolidayEggPlayer, evaluateHolidayEggUnlock } from './engine-holiday-egg.js?v=v56';
-import { ConcertHallEngine } from './engine-concert-hall.js?v=v58';
+import { ConcertHallEngine } from './engine-concert-hall.js?v=v67';
 import { getDefaultConcertShowId, normalizeConcertConfig } from './concert-hall-data.js?v=v58';
-import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v64';
+import { BirdRescueEngine, getBirdRescueSolvedSet } from './engine-bird-rescue.js?v=v67';
 import { RoxyWishModal, sendFamilyMailNotification } from './engine-mailbox.js?v=v56';
 import { StudentActivityTracker } from './activity-tracker.js?v=v56';
 import { initPwaInstallHelper } from './pwa-install-helper.js?v=v56';

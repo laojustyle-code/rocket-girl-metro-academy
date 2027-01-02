@@ -23,10 +23,25 @@ import {
 } from './concert-hall-data.js?v=v58';
 
 let TANGSONG_PACK_CACHE = null;
+const FULL_CONCERT_WATCHED_KEY = 'rg_tangsong_full_watched_v1';
+
+function isFullConcertWatched() {
+  try {
+    return window.localStorage.getItem(FULL_CONCERT_WATCHED_KEY) === '1';
+  } catch (_e) {
+    return false;
+  }
+}
+
+function markFullConcertWatched() {
+  try {
+    window.localStorage.setItem(FULL_CONCERT_WATCHED_KEY, '1');
+  } catch (_e) {}
+}
 
 async function loadTangSongPack() {
   if (TANGSONG_PACK_CACHE) return TANGSONG_PACK_CACHE;
-  const resp = await fetch('data/tangsong_concert_pack.json?v=v57');
+  const resp = await fetch('data/tangsong_concert_pack.json?v=v67');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   TANGSONG_PACK_CACHE = await resp.json();
   return TANGSONG_PACK_CACHE;
@@ -170,6 +185,9 @@ export class ConcertHallEngine {
 
     // 唐宋好声音专场状态
     this.tangSongPack = null;
+    this.tangSongMode = 'full'; // 'full' = 最开始完整版全集（11:42）；'poet' = 单人诗人精讲与背诵
+    this.fullConcertFallbackBili = false;
+    this.fullConcertStartSec = 0;
     this.poetIdx = 0;
     this.tangSongBiliPref = loadTangSongMediaPref();
     this.tangSongPreferFull = false; // true=强制看B站/本机整场原片；false=优先播当前诗人专属精讲视频
@@ -239,6 +257,13 @@ export class ConcertHallEngine {
 
     if (this.showId === 'tang_song') {
       await this.ensureTangSongLoaded(initialPoetId);
+      if (initialPoetId) {
+        this.tangSongMode = 'poet';
+      } else {
+        this.tangSongMode = 'full';
+        this.fullConcertFallbackBili = false;
+        this.fullConcertStartSec = 0;
+      }
     } else {
       this.refreshPlaylist({ resetIdx: true });
     }
@@ -280,14 +305,16 @@ export class ConcertHallEngine {
         iframe.src = 'about:blank';
       } catch (_e) {}
     }
-    const localVid = document.getElementById('ch-local-video');
-    if (localVid) {
-      try {
-        localVid.pause();
-        localVid.removeAttribute('src');
-        localVid.load();
-      } catch (_e) {}
-    }
+    ['ch-local-video', 'ch-full-concert-video', 'ch-poet-video'].forEach((vidId) => {
+      const vidEl = document.getElementById(vidId);
+      if (vidEl) {
+        try {
+          vidEl.pause();
+          vidEl.removeAttribute('src');
+          vidEl.load();
+        } catch (_e) {}
+      }
+    });
     this.revokeLocalMedia();
     if (this.overlayEl) {
       this.overlayEl.classList.add('hidden');
@@ -302,6 +329,9 @@ export class ConcertHallEngine {
     this.showId = nextShowId;
     if (nextShowId === 'tang_song') {
       await this.ensureTangSongLoaded();
+      this.tangSongMode = 'full';
+      this.fullConcertFallbackBili = false;
+      this.fullConcertStartSec = 0;
     } else {
       this.refreshPlaylist({ resetIdx: true });
     }
@@ -323,9 +353,20 @@ export class ConcertHallEngine {
     playSfx(ASSET_PATHS.sfx.snap, sfxOn);
   }
 
+  selectFullConcert() {
+    this.tangSongMode = 'full';
+    this.fullConcertFallbackBili = false;
+    this.fullConcertStartSec = 0;
+    const sfxOn = this.getSettings?.().sfxEnabled !== false;
+    playSfx(ASSET_PATHS.sfx.snap, sfxOn);
+    this.render();
+  }
+
   selectPoet(idx) {
     const poets = this.tangSongPack?.poets || [];
     if (!poets.length) return;
+    this.tangSongMode = 'poet';
+    this.tangSongPreferFull = false;
     this.poetIdx = ((idx % poets.length) + poets.length) % poets.length;
     const curPoet = poets[this.poetIdx];
     const sfxOn = this.getSettings?.().sfxEnabled !== false;
@@ -523,6 +564,18 @@ export class ConcertHallEngine {
     const pack = this.tangSongPack || { poets: [] };
     const poets = Array.isArray(pack.poets) ? pack.poets : [];
     const curPoet = poets[this.poetIdx] || null;
+    const fullInfo = pack.fullConcert || {
+      title: '六神磊磊《唐宋好声音》完整高清版（全集 11:42）',
+      shortTitle: '完整版全集 · 先从头看一遍！',
+      subtitle: '23 位唐宋顶流同台飙歌 · 看完再点下方诗人逐个精讲背古诗',
+      durationLabel: '11:42',
+      videoUrl: 'assets/video/tangsong/full_concert.mp4',
+      bvid: 'BV1gE1ZzLE8B',
+      intro: '先从头到尾完整看一遍整场演唱会！',
+      chapters: []
+    };
+    const isFullMode = this.tangSongMode === 'full';
+    const fullWatched = isFullConcertWatched();
     const mathSolved = this.getMathBirdSolvedCount();
     const mathReady = mathSolved >= 2;
     const showGateNotice = !mathReady && !this.parentPreviewUnlocked;
@@ -541,11 +594,46 @@ export class ConcertHallEngine {
       `
     ).join('');
 
-    // 左侧大银幕（优先：当前诗人专属单人精讲视频 > 本机整场视频/音频 > B 站外链直嵌 > 超炫唐宋说唱霓虹舞台海报）
+    // 左侧大银幕（完整版开场模式优先播内置 11:42 流式完整版；单人诗人模式优先播专属精讲微电影）
     const hasPoetVideo = Boolean(curPoet && curPoet.videoUrl);
-    const showingPoetVideo = hasPoetVideo && !this.tangSongPreferFull && !this.localMediaUrl;
+    const showingPoetVideo = !isFullMode && hasPoetVideo && !this.tangSongPreferFull && !this.localMediaUrl;
     let stageScreenHtml = '';
-    if (showingPoetVideo) {
+    if (isFullMode) {
+      if (this.localMediaUrl) {
+        stageScreenHtml = this.localMediaIsAudio
+          ? `<div class="ch-local-audio-box"><div class="ch-local-audio-ico">🎵</div><strong>${escapeHtml(this.localMediaName || '唐宋好声音音频')}</strong><audio id="ch-local-video" src="${this.localMediaUrl}" controls autoplay style="width:92%;"></audio></div>`
+          : `<video id="ch-local-video" class="ch-local-video" src="${this.localMediaUrl}" controls playsinline autoplay></video>`;
+      } else if (!this.fullConcertFallbackBili && fullInfo.videoUrl) {
+        stageScreenHtml = `
+          <div class="ts-poet-video-wrap">
+            <video id="ch-full-concert-video" class="ch-local-video" src="${escapeHtml(fullInfo.videoUrl)}" controls playsinline autoplay></video>
+            <span class="ts-poet-video-pill is-full">🎬 完整版全集 · ${escapeHtml(fullInfo.durationLabel || '11:42')}（建议从头看到尾！）</span>
+          </div>
+        `;
+      } else {
+        const fbBvid = activeBili?.bvid || fullInfo.bvid || 'BV1gE1ZzLE8B';
+        const embedUrl = buildBilibiliEmbedUrl({
+          bvid: fbBvid,
+          page: activeBili?.page || 1,
+          startSec: Number(this.fullConcertStartSec || 0),
+          autoplay: 1
+        });
+        stageScreenHtml = `
+          <iframe
+            id="ch-bili-iframe"
+            class="ch-bili-iframe"
+            src="${embedUrl}"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+            allowfullscreen="true"
+            allow="autoplay; fullscreen; encrypted-media"
+            scrolling="no"
+            frameborder="0"
+            referrerpolicy="no-referrer-when-downgrade"
+            title="${escapeHtml(fullInfo.title || '唐宋好声音完整版')}"
+          ></iframe>
+        `;
+      }
+    } else if (showingPoetVideo) {
       stageScreenHtml = `
         <div class="ts-poet-video-wrap">
           <video id="ch-poet-video" class="ch-local-video" src="${escapeHtml(curPoet.videoUrl)}" controls playsinline autoplay></video>
@@ -691,12 +779,28 @@ export class ConcertHallEngine {
       `
       : '';
 
-    // 右侧 9 位登台诗人节目单
-    const lineupHtml = poets
-      .map((p, idx) => {
-        const active = idx === this.poetIdx;
-        const done = this.isPoetEncoreDone(p.id);
-        return `
+    // 右侧置顶：完整版全集大卡 + 9 位登台诗人节目单
+    const fullPinHtml = `
+      <button type="button" class="ch-track-card ts-full-pin-item ${isFullMode ? 'is-active' : ''} ${fullWatched ? 'is-encore' : ''}" data-ts-full="1">
+        <span class="ch-track-num ts-full-pin-ico">🎬</span>
+        <div class="ch-track-body">
+          <div class="ch-track-top">
+            <span class="ch-track-tag ts-full-pin-tag">🔥 开场必看 · 完整全集</span>
+            <span class="ch-track-dur">${escapeHtml(fullInfo.durationLabel || '11:42')}${fullWatched ? ' · ✅已看完' : ''}</span>
+          </div>
+          <strong class="ch-track-title">《唐宋好声音》完整高清版（全集）</strong>
+          <small class="ch-track-tip">先从头到尾看一遍！23 位唐宋顶流同台开唱</small>
+        </div>
+      </button>
+    `;
+
+    const lineupHtml =
+      fullPinHtml +
+      poets
+        .map((p, idx) => {
+          const active = !isFullMode && idx === this.poetIdx;
+          const done = this.isPoetEncoreDone(p.id);
+          return `
           <button type="button" class="ch-track-card ts-poet-item ${active ? 'is-active' : ''} ${done ? 'is-encore' : ''}" data-ts-poet="${idx}">
             <span class="ch-track-num" style="background:${active ? p.accentColor : ''};">${p.avatarEmoji}</span>
             <div class="ch-track-body">
@@ -709,8 +813,8 @@ export class ConcertHallEngine {
             </div>
           </button>
         `;
-      })
-      .join('');
+        })
+        .join('');
 
     this.overlayEl.innerHTML = `
       <canvas id="ch-fireworks-canvas" class="ch-fireworks-canvas" aria-hidden="true"></canvas>
@@ -766,14 +870,26 @@ export class ConcertHallEngine {
               ${stageScreenHtml}
             </div>
 
-            <!-- 一键绑定 B 站《唐宋好声音》链接 / 切换诗人专属微电影工具条 -->
+            <!-- 一键绑定 B 站《唐宋好声音》链接 / 切换完整版与诗人专属微电影工具条 -->
             <div class="ts-bili-bar">
               ${
-                hasPoetVideo
-                  ? `<button type="button" id="btn-ts-toggle-poet-video" class="ts-mini-btn ${showingPoetVideo ? 'gold' : 'primary'}">${
-                      showingPoetVideo ? '📺 切看整场/霓虹舞台' : '🎬 播放本诗人专属精讲视频'
-                    }</button>`
-                  : ''
+                isFullMode
+                  ? `
+                    <button type="button" id="btn-ts-start-first-poet" class="ts-mini-btn primary">⏭ 看完啦！开始第 1 位【${escapeHtml(poets[0]?.name || '李清照')}】精讲 ▶</button>
+                    <button type="button" id="btn-ts-toggle-full-source" class="ts-mini-btn ${this.fullConcertFallbackBili ? 'gold' : ''}">
+                      ${this.fullConcertFallbackBili ? '🎬 切回内置高清完整版' : '📺 B站原片备用通道'}
+                    </button>
+                  `
+                  : `
+                    <button type="button" id="btn-ts-back-full" class="ts-mini-btn gold">🎬 回看 11:42 完整版</button>
+                    ${
+                      hasPoetVideo
+                        ? `<button type="button" id="btn-ts-toggle-poet-video" class="ts-mini-btn ${showingPoetVideo ? 'primary' : 'gold'}">${
+                            showingPoetVideo ? '📺 切看整场/霓虹舞台' : '🎬 播放本诗人专属精讲视频'
+                          }</button>`
+                        : ''
+                    }
+                  `
               }
               <input
                 type="text"
@@ -787,9 +903,40 @@ export class ConcertHallEngine {
               <a class="ts-mini-btn" href="https://search.bilibili.com/all?keyword=%E5%85%AD%E7%A5%9E%E7%A3%8A%E7%A3%8A+%E5%94%90%E5%AE%8B%E5%A5%BD%E5%A3%B0%E9%9F%B3" target="_blank" rel="noopener noreferrer">🔍 去B站搜原片</a>
             </div>
 
-            <!-- 登台诗人人物档案 + 彩蛋问答 + 代表作品 -->
+            <!-- 完整版开场导览与 8 回合跳播 / 或单人诗人档案详情 -->
             ${
-              curPoet
+              isFullMode
+                ? `
+                  <div class="ts-poet-detail-scroll">
+                    <div class="ts-intro-card ts-full-intro-card">
+                      <div class="ts-intro-head">
+                        <strong>🎤 第一步：先把 11 分 42 秒完整版全部看一遍！${fullWatched ? '（✅ 已看完）' : ''}</strong>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button type="button" id="btn-ch-gift" class="ts-mini-btn ${giftClaimed ? '' : 'gold'}">
+                            ${giftClaimed ? '✨ 新春大礼已领' : '🎁 领专场大礼 (+80)'}
+                          </button>
+                        </div>
+                      </div>
+                      <p class="ts-intro-text">${escapeHtml(fullInfo.intro || '')}</p>
+                    </div>
+
+                    <div class="ts-chapters-box">
+                      <div class="ts-chapters-head">⏱️ 六大回合 + 尾声大合唱（点任意章节立刻跳转）</div>
+                      <div class="ts-chapters-grid">
+                        ${(fullInfo.chapters || [])
+                          .map(
+                            (c) => `<button type="button" class="ts-chapter-chip" data-ts-seek-sec="${Number(c.sec || 0)}">${escapeHtml(c.label)}</button>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+
+                    <div class="ts-next-poet-tip">
+                      <span>✨ 完整版看完后，点右侧任意一位诗人，就能看他的 <strong>1 分钟专属精讲微电影 + 慢速领读背古诗 + 爆灯赚 🦅 诗仙金羽</strong>！</span>
+                    </div>
+                  </div>
+                `
+                : curPoet
                 ? `
                   <div class="ts-poet-detail-scroll">
                     <div class="ts-intro-card">
@@ -817,8 +964,8 @@ export class ConcertHallEngine {
 
           <aside class="ch-playlist-col">
             <div class="ch-list-head">
-              <strong>🎤 登台诗人名单（${poets.length} 组唐宋大咖）</strong>
-              <small>点哪位诗人，立刻登场讲故事 & 背代表作！</small>
+              <strong>🎤 节目单（完整版开场 + ${poets.length} 组诗人精讲）</strong>
+              <small>推荐先看第 1 个完整版全集，再逐个听诗人精讲背古诗！</small>
             </div>
             <div class="ch-list-scroll">
               ${lineupHtml}
@@ -840,6 +987,57 @@ export class ConcertHallEngine {
       btn.addEventListener('click', () => {
         const nextId = btn.getAttribute('data-ch-show');
         if (nextId && nextId !== this.showId) this.switchShow(nextId);
+      });
+    });
+
+    this.overlayEl?.querySelectorAll('[data-ts-full]').forEach((btn) => {
+      btn.addEventListener('click', () => this.selectFullConcert());
+    });
+
+    document.getElementById('btn-ts-back-full')?.addEventListener('click', () => {
+      this.selectFullConcert();
+    });
+
+    document.getElementById('btn-ts-start-first-poet')?.addEventListener('click', () => {
+      this.selectPoet(0);
+    });
+
+    document.getElementById('btn-ts-toggle-full-source')?.addEventListener('click', () => {
+      this.fullConcertFallbackBili = !this.fullConcertFallbackBili;
+      this.render();
+    });
+
+    const fullVid = document.getElementById('ch-full-concert-video');
+    fullVid?.addEventListener('error', () => {
+      if (!this.fullConcertFallbackBili) {
+        this.fullConcertFallbackBili = true;
+        if (this.onToast) this.onToast('📺 内置完整版加载受阻，已自动切换 B 站原片备用通道！', 2400);
+        this.render();
+      }
+    });
+    fullVid?.addEventListener('ended', () => {
+      markFullConcertWatched();
+      playSfx(ASSET_PATHS.sfx.ding, this.getSettings?.().sfxEnabled !== false);
+      this.launchFireworkBurst(4);
+      if (this.onToast) this.onToast('🎉 太棒啦！《唐宋好声音》11 分 42 秒完整版全部看完啦！现在点第 1 位诗人开始精讲背古诗吧！', 3400);
+      this.render();
+    });
+
+    this.overlayEl?.querySelectorAll('[data-ts-seek-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sec = Math.max(0, parseInt(btn.getAttribute('data-ts-seek-sec') || '0', 10) || 0);
+        const v = document.getElementById('ch-full-concert-video') || document.getElementById('ch-local-video');
+        if (v) {
+          try {
+            v.currentTime = sec;
+            v.play().catch(() => {});
+          } catch (_e) {}
+          playSfx(ASSET_PATHS.sfx.snap, this.getSettings?.().sfxEnabled !== false);
+          if (this.onToast) this.onToast(`⏭ 已跳转：${btn.textContent?.trim() || ''}`, 1600);
+        } else {
+          this.fullConcertStartSec = sec;
+          this.render();
+        }
       });
     });
 

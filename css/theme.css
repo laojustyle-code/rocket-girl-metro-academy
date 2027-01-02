@@ -14696,30 +14696,180 @@ html.immersive-expand .fb-topbar {
   color: #7dd3fc;
   font-weight: 800;
 }
-.br-story-box {
+.br-highlight-card {
   padding: 14px 16px;
   border-radius: 16px;
-  background: rgba(15, 31, 61, 0.92);
-  border: 2px solid rgba(125, 211, 252, 0.45);
+  background: rgba(15, 31, 61, 0.94);
+  border: 2px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.14);
 }
-.br-story-box h3 {
-  margin: 0 0 6px 0;
-  font-size: 1rem;
+.br-highlight-card.is-done {
+  border-color: #4ade80;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.18);
+}
+.br-story-title {
+  margin: 0 0 8px 0;
+  font-size: 0.95rem;
   color: #fde047;
+  font-weight: 800;
 }
 .br-story-text {
   margin: 0;
   font-size: 1.24rem;
-  line-height: 1.62;
+  line-height: 1.68;
   color: #ffffff;
   font-weight: 700;
 }
-.br-trap-mark {
-  background: #f59e0b;
-  color: #111827;
-  padding: 1px 6px;
-  border-radius: 6px;
+.br-story-text.is-interactive {
+  font-size: 1.32rem;
+  line-height: 1.92;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 22, 46, 0.9);
+  border: 1.5px dashed rgba(250, 204, 21, 0.45);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: text;
+}
+.br-hl-ch {
+  display: inline;
+  padding: 4px 0.5px;
+  border-radius: 3px;
+  transition: background-color 0.08s ease;
+}
+.br-hl-ch.is-clue-scope {
+  border-bottom: 2px dashed rgba(56, 189, 248, 0.78);
+  background: rgba(56, 189, 248, 0.08);
+}
+.br-hl-ch.is-hl {
+  background: #fde047;
+  color: #0f172a;
   font-weight: 900;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+.br-hl-ch.is-hl-start {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+.br-hl-ch.is-hl-end {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+.br-hl-ch.is-hl-anchor {
+  background: rgba(250, 204, 21, 0.45);
+  outline: 2px solid #fde047;
+  border-radius: 5px;
+}
+.br-hl-ch.is-hl-wrong {
+  background: rgba(239, 68, 68, 0.22);
+  text-decoration: underline wavy #f87171;
+}
+.br-trap-mark {
+  background: linear-gradient(135deg, #22c55e, #86efac);
+  color: #052e16;
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-weight: 900;
+}
+.br-hl-gesture-pill {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.br-perfect-trap-badge {
+  margin-left: auto;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #fde047);
+  color: #1e293b;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+.br-hl-action-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.br-hl-preview {
+  flex: 1 1 220px;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+.br-hl-preview strong {
+  color: #fde047;
+}
+.br-hl-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.br-hl-clear-btn {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.br-hl-clear-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.br-hl-confirm-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1.5px solid #fef08a;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+}
+.br-hl-confirm-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  background: rgba(71, 85, 105, 0.72);
+  border-color: rgba(148, 163, 184, 0.4);
+  box-shadow: none;
+}
+.br-hl-feedback {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  font-weight: 700;
+}
+.br-hl-feedback.is-almost {
+  background: rgba(249, 115, 22, 0.18);
+  border: 1px solid rgba(251, 146, 60, 0.58);
+  color: #ffedd5;
+}
+.br-hl-feedback.is-too_long {
+  background: rgba(234, 179, 8, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.58);
+  color: #fef9c3;
+}
+.br-hl-feedback.is-wrong {
+  background: rgba(225, 29, 72, 0.18);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  color: #ffe4e6;
 }
 .br-step-card {
   padding: 12px 14px;
@@ -14753,44 +14903,15 @@ html.immersive-expand .fb-topbar {
   font-size: 0.74rem;
   font-weight: 900;
 }
-.br-trap-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.br-trap-opt {
-  flex: 1 1 160px;
-  min-height: 46px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(125, 211, 252, 0.45);
-  background: rgba(30, 58, 138, 0.45);
-  color: #fff;
-  font-size: 0.92rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-.br-trap-opt.is-right {
-  background: linear-gradient(135deg, #16a34a, #22c55e);
-  border-color: #bbf7d0;
-}
-.br-trap-opt.is-wrong {
-  background: #7f1d1d;
-  border-color: #f87171;
-}
 .br-trap-explain {
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(22, 163, 74, 0.22);
   border: 1px solid rgba(74, 222, 128, 0.5);
   color: #dcfce7;
-  font-size: 0.86rem;
-}
-.br-trap-tip {
-  margin-top: 6px;
-  font-size: 0.78rem;
-  color: #93c5fd;
+  font-size: 0.88rem;
+  line-height: 1.48;
 }
 .br-mini-hint-btn {
   margin-left: auto;
@@ -16188,4 +16309,80 @@ html.immersive-expand .fb-topbar {
   border: 1px dashed rgba(125, 211, 252, 0.4);
   color: #bae6fd;
   font-size: 0.94rem;
+}
+
+/* v67：《唐宋好声音》11:42 完整版置顶开场卡片与 8 回合跳播章节条 */
+.ts-full-pin-item {
+  border: 2px solid rgba(250, 204, 21, 0.78) !important;
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.45), rgba(190, 24, 93, 0.48)) !important;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.24);
+  margin-bottom: 6px;
+}
+.ts-full-pin-item.is-active {
+  border-color: #fef08a !important;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.78), rgba(219, 39, 119, 0.78)) !important;
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.42);
+}
+.ts-full-pin-ico {
+  background: linear-gradient(135deg, #f59e0b, #ec4899) !important;
+  color: #fff !important;
+}
+.ts-full-pin-tag {
+  background: rgba(250, 204, 21, 0.28) !important;
+  color: #fef08a !important;
+  border: 1px solid rgba(253, 224, 71, 0.65);
+}
+.ts-poet-video-pill.is-full {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.9), rgba(157, 23, 77, 0.9));
+  border-color: #fef08a;
+  color: #fef9c3;
+}
+.ts-full-intro-card {
+  border-color: rgba(250, 204, 21, 0.65) !important;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.35), rgba(30, 27, 75, 0.85)) !important;
+}
+.ts-chapters-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(125, 211, 252, 0.38);
+}
+.ts-chapters-head {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 8px;
+}
+.ts-chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.ts-chapter-chip {
+  text-align: left;
+  min-height: 40px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  background: rgba(30, 58, 138, 0.42);
+  color: #e0f2fe;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+.ts-chapter-chip:hover {
+  border-color: #fde047;
+  background: rgba(217, 119, 6, 0.38);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.ts-next-poet-tip {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.18);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #dcfce7;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
